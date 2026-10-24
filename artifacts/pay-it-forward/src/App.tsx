@@ -170,7 +170,7 @@ function RoutedApp() {
     const page = isWarForMars
       ? {
           title: "War for Mars | Niakofa Kids",
-          description: "War for Mars is a Niakofa Kids game project. Gameplay, age guidance, multiplayer status, and public availability are not yet verified.",
+          description: "War for Mars is a fictional five-on-five space-combat game. Its current test build is not a verified public release, and no age rating has been published.",
           path: "/kids/wfm",
         }
       : {
