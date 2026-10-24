@@ -254,7 +254,7 @@ export function WarForMarsLandingPage() {
           </div>
           <div className="known-card">
             <div className="known-card-symbol" aria-hidden="true"><OrbitMark /></div>
-            <div><span className="known-label">CONFIRMED</span><h3>It’s a Niakofa Kids game project.</h3><p>War for Mars is a project within the Niakofa Kids family destination. Further public details have not yet been published.</p></div>
+            <div><span className="known-label">THE CURRENT TEST BUILD</span><h3>A five-on-five science-fiction space-combat game.</h3><p>Set around a fictional conflict between the USSF and the Accord, War for Mars lets players choose from eight ships. The current build includes two-minute Practice and six-minute Strike matches; Strike uses five-ship sides, with AI filling open seats.</p></div>
           </div>
           <div className="known-footnote"><span className="known-footnote-mark" aria-hidden="true">i</span><span>That’s the confirmed picture for now. We’ll keep this page grounded in information that’s been verified.</span></div>
         </section>
@@ -265,8 +265,8 @@ export function WarForMarsLandingPage() {
             <h2 id="unpublished-title">What’s not<br /><em>published yet.</em></h2>
           </div>
           <div className="unpublished-content">
-            <p>Detailed gameplay and age guidance have not yet been published. We also can’t confirm a public release, where it might be available, or whether multiplayer is part of the project.</p>
-            <p>So this page has no play, download, or store links—and we won’t present unconfirmed features as facts.</p>
+            <p>There is no verified public release or published age rating. Online multiplayer exists as a test path, but public access, authentication, and real-player match readiness have not been certified.</p>
+            <p>So this page has no play, download, or store links—and we won’t present unconfirmed availability or safety claims as facts.</p>
             <div className="unpublished-stamp">NOT<br />YET<br /><span>CONFIRMED</span></div>
           </div>
         </section>
@@ -279,9 +279,9 @@ export function WarForMarsLandingPage() {
           <div className="parents-body">
             <div className="parents-headline"><p className="kids-eyebrow">Parents &amp; caregivers</p><h2 id="parents-title">Clarity comes<br />before <em>curiosity.</em></h2></div>
             <div className="parents-details">
-              <p>This page itself does not ask children to sign in, submit personal information, or chat.</p>
-              <p>Before any eventual release, parents should review confirmed age, safety and privacy details. Those details have not yet been published here.</p>
-              <p>Multiplayer is not verified or advertised. We do not claim that the game is safe for every age or that it meets any particular legal standard.</p>
+              <p>This informational page does not ask children to sign in, submit personal information, or chat. Game accounts and multiplayer run separately from this page.</p>
+              <p>War for Mars has no published age rating or age guidance yet. Parents should review confirmed safety and privacy details before any eventual release.</p>
+              <p>Online multiplayer is still being tested; authentication and real-player match readiness are not certified for public play. We make no claim that the game is appropriate for every age or meets a particular legal standard.</p>
             </div>
           </div>
           <div className="parents-bottom"><span>INFORMATION STATUS</span><strong>Early project details only</strong><span>CHECK BACK WHEN MORE IS VERIFIED</span></div>

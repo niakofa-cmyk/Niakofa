@@ -33,8 +33,11 @@ test.describe("public Niakofa Kids pages", () => {
     await expect(page.getByTestId("status-mars-web")).toContainText("No verified release");
     await expect(page.getByTestId("status-mars-ios")).toContainText("No verified release");
     await expect(page.getByTestId("status-mars-android")).toContainText("No verified release");
-    await expect(page.getByTestId("section-mars-unpublished")).toContainText("age guidance have not yet been published");
-    await expect(page.getByTestId("section-mars-parents")).toContainText("Multiplayer is not verified or advertised");
+    await expect(page.getByTestId("section-mars-known")).toContainText("five-on-five science-fiction space-combat game");
+    await expect(page.getByTestId("section-mars-known")).toContainText("two-minute Practice and six-minute Strike");
+    await expect(page.getByTestId("section-mars-unpublished")).toContainText("There is no verified public release or published age rating");
+    await expect(page.getByTestId("section-mars-unpublished")).toContainText("Online multiplayer exists as a test path");
+    await expect(page.getByTestId("section-mars-parents")).toContainText("authentication and real-player match readiness are not certified");
     await expect(page.getByTestId("link-mars-back-kids")).toHaveAttribute("href", "/kids/");
     await expect(page).toHaveTitle(/War for Mars/);
     await expect(page.locator('a[href*="play.google.com"], a[href*="apps.apple.com"], a[href*="store.steampowered.com"]')).toHaveCount(0);
