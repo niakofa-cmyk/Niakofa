@@ -14,9 +14,14 @@ node --test scripts/wfm-production-auth-check.test.mjs
 The check makes bounded, anonymous GET requests to the sign-in HTML and its
 same-origin game scripts. It does not sign in, create accounts, change settings,
 read private game data, or write progression. It prints modes, not key contents.
+When a Production key is found, it also checks the public
+`/api/__clerk/v1/environment` endpoint with the Niakofa Origin header. A rejected
+host, unavailable endpoint, or unexpected response blocks the check. Only
+allowlisted error codes are reported, never raw provider responses.
 Development, mixed, unavailable, and unknown configurations exit nonzero.
 A zero exit means only that a Production publishable key was found in the public
-build. It does **not** prove which key is active, backend parity, a working login,
+build and a structurally valid public Clerk environment was reachable.
+It does **not** prove which key is active, backend parity, a working login,
 or playable gameplay. Lazy-loaded or runtime-only configuration may require
 manual inspection; absence of evidence stays blocked.
 

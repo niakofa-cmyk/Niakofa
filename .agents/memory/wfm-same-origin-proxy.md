@@ -14,3 +14,17 @@ Shared HTTP servers need path-scoped, `noServer` WebSocket dispatchers. An attac
 **Why:** The isolated game proxy handshake passed tests but production returned HTTP 400 because Niakofa's earlier `/ws` handler rejected the game's path. A same-server coexistence test is required, not just a standalone proxy test.
 
 **How to apply:** Exercise both the normal Niakofa socket and the game socket with the production listener ordering whenever changing upgrade routing.
+
+A Production publishable-key prefix does not establish that the Clerk proxy is
+usable. Check the public environment endpoint with the actual Niakofa Origin
+before treating public authentication configuration as reachable.
+
+**Why:** After the WFM build switched to a live key, the sign-in screen became
+blank and the Clerk environment endpoint rejected the public host. Key presence
+alone had missed this independently failing release prerequisite.
+
+**How to apply:** Keep host/proxy reachability, connected-instance identity,
+backend credential alignment, and authenticated gameplay as separate checks.
+Do not modify a connected Development instance to repair an unrelated Production
+instance, and do not infer a specific credential mismatch from `host_invalid`
+alone.

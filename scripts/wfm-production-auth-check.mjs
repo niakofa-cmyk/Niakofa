@@ -2,14 +2,7 @@ import { pathToFileURL } from "node:url";
 
 const MAX_BYTES = 8 * 1024 * 1024;
 
-async function readPublicText(url, fetchImpl) {
-  const response = await fetchImpl(url, {
-    method: "GET",
-    redirect: "error",
-    signal: AbortSignal.timeout(15_000),
-    headers: { accept: "text/html, application/javascript" },
-  });
-  if (!response.ok) throw new Error("Public WFM resource was unavailable.");
+async function boundedText(response, limit = MAX_BYTES) {
   if (!response.body) throw new Error("Public WFM resource had no body.");
   const reader = response.body.getReader();
   const chunks = [];
@@ -19,13 +12,55 @@ async function readPublicText(url, fetchImpl) {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > MAX_BYTES) throw new Error("Public WFM resource exceeded the size limit.");
+      if (size > limit) throw new Error("Public WFM resource exceeded the size limit.");
       chunks.push(Buffer.from(value));
     }
   } finally {
     await reader.cancel();
   }
   return Buffer.concat(chunks).toString("utf8");
+}
+
+async function readPublicText(url, fetchImpl) {
+  const response = await fetchImpl(url, {
+    method: "GET",
+    redirect: "error",
+    signal: AbortSignal.timeout(15_000),
+    headers: { accept: "text/html, application/javascript" },
+  });
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new Error("Public WFM resource was unavailable.");
+  }
+  return boundedText(response);
+}
+
+async function checkEnvironment(base, fetchImpl) {
+  try {
+    const response = await fetchImpl(new URL("/api/__clerk/v1/environment", base), {
+      method: "GET",
+      redirect: "error",
+      signal: AbortSignal.timeout(15_000),
+      headers: { accept: "application/json", Origin: base.origin },
+    });
+    const body = JSON.parse(await boundedText(response, 512 * 1024));
+    // Report only a known safe code, never provider messages or response bodies.
+    if (!response.ok) {
+      return {
+        status: "blocked",
+        httpStatus: response.status,
+        errorCode: Array.isArray(body.errors)
+          && body.errors.some((error) => error?.code === "host_invalid")
+          ? "host_invalid" : "request_failed",
+      };
+    }
+    if (body.object !== "environment" || !body.auth_config || !body.display_config) {
+      return { status: "blocked", httpStatus: response.status, errorCode: "unexpected_response" };
+    }
+    return { status: "reachable", httpStatus: response.status };
+  } catch {
+    return { status: "blocked", errorCode: "unavailable" };
+  }
 }
 
 /**
@@ -46,6 +81,7 @@ export async function checkWfmProductionAuth({
     origin: base.origin,
     configuration: "blocked",
     clerkMode: "unknown",
+    clerkEnvironment: { status: "not_checked" },
     authenticatedGameplay: "not_checked",
     playNowVerified: false,
     reasons: [],
@@ -71,10 +107,19 @@ export async function checkWfmProductionAuth({
       result.reasons.push("The deployed WFM build contains Development Clerk configuration.");
     } else if (modes.has("live")) {
       result.clerkMode = "production";
-      result.configuration = "public_key_only";
-      result.reasons.push(
-        "A Production public key was found. Confirm the API uses the same intended Clerk instance.",
-      );
+      result.clerkEnvironment = await checkEnvironment(base, fetchImpl);
+      if (result.clerkEnvironment.status === "reachable") {
+        result.configuration = "public_key_only";
+        result.reasons.push(
+          "A Production public key was found and the public Clerk environment endpoint is reachable. API instance parity and sign-in are not verified.",
+        );
+      } else {
+        result.reasons.push(
+          result.clerkEnvironment.errorCode === "host_invalid"
+            ? "The Clerk proxy rejects the public host. Verify Production domain/proxy configuration and matching API credentials."
+            : "The public Clerk environment endpoint did not return a valid environment.",
+        );
+      }
     } else {
       result.reasons.push("Could not establish Clerk mode from the public WFM build.");
     }
