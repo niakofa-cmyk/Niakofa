@@ -39,6 +39,21 @@ describe("War for Mars HTTP proxy", () => {
     apiServer = http.createServer(async (req, res) => {
       const chunks: Buffer[] = [];
       for await (const chunk of req) chunks.push(Buffer.from(chunk));
+      if (req.url === "/api/__clerk/npm/@clerk/clerk-js@6/dist/clerk.browser.js") {
+        res.statusCode = 307;
+        res.setHeader(
+          "location",
+          `http://127.0.0.1:${apiPort}/api/__clerk/npm/@clerk/clerk-js@6.40.1/dist/clerk.browser.js`,
+        );
+        res.end();
+        return;
+      }
+      if (req.url === "/api/strikes/external-redirect") {
+        res.statusCode = 302;
+        res.setHeader("location", "https://accounts.example.test/oauth");
+        res.end();
+        return;
+      }
       const result = {
         path: req.url,
         body: Buffer.concat(chunks).toString(),
@@ -127,6 +142,26 @@ describe("War for Mars HTTP proxy", () => {
     const unrelatedResponse = await fetch(`http://127.0.0.1:${appPort}/api/marketplace`);
     expect(unrelatedResponse.status).toBe(404);
     expect(await unrelatedResponse.text()).toBe("local fallback");
+  });
+
+  it("keeps same-service WFM API redirects on the same-origin proxy path", async () => {
+    const clerkResponse = await fetch(
+      `http://127.0.0.1:${appPort}/api/__clerk/npm/@clerk/clerk-js@6/dist/clerk.browser.js`,
+      { redirect: "manual" },
+    );
+    expect(clerkResponse.status).toBe(307);
+    expect(clerkResponse.headers.get("location")).toBe(
+      "/api/__clerk/npm/@clerk/clerk-js@6.40.1/dist/clerk.browser.js",
+    );
+
+    const externalResponse = await fetch(
+      `http://127.0.0.1:${appPort}/api/strikes/external-redirect`,
+      { redirect: "manual" },
+    );
+    expect(externalResponse.status).toBe(302);
+    expect(externalResponse.headers.get("location")).toBe(
+      "https://accounts.example.test/oauth",
+    );
   });
 });
 

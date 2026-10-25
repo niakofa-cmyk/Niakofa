@@ -82,6 +82,24 @@ function rewriteSetCookie(value: string): string {
   return value.replace(/;\s*domain=[^;]+/gi, "");
 }
 
+function rewriteApiLocation(value: string, apiOrigin: string): string {
+  let target: URL;
+  try {
+    target = new URL(value, apiOrigin);
+  } catch {
+    return value;
+  }
+
+  if (
+    target.origin !== apiOrigin
+    || !WFM_API_PREFIXES.some((prefix) => hasPathPrefix(target.pathname, prefix))
+  ) {
+    return value;
+  }
+
+  return `${target.pathname}${target.search}${target.hash}`;
+}
+
 /**
  * Reverse-proxy the WFM static app and its isolated API routes. The public
  * upstream URLs are fixed service origins (not user input); environment
@@ -168,6 +186,15 @@ export function createWarForMarsProxy(
           || name === "server"
           || name === "x-powered-by"
         ) {
+          continue;
+        }
+
+        if (
+          name === "location"
+          && typeof rawValue === "string"
+          && WFM_API_PREFIXES.some((prefix) => hasPathPrefix(incoming.pathname, prefix))
+        ) {
+          res.setHeader(name, rewriteApiLocation(rawValue, apiOrigin));
           continue;
         }
 
