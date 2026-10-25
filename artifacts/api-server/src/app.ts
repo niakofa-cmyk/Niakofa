@@ -14,6 +14,7 @@ import helmet from "helmet";
 import { getNiaServiceUrl } from "./lib/nia-client";
 import { mediaUploadParser } from "./lib/media-upload-parser";
 import { isDevelopmentCorsOrigin } from "./lib/development-cors";
+import { createWarForMarsProxy } from "./lib/war-for-mars-proxy";
 
 const app: Express = express();
 
@@ -164,6 +165,10 @@ app.use(parseAuth);
 // and hashed assets do not carry Bearer headers: counting them against the
 // anonymous API bucket can return JSON 429s for CSS/JS and crash navigation.
 app.use("/api", apiTrafficLimiter);
+
+// War for Mars is mounted below Niakofa Kids. Keep its static app, Clerk proxy,
+// and game API upstreams separate from Niakofa's own SPA and API routes.
+app.use(createWarForMarsProxy());
 
 // ── Raw body parsers for webhook endpoints ────────────────────────────────────
 // These MUST be mounted BEFORE express.json() so the raw body is preserved

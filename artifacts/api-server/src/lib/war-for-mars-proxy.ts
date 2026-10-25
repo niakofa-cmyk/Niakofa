@@ -1,0 +1,206 @@
+import http from "node:http";
+import https from "node:https";
+import type { Request, RequestHandler } from "express";
+import type { IncomingHttpHeaders } from "node:http";
+import { logger } from "./logger";
+
+const DEFAULT_FRONTEND_ORIGIN =
+  "https://workspacewar-for-mars-production.up.railway.app";
+const DEFAULT_API_ORIGIN =
+  "https://workspaceapi-server-production-cbfc.up.railway.app";
+const WFM_API_PREFIXES = [
+  "/api/__clerk",
+  "/api/game",
+  "/api/strikes",
+  "/api/market",
+  "/api/world",
+];
+const HOP_BY_HOP_HEADERS = new Set([
+  "connection",
+  "keep-alive",
+  "proxy-authenticate",
+  "proxy-authorization",
+  "proxy-connection",
+  "te",
+  "trailer",
+  "transfer-encoding",
+  "upgrade",
+]);
+
+type WarForMarsProxyOptions = {
+  frontendOrigin?: string;
+  apiOrigin?: string;
+  timeoutMs?: number;
+};
+
+function normalizeOrigin(value: string, label: string): string {
+  const url = new URL(value);
+  if (
+    (url.protocol !== "http:" && url.protocol !== "https:")
+    || !url.hostname
+    || url.username
+    || url.password
+    || url.pathname !== "/"
+    || url.search
+    || url.hash
+  ) {
+    throw new Error(`${label} must be an HTTP(S) origin without a path.`);
+  }
+  return url.origin;
+}
+
+function headerValue(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function hasPathPrefix(pathname: string, prefix: string): boolean {
+  return pathname === prefix || pathname.startsWith(`${prefix}/`);
+}
+
+function isWarForMarsAboutPath(pathname: string): boolean {
+  return pathname === "/kids/wfm/about" || pathname.startsWith("/kids/wfm/about/");
+}
+
+function requestTarget(
+  pathname: string,
+  frontendOrigin: string,
+  apiOrigin: string,
+): string | undefined {
+  if (
+    hasPathPrefix(pathname, "/kids/wfm")
+    && !isWarForMarsAboutPath(pathname)
+  ) {
+    return frontendOrigin;
+  }
+  if (WFM_API_PREFIXES.some((prefix) => hasPathPrefix(pathname, prefix))) {
+    return apiOrigin;
+  }
+  return undefined;
+}
+
+function rewriteSetCookie(value: string): string {
+  return value.replace(/;\s*domain=[^;]+/gi, "");
+}
+
+/**
+ * Reverse-proxy the WFM static app and its isolated API routes. The public
+ * upstream URLs are fixed service origins (not user input); environment
+ * overrides support Railway service-domain changes and local test fixtures.
+ */
+export function createWarForMarsProxy(
+  options: WarForMarsProxyOptions = {},
+): RequestHandler {
+  const frontendOrigin = normalizeOrigin(
+    options.frontendOrigin
+      ?? process.env.WAR_FOR_MARS_FRONTEND_ORIGIN
+      ?? DEFAULT_FRONTEND_ORIGIN,
+    "War for Mars frontend origin",
+  );
+  const apiOrigin = normalizeOrigin(
+    options.apiOrigin
+      ?? process.env.WAR_FOR_MARS_API_ORIGIN
+      ?? DEFAULT_API_ORIGIN,
+    "War for Mars API origin",
+  );
+  const timeoutMs = options.timeoutMs ?? 30_000;
+
+  return (req, res, next) => {
+    let incoming: URL;
+    try {
+      incoming = new URL(req.originalUrl || req.url || "/", "http://niakofa.invalid");
+    } catch {
+      return next();
+    }
+
+    const origin = requestTarget(incoming.pathname, frontendOrigin, apiOrigin);
+    if (!origin) return next();
+
+    const target = new URL(`${incoming.pathname}${incoming.search}`, origin);
+    const headers: IncomingHttpHeaders = { ...req.headers };
+    delete headers.host;
+    delete headers.origin;
+    delete headers.referer;
+    delete headers.connection;
+    delete headers["proxy-connection"];
+    delete headers.upgrade;
+    delete headers["transfer-encoding"];
+
+    headers.host = target.host;
+    headers["x-forwarded-host"] =
+      headerValue(req.headers["x-forwarded-host"])
+      ?? headerValue(req.headers.host);
+    headers["x-forwarded-proto"] =
+      headerValue(req.headers["x-forwarded-proto"])
+      ?? (req.secure ? "https" : "http");
+    if (req.ip) headers["x-forwarded-for"] = req.ip;
+
+    const transport = target.protocol === "https:" ? https : http;
+    const upstreamRequest = transport.request(target, {
+      method: req.method,
+      headers,
+    });
+
+    const timeout = setTimeout(() => {
+      upstreamRequest.destroy(new Error("War for Mars upstream timed out."));
+    }, timeoutMs);
+    timeout.unref();
+
+    upstreamRequest.once("response", (upstreamResponse) => {
+      clearTimeout(timeout);
+      const connectionTokens = (upstreamResponse.headers.connection ?? "")
+        .split(",")
+        .map((token) => token.trim().toLowerCase())
+        .filter(Boolean);
+
+      for (const [rawName, rawValue] of Object.entries(upstreamResponse.headers)) {
+        if (rawValue === undefined) continue;
+        const name = rawName.toLowerCase();
+        if (
+          HOP_BY_HOP_HEADERS.has(name)
+          || connectionTokens.includes(name)
+          || name === "server"
+          || name === "x-powered-by"
+        ) {
+          continue;
+        }
+
+        if (name === "set-cookie") {
+          const cookies = Array.isArray(rawValue) ? rawValue : [String(rawValue)];
+          res.setHeader(name, cookies.map(rewriteSetCookie));
+          continue;
+        }
+
+        res.setHeader(name, rawValue);
+      }
+
+      res.statusCode = upstreamResponse.statusCode ?? 502;
+      upstreamResponse.once("error", (error) => {
+        logger.warn(
+          { err: error, upstream: target.host, path: incoming.pathname },
+          "War for Mars upstream response failed",
+        );
+        res.destroy(error);
+      });
+      upstreamResponse.pipe(res);
+    });
+
+    upstreamRequest.once("error", (error) => {
+      clearTimeout(timeout);
+      logger.warn(
+        { err: error, upstream: target.host, path: incoming.pathname },
+        "War for Mars upstream request failed",
+      );
+      if (res.headersSent) {
+        res.destroy(error);
+        return;
+      }
+      res.status(502).json({ error: "War for Mars service is temporarily unavailable." });
+    });
+
+    req.once("aborted", () => upstreamRequest.destroy());
+    res.once("close", () => {
+      if (!res.writableEnded) upstreamRequest.destroy();
+    });
+    req.pipe(upstreamRequest);
+  };
+}

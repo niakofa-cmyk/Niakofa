@@ -34,22 +34,24 @@ describe("Niakofa Kids discovery links", () => {
 
     assert.match(login, /href="\/kids\/"[\s\S]*data-testid="link-niakofa-kids-login"[\s\S]*Explore Niakofa Kids/);
     assert.match(app, /if \(isKidsHome\) return <KidsHomePage \/>;/);
-    assert.match(app, /if \(isWarForMars\) return <WarForMarsLandingPage \/>;/);
+    assert.match(app, /if \(isWarForMarsAbout\) return <WarForMarsLandingPage \/>;/);
+    assert.match(app, /pathname === "\/kids\/wfm\/about"/);
   });
 
-  test("the game catalog links Play Now to the verified WFM root and keeps Learn More separate", () => {
+  test("the game catalog reserves /kids/wfm for gameplay and keeps information at /about until verified", () => {
     const kidsPage = source("../../pages/kids.tsx");
     const launchConfig = source("../../config/kids-content.ts");
 
     assert.match(kidsPage, /id="kids-games"[^>]*data-testid="section-kids-game-catalog"/);
     assert.match(kidsPage, /data-testid="link-kids-feature-war-for-mars">Learn More/);
     assert.match(kidsPage, /data-testid="link-wfm-play-now"/);
-    assert.match(launchConfig, /href: "https:\/\/workspacewar-for-mars-production\.up\.railway\.app\/"/);
-    assert.match(launchConfig, /verifiedPubliclyReachable: true/);
-    assert.match(kidsPage, /PUBLIC WEB ENTRY · SIGN-IN REQUIRED/);
-    assert.match(kidsPage, /sign in through the existing Clerk app to enter the game UI/);
+    assert.match(launchConfig, /href: "\/kids\/wfm"/);
+    assert.match(launchConfig, /verifiedPubliclyReachable: false/);
+    assert.match(kidsPage, /GAME ROUTE · VERIFICATION PENDING/);
+    assert.match(kidsPage, /Play link awaiting verification/);
     assert.match(kidsPage, /href=\{wfmLaunch\.href\}/);
-    assert.match(kidsPage, /href="\/kids\/wfm" data-testid="link-kids-feature-war-for-mars">Learn More/);
+    assert.match(kidsPage, /href="\/kids\/wfm\/about" data-testid="link-kids-feature-war-for-mars">Learn More/);
+    assert.match(kidsPage, /href="\/kids\/wfm\/about" data-testid="link-footer-war-for-mars"/);
     assert.doesNotMatch(kidsPage, /NO VERIFIED PUBLIC PLAY ROUTE/);
     assert.doesNotMatch(kidsPage, /link-nasa-space-games|link-nasa-dsn-game|dsn-game/);
     assert.doesNotMatch(kidsPage, /href="https:\/\/spaceplace\.nasa\.gov\/menu\/play\//);
@@ -78,14 +80,15 @@ describe("Niakofa Kids discovery links", () => {
     assert.match(kidsPage, /button-kids-content-retry/);
   });
 
-  test("War for Mars information stays separate and explains the public entry and sign-in requirement", () => {
+  test("War for Mars information stays separate and avoids claiming unverified availability", () => {
     const kidsPage = source("../../pages/kids.tsx");
     const marsPage = kidsPage.slice(kidsPage.indexOf("export function WarForMarsLandingPage"));
 
     assert.match(kidsPage, /resolveWarForMarsLaunch/);
-    assert.match(kidsPage, /Public web entry available/);
-    assert.match(kidsPage, /sign in through the existing Clerk app to enter the game UI/);
+    assert.match(kidsPage, /Niakofa gameplay route in setup/);
+    assert.match(kidsPage, /Gameplay and sign-in are still being verified on Niakofa/);
     assert.match(kidsPage, /data-testid="link-kids-feature-war-for-mars">Learn More/);
+    assert.match(kidsPage, /\/kids\/wfm\/about/);
     assert.doesNotMatch(marsPage, /href="https?:\/\//i);
     assert.doesNotMatch(marsPage, /No verified public release|There is no confirmed public version available/);
   });

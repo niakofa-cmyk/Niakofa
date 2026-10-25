@@ -3,6 +3,7 @@ import app from "./app";
 import { logger } from "./lib/logger";
 import { getStripeSecretKey, getStripeWebhookSecret } from "./lib/stripe-config";
 import { initWebSocketServer, stopHeartbeat } from "./lib/ws-hub";
+import { attachWarForMarsSocketProxy } from "./lib/war-for-mars-socket-proxy";
 import { startScheduledPaymentReminder, startPifNudgeWorker, startPledgeDefaultWorker, startCashoutReconciliation, startNet30InvoiceReminderWorker, startCommunityStoryCleanupWorker, startExchangeMaintenanceWorker, startScheduledAccountPurgeWorker } from "./lib/scheduler";
 import { startPoolStripeReconciliationMonitor } from "./lib/ledger-stripe-drift";
 import {
@@ -102,6 +103,7 @@ server.keepAliveTimeout = 65_000;
 server.headersTimeout = 66_000;
 
 initWebSocketServer(server);
+const closeWarForMarsSocketProxy = attachWarForMarsSocketProxy(server);
 
 server.listen(port, async () => {
   logger.info({ port }, "Server listening (HTTP + WebSocket)");
@@ -263,6 +265,7 @@ server.listen(port, async () => {
 const shutdown = async (signal: string) => {
   logger.info({ signal }, "shutdown: received — closing gracefully");
   stopHeartbeat();
+  closeWarForMarsSocketProxy();
   server.close(async () => {
     await closeWorkers(30_000);
     await closeRedis();

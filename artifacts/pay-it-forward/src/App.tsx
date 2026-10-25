@@ -162,16 +162,16 @@ function RoutedApp() {
   const pathname = (typeof window !== "undefined" ? window.location.pathname : location)
     .replace(/\/+$/, "") || "/";
   const isKidsHome = pathname === "/kids";
-  const isWarForMars = pathname === "/kids/wfm";
+  const isWarForMarsAbout = pathname === "/kids/wfm/about";
 
   useEffect(() => {
-    if (!isKidsHome && !isWarForMars) return;
+    if (!isKidsHome && !isWarForMarsAbout) return;
 
-    const page = isWarForMars
+    const page = isWarForMarsAbout
       ? {
-          title: "War for Mars | Niakofa Kids",
-          description: "War for Mars has a public web entry page. Signed-out visitors see its landing page; signing in through the existing Clerk app opens the game UI. No age rating has been published.",
-          path: "/kids/wfm",
+          title: "About War for Mars | Niakofa Kids",
+          description: "Project details and family guidance for War for Mars, a featured game in Niakofa Kids.",
+          path: "/kids/wfm/about",
         }
       : {
           title: "Niakofa Kids | Big-hearted little worlds",
@@ -191,10 +191,10 @@ function RoutedApp() {
       document.head.append(canonical);
     }
     canonical.href = `https://niakofa.com${page.path}`;
-  }, [isKidsHome, isWarForMars]);
+  }, [isKidsHome, isWarForMarsAbout]);
 
   if (isKidsHome) return <KidsHomePage />;
-  if (isWarForMars) return <WarForMarsLandingPage />;
+  if (isWarForMarsAbout) return <WarForMarsLandingPage />;
 
   return (
     <AppProvider>

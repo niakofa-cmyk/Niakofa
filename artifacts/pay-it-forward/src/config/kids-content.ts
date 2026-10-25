@@ -11,12 +11,12 @@ export type WarForMarsLaunchState =
 
 /**
  * Configure the public playable route here only after verifying that the
- * game itself opens in the target deployment. Never use /kids/wfm here:
- * that route is project information, not gameplay.
+ * game itself opens in the target deployment. The information page lives at
+ * /kids/wfm/about; the playable route is /kids/wfm.
  */
 export const WAR_FOR_MARS_LAUNCH_CONFIG: WarForMarsLaunchConfig = {
-  href: "https://workspacewar-for-mars-production.up.railway.app/",
-  verifiedPubliclyReachable: true,
+  href: "/kids/wfm",
+  verifiedPubliclyReachable: false,
 };
 
 export function resolveWarForMarsLaunch(
@@ -27,8 +27,6 @@ export function resolveWarForMarsLaunch(
   if (!config.verifiedPubliclyReachable) return { status: "unverified" };
 
   if (href.startsWith("/") && !href.startsWith("//")) {
-    const pathname = href.split(/[?#]/, 1)[0].replace(/\/+$/, "") || "/";
-    if (pathname === "/kids/wfm") return { status: "invalid" };
     return { status: "available", href, external: false };
   }
 
@@ -39,7 +37,6 @@ export function resolveWarForMarsLaunch(
       || !parsed.hostname
       || parsed.username
       || parsed.password
-      || (parsed.hostname === "niakofa.com" && (parsed.pathname.replace(/\/+$/, "") || "/") === "/kids/wfm")
     ) {
       return { status: "invalid" };
     }
