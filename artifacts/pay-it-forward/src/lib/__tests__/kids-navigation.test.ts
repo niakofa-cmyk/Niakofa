@@ -36,4 +36,66 @@ describe("Niakofa Kids discovery links", () => {
     assert.match(app, /if \(isKidsHome\) return <KidsHomePage \/>;/);
     assert.match(app, /if \(isWarForMars\) return <WarForMarsLandingPage \/>;/);
   });
+
+  test("the game catalog keeps War for Mars as its only playable title and gates Play Now", () => {
+    const kidsPage = source("../../pages/kids.tsx");
+    const launchConfig = source("../../config/kids-content.ts");
+
+    assert.match(kidsPage, /id="kids-games"[^>]*data-testid="section-kids-game-catalog"/);
+    assert.match(kidsPage, /data-testid="link-kids-feature-war-for-mars">Learn More/);
+    assert.match(kidsPage, /data-testid="link-wfm-play-now"/);
+    assert.match(kidsPage, /Coming soon · game not yet available/);
+    assert.match(kidsPage, /NO VERIFIED PUBLIC PLAY ROUTE/);
+    assert.match(launchConfig, /href: null/);
+    assert.match(launchConfig, /verifiedPubliclyReachable: false/);
+    assert.doesNotMatch(kidsPage, /link-nasa-space-games|link-nasa-dsn-game|dsn-game/);
+    assert.doesNotMatch(kidsPage, /href="https:\/\/spaceplace\.nasa\.gov\/menu\/play\//);
+  });
+
+  test("Watch & Explore uses a curated external video page without embedded autoplay", () => {
+    const kidsPage = source("../../pages/kids.tsx");
+
+    assert.ok(kidsPage.includes('href="https://spaceplace.nasa.gov/menu/videos/" target="_blank" rel="noopener noreferrer" data-testid="link-nasa-videos"'));
+    assert.match(kidsPage, /NASA Space Place opens in a new tab and is outside Niakofa/);
+    assert.match(kidsPage, /Videos are not embedded here and will not autoplay/);
+    assert.doesNotMatch(kidsPage, /<(?:video|iframe)[^>]*autoplay/i);
+  });
+
+  test("Learn & Create contains sourced Mars facts, drawing prompts, STEM activity, and load/error states", () => {
+    const learnCreate = source("../../pages/KidsLearnCreateSection.tsx");
+    const kidsPage = source("../../pages/kids.tsx");
+
+    assert.ok(learnCreate.includes('href="https://spaceplace.nasa.gov/all-about-mars/en/"'));
+    assert.match(learnCreate, /fourth planet from the Sun/);
+    assert.match(learnCreate, /Phobos and Deimos/);
+    assert.match(learnCreate, /button-kids-new-spaceship-prompt/);
+    assert.match(learnCreate, /button-kids-rover-route-hint/);
+    assert.match(kidsPage, /status-kids-content-loading/);
+    assert.match(kidsPage, /status-kids-content-error/);
+    assert.match(kidsPage, /button-kids-content-retry/);
+  });
+
+  test("War for Mars stays information-only while its public game route is unavailable", () => {
+    const kidsPage = source("../../pages/kids.tsx");
+    const marsPage = kidsPage.slice(kidsPage.indexOf("export function WarForMarsLandingPage"));
+
+    assert.match(kidsPage, /resolveWarForMarsLaunch/);
+    assert.match(kidsPage, /Coming soon · game not yet available/);
+    assert.match(kidsPage, /data-testid="link-kids-feature-war-for-mars">Learn More/);
+    assert.doesNotMatch(marsPage, /href="https?:\/\//i);
+    assert.match(marsPage, /No verified public release/);
+  });
+
+  test("the local Kids challenge supports answering, advancing, completing, and resetting without saving personal data", () => {
+    const kidsPage = source("../../pages/kids.tsx");
+    const challenge = kidsPage.slice(0, kidsPage.indexOf("export function WarForMarsLandingPage"));
+
+    assert.match(challenge, /data-testid="section-kids-challenge"/);
+    assert.match(challenge, /button-kids-challenge-answer-\$\{index \+ 1\}/);
+    assert.match(challenge, /data-testid="button-kids-challenge-next"/);
+    assert.match(challenge, /data-testid="status-kids-challenge-complete"/);
+    assert.match(challenge, /data-testid="button-kids-challenge-reset"/);
+    assert.match(challenge, /Stays right here · no information collected/);
+    assert.doesNotMatch(challenge, /localStorage|sessionStorage|fetch\(/);
+  });
 });

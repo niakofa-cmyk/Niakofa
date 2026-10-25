@@ -1,6 +1,43 @@
+import { Component, lazy, Suspense, useState, type ReactNode } from "react";
+import { resolveWarForMarsLaunch } from "@/config/kids-content";
 import "./kids.css";
 
 type SparkProps = { className?: string };
+
+const KidsLearnCreateSection = lazy(() => import("@/pages/KidsLearnCreateSection"));
+
+class KidsContentErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  override render() {
+    if (this.state.failed) {
+      return (
+        <section className="kids-learn-create kids-content-error" id="kids-learn-create" role="alert" data-testid="status-kids-content-error">
+          <p className="kids-eyebrow">Activities unavailable</p>
+          <h2>We couldn’t load this section.</h2>
+          <p>Try reloading the page to open the learning and creative activities.</p>
+          <button type="button" className="activity-action" onClick={() => window.location.reload()} data-testid="button-kids-content-retry">
+            Reload activities
+          </button>
+        </section>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+function KidsContentLoading() {
+  return (
+    <section className="kids-learn-create kids-content-loading" id="kids-learn-create" role="status" aria-busy="true" data-testid="status-kids-content-loading">
+      <p className="kids-eyebrow">Learn &amp; create</p>
+      <h2>Getting the activities ready…</h2>
+    </section>
+  );
+}
 
 function OrbitMark({ className = "" }: SparkProps) {
   return (
@@ -21,7 +58,7 @@ function KidsHeader({ projectPage = false }: { projectPage?: boolean }) {
         <span>niakofa<span className="kids-wordmark-kids">kids</span></span>
       </a>
       <nav aria-label="Main navigation" className="kids-nav">
-        <a href={projectPage ? "/kids/#our-world" : "#our-world"} data-testid="link-kids-our-world">Our world</a>
+        <a href={projectPage ? "/kids/#kids-discovery" : "#kids-discovery"} data-testid="link-kids-discover">Explore</a>
         <a href={projectPage ? "/kids/#for-grownups" : "#for-grownups"} data-testid="link-kids-for-grownups">For grown-ups</a>
         <a className="kids-nav-feature" href={projectPage ? "/kids/" : "/kids/wfm"} data-testid="link-kids-war-for-mars">{projectPage ? "Kids home" : "War for Mars"} <span aria-hidden="true">{projectPage ? "↗" : "↗"}</span></a>
       </nav>
@@ -97,6 +134,52 @@ function CommunityIllustration() {
 }
 
 export function KidsHomePage() {
+  const [challengeQuestion, setChallengeQuestion] = useState(0);
+  const [challengeAnswer, setChallengeAnswer] = useState<number | null>(null);
+  const [challengeComplete, setChallengeComplete] = useState(false);
+  const wfmLaunch = resolveWarForMarsLaunch();
+
+  const challenge = [
+    {
+      question: "Which planet is sometimes called the Red Planet?",
+      answers: ["Venus", "Mars", "Mercury"],
+      correct: 1,
+      note: "Mars is sometimes called the Red Planet because rusty iron in the ground gives it a reddish color.",
+    },
+    {
+      question: "What are Mars’s two moons called?",
+      answers: ["Phobos and Deimos", "Io and Europa", "Titan and Triton"],
+      correct: 0,
+      note: "Mars has two moons: Phobos and Deimos.",
+    },
+    {
+      question: "How many planets are closer to the Sun than Mars?",
+      answers: ["One", "Two", "Four"],
+      correct: 1,
+      note: "Mars is the fourth planet from the Sun, after Mercury, Venus, and Earth.",
+    },
+  ];
+
+  const answerChallenge = (answer: number) => {
+    if (challengeAnswer !== null || challengeComplete) return;
+    setChallengeAnswer(answer);
+  };
+
+  const moveChallengeForward = () => {
+    if (challengeQuestion === challenge.length - 1) {
+      setChallengeComplete(true);
+      return;
+    }
+    setChallengeQuestion((current) => current + 1);
+    setChallengeAnswer(null);
+  };
+
+  const resetChallenge = () => {
+    setChallengeQuestion(0);
+    setChallengeAnswer(null);
+    setChallengeComplete(false);
+  };
+
   return (
     <div className="kids-site">
       <a className="kids-skip-link" href="#kids-main" data-testid="link-kids-skip-main">Skip to content</a>
@@ -107,7 +190,7 @@ export function KidsHomePage() {
             <p className="kids-eyebrow"><span className="eyebrow-dot" /> A little corner of the global village</p>
             <h1 id="kids-title">Big-hearted<br /><em>little worlds.</em></h1>
             <p className="kids-hero-lede">A place for families to discover stories, ideas and playful projects shaped by the belief that good things travel further when we share them.</p>
-            <a className="kids-pill-link" href="#our-world" data-testid="link-kids-explore">Take a look around <span aria-hidden="true">↓</span></a>
+            <a className="kids-pill-link" href="#kids-discovery" data-testid="link-kids-explore">Find something to explore <span aria-hidden="true">↓</span></a>
             <p className="kids-hero-motto">Help Today. Pay It Forward Tomorrow.</p>
           </div>
           <div className="kids-hero-art" data-testid="illustration-kids-hero">
@@ -133,14 +216,37 @@ export function KidsHomePage() {
           </div>
         </section>
 
-        <section className="kids-feature" aria-labelledby="featured-title" data-testid="section-kids-feature">
-          <div className="feature-topline"><span>ON THE HORIZON</span><span>NI AKOFA KIDS PROJECT 01</span></div>
+        <section className="kids-feature" id="kids-games" aria-labelledby="featured-title" data-testid="section-kids-game-catalog">
+          <div className="feature-topline"><span>GAME CATALOG</span><span>ONE FEATURED TITLE</span></div>
           <div className="feature-content">
             <div className="feature-copy">
-              <p className="kids-eyebrow">A project in the making</p>
+            <p className="kids-eyebrow">Featured game · coming soon</p>
               <h2 id="featured-title">War for<br /><em>Mars</em></h2>
-              <p>Meet a Niakofa Kids game project with a big name and a story still unfolding. We’ll share more when the details are ready to be shared.</p>
-              <a className="feature-link" href="/kids/wfm" data-testid="link-kids-feature-war-for-mars">Discover what’s known <span aria-hidden="true">↗</span></a>
+              <p>War for Mars is the featured title in the Kids game catalog. Its playable route is not publicly reachable yet.</p>
+              <div className="wfm-game-actions">
+                {wfmLaunch.status === "available" ? (
+                  <a
+                    className="wfm-play-button"
+                    href={wfmLaunch.href}
+                    target={wfmLaunch.external ? "_blank" : undefined}
+                    rel={wfmLaunch.external ? "noopener noreferrer" : undefined}
+                    data-testid="link-wfm-play-now"
+                  >
+                    Play Now <span aria-hidden="true">↗</span>
+                  </a>
+                ) : (
+                  <p
+                    className={`wfm-launch-status${wfmLaunch.status === "invalid" ? " is-error" : ""}`}
+                    role={wfmLaunch.status === "invalid" ? "alert" : "status"}
+                    data-testid="status-wfm-launch"
+                  >
+                    {wfmLaunch.status === "coming-soon" && "Coming soon · game not yet available"}
+                    {wfmLaunch.status === "unverified" && "Play link awaiting verification"}
+                    {wfmLaunch.status === "invalid" && "Play link unavailable · please check back later"}
+                  </p>
+                )}
+                <a className="feature-link" href="/kids/wfm" data-testid="link-kids-feature-war-for-mars">Learn More <span aria-hidden="true">↗</span></a>
+              </div>
             </div>
             <div className="feature-art" aria-hidden="true">
               <div className="feature-orbit orbit-a" /><div className="feature-orbit orbit-b" />
@@ -149,7 +255,94 @@ export function KidsHomePage() {
               <span className="feature-caption">A Niakofa Kids game project</span>
             </div>
           </div>
-          <div className="feature-bottomline"><span>DETAILED GAMEPLAY AND AGE GUIDANCE NOT YET PUBLISHED</span><span>NO VERIFIED PUBLIC RELEASE</span></div>
+          <div className="feature-bottomline"><span>AGE GUIDANCE NOT YET PUBLISHED</span><span>NO VERIFIED PUBLIC PLAY ROUTE</span></div>
+        </section>
+
+        <section className="discovery-section" id="kids-discovery" aria-labelledby="discovery-title" data-testid="section-kids-discovery">
+          <div className="discovery-heading">
+            <div>
+              <p className="kids-eyebrow"><span className="eyebrow-dot" /> Curated for curious families</p>
+              <h2 id="discovery-title">Watch &amp; <em>explore.</em></h2>
+            </div>
+            <p>Browse a child-focused NASA Space Place video collection. Videos are not embedded here and will not autoplay.</p>
+          </div>
+          <div className="video-collection-card" data-testid="card-kids-watch">
+            <div className="video-collection-icon" aria-hidden="true"><span className="watch-symbol" /></div>
+            <div className="video-collection-copy">
+              <p className="activity-kicker">NASA SPACE PLACE · EXTERNAL VIDEO COLLECTION</p>
+              <h3>Watch the wonder</h3>
+              <p>Choose a space video on NASA Space Place. Nothing plays until a viewer chooses it on that site.</p>
+            </div>
+            <a href="https://spaceplace.nasa.gov/menu/videos/" target="_blank" rel="noopener noreferrer" data-testid="link-nasa-videos">
+              Browse videos <span aria-hidden="true">↗</span>
+            </a>
+          </div>
+          <p className="discovery-parent-note"><strong>Exploring together?</strong> NASA Space Place opens in a new tab and is outside Niakofa. A grown-up can review its video pages and privacy information before children browse.</p>
+        </section>
+
+        <KidsContentErrorBoundary>
+          <Suspense fallback={<KidsContentLoading />}>
+            <KidsLearnCreateSection />
+          </Suspense>
+        </KidsContentErrorBoundary>
+
+        <section className="challenge-section" aria-labelledby="challenge-title" data-testid="section-kids-challenge">
+          <div className="challenge-decor" aria-hidden="true"><span /><span /><span /></div>
+          <div className="challenge-intro">
+            <p className="kids-eyebrow">A quick Mars space quiz</p>
+            <h2 id="challenge-title">Think it through.<br /><em>Pass it on.</em></h2>
+            <p>Three quick questions about Mars. No score to keep, and your answers are not saved.</p>
+            <span className="challenge-local-note">Stays right here · no information collected</span>
+          </div>
+          <div className="challenge-panel" data-testid="card-kids-challenge">
+            {challengeComplete ? (
+              <div className="challenge-finish" data-testid="status-kids-challenge-complete" aria-live="polite">
+                <span className="challenge-count">THAT’S THE WHOLE ORBIT</span>
+                <h3>Wonder looks good on you.</h3>
+                <p>You explored all three questions. Share one with someone nearby, or take another trip around.</p>
+                <button type="button" className="challenge-action" onClick={resetChallenge} data-testid="button-kids-challenge-reset">Start again</button>
+              </div>
+            ) : (
+              <>
+                <div className="challenge-progress">
+                  <span className="challenge-count" data-testid="text-kids-challenge-count">QUESTION {challengeQuestion + 1} OF {challenge.length}</span>
+                  <div className="challenge-progress-track" role="progressbar" aria-label="Challenge progress" aria-valuemin={1} aria-valuemax={challenge.length} aria-valuenow={challengeQuestion + 1}>
+                    <span style={{ width: `${((challengeQuestion + 1) / challenge.length) * 100}%` }} />
+                  </div>
+                </div>
+                <h3 id="challenge-question">{challenge[challengeQuestion].question}</h3>
+                <div className="challenge-answers" role="group" aria-labelledby="challenge-question">
+                  {challenge[challengeQuestion].answers.map((answer, index) => {
+                    const selected = challengeAnswer === index;
+                    const isCorrect = index === challenge[challengeQuestion].correct;
+                    const answerState = challengeAnswer === null ? "" : isCorrect ? " is-correct" : selected ? " is-incorrect" : "";
+                    return (
+                      <button
+                        type="button"
+                        className={`challenge-answer${answerState}`}
+                        key={answer}
+                        onClick={() => answerChallenge(index)}
+                        disabled={challengeAnswer !== null}
+                        aria-pressed={selected}
+                        data-testid={`button-kids-challenge-answer-${index + 1}`}
+                      >
+                        <span className="answer-letter">{String.fromCharCode(65 + index)}</span>{answer}
+                      </button>
+                    );
+                  })}
+                </div>
+                {challengeAnswer !== null && (
+                  <div className="challenge-feedback" aria-live="polite" data-testid="status-kids-challenge-answer">
+                    <strong>{challengeAnswer === challenge[challengeQuestion].correct ? "That’s it." : "Good thinking."}</strong>
+                    <p>{challenge[challengeQuestion].note}</p>
+                    <button type="button" className="challenge-action" onClick={moveChallengeForward} data-testid="button-kids-challenge-next">
+                      {challengeQuestion === challenge.length - 1 ? "Finish the challenge" : "Next question"}
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
         </section>
 
         <section className="kids-grownups kids-section" id="for-grownups" aria-labelledby="grownups-title" data-testid="section-kids-grownups">
@@ -161,17 +354,17 @@ export function KidsHomePage() {
           <div className="grownups-list">
             <article className="grownup-point">
               <span className="grownup-number">01</span>
-              <div><h3>This page is just a page.</h3><p>This page itself does not ask children to sign in, submit personal information, or chat.</p></div>
+              <div><h3>This page is just a page.</h3><p>Niakofa Kids does not ask children to sign in, submit personal information, or chat. Quiz answers and activity choices stay in the page and are not saved.</p></div>
               <span className="grownup-mark" aria-hidden="true">+</span>
             </article>
             <article className="grownup-point">
               <span className="grownup-number">02</span>
-              <div><h3>Details matter before release.</h3><p>Parents should review confirmed age, safety and privacy details before any eventual release.</p></div>
+              <div><h3>External pages are separate.</h3><p>NASA links leave Niakofa. A grown-up can review the external site’s content and privacy information before children visit.</p></div>
               <span className="grownup-mark" aria-hidden="true">+</span>
             </article>
             <article className="grownup-point">
               <span className="grownup-number">03</span>
-              <div><h3>No multiplayer claims.</h3><p>Multiplayer is not verified or advertised for War for Mars.</p></div>
+              <div><h3>War for Mars is not released.</h3><p>No public playable route or age guidance is verified. Learn More opens project information, not the game.</p></div>
               <span className="grownup-mark" aria-hidden="true">+</span>
             </article>
           </div>

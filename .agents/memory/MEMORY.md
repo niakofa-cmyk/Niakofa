@@ -112,3 +112,4 @@
 - [Studio theme verification](studio-theme-verification.md) — check final computed colors in both unified Studio and retained legacy audience screens, not just matching CSS declarations.
 - [Exchange browser timeout recovery](exchange-browser-timeout-recovery.md) — use deterministic UI re-entry instead of background polling and verify local fixture cleanup after interrupted runs.
 - [Community-service vision](community-service-vision.md) — preserve neighbor-to-neighbor help, flexible later contributions, and fair helper compensation as the product objective.
+- [Niakofa Kids discovery](niakofa-kids-discovery.md) — promote only working resources; add a War for Mars Play Now link only when its real public game URL is verified.
