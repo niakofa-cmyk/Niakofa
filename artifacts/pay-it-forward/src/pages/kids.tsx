@@ -220,9 +220,9 @@ export function KidsHomePage() {
           <div className="feature-topline"><span>GAME CATALOG</span><span>ONE FEATURED TITLE</span></div>
           <div className="feature-content">
             <div className="feature-copy">
-            <p className="kids-eyebrow">Featured game · coming soon</p>
+            <p className="kids-eyebrow">Featured game · sign-in required</p>
               <h2 id="featured-title">War for<br /><em>Mars</em></h2>
-              <p>War for Mars is the featured title in the Kids game catalog. Its playable route is not publicly reachable yet.</p>
+              <p>Open the public War for Mars entry page. Signed-out visitors see the landing page; sign in through the existing Clerk app to enter the game UI.</p>
               <div className="wfm-game-actions">
                 {wfmLaunch.status === "available" ? (
                   <a
@@ -255,7 +255,7 @@ export function KidsHomePage() {
               <span className="feature-caption">A Niakofa Kids game project</span>
             </div>
           </div>
-          <div className="feature-bottomline"><span>AGE GUIDANCE NOT YET PUBLISHED</span><span>NO VERIFIED PUBLIC PLAY ROUTE</span></div>
+          <div className="feature-bottomline"><span>AGE GUIDANCE NOT YET PUBLISHED</span><span>PUBLIC WEB ENTRY · SIGN-IN REQUIRED</span></div>
         </section>
 
         <section className="discovery-section" id="kids-discovery" aria-labelledby="discovery-title" data-testid="section-kids-discovery">
@@ -364,7 +364,7 @@ export function KidsHomePage() {
             </article>
             <article className="grownup-point">
               <span className="grownup-number">03</span>
-              <div><h3>War for Mars is not released.</h3><p>No public playable route or age guidance is verified. Learn More opens project information, not the game.</p></div>
+              <div><h3>War for Mars requires sign-in.</h3><p>The public entry page shows the landing page to signed-out visitors. Sign in through the existing Clerk app to enter the game UI; age guidance has not been published.</p></div>
               <span className="grownup-mark" aria-hidden="true">+</span>
             </article>
           </div>
@@ -414,10 +414,10 @@ export function WarForMarsLandingPage() {
             <a className="mars-back-link" href="/kids/" data-testid="link-mars-back-kids"><span aria-hidden="true">←</span> Niakofa Kids</a>
             <p className="kids-eyebrow"><span className="eyebrow-dot" /> A Niakofa Kids game project</p>
             <h1 id="mars-heading">War for<br /><em>Mars.</em></h1>
-            <p className="mars-lede">A project in the making. Here’s what we can confirm today—and what we can’t yet tell you.</p>
+            <p className="mars-lede">A project in the making. Here’s what is publicly available—and what we can’t yet tell you.</p>
             <div className="mars-status" data-testid="status-mars-release">
               <span className="status-indicator" aria-hidden="true" />
-              <span><strong>No verified public release</strong><small>There is no confirmed public version available at this time.</small></span>
+              <span><strong>Public web entry available</strong><small>Signed-out visitors see the landing page; sign in through the existing Clerk app to enter the game UI.</small></span>
             </div>
           </div>
           <div className="mars-hero-art" data-testid="illustration-mars">
@@ -433,7 +433,7 @@ export function WarForMarsLandingPage() {
             <h2 id="platforms-title">Where to play?</h2>
           </div>
           <ul aria-label="War for Mars platform release status">
-            <li data-testid="status-mars-web"><span>Web</span><strong>No verified release</strong></li>
+            <li data-testid="status-mars-web"><span>Web</span><strong>Public entry · sign-in required</strong></li>
             <li data-testid="status-mars-ios"><span>iOS</span><strong>No verified release</strong></li>
             <li data-testid="status-mars-android"><span>Android</span><strong>No verified release</strong></li>
           </ul>
@@ -458,8 +458,8 @@ export function WarForMarsLandingPage() {
             <h2 id="unpublished-title">What’s not<br /><em>published yet.</em></h2>
           </div>
           <div className="unpublished-content">
-            <p>There is no verified public release or published age rating. Online multiplayer exists as a test path, but public access, authentication, and real-player match readiness have not been certified.</p>
-            <p>So this page has no play, download, or store links—and we won’t present unconfirmed availability or safety claims as facts.</p>
+            <p>The public web entry point is available; signed-out visitors see the landing page, and signing in through the existing Clerk app opens the game UI. No age rating has been published, and the entry page alone does not establish match readiness or age suitability.</p>
+            <p>This page remains informational. We won’t present unconfirmed availability, download options, or safety claims as facts.</p>
             <div className="unpublished-stamp">NOT<br />YET<br /><span>CONFIRMED</span></div>
           </div>
         </section>
@@ -473,8 +473,8 @@ export function WarForMarsLandingPage() {
             <div className="parents-headline"><p className="kids-eyebrow">Parents &amp; caregivers</p><h2 id="parents-title">Clarity comes<br />before <em>curiosity.</em></h2></div>
             <div className="parents-details">
               <p>This informational page does not ask children to sign in, submit personal information, or chat. Game accounts and multiplayer run separately from this page.</p>
-              <p>War for Mars has no published age rating or age guidance yet. Parents should review confirmed safety and privacy details before any eventual release.</p>
-              <p>Online multiplayer is still being tested; authentication and real-player match readiness are not certified for public play. We make no claim that the game is appropriate for every age or meets a particular legal standard.</p>
+              <p>War for Mars has no published age rating or age guidance yet. Parents should review the game’s current safety and privacy details before signing in.</p>
+              <p>Signed-out visitors see the public landing page; signing in through the existing Clerk app opens the game UI. This does not establish that the game is appropriate for every age or that multiplayer is ready for public play.</p>
             </div>
           </div>
           <div className="parents-bottom"><span>INFORMATION STATUS</span><strong>Early project details only</strong><span>CHECK BACK WHEN MORE IS VERIFIED</span></div>

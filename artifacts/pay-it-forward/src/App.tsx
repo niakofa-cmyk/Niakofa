@@ -170,7 +170,7 @@ function RoutedApp() {
     const page = isWarForMars
       ? {
           title: "War for Mars | Niakofa Kids",
-          description: "War for Mars is a fictional five-on-five space-combat game. Its current test build is not a verified public release, and no age rating has been published.",
+          description: "War for Mars has a public web entry page. Signed-out visitors see its landing page; signing in through the existing Clerk app opens the game UI. No age rating has been published.",
           path: "/kids/wfm",
         }
       : {

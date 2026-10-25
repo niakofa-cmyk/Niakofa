@@ -15,8 +15,8 @@ export type WarForMarsLaunchState =
  * that route is project information, not gameplay.
  */
 export const WAR_FOR_MARS_LAUNCH_CONFIG: WarForMarsLaunchConfig = {
-  href: null,
-  verifiedPubliclyReachable: false,
+  href: "https://workspacewar-for-mars-production.up.railway.app/",
+  verifiedPubliclyReachable: true,
 };
 
 export function resolveWarForMarsLaunch(

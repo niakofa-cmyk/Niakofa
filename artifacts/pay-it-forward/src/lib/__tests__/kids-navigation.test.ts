@@ -37,17 +37,20 @@ describe("Niakofa Kids discovery links", () => {
     assert.match(app, /if \(isWarForMars\) return <WarForMarsLandingPage \/>;/);
   });
 
-  test("the game catalog keeps War for Mars as its only playable title and gates Play Now", () => {
+  test("the game catalog links Play Now to the verified WFM root and keeps Learn More separate", () => {
     const kidsPage = source("../../pages/kids.tsx");
     const launchConfig = source("../../config/kids-content.ts");
 
     assert.match(kidsPage, /id="kids-games"[^>]*data-testid="section-kids-game-catalog"/);
     assert.match(kidsPage, /data-testid="link-kids-feature-war-for-mars">Learn More/);
     assert.match(kidsPage, /data-testid="link-wfm-play-now"/);
-    assert.match(kidsPage, /Coming soon · game not yet available/);
-    assert.match(kidsPage, /NO VERIFIED PUBLIC PLAY ROUTE/);
-    assert.match(launchConfig, /href: null/);
-    assert.match(launchConfig, /verifiedPubliclyReachable: false/);
+    assert.match(launchConfig, /href: "https:\/\/workspacewar-for-mars-production\.up\.railway\.app\/"/);
+    assert.match(launchConfig, /verifiedPubliclyReachable: true/);
+    assert.match(kidsPage, /PUBLIC WEB ENTRY · SIGN-IN REQUIRED/);
+    assert.match(kidsPage, /sign in through the existing Clerk app to enter the game UI/);
+    assert.match(kidsPage, /href=\{wfmLaunch\.href\}/);
+    assert.match(kidsPage, /href="\/kids\/wfm" data-testid="link-kids-feature-war-for-mars">Learn More/);
+    assert.doesNotMatch(kidsPage, /NO VERIFIED PUBLIC PLAY ROUTE/);
     assert.doesNotMatch(kidsPage, /link-nasa-space-games|link-nasa-dsn-game|dsn-game/);
     assert.doesNotMatch(kidsPage, /href="https:\/\/spaceplace\.nasa\.gov\/menu\/play\//);
   });
@@ -75,15 +78,16 @@ describe("Niakofa Kids discovery links", () => {
     assert.match(kidsPage, /button-kids-content-retry/);
   });
 
-  test("War for Mars stays information-only while its public game route is unavailable", () => {
+  test("War for Mars information stays separate and explains the public entry and sign-in requirement", () => {
     const kidsPage = source("../../pages/kids.tsx");
     const marsPage = kidsPage.slice(kidsPage.indexOf("export function WarForMarsLandingPage"));
 
     assert.match(kidsPage, /resolveWarForMarsLaunch/);
-    assert.match(kidsPage, /Coming soon · game not yet available/);
+    assert.match(kidsPage, /Public web entry available/);
+    assert.match(kidsPage, /sign in through the existing Clerk app to enter the game UI/);
     assert.match(kidsPage, /data-testid="link-kids-feature-war-for-mars">Learn More/);
     assert.doesNotMatch(marsPage, /href="https?:\/\//i);
-    assert.match(marsPage, /No verified public release/);
+    assert.doesNotMatch(marsPage, /No verified public release|There is no confirmed public version available/);
   });
 
   test("the local Kids challenge supports answering, advancing, completing, and resetting without saving personal data", () => {
