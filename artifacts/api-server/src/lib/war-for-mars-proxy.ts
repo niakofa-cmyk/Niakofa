@@ -31,6 +31,8 @@ type WarForMarsProxyOptions = {
   frontendOrigin?: string;
   apiOrigin?: string;
   timeoutMs?: number;
+  production?: boolean;
+  allowedOrigins?: string[];
 };
 
 function normalizeOrigin(value: string, label: string): string {
@@ -82,6 +84,57 @@ function rewriteSetCookie(value: string): string {
   return value.replace(/;\s*domain=[^;]+/gi, "");
 }
 
+function normalizeOrigins(values: string[]): string[] {
+  return values.flatMap((value) => {
+    try {
+      return [new URL(value).origin];
+    } catch {
+      return [];
+    }
+  });
+}
+
+function configuredOrigins(value: string | undefined): string[] {
+  return normalizeOrigins(
+    (value ?? "")
+      .split(",")
+      .map((origin) => origin.trim())
+      .filter(Boolean),
+  );
+}
+
+function inferRequestOrigin(
+  headers: IncomingHttpHeaders,
+  secure: boolean,
+): string | undefined {
+  const hostHeader =
+    headerValue(headers["x-forwarded-host"])
+    ?? headerValue(headers.host);
+  const protocolHeader =
+    headerValue(headers["x-forwarded-proto"])
+    ?? (secure ? "https" : "http");
+  const host = hostHeader?.split(",")[0]?.trim();
+  const protocol = protocolHeader.split(",")[0]?.trim().replace(/:$/, "").toLowerCase();
+  if (!host || (protocol !== "http" && protocol !== "https")) return undefined;
+
+  try {
+    const url = new URL(`${protocol}://${host}`);
+    if (
+      !url.hostname
+      || url.username
+      || url.password
+      || url.pathname !== "/"
+      || url.search
+      || url.hash
+    ) {
+      return undefined;
+    }
+    return url.origin;
+  } catch {
+    return undefined;
+  }
+}
+
 function rewriteApiLocation(value: string, apiOrigin: string): string {
   let target: URL;
   try {
@@ -121,6 +174,12 @@ export function createWarForMarsProxy(
     "War for Mars API origin",
   );
   const timeoutMs = options.timeoutMs ?? 30_000;
+  const production = options.production ?? process.env.NODE_ENV === "production";
+  const allowedOrigins = new Set(
+    normalizeOrigins(
+      options.allowedOrigins ?? configuredOrigins(process.env.ALLOWED_ORIGIN),
+    ),
+  );
 
   return (req, res, next) => {
     let incoming: URL;
@@ -150,13 +209,32 @@ export function createWarForMarsProxy(
     delete headers.upgrade;
     delete headers["transfer-encoding"];
 
-    headers.host = target.host;
-    headers["x-forwarded-host"] =
+    const forwardedHost =
       headerValue(req.headers["x-forwarded-host"])
       ?? headerValue(req.headers.host);
-    headers["x-forwarded-proto"] =
+    const forwardedProto =
       headerValue(req.headers["x-forwarded-proto"])
       ?? (req.secure ? "https" : "http");
+    headers.host = target.host;
+    if (forwardedHost) headers["x-forwarded-host"] = forwardedHost;
+    headers["x-forwarded-proto"] = forwardedProto;
+
+    if (WFM_API_PREFIXES.some((prefix) => hasPathPrefix(incoming.pathname, prefix))) {
+      const incomingOrigin = headerValue(req.headers.origin);
+      const inferredOrigin = incomingOrigin
+        ? undefined
+        : inferRequestOrigin(req.headers, req.secure);
+      if (
+        incomingOrigin
+        || (
+          inferredOrigin
+          && (!production || allowedOrigins.has(inferredOrigin))
+        )
+      ) {
+        headers.origin = incomingOrigin ?? inferredOrigin;
+      }
+    }
+
     if (req.ip) headers["x-forwarded-for"] = req.ip;
 
     const transport = target.protocol === "https:" ? https : http;

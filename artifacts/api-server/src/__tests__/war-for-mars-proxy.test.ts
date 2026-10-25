@@ -74,6 +74,8 @@ describe("War for Mars HTTP proxy", () => {
     app.use(createWarForMarsProxy({
       frontendOrigin: `http://127.0.0.1:${frontendPort}`,
       apiOrigin: `http://127.0.0.1:${apiPort}`,
+      production: true,
+      allowedOrigins: ["https://niakofa.com"],
     }));
     app.use((_req, res) => res.status(404).send("local fallback"));
     appServer = http.createServer(app);
@@ -128,10 +130,33 @@ describe("War for Mars HTTP proxy", () => {
     expect(await response.json()).toMatchObject({
       path: "/api/strikes/start?mode=practice",
       body: JSON.stringify({ shipId: "comet" }),
-      origin: null,
+      origin: "https://niakofa.com",
       forwardedHost: `127.0.0.1:${appPort}`,
     });
     expect(response.headers.get("set-cookie")).not.toMatch(/Domain=/i);
+  });
+
+  it("infers a same-origin value for Clerk requests without Origin only from an allowed public host", async () => {
+    const response = await fetch(`http://127.0.0.1:${appPort}/api/__clerk/v1/environment`, {
+      headers: {
+        "x-forwarded-host": "niakofa.com",
+        "x-forwarded-proto": "https",
+      },
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ origin: "https://niakofa.com" });
+
+    const untrustedResponse = await fetch(
+      `http://127.0.0.1:${appPort}/api/__clerk/v1/environment`,
+      {
+        headers: {
+          "x-forwarded-host": "untrusted.example",
+          "x-forwarded-proto": "https",
+        },
+      },
+    );
+    expect(untrustedResponse.status).toBe(200);
+    expect(await untrustedResponse.json()).toMatchObject({ origin: null });
   });
 
   it("forwards the Clerk proxy route and does not steal similar Niakofa routes", async () => {
