@@ -7,7 +7,7 @@
  * of sync with each other.
  */
 import {
-  Map, Trees, Users, ClipboardList, Landmark, Globe2, MessageCircle,
+  Map, Trees, Users, ClipboardList, Landmark, Globe2, MessageCircle, Baby,
   Sparkles, Bell, Settings, Wallet, Radio, LayoutDashboard,
 } from "lucide-react";
 import { SPIRALS_PATHS, isSpiralRoute } from "@/lib/spirals";
@@ -31,6 +31,8 @@ export function getAppNavItems(opts: { openNotifications: () => void }): AppNavI
       isActive: (l) => l === "/parks" },
     { key: "community", label: "Community", icon: Users, href: "/community",
       isActive: (l) => l.startsWith("/community") },
+    { key: "kids", label: "Niakofa Kids", icon: Baby, href: "/kids/", testId: "link-niakofa-kids",
+      isActive: (l) => l.startsWith("/kids") },
     { key: "resources", label: "Resources", icon: ClipboardList, href: "/community?tab=resources",
       isActive: (l) => l.startsWith("/community") && l.includes("tab=resources") },
     { key: "civic", label: "Civic Engagement", icon: Landmark, href: "/civic-needs",

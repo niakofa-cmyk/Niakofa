@@ -1,5 +1,5 @@
 import { useLocation, Link } from "wouter";
-import { Map, Trees, Users, DollarSign, Radio, Navigation2, Bell, X, SlidersHorizontal, Globe2, HeartHandshake, Menu, MessageCircle } from "lucide-react";
+import { Map, Trees, Users, DollarSign, Radio, Navigation2, Bell, X, SlidersHorizontal, Globe2, HeartHandshake, Menu, MessageCircle, Baby } from "lucide-react";
 import { useIsAnimationSuppressed } from "@/hooks/useAnimationPreference";
 import { useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -205,6 +205,19 @@ export function BottomNav() {
                         <Trees className="w-3.5 h-3.5 text-teal-400" aria-hidden="true" />
                       </span>
                       <span className="text-xs font-bold text-white/85">Park Preview</span>
+                    </div>
+                  </Link>
+
+                  {/* Public family destination */}
+                  <Link href="/kids/" onClick={() => setMapNavOpen(false)} aria-label="Open Niakofa Kids" data-testid="link-niakofa-kids-map-menu">
+                    <div
+                      className="w-full flex items-center gap-2.5 px-3 py-2.5 active:bg-teal-500/10 transition-colors cursor-pointer"
+                      style={{ borderBottom: "1px solid rgba(255,255,255,0.04)", touchAction: "manipulation" }}
+                    >
+                      <span className="w-6 h-6 rounded-lg bg-teal-500/15 flex items-center justify-center shrink-0">
+                        <Baby className="w-3.5 h-3.5 text-teal-400" aria-hidden="true" />
+                      </span>
+                      <span className="text-xs font-bold text-white/85">Niakofa Kids</span>
                     </div>
                   </Link>
 

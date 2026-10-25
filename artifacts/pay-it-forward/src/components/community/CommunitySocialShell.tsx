@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Bell,
+  Baby,
   BookOpen,
   Camera,
   Clapperboard,
@@ -66,6 +67,7 @@ const menuItems = [
   { href: "/diaspora", label: "Diaspora", description: "Global cultural communities", icon: Globe2 },
   { href: "/diaspora/family", label: "Family", description: "Family spaces and memories", icon: UsersRound },
   { href: "/diaspora/timeline", label: "Legacy", description: "Preserve stories across generations", icon: BookOpen },
+  { href: "/kids/", label: "Niakofa Kids", description: "Stories, imagination, and family-friendly projects", icon: Baby },
 ];
 
 function NavIcon({ item }: { item: (typeof primaryNav)[number] }) {
@@ -307,7 +309,7 @@ export function CommunitySocialShell({
             <div className="mt-5 rounded-2xl border border-border bg-muted/40 p-4">
               <p className="text-xs font-bold">The dock stays simple. The village stays whole.</p>
               <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-                Home, Moments, Inbox, and Profile stay on the dock. Create a Spark opens the camera. People, Exchange, Requests, Services, Spirals, Media, Diaspora, and Family stay here.
+                Home, Moments, Inbox, and Profile stay on the dock. Create a Spark opens the camera. People, Exchange, Requests, Services, Spirals, Media, Diaspora, Family, and Niakofa Kids stay here.
               </p>
             </div>
           </aside>

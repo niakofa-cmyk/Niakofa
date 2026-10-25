@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Mail, User, Lock, Eye, EyeOff, Loader2, MapPin, Shield,
+  Mail, User, Lock, Eye, EyeOff, Loader2, MapPin, Shield, Baby,
   KeyRound, CheckCircle2, ChevronDown, ChevronUp, Globe, Car, Wrench,
   Clock, AlertCircle, Sparkles, MessageCircle,
 } from "lucide-react";
@@ -1511,6 +1511,14 @@ export default function LoginScreen() {
           <MapPin className="w-3 h-3" />
           Global mutual aid · Building community one act of kindness at a time
         </p>
+        <a
+          href="/kids/"
+          data-testid="link-niakofa-kids-login"
+          className="mt-3 inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-border px-4 text-xs font-bold text-muted-foreground transition hover:border-primary/50 hover:text-primary"
+        >
+          <Baby className="h-4 w-4" aria-hidden="true" />
+          Explore Niakofa Kids
+        </a>
       </div>
 
       {/* ── ToS / Privacy modal ─────────────────────────────────────────── */}

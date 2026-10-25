@@ -1,4 +1,4 @@
-import { BookOpen, BriefcaseBusiness, Globe2, Image as ImageIcon, UserRound, UsersRound, Wrench } from "lucide-react";
+import { Baby, BookOpen, BriefcaseBusiness, Globe2, Image as ImageIcon, UserRound, UsersRound, Wrench } from "lucide-react";
 import { Link } from "wouter";
 
 export function CommunityMoreDirectory() {
@@ -11,6 +11,7 @@ export function CommunityMoreDirectory() {
     { href: "/diaspora", label: "Diaspora", description: "Global cultural communities", icon: Globe2 },
     { href: "/diaspora/family", label: "Family", description: "Family spaces and memories", icon: UsersRound },
     { href: "/diaspora/timeline", label: "Legacy", description: "Preserve stories across generations", icon: BookOpen },
+    { href: "/kids/", label: "Niakofa Kids", description: "Stories, imagination, and family-friendly projects", icon: Baby },
     { href: "/profile", label: "Profile", description: "Your identity, activity, and settings", icon: UserRound },
   ];
 
