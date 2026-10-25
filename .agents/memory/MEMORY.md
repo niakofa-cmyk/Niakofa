@@ -40,6 +40,7 @@
 - [GitHub workflow sync boundary](github-workflow-sync-boundary.md) — the current OAuth grant lacks workflow scope; .github/workflows writes need a separate operator gate.
 - [Legacy type declaration boundary](legacy-type-declaration-boundary.md) — all Window extensions (openNia, webkitAudioContext, SpeechRecognition) live in one file: src/speech-recognition.d.ts; never split again.
 - [Niakofa Canonical Source](niakofa-canonical-source.md) — artifacts/ is canonical; niakofa-repo/ is stale archived mirror with CANONICAL_SOURCE.md; never edit niakofa-repo/artifacts/.
+- [WFM same-origin proxy](wfm-same-origin-proxy.md) — keep Clerk API redirects and inferred Origin values on the allowlisted Niakofa origin.
 - [Feature 4 Journal Persistence](feature-4-journal-persistence.md) — DemoJournalEntry canonical in demo-state.ts; all journal writes inside setState+persist; never use local journalEntries state.
 - [Railway Python Detection Trap](railway-python-detection-trap.md) — committing main.py/pyproject.toml/uv.lock to repo root breaks Railway; railpack.json now locks provider:node + exclude list.
 - [Managed artifact preview ports](managed-artifact-preview-ports.md) — managed web artifacts may use assigned preview ports; verify with the workflow's actual port instead of overriding them.
