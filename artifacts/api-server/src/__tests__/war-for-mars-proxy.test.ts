@@ -5,6 +5,7 @@ import http, { type Server } from "node:http";
 import { WebSocket, WebSocketServer } from "ws";
 import { createWarForMarsProxy } from "../lib/war-for-mars-proxy";
 import { attachWarForMarsSocketProxy } from "../lib/war-for-mars-socket-proxy";
+import { createPathWebSocketServer } from "../lib/path-websocket-server";
 
 async function listen(server: Server): Promise<number> {
   await new Promise<void>((resolve, reject) => {
@@ -215,12 +216,14 @@ describe("War for Mars WebSocket proxy", () => {
     upstreamPort = await listen(upstreamServer);
 
     proxyServer = http.createServer();
+    // Install the same hub path router first, as production does.
+    downstreamSockets = createPathWebSocketServer(proxyServer, "/ws");
+    downstreamSockets.on("connection", (client) => client.send("niakofa-hub"));
     closeProxy = attachWarForMarsSocketProxy(proxyServer, {
       socketUrl: `ws://127.0.0.1:${upstreamPort}/ws`,
       allowedOrigins: ["https://niakofa.com"],
       production: true,
     });
-    downstreamSockets = new WebSocketServer({ noServer: true });
     proxyPort = await listen(proxyServer);
   });
 
@@ -258,5 +261,15 @@ describe("War for Mars WebSocket proxy", () => {
       client.once("error", reject);
     });
     expect(status).toBe(403);
+  });
+
+  it("keeps Niakofa's existing socket route owned by its hub", async () => {
+    const client = new WebSocket(`ws://127.0.0.1:${proxyPort}/ws?client=niakofa`);
+    const message = await new Promise<string>((resolve, reject) => {
+      client.once("message", (data) => resolve(data.toString()));
+      client.once("error", reject);
+    });
+    expect(message).toBe("niakofa-hub");
+    client.close();
   });
 });

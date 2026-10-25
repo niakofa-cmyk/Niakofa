@@ -8,3 +8,9 @@ Keep WFM API traffic on Niakofa's same-origin routes. Rewrite redirects only whe
 **Why:** Clerk's API can require `Origin` even on same-origin GET requests, and its script endpoint can redirect to the Railway API hostname. Niakofa's CSP permits same-origin scripts but blocks that service hostname.
 
 **How to apply:** Keep redirect rewriting limited to WFM API responses and fixed API paths. Do not loosen the global CSP or replace an explicit incoming origin with a trusted one.
+
+Shared HTTP servers need path-scoped, `noServer` WebSocket dispatchers. An attached `WebSocketServer({ server, path })` rejects upgrades for sibling paths before another listener can accept them.
+
+**Why:** The isolated game proxy handshake passed tests but production returned HTTP 400 because Niakofa's earlier `/ws` handler rejected the game's path. A same-server coexistence test is required, not just a standalone proxy test.
+
+**How to apply:** Exercise both the normal Niakofa socket and the game socket with the production listener ordering whenever changing upgrade routing.

@@ -13,7 +13,8 @@
  *   - Server-initiated heartbeat (30s ping, 10s timeout to respond)
  *   - Hub metrics for admin health endpoint
  */
-import { WebSocketServer, WebSocket } from "ws";
+import { type WebSocketServer, WebSocket } from "ws";
+import { createPathWebSocketServer } from "./path-websocket-server";
 import type { IncomingMessage, Server as HttpServer } from "http";
 import { logger } from "./logger";
 import { logHandledFailure } from "./handled-failure";
@@ -734,7 +735,7 @@ let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
 const WS_ORIGIN_ALLOWLIST = buildWsOriginAllowlist();
 
 export function initWebSocketServer(server: HttpServer): WebSocketServer {
-  wss = new WebSocketServer({ server, path: "/ws" });
+  wss = createPathWebSocketServer(server, "/ws");
 
   // ── Server-initiated heartbeat: ping every 30s, terminate non-responsive sockets ──
   heartbeatTimer = setInterval(() => {

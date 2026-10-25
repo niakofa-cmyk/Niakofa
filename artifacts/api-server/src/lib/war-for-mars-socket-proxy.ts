@@ -35,7 +35,10 @@ function rejectUpgrade(socket: Duplex, status: number, reason: string): void {
 
 function safeClose(socket: WebSocket, code: number, reason: Buffer): void {
   if (socket.readyState !== WebSocket.OPEN) return;
-  if (code === 1006 || code < 1000 || code >= 5000) {
+  const validCode =
+    (code >= 1000 && code <= 1014 && ![1004, 1005, 1006].includes(code))
+    || (code >= 3000 && code < 5000);
+  if (!validCode) {
     socket.terminate();
     return;
   }
