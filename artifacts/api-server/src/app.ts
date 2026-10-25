@@ -154,6 +154,10 @@ app.use(pinoHttp({ logger }));
 // 30s for normal requests, 120s for long-poll / SSE endpoints.
 app.use(requestTimeout(30_000));
 
+// Route the game through its own upstream before Niakofa auth and API limits.
+// Its browser traffic shares this origin but has separate identity and limits.
+app.use(createWarForMarsProxy());
+
 // Parse auth before the global limiter so authenticated traffic gets a
 // user-scoped budget instead of sharing one IP bucket with other residents,
 // coworkers, or cellular users behind the same NAT.
@@ -165,10 +169,6 @@ app.use(parseAuth);
 // and hashed assets do not carry Bearer headers: counting them against the
 // anonymous API bucket can return JSON 429s for CSS/JS and crash navigation.
 app.use("/api", apiTrafficLimiter);
-
-// War for Mars is mounted below Niakofa Kids. Keep its static app, Clerk proxy,
-// and game API upstreams separate from Niakofa's own SPA and API routes.
-app.use(createWarForMarsProxy());
 
 // ── Raw body parsers for webhook endpoints ────────────────────────────────────
 // These MUST be mounted BEFORE express.json() so the raw body is preserved

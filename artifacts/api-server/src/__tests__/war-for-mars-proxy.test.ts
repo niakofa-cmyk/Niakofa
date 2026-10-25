@@ -1,0 +1,194 @@
+import { afterAll, beforeAll, describe, expect, it } from "@jest/globals";
+import express from "express";
+import { readFileSync } from "node:fs";
+import http, { type Server } from "node:http";
+import { WebSocket, WebSocketServer } from "ws";
+import { createWarForMarsProxy } from "../lib/war-for-mars-proxy";
+import { attachWarForMarsSocketProxy } from "../lib/war-for-mars-socket-proxy";
+
+async function listen(server: Server): Promise<number> {
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("Expected a TCP listener.");
+  return address.port;
+}
+
+async function close(server: Server): Promise<void> {
+  if (!server.listening) return;
+  await new Promise<void>((resolve, reject) => {
+    server.close((error) => (error ? reject(error) : resolve()));
+  });
+}
+
+describe("War for Mars HTTP proxy", () => {
+  let frontendServer: Server;
+  let apiServer: Server;
+  let appServer: Server;
+  let frontendPort: number;
+  let apiPort: number;
+  let appPort: number;
+
+  beforeAll(async () => {
+    frontendServer = http.createServer((req, res) => {
+      res.setHeader("content-type", "text/plain");
+      res.end(`frontend:${req.url}`);
+    });
+    apiServer = http.createServer(async (req, res) => {
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) chunks.push(Buffer.from(chunk));
+      const result = {
+        path: req.url,
+        body: Buffer.concat(chunks).toString(),
+        origin: req.headers.origin ?? null,
+        forwardedHost: req.headers["x-forwarded-host"] ?? null,
+      };
+      res.setHeader("content-type", "application/json");
+      res.setHeader(
+        "set-cookie",
+        "wfm_session=test; Domain=workspaceapi-server-production-cbfc.up.railway.app; Path=/",
+      );
+      res.end(JSON.stringify(result));
+    });
+    frontendPort = await listen(frontendServer);
+    apiPort = await listen(apiServer);
+
+    const app = express();
+    app.use(createWarForMarsProxy({
+      frontendOrigin: `http://127.0.0.1:${frontendPort}`,
+      apiOrigin: `http://127.0.0.1:${apiPort}`,
+    }));
+    app.use((_req, res) => res.status(404).send("local fallback"));
+    appServer = http.createServer(app);
+    appPort = await listen(appServer);
+  });
+
+  afterAll(async () => {
+    await close(appServer);
+    await close(frontendServer);
+    await close(apiServer);
+  });
+
+  it("routes game requests before Niakofa auth and its general API limiter", () => {
+    const appSource = readFileSync(new URL("../app.ts", import.meta.url), "utf8");
+    const proxyIndex = appSource.indexOf("app.use(createWarForMarsProxy())");
+    const authIndex = appSource.indexOf("app.use(parseAuth)");
+    expect(proxyIndex).toBeGreaterThan(-1);
+    expect(authIndex).toBeGreaterThan(-1);
+    expect(proxyIndex).toBeLessThan(authIndex);
+  });
+
+  it("forwards the game path and assets to the frontend without rewriting the mount path", async () => {
+    const response = await fetch(`http://127.0.0.1:${appPort}/kids/wfm/assets/game.js`);
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("frontend:/kids/wfm/assets/game.js");
+  });
+
+  it("leaves the information page on Niakofa's own SPA", async () => {
+    const response = await fetch(`http://127.0.0.1:${appPort}/kids/wfm/about`);
+    expect(response.status).toBe(404);
+    expect(await response.text()).toBe("local fallback");
+  });
+
+  it("forwards WFM API calls, preserves JSON bodies, and strips upstream cookie domains", async () => {
+    const response = await fetch(`http://127.0.0.1:${appPort}/api/strikes/start?mode=practice`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: "https://niakofa.com",
+      },
+      body: JSON.stringify({ shipId: "comet" }),
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      path: "/api/strikes/start?mode=practice",
+      body: JSON.stringify({ shipId: "comet" }),
+      origin: null,
+      forwardedHost: `127.0.0.1:${appPort}`,
+    });
+    expect(response.headers.get("set-cookie")).not.toMatch(/Domain=/i);
+  });
+
+  it("forwards the Clerk proxy route and does not steal similar Niakofa routes", async () => {
+    const clerkResponse = await fetch(`http://127.0.0.1:${appPort}/api/__clerk/v1/client`);
+    expect(clerkResponse.status).toBe(200);
+    expect(await clerkResponse.json()).toMatchObject({ path: "/api/__clerk/v1/client" });
+
+    const unrelatedResponse = await fetch(`http://127.0.0.1:${appPort}/api/marketplace`);
+    expect(unrelatedResponse.status).toBe(404);
+    expect(await unrelatedResponse.text()).toBe("local fallback");
+  });
+});
+
+describe("War for Mars WebSocket proxy", () => {
+  let upstreamServer: Server;
+  let proxyServer: Server;
+  let upstreamPort: number;
+  let proxyPort: number;
+  let upstreamSocketPath = "";
+  let upstreamSockets: WebSocketServer;
+  let downstreamSockets: WebSocketServer;
+  let closeProxy: (() => void) | undefined;
+
+  beforeAll(async () => {
+    upstreamServer = http.createServer();
+    upstreamSockets = new WebSocketServer({ noServer: true, perMessageDeflate: false });
+    upstreamServer.on("upgrade", (request, socket, head) => {
+      upstreamSocketPath = request.url ?? "";
+      upstreamSockets.handleUpgrade(request, socket, head, (client) => {
+        upstreamSockets.emit("connection", client, request);
+      });
+    });
+    upstreamSockets.on("connection", (client) => {
+      client.on("message", (data) => client.send(`echo:${data.toString()}`));
+    });
+    upstreamPort = await listen(upstreamServer);
+
+    proxyServer = http.createServer();
+    closeProxy = attachWarForMarsSocketProxy(proxyServer, {
+      socketUrl: `ws://127.0.0.1:${upstreamPort}/ws`,
+      allowedOrigins: ["https://niakofa.com"],
+      production: true,
+    });
+    downstreamSockets = new WebSocketServer({ noServer: true });
+    proxyPort = await listen(proxyServer);
+  });
+
+  afterAll(async () => {
+    closeProxy?.();
+    downstreamSockets.close();
+    upstreamSockets.close();
+    await close(proxyServer);
+    await close(upstreamServer);
+  });
+
+  it("relays the scoped gameplay socket and preserves the room query", async () => {
+    const client = new WebSocket(
+      `ws://127.0.0.1:${proxyPort}/kids/wfm/ws?room=orbit-42`,
+      { headers: { origin: "https://niakofa.com" } },
+    );
+    const message = new Promise<string>((resolve, reject) => {
+      client.once("open", () => client.send("launch"));
+      client.once("message", (data) => resolve(data.toString()));
+      client.once("error", reject);
+    });
+
+    expect(await message).toBe("echo:launch");
+    expect(upstreamSocketPath).toBe("/ws?room=orbit-42");
+    client.close();
+  });
+
+  it("rejects browser origins outside Niakofa's production allowlist", async () => {
+    const client = new WebSocket(
+      `ws://127.0.0.1:${proxyPort}/kids/wfm/ws?room=orbit-43`,
+      { headers: { origin: "https://untrusted.example" } },
+    );
+    const status = await new Promise<number>((resolve, reject) => {
+      client.once("unexpected-response", (_request, response) => resolve(response.statusCode ?? 0));
+      client.once("error", reject);
+    });
+    expect(status).toBe(403);
+  });
+});

@@ -1,6 +1,6 @@
 import http from "node:http";
 import https from "node:https";
-import type { Request, RequestHandler } from "express";
+import type { RequestHandler } from "express";
 import type { IncomingHttpHeaders } from "node:http";
 import { logger } from "./logger";
 

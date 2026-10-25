@@ -57,6 +57,15 @@ describe("Niakofa Kids discovery links", () => {
     assert.doesNotMatch(kidsPage, /href="https:\/\/spaceplace\.nasa\.gov\/menu\/play\//);
   });
 
+  test("the Replit preview forwards game routes and WebSockets without taking over the about page", () => {
+    const viteConfig = source("../../../vite.config.ts");
+    const apiArtifact = source("../../../../api-server/.replit-artifact/artifact.toml");
+
+    assert.match(viteConfig, /"\^\/kids\/wfm\(\?:\/\(\?!about/);
+    assert.match(viteConfig, /target: apiProxyTarget,[\s\S]*?ws: true/);
+    assert.match(apiArtifact, /paths = \["\/api", "\/ws", "\/kids\/wfm\/ws"\]/);
+  });
+
   test("Watch & Explore uses a curated external video page without embedded autoplay", () => {
     const kidsPage = source("../../pages/kids.tsx");
 
@@ -86,7 +95,7 @@ describe("Niakofa Kids discovery links", () => {
 
     assert.match(kidsPage, /resolveWarForMarsLaunch/);
     assert.match(kidsPage, /Niakofa gameplay route in setup/);
-    assert.match(kidsPage, /Gameplay and sign-in are still being verified on Niakofa/);
+    assert.match(kidsPage, /Gameplay, sign-in, and multiplayer are still being verified on Niakofa/);
     assert.match(kidsPage, /data-testid="link-kids-feature-war-for-mars">Learn More/);
     assert.match(kidsPage, /\/kids\/wfm\/about/);
     assert.doesNotMatch(marsPage, /href="https?:\/\//i);

@@ -144,6 +144,11 @@ export default defineConfig(async ({ mode }) => {
       allow: [path.resolve(import.meta.dirname, "..", "..")],
     },
     proxy: {
+      "^/kids/wfm(?:/(?!about(?:/|$)).*)?$": {
+        target: apiProxyTarget,
+        changeOrigin: true,
+        ws: true,
+      },
       "/api": {
         target: apiProxyTarget,
         changeOrigin: true,
