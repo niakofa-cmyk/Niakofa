@@ -3,6 +3,7 @@ import https from "node:https";
 import type { RequestHandler } from "express";
 import type { IncomingHttpHeaders } from "node:http";
 import { logger } from "./logger";
+import { warForMarsContentSecurityPolicy } from "./war-for-mars-csp";
 
 const DEFAULT_FRONTEND_ORIGIN =
   "https://workspacewar-for-mars-production.up.railway.app";
@@ -250,6 +251,11 @@ export function createWarForMarsProxy(
 
     upstreamRequest.once("response", (upstreamResponse) => {
       clearTimeout(timeout);
+      const baselineCsp = res.getHeader("content-security-policy");
+      const gameDocument =
+        hasPathPrefix(incoming.pathname, "/kids/wfm")
+        && !isWarForMarsAboutPath(incoming.pathname)
+        && /^text\/html(?:;|$)/i.test(upstreamResponse.headers["content-type"] ?? "");
       const connectionTokens = (upstreamResponse.headers.connection ?? "")
         .split(",")
         .map((token) => token.trim().toLowerCase())
@@ -264,6 +270,11 @@ export function createWarForMarsProxy(
           || name === "server"
           || name === "x-powered-by"
         ) {
+          continue;
+        }
+
+        // WFM must not overwrite Niakofa's document security baseline.
+        if (gameDocument && name === "content-security-policy" && typeof baselineCsp === "string") {
           continue;
         }
 
@@ -283,6 +294,10 @@ export function createWarForMarsProxy(
         }
 
         res.setHeader(name, rawValue);
+      }
+
+      if (gameDocument && typeof baselineCsp === "string") {
+        res.setHeader("content-security-policy", warForMarsContentSecurityPolicy(baselineCsp));
       }
 
       res.statusCode = upstreamResponse.statusCode ?? 502;

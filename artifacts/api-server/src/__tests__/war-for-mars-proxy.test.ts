@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "@jest/globals";
 import express from "express";
+import helmet from "helmet";
 import { readFileSync } from "node:fs";
 import http, { type Server } from "node:http";
 import { WebSocket, WebSocketServer } from "ws";
@@ -34,7 +35,9 @@ describe("War for Mars HTTP proxy", () => {
 
   beforeAll(async () => {
     frontendServer = http.createServer((req, res) => {
-      res.setHeader("content-type", "text/plain");
+      res.setHeader("content-type", req.url?.includes("/assets/") ? "text/plain" : "text/html; charset=utf-8");
+      // An upstream service must not be able to weaken the owning app's CSP.
+      res.setHeader("content-security-policy", "default-src *; object-src *");
       res.end(`frontend:${req.url}`);
     });
     apiServer = http.createServer(async (req, res) => {
@@ -72,6 +75,19 @@ describe("War for Mars HTTP proxy", () => {
     apiPort = await listen(apiServer);
 
     const app = express();
+    app.use(helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'", "'unsafe-inline'"],
+          connectSrc: ["'self'"],
+          imgSrc: ["'self'", "data:"],
+          frameSrc: ["'self'"],
+          objectSrc: ["'none'"],
+          frameAncestors: ["'none'"],
+        },
+      },
+    }));
     app.use(createWarForMarsProxy({
       frontendOrigin: `http://127.0.0.1:${frontendPort}`,
       apiOrigin: `http://127.0.0.1:${apiPort}`,
@@ -116,6 +132,41 @@ describe("War for Mars HTTP proxy", () => {
     const response = await fetch(`http://127.0.0.1:${appPort}/kids/wfm/about`);
     expect(response.status).toBe(404);
     expect(await response.text()).toBe("local fallback");
+  });
+
+  it("allows direct Production Clerk only on WFM documents while preserving the baseline", async () => {
+    for (const path of ["/kids/wfm/", "/kids/wfm/sign-in", "/kids/wfm/sign-up"]) {
+      const response = await fetch(`http://127.0.0.1:${appPort}${path}`);
+      const policy = response.headers.get("content-security-policy") ?? "";
+      const directives = new Map(policy.split(";").map((part) => {
+        const [name, ...values] = part.trim().split(/\s+/);
+        return [name, values];
+      }));
+      expect(directives.get("script-src")).toContain("https://clerk.niakofa.com");
+      expect(directives.get("connect-src")).toContain("https://clerk.niakofa.com");
+      expect(directives.get("connect-src")).toContain("https://workspaceapi-server-production-cbfc.up.railway.app");
+      expect(directives.get("connect-src")).toContain("https://*.protect.clerk.com:*");
+      expect(directives.get("script-src")).toContain("https://challenges.cloudflare.com");
+      expect(directives.get("frame-src")).toContain("https://challenges.cloudflare.com");
+      expect(directives.get("img-src")).toContain("https://img.clerk.com");
+      expect(directives.get("script-src")).toContain("'self'");
+      expect(directives.get("default-src")).toEqual(["'self'"]);
+      expect(directives.get("object-src")).toEqual(["'none'"]);
+      expect(directives.get("frame-ancestors")).toEqual(["'none'"]);
+      expect(policy).not.toContain("'unsafe-eval'");
+      expect(policy).not.toContain("clerk.accounts.dev");
+      expect(policy).not.toMatch(/(?:^|;)script-src[^;]*\shttps:(?:\s|;|$)/);
+    }
+  });
+
+  it("does not extend the policy on Kids, WFM about, unrelated lookalike paths or APIs", async () => {
+    for (const path of [
+      "/kids/", "/kids/wfm/about", "/kids/wfm/about/details",
+      "/kids/wfm-other", "/login", "/api/__clerk/v1/environment",
+    ]) {
+      const response = await fetch(`http://127.0.0.1:${appPort}${path}`);
+      expect(response.headers.get("content-security-policy")).not.toContain("https://clerk.niakofa.com");
+    }
   });
 
   it("forwards WFM API calls, preserves JSON bodies, and strips upstream cookie domains", async () => {

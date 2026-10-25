@@ -29,6 +29,21 @@ Do not modify a connected Development instance to repair an unrelated Production
 instance, and do not infer a specific credential mismatch from `host_invalid`
 alone.
 
+When WFM switches from same-origin Clerk proxying to direct Production Clerk
+access, its HTML documents need a route-scoped CSP allowance for the verified
+Clerk hostname and Clerk's documented protection resources. Do not relax the
+global Niakofa policy or reintroduce a failing proxy merely to avoid that change.
+
+**Why:** A direct-access WFM build loaded successfully over HTTP but remained
+blank because Niakofa's inherited script/connect policy excluded the direct
+Production Clerk hostname. Healthy DNS, certificates, and deployments did not
+catch this browser-only prerequisite.
+
+**How to apply:** Preserve the server-owned security baseline and limit added
+sources to actual WFM gameplay HTML, excluding the Kids hub and WFM about page.
+Keep direct/proxy configuration checks distinct, and never certify sign-in from
+a CSP fix alone.
+
 Clerk's Production Frontend API proxy requires the Production domain's
 `proxy_url` to be explicitly registered; Development proxying does not require
 that setting.
