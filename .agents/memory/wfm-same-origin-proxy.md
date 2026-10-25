@@ -28,3 +28,17 @@ backend credential alignment, and authenticated gameplay as separate checks.
 Do not modify a connected Development instance to repair an unrelated Production
 instance, and do not infer a specific credential mismatch from `host_invalid`
 alone.
+
+Clerk's Production Frontend API proxy requires the Production domain's
+`proxy_url` to be explicitly registered; Development proxying does not require
+that setting.
+
+**Why:** Clerk's official proxy guide documents this environment-specific
+requirement. A working Development proxy therefore does not certify Production
+host configuration.
+
+**How to apply:** For this integration, verify the intended Production domain
+registers `https://niakofa.com/api/__clerk` and that the WFM API sends that exact
+proxy URL with the matching instance credential. A missing DNS record for the
+key's frontend hostname alone does not disprove proxying, which is an alternative
+to CNAME-based access. Do not patch a Development domain as a substitute.
