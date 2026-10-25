@@ -112,6 +112,13 @@ export function createWarForMarsProxy(
       return next();
     }
 
+    if (incoming.pathname === "/kids/wfm") {
+      res.statusCode = 308;
+      res.setHeader("Location", `/kids/wfm/${incoming.search}`);
+      res.end();
+      return;
+    }
+
     const origin = requestTarget(incoming.pathname, frontendOrigin, apiOrigin);
     if (!origin) return next();
 

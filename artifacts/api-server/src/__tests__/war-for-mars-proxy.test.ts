@@ -86,6 +86,14 @@ describe("War for Mars HTTP proxy", () => {
     expect(await response.text()).toBe("frontend:/kids/wfm/assets/game.js");
   });
 
+  it("redirects the bare gameplay route to its slash base path and preserves query parameters", async () => {
+    const response = await fetch(`http://127.0.0.1:${appPort}/kids/wfm?room=orbit-42`, {
+      redirect: "manual",
+    });
+    expect(response.status).toBe(308);
+    expect(response.headers.get("location")).toBe("/kids/wfm/?room=orbit-42");
+  });
+
   it("leaves the information page on Niakofa's own SPA", async () => {
     const response = await fetch(`http://127.0.0.1:${appPort}/kids/wfm/about`);
     expect(response.status).toBe(404);
