@@ -255,7 +255,7 @@ export function KidsHomePage() {
               <span className="feature-caption">A Niakofa Kids game project</span>
             </div>
           </div>
-          <div className="feature-bottomline"><span>AGE GUIDANCE NOT YET PUBLISHED</span><span>GAME ROUTE · VERIFICATION PENDING</span></div>
+          <div className="feature-bottomline"><span>AGE GUIDANCE NOT YET PUBLISHED</span><span>{wfmLaunch.status === "available" ? "WEB GAME · SIGN-IN REQUIRED" : "GAME ROUTE · UNAVAILABLE"}</span></div>
         </section>
 
         <section className="discovery-section" id="kids-discovery" aria-labelledby="discovery-title" data-testid="section-kids-discovery">
@@ -404,6 +404,7 @@ function MarsIllustration() {
 }
 
 export function WarForMarsLandingPage() {
+  const wfmLaunch = resolveWarForMarsLaunch();
   return (
     <div className="kids-site mars-page">
       <a className="kids-skip-link" href="#mars-main" data-testid="link-mars-skip-main">Skip to content</a>
@@ -414,11 +415,16 @@ export function WarForMarsLandingPage() {
             <a className="mars-back-link" href="/kids/" data-testid="link-mars-back-kids"><span aria-hidden="true">←</span> Niakofa Kids</a>
             <p className="kids-eyebrow"><span className="eyebrow-dot" /> A Niakofa Kids game project</p>
             <h1 id="mars-heading">War for<br /><em>Mars.</em></h1>
-            <p className="mars-lede">Project information for families: what is confirmed, what is still being verified, and what has not been published.</p>
+            <p className="mars-lede">Open War for Mars in your browser, or read the current game information for families below.</p>
             <div className="mars-status" data-testid="status-mars-release">
               <span className="status-indicator" aria-hidden="true" />
-              <span><strong>Niakofa gameplay route in setup</strong><small>The game and sign-in flow are not yet verified on this domain.</small></span>
+              <span><strong>{wfmLaunch.status === "available" ? "Web game available on Niakofa" : "Web game currently unavailable"}</strong><small>A separate pilot account is required. Additional gameplay checks are ongoing.</small></span>
             </div>
+            {wfmLaunch.status === "available" && (
+              <a className="kids-pill-link kids-pill-link-dark" href={wfmLaunch.href} target={wfmLaunch.external ? "_blank" : undefined} rel={wfmLaunch.external ? "noopener noreferrer" : undefined} data-testid="link-mars-play-now">
+                Play Now <span aria-hidden="true">↗</span>
+              </a>
+            )}
           </div>
           <div className="mars-hero-art" data-testid="illustration-mars">
             <MarsIllustration />
@@ -433,7 +439,7 @@ export function WarForMarsLandingPage() {
             <h2 id="platforms-title">Where to play?</h2>
           </div>
           <ul aria-label="War for Mars platform release status">
-            <li data-testid="status-mars-web"><span>Web</span><strong>Niakofa gameplay not yet verified</strong></li>
+            <li data-testid="status-mars-web"><span>Web</span><strong>{wfmLaunch.status === "available" ? "Open in your browser · sign-in required" : "Currently unavailable"}</strong></li>
             <li data-testid="status-mars-ios"><span>iOS</span><strong>No verified release</strong></li>
             <li data-testid="status-mars-android"><span>Android</span><strong>No verified release</strong></li>
           </ul>
@@ -458,7 +464,7 @@ export function WarForMarsLandingPage() {
             <h2 id="unpublished-title">What’s not<br /><em>published yet.</em></h2>
           </div>
           <div className="unpublished-content">
-            <p>The game is being connected to Niakofa’s <strong>/kids/wfm</strong> route. Until gameplay and sign-in are verified on this domain, this page is informational—not proof of public play readiness. No age rating has been published.</p>
+            <p>The web game opens at Niakofa’s <strong>/kids/wfm</strong> route. Additional gameplay, reward, and multiplayer checks remain ongoing; the launch link is not a claim that every feature is certified. No age rating has been published.</p>
             <p>We won’t present unconfirmed availability, download options, or safety claims as facts.</p>
             <div className="unpublished-stamp">NOT<br />YET<br /><span>CONFIRMED</span></div>
           </div>
@@ -474,10 +480,10 @@ export function WarForMarsLandingPage() {
             <div className="parents-details">
               <p>This informational page does not ask children to sign in, submit personal information, or chat. Game accounts and multiplayer run separately from this page.</p>
               <p>War for Mars has no published age rating or age guidance yet. Parents should review the game’s current safety and privacy details before signing in.</p>
-              <p>Gameplay, sign-in, and multiplayer are still being verified on Niakofa. This does not establish that the game is appropriate for every age or ready for public play.</p>
+               <p>The web launch is available while further gameplay and multiplayer checks continue. Availability does not establish that the game is appropriate for every age.</p>
             </div>
           </div>
-          <div className="parents-bottom"><span>INFORMATION STATUS</span><strong>Early project details only</strong><span>CHECK BACK WHEN MORE IS VERIFIED</span></div>
+          <div className="parents-bottom"><span>INFORMATION STATUS</span><strong>Web access · further checks ongoing</strong><span>AGE GUIDANCE NOT YET PUBLISHED</span></div>
         </section>
 
         <section className="mars-return" aria-labelledby="return-title" data-testid="section-mars-return">

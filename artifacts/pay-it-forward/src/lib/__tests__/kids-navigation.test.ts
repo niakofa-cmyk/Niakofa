@@ -3,6 +3,7 @@ import * as assert from "node:assert";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
+import { resolveWarForMarsLaunch } from "../../config/kids-content";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const source = (relativePath: string) =>
@@ -38,7 +39,7 @@ describe("Niakofa Kids discovery links", () => {
     assert.match(app, /pathname === "\/kids\/wfm\/about"/);
   });
 
-  test("the game catalog reserves /kids/wfm for gameplay and keeps information at /about until verified", () => {
+  test("the game catalog enables the production game and keeps information at /about", () => {
     const kidsPage = source("../../pages/kids.tsx");
     const launchConfig = source("../../config/kids-content.ts");
 
@@ -46,8 +47,8 @@ describe("Niakofa Kids discovery links", () => {
     assert.match(kidsPage, /data-testid="link-kids-feature-war-for-mars">Learn More/);
     assert.match(kidsPage, /data-testid="link-wfm-play-now"/);
     assert.match(launchConfig, /href: "\/kids\/wfm"/);
-    assert.match(launchConfig, /verifiedPubliclyReachable: false/);
-    assert.match(kidsPage, /GAME ROUTE · VERIFICATION PENDING/);
+    assert.match(launchConfig, /verifiedPubliclyReachable: true/);
+    assert.match(kidsPage, /WEB GAME · SIGN-IN REQUIRED/);
     assert.match(kidsPage, /Play link awaiting verification/);
     assert.match(kidsPage, /href=\{wfmLaunch\.href\}/);
     assert.match(kidsPage, /href="\/kids\/wfm\/about" data-testid="link-kids-feature-war-for-mars">Learn More/);
@@ -55,6 +56,17 @@ describe("Niakofa Kids discovery links", () => {
     assert.doesNotMatch(kidsPage, /NO VERIFIED PUBLIC PLAY ROUTE/);
     assert.doesNotMatch(kidsPage, /link-nasa-space-games|link-nasa-dsn-game|dsn-game/);
     assert.doesNotMatch(kidsPage, /href="https:\/\/spaceplace\.nasa\.gov\/menu\/play\//);
+  });
+
+  test("launch availability does not depend on staging certification but retains URL safeguards", () => {
+    assert.deepStrictEqual(resolveWarForMarsLaunch(), {
+      status: "available", href: "/kids/wfm", external: false,
+    });
+    assert.deepStrictEqual(resolveWarForMarsLaunch({ href: null, verifiedPubliclyReachable: true }), { status: "coming-soon" });
+    assert.deepStrictEqual(resolveWarForMarsLaunch({ href: "/kids/wfm", verifiedPubliclyReachable: false }), { status: "unverified" });
+    for (const href of ["javascript:alert(1)", "//example.com/game", "http://example.com", "https://user:pass@example.com"]) {
+      assert.deepStrictEqual(resolveWarForMarsLaunch({ href, verifiedPubliclyReachable: true }), { status: "invalid" });
+    }
   });
 
   test("the Replit preview forwards game routes and WebSockets without taking over the about page", () => {
@@ -94,8 +106,10 @@ describe("Niakofa Kids discovery links", () => {
     const marsPage = kidsPage.slice(kidsPage.indexOf("export function WarForMarsLandingPage"));
 
     assert.match(kidsPage, /resolveWarForMarsLaunch/);
-    assert.match(kidsPage, /Niakofa gameplay route in setup/);
-    assert.match(kidsPage, /Gameplay, sign-in, and multiplayer are still being verified on Niakofa/);
+    assert.match(kidsPage, /Web game available on Niakofa/);
+    assert.match(kidsPage, /link-mars-play-now/);
+    assert.match(kidsPage, /launch link is not a claim that every feature is certified/);
+    assert.match(kidsPage, /No age rating has been published/);
     assert.match(kidsPage, /data-testid="link-kids-feature-war-for-mars">Learn More/);
     assert.match(kidsPage, /\/kids\/wfm\/about/);
     assert.doesNotMatch(marsPage, /href="https?:\/\//i);
