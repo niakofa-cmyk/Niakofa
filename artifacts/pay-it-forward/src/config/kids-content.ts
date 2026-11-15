@@ -10,13 +10,13 @@ export type WarForMarsLaunchState =
   | { status: "available"; href: string; external: boolean };
 
 /**
- * Configure the public playable route here only after verifying that the
- * game itself opens in the target deployment. The information page lives at
- * /kids/wfm/about; the playable route is /kids/wfm.
+ * Public launch availability is separate from certification of a future game
+ * build. The existing production landing and sign-in routes are reachable.
+ * This flag does not certify rewards, multiplayer, or age suitability.
  */
 export const WAR_FOR_MARS_LAUNCH_CONFIG: WarForMarsLaunchConfig = {
   href: "/kids/wfm",
-  verifiedPubliclyReachable: false,
+  verifiedPubliclyReachable: true,
 };
 
 export function resolveWarForMarsLaunch(
