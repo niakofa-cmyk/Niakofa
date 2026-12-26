@@ -1099,7 +1099,7 @@ paths:
           in: query
           schema:
             type: string
-            enum: [open, claimed, en_route, arrived, completed, pay_it_forward_pending, pending_owner_approval, cancelled]
+            enum: [open, claimed, en_route, arrived, completed, pay_it_forward_pending, pending_owner_approval, pending_payment, cancelled]
         - name: category
           in: query
           description: Filter requests by the help category.
@@ -5039,7 +5039,7 @@ components:
           enum: [low, medium, high, emergency]
         status:
           type: string
-          enum: [open, claimed, en_route, arrived, completed, pay_it_forward_pending, pending_owner_approval, cancelled]
+          enum: [open, claimed, en_route, arrived, completed, pay_it_forward_pending, pending_owner_approval, pending_payment, cancelled]
         payment_type:
           type: string
           enum: [immediate, pay_it_forward, goodwill]
@@ -5128,7 +5128,7 @@ components:
       properties:
         status:
           type: string
-          enum: [open, claimed, en_route, arrived, completed, pay_it_forward_pending, pending_owner_approval, cancelled]
+          enum: [open, claimed, en_route, arrived, completed, pay_it_forward_pending, pending_owner_approval, pending_payment, cancelled]
         description:
           type: string
         urgency:

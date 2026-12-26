@@ -1574,6 +1574,7 @@ export const HelpRequestStatus = {
   completed: 'completed',
   pay_it_forward_pending: 'pay_it_forward_pending',
   pending_owner_approval: 'pending_owner_approval',
+  pending_payment: 'pending_payment',
   cancelled: 'cancelled',
 } as const;
 
@@ -1715,6 +1716,7 @@ export const HelpRequestUpdateStatus = {
   completed: 'completed',
   pay_it_forward_pending: 'pay_it_forward_pending',
   pending_owner_approval: 'pending_owner_approval',
+  pending_payment: 'pending_payment',
   cancelled: 'cancelled',
 } as const;
 
@@ -2617,6 +2619,7 @@ export const GetRequestsStatus = {
   completed: 'completed',
   pay_it_forward_pending: 'pay_it_forward_pending',
   pending_owner_approval: 'pending_owner_approval',
+  pending_payment: 'pending_payment',
   cancelled: 'cancelled',
 } as const;
 

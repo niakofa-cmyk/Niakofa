@@ -17,8 +17,8 @@ import {
   diasporaHubPledgesTable,
 } from "@workspace/db";
 import { and, eq, sql } from "drizzle-orm";
-import { broadcast } from "../lib/ws-hub";
-import { sendPushToUser } from "./push";
+import { broadcast, broadcastRequestEvent } from "../lib/ws-hub";
+import { sendPushToUser, sendPushToNearbyHelpers } from "./push";
 import { wasRequestFronted, recordPoolContributionSettlement, getPoolBalance, processPendingMinimums, syncHubReservedBalance } from "../lib/community-pool";
 import {
   getStripeRefundNetBreakdown,
@@ -595,6 +595,40 @@ router.post("/stripe/webhook", async (req, res) => {
             ))
             .returning({ id: paymentTransactionsTable.id });
           if (!claimed) break;
+
+          // Pay Now hold release: payment confirmed, so a held request goes
+          // live now — flip pending_payment -> open (guarded, idempotent),
+          // then broadcast + push exactly as creation would have.
+          if (txRow.payment_type === "immediate" && txRow.request_id) {
+            const [released] = await db
+              .update(requestsTable)
+              .set({ status: "open" })
+              .where(and(
+                eq(requestsTable.id, txRow.request_id),
+                eq(requestsTable.status, "pending_payment"),
+              ))
+              .returning();
+            if (released) {
+              broadcastRequestEvent("REQUEST_CREATED", "new_request", {
+                ...released,
+                requester_name: null,
+                requester_avatar: null,
+                helper_name: null,
+                distance_miles: null,
+                estimated_duration_min: null,
+              });
+              sendPushToNearbyHelpers(released.lat, released.lng, 5, {
+                title: "💙 Help Request Near You",
+                body: released.title,
+                urgency: released.urgency,
+                requestId: released.id,
+                notifType: "nearby_requests" as const,
+              }).catch((err) => {
+                logger.warn({ err, requestId: released.id }, "push: nearby delivery failed after payment release — request is live");
+              });
+              logger.info({ request_id: released.id }, "Pay Now payment confirmed — held request released to open");
+            }
+          }
 
           broadcast({
             type: "payment_completed",

@@ -548,7 +548,7 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
   //  4. payment_type: pay_it_forward is rejected — businesses pay directly
   //  5. Staff posts are held in pending_owner_approval until the owner approves
   const businessId = (parsed.data as Record<string, unknown>).business_id as number | null | undefined;
-  let requestStatus: "open" | "pending_owner_approval" = "open";
+  let requestStatus: "open" | "pending_owner_approval" | "pending_payment" = "open";
   if (businessId != null) {
     const [flagRow] = await db
       .select({ value: systemSettingsTable.value })
@@ -640,6 +640,22 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
     requestStatus = membership.role === "owner" ? "open" : "pending_owner_approval";
   }
 
+  // Pay Now hold (approved hybrid model): a personal immediate-pay request
+  // with an amount due stays pending_payment — not broadcast, pushed, listed
+  // (browse/map filter status=open), or claimable (claim requires open) —
+  // until the Stripe webhook confirms payment and flips it to open.
+  // Emergency urgency is exempt so life-safety help is never delayed by
+  // checkout; business staff posts keep pending_owner_approval (owner flow
+  // has no payment step yet); the payout gate still protects helper pay.
+  if (
+    requestStatus === "open" &&
+    resolveRequestPaymentType(parsed.data.payment_type) === "immediate" &&
+    (parsed.data.pay_it_forward_amount ?? 0) > 0 &&
+    parsed.data.urgency !== "emergency"
+  ) {
+    requestStatus = "pending_payment";
+  }
+
   // Max 5 active requests per user (open / claimed / en_route / arrived)
   // Use req.authenticatedUserId — not parsed.data.requester_id — so a caller
   // cannot spoof a different user's ID to bypass their own cap.
@@ -649,7 +665,7 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
     .where(
       and(
         eq(requestsTable.requester_id, req.authenticatedUserId!),
-        inArray(requestsTable.status, ["open", "claimed", "en_route", "arrived"])
+        inArray(requestsTable.status, ["open", "claimed", "en_route", "arrived", "pending_payment"])
       )
     );
   if ((activeCount?.count ?? 0) >= 5) {
@@ -788,6 +804,10 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
     estimated_duration_min: null,
     ...(livableWageInfo ? { livable_wage_info: livableWageInfo } : {}),
   };
+  if (request.status === "pending_payment") {
+    // Held until payment confirms; webhook broadcasts + pushes on flip to open.
+    return res.status(201).json(enriched);
+  }
   broadcastRequestEvent("REQUEST_CREATED", "new_request", enriched);
 
   // Push notifications — geolocation-targeted when request has coordinates

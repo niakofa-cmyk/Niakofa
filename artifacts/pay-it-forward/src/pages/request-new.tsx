@@ -592,7 +592,14 @@ export default function NewRequestScreen() {
           }
         } catch { /* best-effort — keep the generic description */ }
 
-        toast({ title: "📍 Request posted!", description: helperCountDescription });
+        if (request.status === "pending_payment") {
+          toast({
+            title: "💳 Complete payment to go live",
+            description: "Helpers are notified as soon as your payment is confirmed.",
+          });
+        } else {
+          toast({ title: "📍 Request posted!", description: helperCountDescription });
+        }
 
         // ── Pay Now: create PaymentIntent and show Stripe checkout ──────────
         const amount = values.pay_it_forward_amount;

@@ -1099,7 +1099,7 @@ router.put("/users/me/community", requireAuth, async (req, res) => {
 // requests still need a live requester/helper relationship until they are
 // completed or cancelled, so both self-service and admin deletion use the same
 // guard. Completed history is retained against the anonymized account.
-const ACTIVE_REQUESTER_STATUSES = ["open", "claimed", "en_route", "arrived", "pending_owner_approval"] as const;
+const ACTIVE_REQUESTER_STATUSES = ["open", "claimed", "en_route", "arrived", "pending_owner_approval", "pending_payment"] as const;
 const ACTIVE_HELPER_STATUSES = ["claimed", "en_route", "arrived"] as const;
 const ACCOUNT_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
