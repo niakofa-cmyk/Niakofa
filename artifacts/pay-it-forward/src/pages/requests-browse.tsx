@@ -13,8 +13,12 @@ const CATEGORY_LABELS: Record<string, string> = {
   moving_labor: "📦 Moving", pet_care: "🐾 Pet Care", childcare: "🧸 Childcare",
   senior_care: "🧓 Senior Care", yard_work: "🌿 Yard Work", tutoring: "📚 Tutoring",
   cleaning: "🧹 Cleaning", meal_prep: "🍲 Meal Prep", paperwork: "📄 Paperwork",
+  local_farm: "🌾 Local Farm", food_pantry: "🥫 Food Pantry",
+  financial_coaching: "💰 Financial Help", technology_help: "📱 Technology Help",
   tech_support: "💻 Tech Support", mental_health_peer: "💜 Peer Support",
   language_help: "🌐 Translation", job_assistance: "👔 Job Search",
+  stock_shelves: "📦 Stock Shelves", event_setup: "🎪 Event Setup",
+  delivery_run: "🚚 Delivery Run",
   business_services: "💼 Business", legal_aid: "⚖️ Legal Aid", other: "💙 Other",
 };
 
