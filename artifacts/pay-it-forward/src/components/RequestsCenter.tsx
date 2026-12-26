@@ -183,7 +183,7 @@ export default function RequestsCenter({ embedded = false }: RequestsCenterProps
             <button
               type="button"
               onClick={() => setCategory(null)}
-              className="inline-flex min-h-8 items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2.5 font-bold capitalize text-primary transition hover:bg-primary/15"
+              className="inline-flex min-h-11 items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2.5 font-bold capitalize text-primary transition hover:bg-primary/15"
               aria-label={`Clear ${category.replace(/_/g, " ")} category filter`}
             >
               {category.replace(/_/g, " ")}
@@ -195,7 +195,7 @@ export default function RequestsCenter({ embedded = false }: RequestsCenterProps
           type="button"
           onClick={() => void fetchRows(tab, true)}
           disabled={refreshing}
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-bold text-primary hover:bg-primary/10 disabled:opacity-50"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-xs font-bold text-primary hover:bg-primary/10 disabled:opacity-50"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} /> Refresh
         </button>

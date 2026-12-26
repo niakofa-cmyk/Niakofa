@@ -1552,7 +1552,7 @@
 }
 .nia-spark-camera__next {
   display: inline-flex;
-  min-height: 40px;
+  min-height: 44px;
   align-items: center;
   justify-content: center;
   gap: 5px;
@@ -1655,8 +1655,8 @@
   top: 13px;
   right: 13px;
   display: grid;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   place-items: center;
   border: 1px solid #dce6df;
   border-radius: 12px;
@@ -1782,7 +1782,7 @@
   .nia-spark-camera__brand strong { font-size: 11px; }
   .nia-spark-camera__brand small { font-size: 8px; }
   .nia-spark-camera__duration { min-height: 32px; padding: 7px 8px; font-size: 10px; }
-  .nia-spark-camera__next { min-height: 38px; padding-inline: 10px; font-size: 11px; }
+  .nia-spark-camera__next { min-height: 44px; padding-inline: 10px; font-size: 11px; }
   .nia-spark-camera__off-state { width: min(calc(100% - 28px), 350px); padding: 20px 18px; }
   .nia-spark-camera__gallery-choice > span:last-child { font-size: 9px; }
   .nia-spark-camera__gallery-choice small { font-size: 8px; }

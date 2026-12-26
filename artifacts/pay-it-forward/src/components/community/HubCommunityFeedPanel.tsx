@@ -301,12 +301,12 @@ export default function HubCommunityFeedPanel({
                 <div className="mt-2 inline-flex max-w-full items-center gap-2 rounded-full border border-border bg-muted px-3 py-1.5 text-xs">
                   <FileImage className="h-3.5 w-3.5 shrink-0" />
                   <span className="truncate">{mediaFile.name}</span>
-                  <button type="button" onClick={() => setMediaFile(null)} aria-label="Remove attached media" className="font-black text-muted-foreground hover:text-foreground">&times;</button>
+                  <button type="button" onClick={() => setMediaFile(null)} aria-label="Remove attached media" className="inline-flex min-h-11 min-w-11 items-center justify-center font-black text-muted-foreground hover:text-foreground">&times;</button>
                 </div>
               )}
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1">
-                  <button type="button" onClick={() => navigate("/request/new")} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-bold text-muted-foreground hover:bg-muted">
+                  <button type="button" onClick={() => navigate("/request/new")} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-xs font-bold text-muted-foreground hover:bg-muted">
                     <BriefcaseBusiness className="h-4 w-4 text-rose-500" />
                     Request
                   </button>
@@ -316,13 +316,13 @@ export default function HubCommunityFeedPanel({
                       setComposerExpanded(false);
                       onOpenStoryComposer?.();
                     }}
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-bold text-muted-foreground hover:bg-muted"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-xs font-bold text-muted-foreground hover:bg-muted"
                   >
                     <Sparkles className="h-4 w-4 text-primary" />
                     Create a Spark
                   </button>
                 </div>
-                <button type="button" disabled={posting || !postBody.trim()} onClick={() => void submitPost()} className="inline-flex min-h-10 items-center rounded-full bg-primary px-5 text-sm font-bold text-primary-foreground disabled:opacity-50">
+                <button type="button" disabled={posting || !postBody.trim()} onClick={() => void submitPost()} className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-sm font-bold text-primary-foreground disabled:opacity-50">
                   {posting ? "Publishing…" : "Post"}
                 </button>
               </div>
@@ -345,7 +345,7 @@ export default function HubCommunityFeedPanel({
             aria-label="Hub post"
           />
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-xs font-bold hover:border-primary/50">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 min-h-11 rounded-xl border border-border px-3 py-2 text-xs font-bold hover:border-primary/50">
               <FileImage className="h-3.5 w-3.5" />
               {mediaFile ? mediaFile.name : "Add media"}
               <input
@@ -355,7 +355,7 @@ export default function HubCommunityFeedPanel({
                 onChange={(event) => setMediaFile(event.target.files?.[0] ?? null)}
               />
             </label>
-            <button type="button" disabled={posting || !postBody.trim()} onClick={() => void submitPost()} className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50">
+            <button type="button" disabled={posting || !postBody.trim()} onClick={() => void submitPost()} className="inline-flex items-center gap-1.5 min-h-11 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50">
               <Send className="h-3.5 w-3.5" /> {posting ? "Publishing…" : "Post"}
             </button>
           </div>
@@ -437,13 +437,13 @@ export default function HubCommunityFeedPanel({
                 </div>
               )}
               <div className="mt-3 grid grid-cols-3 gap-1 border-y border-border/70 py-1">
-                <button type="button" disabled={!feed.permissions.can_react || reactingPostId === item.id} onClick={() => void toggleReaction(item.id)} className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-[13px] font-bold transition-colors hover:bg-muted disabled:opacity-50 ${item.post.viewer_reacted ? "text-rose-500" : "text-muted-foreground"}`}>
+                <button type="button" disabled={!feed.permissions.can_react || reactingPostId === item.id} onClick={() => void toggleReaction(item.id)} className={`flex items-center justify-center gap-1.5 min-h-11 rounded-lg py-2 text-[13px] font-bold transition-colors hover:bg-muted disabled:opacity-50 ${item.post.viewer_reacted ? "text-rose-500" : "text-muted-foreground"}`}>
                   <Heart className="h-4 w-4" fill={item.post.viewer_reacted ? "currentColor" : "none"} /> Like
                 </button>
-                <button type="button" onClick={() => document.getElementById(`hub-comment-input-${item.id}`)?.focus()} className="flex items-center justify-center gap-1.5 rounded-lg py-2 text-[13px] font-bold text-muted-foreground transition-colors hover:bg-muted">
+                <button type="button" onClick={() => document.getElementById(`hub-comment-input-${item.id}`)?.focus()} className="flex items-center justify-center gap-1.5 min-h-11 rounded-lg py-2 text-[13px] font-bold text-muted-foreground transition-colors hover:bg-muted">
                   <MessageCircle className="h-4 w-4" /> Comment
                 </button>
-                <button type="button" onClick={() => void sharePost(item.id, item.post.body)} className="flex items-center justify-center gap-1.5 rounded-lg py-2 text-[13px] font-bold text-muted-foreground transition-colors hover:bg-muted">
+                <button type="button" onClick={() => void sharePost(item.id, item.post.body)} className="flex items-center justify-center gap-1.5 min-h-11 rounded-lg py-2 text-[13px] font-bold text-muted-foreground transition-colors hover:bg-muted">
                   <Share2 className="h-4 w-4" /> {copiedPostId === item.id ? "Copied!" : "Share"}
                 </button>
               </div>
@@ -464,8 +464,8 @@ export default function HubCommunityFeedPanel({
                 <div className="mt-3 flex items-start gap-2">
                   <PostAvatar name={currentUser?.name ?? null} avatarUrl={currentUser?.avatar_url ?? null} />
                   <div className="flex min-w-0 flex-1 gap-2">
-                    <input id={`hub-comment-input-${item.id}`} value={commentDrafts[item.id] ?? ""} onChange={(event) => setCommentDrafts((current) => ({ ...current, [item.id]: event.target.value }))} placeholder="Write a comment…" className="min-w-0 flex-1 rounded-full border border-border bg-muted/30 px-4 py-2.5 text-[13px] outline-none transition-colors focus:bg-background focus:border-primary" aria-label={`Comment on post ${item.id}`} />
-                    <button type="button" disabled={!commentDrafts[item.id]?.trim() || commentingPostId === item.id} onClick={() => void submitComment(item.id)} className="shrink-0 rounded-full bg-primary/10 text-primary px-4 text-xs font-bold transition hover:bg-primary/20 disabled:opacity-50">{commentingPostId === item.id ? "…" : "Post"}</button>
+                    <input id={`hub-comment-input-${item.id}`} value={commentDrafts[item.id] ?? ""} onChange={(event) => setCommentDrafts((current) => ({ ...current, [item.id]: event.target.value }))} placeholder="Write a comment…" className="min-w-0 flex-1 rounded-full border border-border bg-muted/30 min-h-11 px-4 py-2.5 text-[13px] outline-none transition-colors focus:bg-background focus:border-primary" aria-label={`Comment on post ${item.id}`} />
+                    <button type="button" disabled={!commentDrafts[item.id]?.trim() || commentingPostId === item.id} onClick={() => void submitComment(item.id)} className="min-h-11 shrink-0 rounded-full bg-primary/10 text-primary px-4 text-xs font-bold transition hover:bg-primary/20 disabled:opacity-50">{commentingPostId === item.id ? "…" : "Post"}</button>
                   </div>
                 </div>
               )}
@@ -573,7 +573,7 @@ function Stat({ icon, label, value }: { icon: ReactNode; label: string; value: n
   return <div className="rounded-2xl border border-border/70 bg-background/40 p-3"><div className="flex items-center gap-1.5 text-[10px] font-bold text-muted-foreground">{icon}{label}</div><p className="mt-1 text-lg font-black">{value}</p></div>;
 }
 function Action({ label, icon, onClick }: { label: string; icon?: ReactNode; onClick: () => void }) {
-  return <button type="button" onClick={onClick} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-black hover:border-primary/40 hover:bg-primary/5">{icon}{label}</button>;
+  return <button type="button" onClick={onClick} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-black hover:border-primary/40 hover:bg-primary/5">{icon}{label}</button>;
 }
 function Empty({ text }: { text: string }) { return <p className="rounded-2xl border border-dashed border-border p-6 text-sm text-center text-muted-foreground">{text}</p>; }
 

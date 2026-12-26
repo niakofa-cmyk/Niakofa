@@ -158,7 +158,7 @@ export function CommunitySpiralsTab() {
           <AlertTriangle className="w-8 h-8 text-muted-foreground/40 mx-auto" />
           <div className="text-sm font-bold text-muted-foreground">Couldn't refresh Community Spirals</div>
           <div className="text-xs text-muted-foreground/60">{error}</div>
-          <button type="button" onClick={() => void loadSpirals()} className="mx-auto mt-2 inline-flex min-h-10 items-center gap-2 rounded-xl bg-primary px-3 text-xs font-bold text-primary-foreground">
+          <button type="button" onClick={() => void loadSpirals()} className="mx-auto mt-2 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-3 text-xs font-bold text-primary-foreground">
             <RefreshCw className="h-3.5 w-3.5" /> Try again
           </button>
         </div>
@@ -254,7 +254,7 @@ export function CommunitySpiralsTab() {
         type="button"
         onClick={() => void loadSpirals(true)}
         disabled={refreshing}
-        className="mx-auto flex min-h-10 items-center gap-2 rounded-xl px-3 text-xs font-bold text-muted-foreground hover:bg-muted disabled:opacity-50"
+        className="mx-auto flex min-h-11 items-center gap-2 rounded-xl px-3 text-xs font-bold text-muted-foreground hover:bg-muted disabled:opacity-50"
       >
         {refreshing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
         Refresh live status

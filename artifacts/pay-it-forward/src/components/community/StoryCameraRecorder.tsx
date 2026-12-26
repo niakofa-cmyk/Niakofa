@@ -810,8 +810,8 @@ export function StoryCameraRecorder({ onUse, onCancel, onGallery, onText, allowT
           : error && <button type="button" onClick={openCameraSetup} className="mb-3 rounded-full px-5 py-3 font-bold" data-testid="button-retry-spark-camera">Try camera again</button>)}
         {(phase === "camera" || phase === "idle") && (
           <div className="mb-4 flex justify-center gap-6 text-xs font-bold uppercase tracking-[0.16em]">
-            <button type="button" onClick={() => setCaptureMode("video")} aria-pressed={captureMode === "video"} className={captureMode === "video" ? "text-[#e5c66b]" : "text-white/70"}>Video</button>
-            <button type="button" onClick={() => setCaptureMode("photo")} aria-pressed={captureMode === "photo"} className={captureMode === "photo" ? "text-[#e5c66b]" : "text-white/70"}>Photo</button>
+            <button type="button" onClick={() => setCaptureMode("video")} aria-pressed={captureMode === "video"} className={`min-h-11 px-3 ${captureMode === "video" ? "text-[#e5c66b]" : "text-white/70"}`}>Video</button>
+            <button type="button" onClick={() => setCaptureMode("photo")} aria-pressed={captureMode === "photo"} className={`min-h-11 px-3 ${captureMode === "photo" ? "text-[#e5c66b]" : "text-white/70"}`}>Photo</button>
           </div>
         )}
         <div className="grid grid-cols-[1fr_auto_1fr] items-center">
@@ -828,12 +828,12 @@ export function StoryCameraRecorder({ onUse, onCancel, onGallery, onText, allowT
                 <button type="button" onClick={finish} aria-label="Finish recording" className="nia-spark-camera__record nia-spark-camera__record--live" data-testid="button-finish-spark-camera"><i /></button>
               </div>
             )}
-            {phase === "countdown" && <button type="button" onClick={() => { clearCountdown(); setPhase("camera"); }} className="rounded-full bg-[#08182b]/80 px-4 py-2 font-bold" data-testid="button-cancel-spark-countdown">Cancel countdown</button>}
+            {phase === "countdown" && <button type="button" onClick={() => { clearCountdown(); setPhase("camera"); }} className="inline-flex min-h-11 items-center rounded-full bg-[#08182b]/80 px-4 py-2 font-bold" data-testid="button-cancel-spark-countdown">Cancel countdown</button>}
             {phase === "preview" && file && (
               <div className="flex flex-wrap justify-center gap-2">
-                {file.type.startsWith("video/") && <button type="button" onClick={togglePreviewPlayback} aria-label={previewPlaying ? "Pause recording" : "Play recording"} className="rounded-full bg-[#00cfff] px-4 py-2 text-sm font-extrabold text-[#08182b]" data-testid="button-play-spark-preview-dock">{previewPlaying ? <Pause aria-hidden="true" className="mr-1 inline h-4 w-4" /> : <Play aria-hidden="true" className="mr-1 inline h-4 w-4" />}{previewPlaying ? "Pause" : "Play"}</button>}
-                <button type="button" onClick={retake} aria-label={`Retake Spark ${file.type.startsWith("video/") ? "video" : "photo"}`} className="rounded-full border border-white/30 px-4 py-2 text-sm font-bold" data-testid="button-retake-spark-camera"><RotateCcw aria-hidden="true" className="mr-1 inline h-4 w-4" /> Retake</button>
-                {clips.length < MAX_ITEMS && recordedVideoMs < MAX_RECORDING_MS && <button type="button" onClick={recordAnother} className="rounded-full border border-[#00cfff] px-4 py-2 text-sm font-bold text-[#00cfff]" data-testid="button-record-another-spark-clip">Add another clip</button>}
+                {file.type.startsWith("video/") && <button type="button" onClick={togglePreviewPlayback} aria-label={previewPlaying ? "Pause recording" : "Play recording"} className="inline-flex min-h-11 items-center rounded-full bg-[#00cfff] px-4 py-2 text-sm font-extrabold text-[#08182b]" data-testid="button-play-spark-preview-dock">{previewPlaying ? <Pause aria-hidden="true" className="mr-1 inline h-4 w-4" /> : <Play aria-hidden="true" className="mr-1 inline h-4 w-4" />}{previewPlaying ? "Pause" : "Play"}</button>}
+                <button type="button" onClick={retake} aria-label={`Retake Spark ${file.type.startsWith("video/") ? "video" : "photo"}`} className="inline-flex min-h-11 items-center rounded-full border border-white/30 px-4 py-2 text-sm font-bold" data-testid="button-retake-spark-camera"><RotateCcw aria-hidden="true" className="mr-1 inline h-4 w-4" /> Retake</button>
+                {clips.length < MAX_ITEMS && recordedVideoMs < MAX_RECORDING_MS && <button type="button" onClick={recordAnother} className="inline-flex min-h-11 items-center rounded-full border border-[#00cfff] px-4 py-2 text-sm font-bold text-[#00cfff]" data-testid="button-record-another-spark-clip">Add another clip</button>}
               </div>
             )}
           </div>
