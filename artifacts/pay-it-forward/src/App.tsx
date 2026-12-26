@@ -76,9 +76,23 @@ const LegacyTimelinePage    = lazy(() => import("@/pages/legacy-timeline"));
 const CommunitySpiralsTab = lazy(() => import("@/components/CommunitySpiralsTab").then((module) => ({ default: module.CommunitySpiralsTab })));
 
 function PageFallback() {
+  // Route-chunk loading state. Must stay theme-aware (bg-background follows
+  // light/dark) and visibly labelled — the old 8px dot on a forced-dark
+  // screen read as a blank/frozen page, especially in light mode.
   return (
-    <div style={{ position: "fixed", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "var(--color-background-primary, #08182b)", color: "#ffffff" }}>
-      <div style={{ width: 8, height: 8, borderRadius: "50%", background: "#00cfff", animation: "pulse 1.2s ease-in-out infinite" }} />
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed inset-0 flex flex-col items-center justify-center gap-4 bg-background text-foreground px-6 text-center"
+    >
+      <div
+        aria-hidden="true"
+        className="w-10 h-10 rounded-full border-[3px] border-primary/25 border-t-primary animate-spin"
+      />
+      <div>
+        <div className="text-xs font-black tracking-[0.24em] uppercase">Niakofa</div>
+        <div className="mt-1.5 text-sm text-muted-foreground">Loading…</div>
+      </div>
     </div>
   );
 }
