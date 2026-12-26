@@ -1373,7 +1373,7 @@ export default function NewRequestScreen() {
           }}
           onSkip={() => {
             setPendingPayment(null);
-            toast({ title: "Payment skipped", description: "You can pay from your wallet later." });
+            toast({ title: "Payment skipped", description: "Your request stays hidden from helpers until payment is confirmed — finish paying from your request page." });
             finishAndNavigate();
           }}
           onClose={() => {

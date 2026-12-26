@@ -11,6 +11,8 @@ import { useAppContext } from "@/lib/AppContext";
 import { toast } from "@/hooks/use-toast";
 import { isSensitiveCategory, getRequesterTier, REQUESTER_TIER_LABEL, REQUESTER_TIER_EMOJI } from "@workspace/trust-tiers";
 import { TipModal } from "@/components/TipModal";
+import { StripePaymentModal, isStripeConfigured } from "@/components/StripePaymentModal";
+import { authHeaders } from "@/lib/auth";
 import { newOperationKey } from "@/lib/retryableMutation";
 import { RequestLifecycleTimeline } from "@/components/RequestLifecycleTimeline";
 
@@ -27,6 +29,9 @@ const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
   en_route: { label: "Helper En Route", color: "text-yellow-400" },
   arrived: { label: "Helper Arrived", color: "text-green-400" },
   completed: { label: "Completed", color: "text-muted-foreground" },
+  pending_payment: { label: "Payment Needed — Not Live Yet", color: "text-yellow-400" },
+  pending_owner_approval: { label: "Pending Owner Approval", color: "text-yellow-400" },
+  cancelled: { label: "Cancelled", color: "text-muted-foreground" },
 };
 
 function fmtDate(iso: string) {
@@ -45,10 +50,55 @@ export default function RequestDetailScreen() {
   });
 
   const [showTip, setShowTip] = useState(false);
+  const [pendingPayment, setPendingPayment] = useState<{ clientSecret: string; amount: number } | null>(null);
+  const [creatingPaymentIntent, setCreatingPaymentIntent] = useState(false);
   const claimOperationKey = useRef(newOperationKey("claim-request", requestId));
   const claimMutation = useClaimRequest({
     request: { headers: { "Idempotency-Key": claimOperationKey.current } },
   });
+
+
+  // Pay Now hold: a request whose checkout was abandoned stays
+  // pending_payment (hidden from helpers) with no other way back to the
+  // payment step — the wallet only handles scheduled payments. Re-asking
+  // the server for the PaymentIntent is safe: its idempotency key is
+  // one-per-request-per-payer, so this resumes the same intent.
+  const handleResumePayment = async () => {
+    if (!currentUser || !request) return;
+    const amount = request.pay_it_forward_amount;
+    if (!amount || amount <= 0) {
+      toast({ title: "Payment amount missing", description: "Please contact support so we can fix this request.", variant: "destructive" });
+      return;
+    }
+    if (!isStripeConfigured()) {
+      toast({ title: "Stripe not configured", description: "Ask the admin to add the Stripe API key to enable real payments.", variant: "destructive" });
+      return;
+    }
+    setCreatingPaymentIntent(true);
+    try {
+      const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
+      const res = await fetch(`${base}/api/stripe/payment-intent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...authHeaders() },
+        body: JSON.stringify({ requestId: request.id, amount, requesterId: currentUser.id }),
+      });
+      if (res.ok) {
+        const { clientSecret } = await res.json() as { clientSecret: string };
+        setPendingPayment({ clientSecret, amount });
+      } else {
+        const err = await res.json().catch(() => ({})) as { error?: string; setup?: string };
+        toast({
+          title: res.status === 503 ? "Stripe not configured" : "Could not create payment",
+          description: err.setup ?? err.error ?? "Please try again.",
+          variant: "destructive",
+        });
+      }
+    } catch {
+      toast({ title: "Network error — payment not started", description: "Your request stays hidden until payment is confirmed.", variant: "destructive" });
+    } finally {
+      setCreatingPaymentIntent(false);
+    }
+  };
 
   const handleShare = async () => {
     const url = window.location.href;
@@ -274,6 +324,23 @@ export default function RequestDetailScreen() {
               )}
             </>
           )}
+          {isRequester && request.status === "pending_payment" && (
+            <>
+              <p className="text-xs text-muted-foreground text-center leading-relaxed">
+                Helpers can't see this request yet. Complete your payment and it goes live right away — your helper is paid when the work is done.
+              </p>
+              <Button
+                className="w-full h-12 font-black gap-2"
+                onClick={handleResumePayment}
+                disabled={creatingPaymentIntent}
+              >
+                <DollarSign className="w-4 h-4" />
+                {creatingPaymentIntent
+                  ? "Opening secure checkout…"
+                  : `Complete Payment${request.pay_it_forward_amount ? ` — $${request.pay_it_forward_amount.toFixed(2)}` : ""} to Go Live`}
+              </Button>
+            </>
+          )}
           {/* Requester: always show track button once a helper is assigned */}
           {isRequester && request.helper_id && (
             <Button
@@ -316,6 +383,25 @@ export default function RequestDetailScreen() {
           )}
         </div>
       </div>
+
+      {pendingPayment && (
+        <StripePaymentModal
+          clientSecret={pendingPayment.clientSecret}
+          amount={pendingPayment.amount}
+          description={`Pay your helper for: "${request.title}". Your helper receives the funds when the request is completed.`}
+          onSuccess={() => {
+            setPendingPayment(null);
+            toast({ title: "Payment confirmed!", description: "Your request is going live — nearby helpers are being notified." });
+            queryClient.invalidateQueries({ queryKey: getGetRequestQueryKey(requestId) });
+            queryClient.invalidateQueries({ queryKey: getGetRequestsQueryKey() });
+          }}
+          onSkip={() => {
+            setPendingPayment(null);
+            toast({ title: "Payment not completed", description: "Your request stays hidden from helpers until payment is confirmed." });
+          }}
+          onClose={() => setPendingPayment(null)}
+        />
+      )}
 
       {showTip && request.helper_id && (
         <TipModal
