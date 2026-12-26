@@ -8,8 +8,10 @@ import { Router } from "express";
 import { isHelperAvailableNow } from "../lib/matching";
 import { requireAuth, requireApproved } from "../middlewares/auth";
 import { db, recurringRequestsTable, requestsTable, usersTable, helperAvailabilityTable } from "@workspace/db";
-import { eq, and, desc, lte, inArray } from "drizzle-orm";
+import { eq, and, desc, lte, inArray, sql } from "drizzle-orm";
 import { logger } from "../lib/logger";
+import { getUnrestrictedPoolBalance, isPoolEnabled } from "../lib/community-pool";
+import { checkPifReserve } from "../lib/pool-reserve";
 import { isSensitiveCategory } from "@workspace/trust-tiers";
 import { z } from "zod";
 
@@ -441,10 +443,66 @@ export async function processRecurringRequests(): Promise<void> {
   if (!due.length) return;
   logger.info({ count: due.length }, "recurring-worker: firing subscriptions");
 
-  const { sendPushToNearbyHelpers } = await import("../routes/push");
+  const { sendPushToNearbyHelpers, sendPushToUser } = await import("../routes/push");
 
   for (const sub of due) {
     try {
+      // PIF funded reserve before dispatch (approved hybrid model), same
+      // gate as POST /requests: a recurring pay-it-forward occurrence is
+      // only dispatched when the unrestricted pool balance — minus pledges
+      // already committed to in-flight PIF requests — can front it at
+      // completion. The check belongs here, at fire time, not subscription
+      // creation (the pool balance then says nothing about fire day). An
+      // unfunded occurrence is skipped, the schedule advances to the next
+      // occurrence (which re-checks), and the requester is told why so they
+      // can lower the amount or switch to Pay Now/Goodwill. A disabled pool
+      // keeps the legacy requester-repays-helper-later path.
+      if (
+        sub.payment_type === "pay_it_forward" &&
+        (sub.pay_it_forward_amount ?? 0) > 0 &&
+        (await isPoolEnabled())
+      ) {
+        const [outstanding] = await db
+          .select({ total: sql<number>`COALESCE(SUM(${requestsTable.pay_it_forward_amount}), 0)::float8` })
+          .from(requestsTable)
+          .where(
+            and(
+              eq(requestsTable.payment_type, "pay_it_forward"),
+              inArray(requestsTable.status, ["open", "claimed", "en_route", "arrived"]),
+            )
+          );
+        const reserve = checkPifReserve({
+          pledge: sub.pay_it_forward_amount!,
+          unrestrictedBalance: await getUnrestrictedPoolBalance(),
+          outstandingPledges: outstanding?.total ?? 0,
+        });
+        if (!reserve.funded) {
+          const nextFire = computeNextFireAt(sub.recurrence, sub.day_of_week, sub.time_of_day, now);
+          await db.update(recurringRequestsTable).set({
+            next_fire_at: nextFire,
+          }).where(eq(recurringRequestsTable.id, sub.id));
+          await sendPushToUser(sub.user_id, {
+            title: "Recurring request not posted — pool funding",
+            body:
+              `"${sub.title}" wasn't posted: the Community Pool can currently fund up to ` +
+              `$${reserve.available.toFixed(2)} for pay-it-forward, below this request's ` +
+              `$${sub.pay_it_forward_amount!.toFixed(2)}. Lower the amount, or post it as ` +
+              "Pay Now or Goodwill. The next scheduled occurrence will check again.",
+            urgency: "normal",
+            notifType: "nearby_requests" as const,
+          }).catch(() => {
+            logger.warn(
+              { recurringId: sub.id },
+              "recurring-worker: unfunded-PIF notice push failed",
+            );
+          });
+          logger.warn(
+            { recurringId: sub.id, pledge: sub.pay_it_forward_amount, available: reserve.available, nextFire },
+            "recurring-worker: skipped unfunded pay-it-forward occurrence",
+          );
+          continue;
+        }
+      }
       const [newReq] = await db.insert(requestsTable).values({
         title: sub.title,
         description: sub.description ?? undefined,
