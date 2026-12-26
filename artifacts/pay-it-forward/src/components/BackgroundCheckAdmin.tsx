@@ -121,7 +121,8 @@ export function BackgroundCheckAdmin() {
         </div>
         <button
           onClick={load}
-          className="w-8 h-8 rounded-full bg-card border border-border flex items-center justify-center text-muted-foreground active:scale-95"
+          aria-label="Refresh helpers"
+          className="w-11 h-11 shrink-0 rounded-full bg-card border border-border flex items-center justify-center text-muted-foreground active:scale-95"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
         </button>

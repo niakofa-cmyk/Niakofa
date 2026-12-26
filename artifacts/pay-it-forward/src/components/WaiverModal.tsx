@@ -110,7 +110,8 @@ export function WaiverModal({ category, onAccept, onClose, isSubmitting }: Waive
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-muted flex items-center justify-center text-muted-foreground"
+            aria-label="Close waiver"
+            className="w-11 h-11 shrink-0 rounded-full bg-muted flex items-center justify-center text-muted-foreground"
           >
             <X className="w-4 h-4" />
           </button>

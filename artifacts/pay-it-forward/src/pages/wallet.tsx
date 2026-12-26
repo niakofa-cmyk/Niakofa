@@ -1103,7 +1103,8 @@ export default function WalletScreen() {
                               </button>
                               <button
                                 onClick={() => { setRepayRequestId(null); setRepayAmount(""); }}
-                                className="h-8 w-8 border border-border rounded-lg flex items-center justify-center text-muted-foreground"
+                                aria-label="Cancel repayment"
+                                className="h-11 w-11 shrink-0 border border-border rounded-lg flex items-center justify-center text-muted-foreground"
                               >
                                 <X className="w-3.5 h-3.5" />
                               </button>

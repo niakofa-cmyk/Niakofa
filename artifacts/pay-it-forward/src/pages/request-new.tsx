@@ -922,7 +922,8 @@ export default function NewRequestScreen() {
                         <button
                           type="button"
                           onClick={() => setChecklistItems(prev => prev.filter((_, j) => j !== i))}
-                          className="w-8 h-8 flex items-center justify-center rounded-lg bg-muted hover:bg-destructive/20 text-muted-foreground hover:text-destructive transition-all"
+                          aria-label="Remove checklist item"
+                          className="w-11 h-11 shrink-0 flex items-center justify-center rounded-lg bg-muted hover:bg-destructive/20 text-muted-foreground hover:text-destructive transition-all"
                         >
                           <Minus className="w-3.5 h-3.5" />
                         </button>

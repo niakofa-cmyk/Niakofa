@@ -81,7 +81,7 @@ export function CommunityTopPanel({
                 <button
                   onClick={onClose}
                   aria-label="Close panel"
-                  className="w-8 h-8 rounded-full bg-muted flex items-center justify-center active:scale-95 transition-transform"
+                  className="w-11 h-11 shrink-0 rounded-full bg-muted flex items-center justify-center active:scale-95 transition-transform"
                 >
                   <X className="w-4 h-4 text-muted-foreground" />
                 </button>

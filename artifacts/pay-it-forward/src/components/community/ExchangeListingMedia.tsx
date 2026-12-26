@@ -188,7 +188,7 @@ export function ExchangeListingMediaEditor({
                 type="button"
                 disabled={disabled}
                 onClick={() => onSelectedMediaIdsChange(selectedMediaIds.filter((id) => id !== item.media_asset_id))}
-                className="absolute right-1 top-1 inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/75 text-white focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
+                className="absolute right-1 top-1 inline-flex h-11 w-11 items-center justify-center rounded-full bg-black/75 text-white focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
                 aria-label="Remove existing media"
                 data-testid={`${idPrefix}-remove-media-${item.media_asset_id}`}
               ><X className="h-4 w-4" aria-hidden="true" /></button>
@@ -202,7 +202,7 @@ export function ExchangeListingMediaEditor({
                 type="button"
                 disabled={disabled}
                 onClick={() => onFilesChange(files.filter((_, fileIndex) => fileIndex !== index))}
-                className="absolute right-1 top-1 inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/75 text-white focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
+                className="absolute right-1 top-1 inline-flex h-11 w-11 items-center justify-center rounded-full bg-black/75 text-white focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
                 aria-label={`Remove ${file.name}`}
                 data-testid={`${idPrefix}-remove-file-${index}`}
               ><X className="h-4 w-4" aria-hidden="true" /></button>

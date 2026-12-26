@@ -1543,7 +1543,8 @@ export default function LoginScreen() {
                 </h2>
                 <button
                   onClick={() => setShowTosModal(null)}
-                  className="w-8 h-8 rounded-full bg-muted flex items-center justify-center text-muted-foreground text-lg"
+                  aria-label="Close"
+                  className="w-11 h-11 shrink-0 rounded-full bg-muted flex items-center justify-center text-muted-foreground text-lg"
                 >×</button>
               </div>
               <div className="overflow-y-auto px-6 py-4 space-y-4 text-sm text-muted-foreground leading-relaxed">

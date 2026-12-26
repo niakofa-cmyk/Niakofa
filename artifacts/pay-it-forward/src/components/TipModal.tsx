@@ -80,7 +80,7 @@ export function TipModal({ requestId, helperName, onClose }: TipModalProps) {
                 <div className="text-xs text-muted-foreground">to {helperName}</div>
               </div>
             </div>
-            <button onClick={onClose} className="w-8 h-8 rounded-full bg-muted flex items-center justify-center">
+            <button type="button" onClick={onClose} aria-label="Close tip" className="w-11 h-11 shrink-0 rounded-full bg-muted flex items-center justify-center">
               <X className="w-4 h-4" />
             </button>
           </div>
