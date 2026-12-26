@@ -25,7 +25,7 @@
  */
 import { Worker, type Job } from "bullmq";
 import { db, requestsTable, circleRecordingsTable } from "@workspace/db";
-import { eq, and, lt, isNull } from "drizzle-orm";
+import { eq, and, lt, isNull, sql } from "drizzle-orm";
 import { getRedisConnection, QUEUE } from "../lib/queue";
 import { broadcast } from "../lib/ws-hub";
 import { logger } from "../lib/logger";
@@ -174,8 +174,11 @@ async function runCleanupCore(): Promise<void> {
   // 1b. Expire abandoned Pay Now checkouts: pending_payment requests are
   // hidden from helpers and count toward the requester's active cap, so a
   // checkout abandoned for 72h (the longest open-request window) expires
-  // instead of blocking new requests forever. No money has moved; if a
-  // payment somehow lands later, the webhook refunds it.
+  // instead of blocking new requests forever. The clock starts when
+  // payment became due — updated_at for owner-approved business posts
+  // (approval stamps it), created_at otherwise — so a request that waited
+  // in the owner queue doesn't expire right after approval. No money has
+  // moved; if a payment somehow lands later, the webhook refunds it.
   const pendingCutoff = new Date(now.getTime() - EXPIRY_MS.low);
   const abandoned = await db
     .update(requestsTable)
@@ -183,7 +186,7 @@ async function runCleanupCore(): Promise<void> {
     .where(
       and(
         eq(requestsTable.status, "pending_payment"),
-        lt(requestsTable.created_at, pendingCutoff)
+        lt(sql`coalesce(${requestsTable.updated_at}, ${requestsTable.created_at})`, pendingCutoff)
       )
     )
     .returning({ id: requestsTable.id, title: requestsTable.title, requester_id: requestsTable.requester_id });

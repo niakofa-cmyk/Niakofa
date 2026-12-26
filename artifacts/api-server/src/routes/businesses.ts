@@ -452,7 +452,10 @@ router.patch("/businesses/:id/requests/:requestId/approve", requireAuth, general
   const nextStatus = needsPayment ? "pending_payment" : "open";
   await db
     .update(requestsTable)
-    .set({ status: nextStatus })
+    // updated_at marks when payment became due, so the abandoned-checkout
+    // expiry counts 72h from approval, not from the staff post (which may
+    // have waited days in the owner queue).
+    .set({ status: nextStatus, updated_at: new Date() })
     .where(eq(requestsTable.id, requestId));
   logger.info({ request_id: requestId, business_id: businessId, owner_id: callerId, status: nextStatus }, "Business request approved by owner");
   sendPushToUser(request.requester_id, {
