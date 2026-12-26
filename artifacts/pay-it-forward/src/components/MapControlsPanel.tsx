@@ -280,7 +280,7 @@ export function MapControlsPanel({
                   ⚠️ {hiddenEmergencyCount} emergency request{hiddenEmergencyCount !== 1 ? "s" : ""} hidden by your filters
                 </span>
                 <button
-                  className="text-[10px] font-black uppercase text-destructive underline shrink-0"
+                  className="min-h-11 px-2 text-[10px] font-black uppercase text-destructive underline shrink-0"
                   onClick={() => { onCategoryFilterChange(null); onUrgencyFilterChange(null); }}
                 >
                   Clear
@@ -292,13 +292,13 @@ export function MapControlsPanel({
                 <p className="text-[9px] font-black uppercase tracking-wider text-muted-foreground mb-1">Show me — Urgency</p>
                 <div className="flex flex-wrap gap-1.5">
                   <button
-                    className={`text-xs px-2.5 py-1.5 rounded-lg transition-colors ${!urgencyFilter ? "bg-primary/20 text-primary font-black" : "bg-muted/50 hover:bg-muted text-foreground"}`}
+                    className={`min-h-11 text-xs px-2.5 py-1.5 rounded-lg transition-colors ${!urgencyFilter ? "bg-primary/20 text-primary font-black" : "bg-muted/50 hover:bg-muted text-foreground"}`}
                     onClick={() => onUrgencyFilterChange(null)}
                   >All</button>
                   {["emergency", "high", "medium", "low"].map(u => (
                     <button
                       key={u}
-                      className={`text-xs px-2.5 py-1.5 rounded-lg capitalize transition-colors ${urgencyFilter === u ? "bg-primary/20 text-primary font-black" : "bg-muted/50 hover:bg-muted text-foreground"}`}
+                      className={`min-h-11 text-xs px-2.5 py-1.5 rounded-lg capitalize transition-colors ${urgencyFilter === u ? "bg-primary/20 text-primary font-black" : "bg-muted/50 hover:bg-muted text-foreground"}`}
                       onClick={() => onUrgencyFilterChange(u)}
                     >{u}</button>
                   ))}
@@ -310,13 +310,13 @@ export function MapControlsPanel({
                 <p className="text-[9px] font-black uppercase tracking-wider text-muted-foreground mb-1">Show me — Category</p>
                 <div className="flex flex-col gap-0.5 max-h-32 overflow-y-auto">
                   <button
-                    className={`text-left text-xs px-2 py-1.5 rounded-lg transition-colors ${!categoryFilter ? "bg-primary/20 text-primary font-black" : "hover:bg-muted text-foreground"}`}
+                    className={`min-h-11 text-left text-xs px-2 py-1.5 rounded-lg transition-colors ${!categoryFilter ? "bg-primary/20 text-primary font-black" : "hover:bg-muted text-foreground"}`}
                     onClick={() => onCategoryFilterChange(null)}
                   >All categories</button>
                   {availableCategories.map(cat => (
                     <button
                       key={cat}
-                      className={`text-left text-xs px-2 py-1.5 rounded-lg capitalize transition-colors ${categoryFilter === cat ? "bg-primary/20 text-primary font-black" : "hover:bg-muted text-foreground"}`}
+                      className={`min-h-11 text-left text-xs px-2 py-1.5 rounded-lg capitalize transition-colors ${categoryFilter === cat ? "bg-primary/20 text-primary font-black" : "hover:bg-muted text-foreground"}`}
                       onClick={() => onCategoryFilterChange(cat)}
                     >{cat.replace(/_/g, " ")}</button>
                   ))}
@@ -330,13 +330,13 @@ export function MapControlsPanel({
               <p className="text-[9px] font-black uppercase tracking-wider text-muted-foreground mb-1">Show me — Helper language</p>
               <div className="flex flex-col gap-0.5 max-h-32 overflow-y-auto">
                 <button
-                  className={`text-left text-xs px-2 py-1.5 rounded-lg transition-colors ${!helperLanguageFilter ? "bg-primary/20 text-primary font-black" : "hover:bg-muted text-foreground"}`}
+                  className={`min-h-11 text-left text-xs px-2 py-1.5 rounded-lg transition-colors ${!helperLanguageFilter ? "bg-primary/20 text-primary font-black" : "hover:bg-muted text-foreground"}`}
                   onClick={() => onHelperLanguageFilterChange(null)}
                 >All helpers</button>
                 {HELPER_LANGUAGES.map(lang => (
                   <button
                     key={lang}
-                    className={`text-left text-xs px-2 py-1.5 rounded-lg transition-colors ${helperLanguageFilter === lang ? "bg-primary/20 text-primary font-black" : "hover:bg-muted text-foreground"}`}
+                    className={`min-h-11 text-left text-xs px-2 py-1.5 rounded-lg transition-colors ${helperLanguageFilter === lang ? "bg-primary/20 text-primary font-black" : "hover:bg-muted text-foreground"}`}
                     onClick={() => onHelperLanguageFilterChange(lang)}
                   >{lang}</button>
                 ))}
@@ -344,7 +344,7 @@ export function MapControlsPanel({
             </div>
             {filtersActive && (
               <button
-                className="text-left text-[10px] px-2 py-1 rounded-lg text-destructive font-bold hover:bg-destructive/10"
+                className="min-h-11 text-left text-[10px] px-2 py-1 rounded-lg text-destructive font-bold hover:bg-destructive/10"
                 onClick={() => { onCategoryFilterChange(null); if (!isCommunity) onUrgencyFilterChange(null); onHelperLanguageFilterChange(null); }}
               >Clear filters</button>
             )}

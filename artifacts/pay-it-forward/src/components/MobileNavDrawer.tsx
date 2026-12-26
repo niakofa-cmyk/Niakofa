@@ -86,12 +86,12 @@ export function MobileNavDrawer({ open, onClose }: { open: boolean; onClose: () 
               {accountOpen && (
                 <div className="px-5 py-2 border-b border-border space-y-1">
                   <Link href="/profile" onClick={onClose}>
-                    <div className="text-xs font-bold py-1.5 cursor-pointer hover:text-primary">View Profile</div>
+                    <div className="flex min-h-11 items-center text-xs font-bold py-1.5 cursor-pointer hover:text-primary">View Profile</div>
                   </Link>
                   {typeof logout === "function" && (
                     <button
                       onClick={() => { onClose(); logout(); }}
-                      className="text-xs font-bold py-1.5 text-destructive flex items-center gap-1.5"
+                      className="flex min-h-11 w-full items-center gap-1.5 text-xs font-bold py-1.5 text-destructive"
                     >
                       <LogOut className="w-3.5 h-3.5" /> Log Out
                     </button>
