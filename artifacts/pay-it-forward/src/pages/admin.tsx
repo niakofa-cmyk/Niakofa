@@ -2284,7 +2284,7 @@ function NiaTab() {
               onClick={() => loadStatus()}
               disabled={toggling}
               style={{ touchAction: "manipulation" }}
-              className="w-8 h-8 rounded-xl border border-border flex items-center justify-center active:bg-muted disabled:opacity-40"
+              className="w-11 h-11 rounded-xl border border-border flex items-center justify-center active:bg-muted disabled:opacity-40"
               title="Refresh status"
             >
               <RefreshCw className="w-3.5 h-3.5 text-muted-foreground" />
@@ -2646,7 +2646,7 @@ function FlaggedRequestsSection() {
       <div className="flex items-center gap-2 bg-yellow-500/10 border border-yellow-500/30 rounded-2xl px-4 py-3">
         <AlertTriangle className="w-4 h-4 text-yellow-500 shrink-0" />
         <span className="text-sm font-bold text-yellow-600 dark:text-yellow-400">{items.length} request{items.length !== 1 ? "s" : ""} flagged by automated moderation</span>
-        <button onClick={load} className="ml-auto w-7 h-7 rounded-lg border border-border flex items-center justify-center hover:bg-muted"><RefreshCw className="w-3 h-3" /></button>
+        <button onClick={load} className="ml-auto w-11 h-11 rounded-lg border border-border flex items-center justify-center hover:bg-muted"><RefreshCw className="w-3 h-3" /></button>
       </div>
       {items.map(item => (
         <div key={item.id} className="bg-card border border-yellow-500/20 rounded-2xl p-4 space-y-3">
@@ -2737,7 +2737,7 @@ function PostModerationSection() {
       <div className="flex items-center gap-2 bg-primary/10 border border-primary/20 rounded-2xl px-4 py-3">
         <Megaphone className="w-4 h-4 text-primary shrink-0" />
         <span className="text-sm font-bold text-primary">{posts.length} gratitude post{posts.length !== 1 ? "s" : ""} awaiting review</span>
-        <button onClick={load} className="ml-auto w-7 h-7 rounded-lg border border-border flex items-center justify-center hover:bg-muted"><RefreshCw className="w-3 h-3" /></button>
+        <button onClick={load} className="ml-auto w-11 h-11 rounded-lg border border-border flex items-center justify-center hover:bg-muted"><RefreshCw className="w-3 h-3" /></button>
       </div>
       {posts.map(post => (
         <div key={post.id} className="bg-card border border-border rounded-2xl p-4 space-y-3">
@@ -2862,7 +2862,7 @@ function HeldExchangeSparksSection() {
       <div className="flex items-center gap-2 bg-yellow-500/10 border border-yellow-500/30 rounded-2xl px-4 py-3">
         <ShieldAlert className="w-4 h-4 text-yellow-500 shrink-0" />
         <span className="text-sm font-bold text-yellow-600 dark:text-yellow-400">{sparks.length} Exchange Spark{sparks.length === 1 ? "" : "s"} held for review</span>
-        <button onClick={() => void load()} className="ml-auto w-7 h-7 rounded-lg border border-border flex items-center justify-center hover:bg-muted" aria-label="Refresh held Exchange Sparks"><RefreshCw className="w-3 h-3" /></button>
+        <button onClick={() => void load()} className="ml-auto w-11 h-11 rounded-lg border border-border flex items-center justify-center hover:bg-muted" aria-label="Refresh held Exchange Sparks"><RefreshCw className="w-3 h-3" /></button>
       </div>
       {sparks.map((spark) => (
         <div key={spark.id} className="bg-card border border-yellow-500/20 rounded-2xl p-4 space-y-3">
@@ -3140,7 +3140,7 @@ function GriotReportsSection() {
             </button>
           ))}
         </div>
-        <button onClick={load} className="ml-auto w-7 h-7 rounded-lg border border-border flex items-center justify-center hover:bg-muted" title="Refresh">
+        <button onClick={load} className="ml-auto w-11 h-11 rounded-lg border border-border flex items-center justify-center hover:bg-muted" title="Refresh">
           <RefreshCw className="w-3 h-3" />
         </button>
       </div>
@@ -3408,7 +3408,7 @@ function ExchangeReportsSection({ authed, refreshTick = 0 }: { authed: boolean; 
             {filter === "open" ? "Open queue" : "All history"}
           </button>
         ))}
-        <button onClick={() => void load()} className="ml-auto w-8 h-8 rounded-lg border border-border flex items-center justify-center" title="Refresh">
+        <button onClick={() => void load()} className="ml-auto w-11 h-11 rounded-lg border border-border flex items-center justify-center" title="Refresh">
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
         </button>
       </div>
@@ -4900,7 +4900,7 @@ function AdminCivicRequestsTab() {
         <button
           onClick={() => { void load(); }}
           disabled={loading}
-          className="w-8 h-8 rounded-lg border border-border flex items-center justify-center hover:bg-muted transition-colors disabled:opacity-50"
+          className="w-11 h-11 rounded-lg border border-border flex items-center justify-center hover:bg-muted transition-colors disabled:opacity-50"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
         </button>
@@ -5205,7 +5205,7 @@ function CivicResourcesSection() {
           <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">{items.length}</span>
         </div>
         <div className="flex items-center gap-2">
-          <button onClick={() => { void load(); }} disabled={loading} className="w-8 h-8 rounded-lg border border-border flex items-center justify-center hover:bg-muted disabled:opacity-50">
+          <button onClick={() => { void load(); }} disabled={loading} className="w-11 h-11 rounded-lg border border-border flex items-center justify-center hover:bg-muted disabled:opacity-50">
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
           </button>
           <button onClick={startCreate} className="h-8 px-3 rounded-lg bg-primary text-primary-foreground text-xs font-black flex items-center gap-1">
@@ -5488,7 +5488,7 @@ function CivicSuggestionsSection() {
           <span className="text-sm font-black uppercase tracking-wider">Civic Resource Suggestions</span>
           {items.length > 0 && <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-yellow-400/10 text-yellow-400 border border-yellow-400/20">{items.length}</span>}
         </div>
-        <button onClick={load} className="w-7 h-7 rounded-lg border border-border flex items-center justify-center hover:bg-muted"><RefreshCw className="w-3.5 h-3.5" /></button>
+        <button onClick={load} className="w-11 h-11 rounded-lg border border-border flex items-center justify-center hover:bg-muted"><RefreshCw className="w-3.5 h-3.5" /></button>
       </div>
       <p className="text-xs text-muted-foreground">Community-submitted links to local food banks, shelters, clinics, and services. Approve to add to the civic directory; dismiss if not relevant.</p>
       {loading ? (
@@ -5922,7 +5922,7 @@ function NeighborhoodsSection() {
           <span className="text-sm font-black uppercase tracking-wider">Neighborhoods</span>
           {unverified.length > 0 && <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-yellow-400/10 text-yellow-400 border border-yellow-400/20">{unverified.length} pending</span>}
         </div>
-        <button onClick={load} className="w-7 h-7 rounded-lg border border-border flex items-center justify-center hover:bg-muted"><RefreshCw className="w-3.5 h-3.5" /></button>
+        <button onClick={load} className="w-11 h-11 rounded-lg border border-border flex items-center justify-center hover:bg-muted"><RefreshCw className="w-3.5 h-3.5" /></button>
       </div>
       <p className="text-xs text-muted-foreground">Review the source, version, effective date, and polygon/radius used to root a Spiral in a real neighborhood. Geometry only affects host eligibility after server-side verification.</p>
       {loading ? (
@@ -5947,7 +5947,7 @@ function NeighborhoodsSection() {
                   {processing === n.id ? <RefreshCw className="w-3 h-3 animate-spin" /> : n.verified ? "✓ Verified" : "Verify"}
                 </button>
                 <button onClick={() => deleteItem(n.id)} disabled={processing === n.id}
-                  className="w-7 h-7 rounded-lg border border-destructive/30 text-destructive flex items-center justify-center hover:bg-destructive/10 disabled:opacity-50 transition-colors">
+                  className="w-11 h-11 rounded-lg border border-destructive/30 text-destructive flex items-center justify-center hover:bg-destructive/10 disabled:opacity-50 transition-colors">
                   <X className="w-3 h-3" />
                 </button>
               </div>
@@ -6071,7 +6071,7 @@ function RegionCrisisSection() {
           <span className="text-sm font-black uppercase tracking-wider">Region Crisis Resources</span>
           {unverified.length > 0 && <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-yellow-400/10 text-yellow-400 border border-yellow-400/20">{unverified.length} unverified</span>}
         </div>
-        <button onClick={load} className="w-7 h-7 rounded-lg border border-border flex items-center justify-center hover:bg-muted"><RefreshCw className="w-3.5 h-3.5" /></button>
+        <button onClick={load} className="w-11 h-11 rounded-lg border border-border flex items-center justify-center hover:bg-muted"><RefreshCw className="w-3.5 h-3.5" /></button>
       </div>
       <p className="text-xs text-muted-foreground">Emergency service hotlines and resources per region. Verify entries to surface them during crisis mode activation.</p>
       {loading ? (
@@ -6096,7 +6096,7 @@ function RegionCrisisSection() {
                     {item.verified ? "✓" : "Verify"}
                   </button>
                   <button onClick={() => deleteItem(item.id)} disabled={processing === item.id}
-                    className="w-7 h-7 rounded-lg border border-destructive/30 text-destructive flex items-center justify-center hover:bg-destructive/10 disabled:opacity-50">
+                    className="w-11 h-11 rounded-lg border border-destructive/30 text-destructive flex items-center justify-center hover:bg-destructive/10 disabled:opacity-50">
                     <X className="w-3 h-3" />
                   </button>
                 </div>
@@ -6151,7 +6151,7 @@ function CashoutSection() {
           <span className="text-sm font-black uppercase tracking-wider">Cashout Queue</span>
           {actionRequired > 0 && <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-destructive/10 text-destructive border border-destructive/20">{actionRequired} action needed</span>}
         </div>
-        <button onClick={load} className="w-7 h-7 rounded-lg border border-border flex items-center justify-center hover:bg-muted"><RefreshCw className="w-3.5 h-3.5" /></button>
+        <button onClick={load} className="w-11 h-11 rounded-lg border border-border flex items-center justify-center hover:bg-muted"><RefreshCw className="w-3.5 h-3.5" /></button>
       </div>
       <p className="text-xs text-muted-foreground">All helper cashout attempts. Stuck rows ("pending" older than 10min, "reconciliation_required") may need manual Stripe verification.</p>
       {/* State filter pills */}
@@ -6326,7 +6326,7 @@ function GlobalOpsSection() {
           <button
             onClick={load}
             disabled={loading}
-            className="w-7 h-7 rounded-lg border border-border flex items-center justify-center hover:bg-muted transition-colors disabled:opacity-50"
+            className="w-11 h-11 rounded-lg border border-border flex items-center justify-center hover:bg-muted transition-colors disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
           </button>
@@ -6781,7 +6781,7 @@ function SystemTab() {
               Runs a tiny storage read/write/delete and FFmpeg check. It does not enable V21 or publish a Story.
             </p>
           </div>
-          <button type="button" onClick={() => void loadMediaProbe()} className="w-8 h-8 rounded-lg border border-border flex items-center justify-center hover:bg-muted" aria-label="Refresh media probe status">
+          <button type="button" onClick={() => void loadMediaProbe()} className="w-11 h-11 rounded-lg border border-border flex items-center justify-center hover:bg-muted" aria-label="Refresh media probe status">
             <RefreshCw className="w-4 h-4" />
           </button>
         </div>
@@ -6828,7 +6828,7 @@ function SystemTab() {
                 {health.all_critical_ok ? "Critical Workers Running" : "Degraded"}
               </span>
             )}
-            <button onClick={loadHealth} className="w-7 h-7 rounded-lg border border-border flex items-center justify-center hover:bg-muted transition-colors">
+            <button onClick={loadHealth} className="w-11 h-11 rounded-lg border border-border flex items-center justify-center hover:bg-muted transition-colors">
               <RefreshCw className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -6945,7 +6945,7 @@ function SystemTab() {
               <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-yellow-400/10 text-yellow-400 border border-yellow-400/20">{hardship.length}</span>
             )}
           </div>
-          <button onClick={loadHardship} className="w-7 h-7 rounded-lg border border-border flex items-center justify-center hover:bg-muted transition-colors">
+          <button onClick={loadHardship} className="w-11 h-11 rounded-lg border border-border flex items-center justify-center hover:bg-muted transition-colors">
             <RefreshCw className="w-3.5 h-3.5" />
           </button>
         </div>
