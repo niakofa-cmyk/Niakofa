@@ -11,7 +11,7 @@
  * route-mapping notes (Dashboard vs Map, Resources deep-link, etc).
  */
 import { useState } from "react";
-import { Link, useLocation } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { ChevronDown, LogOut } from "lucide-react";
 import { useAppContext } from "@/lib/AppContext";
 import { NotificationsDrawer } from "./NotificationsDrawer";
@@ -19,6 +19,10 @@ import { getAppNavItems } from "@/lib/appNavItems";
 
 export function DesktopSidebar() {
   const [location] = useLocation();
+  // Subscribe to query changes too: /community -> /community?tab=resources
+  // keeps the same pathname, so useLocation alone would not re-render and
+  // the Resources/Community highlight would go stale.
+  useSearch();
   const { currentUser, logout } = useAppContext();
   const [notifOpen, setNotifOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -93,7 +97,7 @@ export function DesktopSidebar() {
             );
             if (item.href) {
               return (
-                <Link key={item.key} href={item.href}>
+                <Link key={item.key} href={item.href} aria-current={active ? "page" : undefined}>
                   {content}
                 </Link>
               );

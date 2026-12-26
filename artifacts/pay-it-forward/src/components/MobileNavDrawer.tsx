@@ -11,7 +11,7 @@
  */
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Link, useLocation } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { X, ChevronDown, LogOut } from "lucide-react";
 import { useAppContext } from "@/lib/AppContext";
 import { NotificationsDrawer } from "./NotificationsDrawer";
@@ -19,6 +19,10 @@ import { getAppNavItems } from "@/lib/appNavItems";
 
 export function MobileNavDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [location] = useLocation();
+  // Subscribe to query changes too: /community -> /community?tab=resources
+  // keeps the same pathname, so useLocation alone would not re-render and
+  // the Resources/Community highlight would go stale.
+  useSearch();
   const { currentUser, logout } = useAppContext();
   const [notifOpen, setNotifOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -113,7 +117,7 @@ export function MobileNavDrawer({ open, onClose }: { open: boolean; onClose: () 
                   );
                   if (item.href) {
                     return (
-                      <Link key={item.key} href={item.href} onClick={onClose}>
+                      <Link key={item.key} href={item.href} onClick={onClose} aria-current={active ? "page" : undefined}>
                         {content}
                       </Link>
                     );

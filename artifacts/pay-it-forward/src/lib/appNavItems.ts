@@ -22,6 +22,17 @@ export interface AppNavItem {
   isActive?: (location: string) => boolean;
 }
 
+// wouter's useLocation() returns the pathname only (no query string), so
+// query-driven sections like /community?tab=resources must read the search
+// string directly or their highlight can never trigger.
+function searchParam(name: string): string | null {
+  if (typeof window === "undefined") return null;
+  return new URLSearchParams(window.location.search).get(name);
+}
+const onResourcesTab = (l: string) =>
+  l.startsWith("/community") &&
+  (searchParam("tab") === "resources" || searchParam("section") === "resources");
+
 export function getAppNavItems(opts: { openNotifications: () => void }): AppNavItem[] {
   return [
     { key: "dashboard", label: "Dashboard", icon: LayoutDashboard, href: "/dashboard",
@@ -30,20 +41,20 @@ export function getAppNavItems(opts: { openNotifications: () => void }): AppNavI
     { key: "parks", label: "Park Preview", icon: Trees, href: "/parks", testId: "link-park-preview",
       isActive: (l) => l === "/parks" },
     { key: "community", label: "Community", icon: Users, href: "/community",
-      isActive: (l) => l.startsWith("/community") },
+      isActive: (l) => l.startsWith("/community") && !onResourcesTab(l) },
     { key: "kids", label: "Niakofa Kids", icon: Baby, href: "/kids/", testId: "link-niakofa-kids",
       isActive: (l) => l.startsWith("/kids") },
     { key: "resources", label: "Resources", icon: ClipboardList, href: "/community?tab=resources",
-      isActive: (l) => l.startsWith("/community") && l.includes("tab=resources") },
+      isActive: onResourcesTab },
     { key: "civic", label: "Civic Engagement", icon: Landmark, href: "/civic-needs",
-      isActive: (l) => l.startsWith("/civic-needs") || l.startsWith("/civic-portal") },
+      isActive: (l) => l.startsWith("/civic-needs") },
     { key: "civic-partners", label: "Civic Partner Portal", icon: Landmark,
       href: "/civic-portal", testId: "link-civic-partner-portal",
       isActive: (l) => l.startsWith("/civic-portal") },
     { key: "diaspora", label: "Diaspora", icon: Globe2, href: "/diaspora",
       // Keep the diaspora navigation active for its timeline and family routes.
       isActive: (l) =>
-        l.startsWith("/diaspora") ||
+        (l.startsWith("/diaspora") && !l.startsWith("/diaspora/messages")) ||
         l.startsWith("/family") },
     { key: "messages", label: "Messages", icon: MessageCircle, href: "/messages",
       isActive: (l) => l.startsWith("/messages") || l.startsWith("/diaspora/messages") },
