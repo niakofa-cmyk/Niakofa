@@ -1329,12 +1329,18 @@ export default function NewRequestScreen() {
             setWaiverPending(true);
             try {
               const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
-              // Best-effort server record — a network failure here does NOT block the post
-              await fetch(`${base}/api/users/me/accept-tos`, {
+              // Server gates sensitive-category posts on this record, so a
+              // failed acceptance must keep the modal open for retry instead
+              // of proceeding into a guaranteed rejection.
+              const tosRes = await fetch(`${base}/api/users/me/accept-tos`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json", ...authHeaders() },
                 body: JSON.stringify({ version: CURRENT_TOS_VERSION }),
-              }).catch(reportClientSideEffectFailure("pages.request-new.terms-acceptance"));
+              }).catch((err) => { reportClientSideEffectFailure("pages.request-new.terms-acceptance")(err); return null; });
+              if (!tosRes?.ok) {
+                toast({ title: "Couldn't record your waiver acceptance — please try again", variant: "destructive" });
+                return;
+              }
               setWaiverAccepted(true);
               setShowWaiverModal(false);
               pendingMutateRef.current?.();

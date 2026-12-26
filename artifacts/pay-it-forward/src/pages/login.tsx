@@ -753,7 +753,7 @@ export default function LoginScreen() {
       // If joining as helper with skills filled in, submit the helper application now
       if (data.created && mode === "register" && isHelper && selectedSkills.length > 0) {
         try {
-          await fetch(`/api/users/${data.user.id}/helper-application`, {
+          const appRes = await fetch(`/api/users/${data.user.id}/helper-application`, {
             method: "PATCH",
             headers: {
               "Content-Type": "application/json",
@@ -768,9 +768,14 @@ export default function LoginScreen() {
               helper_social_links: socialLinks.trim() || undefined,
             }),
           });
-          toast({ title: "Helper application submitted!", description: "Pending admin review." });
+          if (appRes.ok) {
+            toast({ title: "Helper application submitted!", description: "Pending admin review." });
+          } else {
+            toast({ title: "Account created, but your helper application didn't go through", description: "Please apply again from your profile.", variant: "destructive" });
+          }
         } catch {
           /* non-blocking — account is already created */
+          toast({ title: "Account created, but your helper application didn't go through", description: "Please apply again from your profile.", variant: "destructive" });
         }
       }
 

@@ -837,11 +837,12 @@ function CreateSheet({
           onAccept={async () => {
             setWaiverPending(true);
             try {
-              await fetch(`${base}/api/users/me/accept-tos`, {
+              const tosRes = await fetch(`${base}/api/users/me/accept-tos`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json", ...authHeader() },
                 body: JSON.stringify({ version: CURRENT_TOS_VERSION }),
               });
+              if (!tosRes.ok) throw new Error("Couldn't record your waiver acceptance — please try again");
               setWaiverAccepted(true);
               setShowWaiverModal(false);
               // waiverAccepted state hasn't flushed yet; submit directly now
