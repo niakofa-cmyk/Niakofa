@@ -3135,7 +3135,7 @@ function GriotReportsSection() {
         <div className="flex bg-muted rounded-xl p-1 gap-1">
           {(["queue", "audit"] as const).map(v => (
             <button key={v} onClick={() => setView(v)} style={{ touchAction: "manipulation" }}
-              className={`text-[11px] font-bold px-3 py-1.5 rounded-lg transition-all ${view === v ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}>
+              className={`min-h-11 text-[11px] font-bold px-3 py-1.5 rounded-lg transition-all ${view === v ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}>
               {v === "queue" ? "📋 Review Queue" : "🔍 Banned Story Audit"}
             </button>
           ))}
@@ -3151,7 +3151,7 @@ function GriotReportsSection() {
           <div className="flex gap-2">
             {(["pending", "all"] as const).map(s => (
               <button key={s} onClick={() => setStatusFilter(s)} style={{ touchAction: "manipulation" }}
-                className={`text-[11px] font-bold px-3 py-1.5 rounded-full border transition-all ${statusFilter === s ? "bg-primary text-primary-foreground border-primary" : "bg-card border-border text-muted-foreground"}`}>
+                className={`min-h-11 text-[11px] font-bold px-3 py-1.5 rounded-full border transition-all ${statusFilter === s ? "bg-primary text-primary-foreground border-primary" : "bg-card border-border text-muted-foreground"}`}>
                 {s === "pending" ? "Pending" : "All"}
               </button>
             ))}
@@ -3404,7 +3404,7 @@ function ExchangeReportsSection({ authed, refreshTick = 0 }: { authed: boolean; 
       <div className="flex items-center gap-2">
         {(["open", "all"] as const).map(filter => (
           <button key={filter} onClick={() => setStatusFilter(filter)}
-            className={`text-[11px] font-bold px-3 py-1.5 rounded-full border ${statusFilter === filter ? "bg-primary text-primary-foreground border-primary" : "bg-card border-border text-muted-foreground"}`}>
+            className={`min-h-11 text-[11px] font-bold px-3 py-1.5 rounded-full border ${statusFilter === filter ? "bg-primary text-primary-foreground border-primary" : "bg-card border-border text-muted-foreground"}`}>
             {filter === "open" ? "Open queue" : "All history"}
           </button>
         ))}
@@ -3805,7 +3805,7 @@ function HelpRequestDisputesSection() {
       <div className="flex gap-2 flex-wrap">
         {(["open", "under_review", "resolved", "dismissed", "all"] as const).map(s => (
           <button key={s} onClick={() => setStatusFilter(s)} style={{ touchAction: "manipulation" }}
-            className={`px-3 py-1.5 rounded-full text-[11px] font-black uppercase tracking-wider border transition-colors ${
+            className={`min-h-11 px-3 py-1.5 rounded-full text-[11px] font-black uppercase tracking-wider border transition-colors ${
               statusFilter === s ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground bg-background active:bg-muted"
             }`}>
             {s.replace("_", " ")}
@@ -4416,7 +4416,7 @@ function OperationsTab() {
       <div className="flex gap-2">
         {(["cashouts", "hardship", "businesses", "pool_settlements"] as const).map(s => (
           <button key={s} onClick={() => setSub(s)} style={{ touchAction: "manipulation" }}
-            className={`px-3 py-1.5 rounded-full text-[11px] font-black uppercase tracking-wider border transition-colors ${
+            className={`min-h-11 px-3 py-1.5 rounded-full text-[11px] font-black uppercase tracking-wider border transition-colors ${
               sub === s ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground bg-background active:bg-muted"
             }`}>
             {s === "pool_settlements" ? "Pool payouts" : s}
@@ -4917,7 +4917,7 @@ function AdminCivicRequestsTab() {
             key={s}
             onClick={() => setStatusFilter(s)}
             style={{ touchAction: "manipulation" }}
-            className={`shrink-0 text-[11px] font-black px-3 py-1.5 rounded-full border capitalize transition-all ${
+            className={`min-h-11 shrink-0 text-[11px] font-black px-3 py-1.5 rounded-full border capitalize transition-all ${
               statusFilter === s
                 ? "bg-primary text-primary-foreground border-primary"
                 : "bg-card border-border text-muted-foreground"
@@ -8056,7 +8056,7 @@ export default function AdminScreen() {
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col"
-      style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 72px)" }}>
+      style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 124px)" }}>
 
       {/* Sticky header */}
       <div className="sticky top-0 z-10 bg-card/95 backdrop-blur-xl border-b border-border"
@@ -8065,7 +8065,7 @@ export default function AdminScreen() {
           <button
             onClick={() => setLocation("/profile")}
             style={{ touchAction: "manipulation" }}
-            className="w-9 h-9 rounded-xl border border-border flex items-center justify-center active:bg-muted"
+            className="w-11 h-11 rounded-xl border border-border flex items-center justify-center active:bg-muted"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
@@ -8089,7 +8089,7 @@ export default function AdminScreen() {
             {fmtCountdown(sessionSecondsLeft)}
           </span>
           <button onClick={bumpSession} style={{ touchAction: "manipulation" }}
-            className="text-[10px] font-black px-2.5 py-1.5 rounded-full border border-border bg-background active:bg-muted"
+            className="min-h-11 text-[10px] font-black px-2.5 py-1.5 rounded-full border border-border bg-background active:bg-muted"
           >+15</button>
         </div>
 
@@ -8105,7 +8105,7 @@ export default function AdminScreen() {
                   Session expires in {fmtCountdown(sessionSecondsLeft)}
                 </span>
                 <button onClick={bumpSession} style={{ touchAction: "manipulation" }}
-                  className="text-[11px] font-black bg-yellow-500 text-black px-3 py-1.5 rounded-full">Extend</button>
+                  className="min-h-11 text-[11px] font-black bg-yellow-500 text-black px-3 py-1.5 rounded-full">Extend</button>
               </div>
             </motion.div>
           )}
@@ -8222,7 +8222,7 @@ export default function AdminScreen() {
                 aria-selected={isActive}
                 onClick={() => setActiveTabTracked(tab.key as typeof activeTab, idx >= positionInGroup ? 1 : -1)}
                 style={{ touchAction: "manipulation" }}
-                className={`relative flex items-center gap-1 py-1.5 px-2.5 rounded-full text-[10px] font-bold transition-colors ${
+                className={`relative flex items-center gap-1 min-h-11 py-1.5 px-2.5 rounded-full text-[10px] font-bold transition-colors ${
                   isActive ? "bg-primary/15 text-primary" : "text-muted-foreground active:bg-muted"
                 }`}
               >
