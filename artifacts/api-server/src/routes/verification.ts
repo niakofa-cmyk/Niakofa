@@ -14,7 +14,7 @@ const router = Router();
 
 const STRIPE_SK = getStripeSecretKey();
 const stripe = STRIPE_SK ? new Stripe(STRIPE_SK, { apiVersion: "2024-06-20" as Stripe.LatestApiVersion }) : null;
-const APP_URL = process.env["APP_URL"] ?? "https://niakofa.com";
+const APP_URL = process.env["APP_URL"] ?? "https://www.niakofa.com";
 
 // ── Stripe Identity verification session ─────────────────────────────────────
 // requireOwnership("user_id") added — this route had requireAuth but no

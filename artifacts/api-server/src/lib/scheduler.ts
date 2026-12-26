@@ -1366,7 +1366,7 @@ export async function processPledgeDefaults(): Promise<void> {
                   "You can also submit a hardship request for review.",
                 ].join("\n"),
                 ctaText: "Open My Wallet",
-                ctaUrl: `${process.env["APP_URL"] ?? "https://niakofa.com"}/wallet`,
+                ctaUrl: `${process.env["APP_URL"] ?? "https://www.niakofa.com"}/wallet`,
               }).catch(err => logger.warn({ err }, "sendAlertEmail (pledge-default): non-critical side effect failed — continuing"))
             )
             .catch(err => logger.warn({ err }, "sendAlertEmail (pledge-default): non-critical side effect failed — continuing"));

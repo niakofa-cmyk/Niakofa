@@ -672,14 +672,14 @@ router.patch("/admin/accounts/:id/approval", requireAuth, requireAdmin(), adminL
           title: "Your account has been approved",
           body: `Hi ${updated.name},\n\nGreat news — your Niakofa account has been reviewed and approved. You can log in right now and start requesting help or offering it to your neighbors.`,
           ctaText: "Log In to Niakofa",
-          ctaUrl: process.env["APP_URL"] ?? "https://niakofa.app",
+          ctaUrl: process.env["APP_URL"] ?? "https://www.niakofa.com",
         }).catch(err => logger.error({ err, userId }, "approval email failed"));
       } else {
         sendAlertEmail({
           to: updated.email,
           subject: `Update on your Niakofa account application`,
           title: "Your account was not approved",
-          body: `Hi ${updated.name},\n\nAfter review, we were unable to approve your Niakofa account at this time. If you believe this was a mistake or would like to learn more, please reply to this email or contact support@niakofa.app.`,
+          body: `Hi ${updated.name},\n\nAfter review, we were unable to approve your Niakofa account at this time. If you believe this was a mistake or would like to learn more, please reply to this email or contact support@niakofa.com.`,
         }).catch(err => logger.error({ err, userId }, "denial email failed"));
       }
     }).catch(err => logger.error({ err, userId }, "mailer import failed for approval decision email"));

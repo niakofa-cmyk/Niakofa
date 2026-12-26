@@ -134,7 +134,7 @@ router.post("/auth/google", authLimiter, async (req: Request, res: Response) => 
       // new authentication method while suspended.
       if (existing.is_suspended) {
         return res.status(403).json({
-          error: "Your account has been suspended. Please contact support@niakofa.app for help.",
+          error: "Your account has been suspended. Please contact support@niakofa.com for help.",
           error_code: "ACCOUNT_SUSPENDED",
         });
       }
@@ -276,7 +276,7 @@ router.post("/auth/google", authLimiter, async (req: Request, res: Response) => 
   // (Path 1) or a race-recovered row might have been suspended between sign-ins.
   if (user.is_suspended) {
     return res.status(403).json({
-      error: "Your account has been suspended. Please contact support@niakofa.app for help.",
+      error: "Your account has been suspended. Please contact support@niakofa.com for help.",
       error_code: "ACCOUNT_SUSPENDED",
     });
   }

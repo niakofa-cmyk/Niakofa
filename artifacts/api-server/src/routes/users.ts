@@ -149,7 +149,7 @@ router.post("/users/login", authLimiter, async (req, res) => {
   // Suspended accounts: reject before doing any password work
   if (user.is_suspended) {
     return res.status(403).json({
-      error: "Your account has been suspended. Please contact support@niakofa.app.",
+      error: "Your account has been suspended. Please contact support@niakofa.com.",
       error_code: "ACCOUNT_SUSPENDED",
     });
   }
