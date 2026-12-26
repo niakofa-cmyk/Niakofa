@@ -417,7 +417,7 @@ export function CommunityExchangeSparkComposer({ onPublished }: { onPublished: (
           <p className="inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.16em] text-primary"><Video className="h-4 w-4" aria-hidden="true" /> Legacy Exchange video draft</p>
           <p className="mt-1 text-sm text-muted-foreground">Resume a saved video upload from the legacy composer. For new Sparks, use the unified Studio above.</p>
         </div>
-        <button type="button" onClick={() => setOpen((value) => !value)} disabled={busy} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-primary px-3.5 py-2 text-sm font-black text-primary-foreground disabled:opacity-60" aria-expanded={open}>
+        <button type="button" onClick={() => setOpen((value) => !value)} disabled={busy} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-3.5 py-2 text-sm font-black text-primary-foreground disabled:opacity-60" aria-expanded={open}>
           {open ? <X className="h-4 w-4" aria-hidden="true" /> : <Video className="h-4 w-4" aria-hidden="true" />}
           {open ? "Close recovery" : "Resume saved video draft"}
         </button>
@@ -425,7 +425,7 @@ export function CommunityExchangeSparkComposer({ onPublished }: { onPublished: (
       {open && (
         <div className="space-y-4 border-t border-border p-4">
           <p className="text-xs leading-relaxed text-muted-foreground">Videos must be MP4 or WebM, 64 MiB or smaller, and 180 seconds or shorter. Your video is checked before upload and won’t be shown while processing.</p>
-          {unavailable && <div className="rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-sm" role="alert"><p className="font-bold">{unavailable}</p><p className="mt-1 text-xs text-muted-foreground">Direct-binary publishing is currently gated for this environment.</p><Link href="/community/moments" className="mt-2 inline-flex min-h-10 items-center rounded-lg border border-border px-3 text-xs font-black text-primary hover:bg-primary/10">Continue in the legacy Moments composer</Link></div>}
+          {unavailable && <div className="rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-sm" role="alert"><p className="font-bold">{unavailable}</p><p className="mt-1 text-xs text-muted-foreground">Direct-binary publishing is currently gated for this environment.</p><Link href="/community/moments" className="mt-2 inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-xs font-black text-primary hover:bg-primary/10">Continue in the legacy Moments composer</Link></div>}
           {listingsError && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm">{listingsError}</p>}
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="space-y-1.5 text-xs font-bold">
@@ -443,12 +443,12 @@ export function CommunityExchangeSparkComposer({ onPublished }: { onPublished: (
           <input ref={cameraInputRef} type="file" accept="video/mp4,video/webm" capture="environment" className="sr-only" data-testid="input-exchange-spark-camera" onChange={(event) => { selectFile(event.target.files?.[0] ?? null); event.target.value = ""; }} />
           <input ref={galleryInputRef} type="file" accept="video/mp4,video/webm" className="sr-only" data-testid="input-exchange-spark-video" onChange={(event) => { selectFile(event.target.files?.[0] ?? null); event.target.value = ""; }} />
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => cameraInputRef.current?.click()} disabled={busy} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border px-3 text-xs font-bold disabled:opacity-60" data-testid="button-record-exchange-spark"><Camera className="h-4 w-4 text-primary" aria-hidden="true" /> Record video</button>
-            <button type="button" onClick={() => galleryInputRef.current?.click()} disabled={busy} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border px-3 text-xs font-bold disabled:opacity-60" data-testid="button-choose-exchange-spark"><ImagePlus className="h-4 w-4 text-primary" aria-hidden="true" /> Choose video</button>
+            <button type="button" onClick={() => cameraInputRef.current?.click()} disabled={busy} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-xs font-bold disabled:opacity-60" data-testid="button-record-exchange-spark"><Camera className="h-4 w-4 text-primary" aria-hidden="true" /> Record video</button>
+            <button type="button" onClick={() => galleryInputRef.current?.click()} disabled={busy} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-xs font-bold disabled:opacity-60" data-testid="button-choose-exchange-spark"><ImagePlus className="h-4 w-4 text-primary" aria-hidden="true" /> Choose video</button>
             {file && <div className="flex min-h-10 items-center rounded-xl bg-muted px-3 text-xs" data-testid="text-exchange-spark-file">{file.name} · {formatBytes(file.size)}{durationSeconds !== null ? ` · ${Math.ceil(durationSeconds)} sec` : ""}</div>}
             {draftId && draftMedia?.status === "pending" && !file && <p className="text-xs text-muted-foreground" role="status">Your upload draft is saved. Select the original video again to resume its secure upload.</p>}
             {draftId && draftMedia?.status === "ready" && !file && <p className="text-xs text-muted-foreground" role="status">Your video is safely uploaded and ready. You can publish this saved draft without selecting the file again.</p>}
-            {draftId && <button type="button" onClick={() => void startFreshDraft()} disabled={busy} className="min-h-10 rounded-lg border border-border px-3 text-xs font-bold disabled:opacity-60" data-testid="button-start-fresh-exchange-spark">Discard draft and start another</button>}
+            {draftId && <button type="button" onClick={() => void startFreshDraft()} disabled={busy} className="min-h-11 rounded-lg border border-border px-3 text-xs font-bold disabled:opacity-60" data-testid="button-start-fresh-exchange-spark">Discard draft and start another</button>}
           </div>
           {fileError && <p role="alert" className="text-sm text-destructive">{fileError}</p>}
           {error && <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm" data-testid="text-exchange-spark-error">{error}</div>}
@@ -456,7 +456,7 @@ export function CommunityExchangeSparkComposer({ onPublished }: { onPublished: (
             <div className="space-y-2" role="status" aria-live="polite">
               <div className="flex items-center justify-between gap-3 text-xs"><span className="inline-flex items-center gap-2 font-bold"><Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden="true" />{statusText}</span>{progress > 0 && <span>{progress}% · try {uploadAttempt}/{EXCHANGE_SPARK_UPLOAD_ATTEMPTS}</span>}</div>
               {progress > 0 && <progress className="h-2 w-full accent-primary" value={progress} max={100} aria-label="Video upload progress" />}
-              <button type="button" onClick={cancelUpload} className="min-h-10 rounded-lg border border-border px-3 text-xs font-bold" data-testid="button-cancel-exchange-spark">Cancel upload</button>
+              <button type="button" onClick={cancelUpload} className="min-h-11 rounded-lg border border-border px-3 text-xs font-bold" data-testid="button-cancel-exchange-spark">Cancel upload</button>
             </div>
           )}
           {restoringDraft && <p role="status" className="text-sm text-muted-foreground" data-testid="status-restoring-exchange-spark">Restoring your saved Spark draft…</p>}

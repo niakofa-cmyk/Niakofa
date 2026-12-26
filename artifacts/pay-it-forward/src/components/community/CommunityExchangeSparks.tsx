@@ -367,7 +367,7 @@ export function CommunityExchangeSparks({ onOpenListing }: { onOpenListing: (lis
           <h2 className="mt-1 text-xl font-black tracking-tight">See what neighbors are sharing</h2>
           <p className="mt-1 max-w-xl text-xs leading-relaxed text-muted-foreground">Short videos connected to Exchange posts, shown by broad neighborhood and radius—not an exact address.</p>
         </div>
-        <label className="flex min-h-10 items-center gap-2 rounded-xl border border-border bg-background px-3 text-xs font-bold">
+        <label className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-background px-3 text-xs font-bold">
           <MapPin className="h-4 w-4 text-primary" aria-hidden="true" />
           Radius
           <select aria-label="Exchange Sparks radius" value={radius} onChange={(event) => setRadius(Number(event.target.value))} className="bg-transparent text-foreground outline-none">
@@ -438,7 +438,7 @@ export function CommunityExchangeSparks({ onOpenListing }: { onOpenListing: (lis
                 )}
                  {index === activeIndex && (
                    <div className="absolute right-4 top-4 z-30 flex items-center gap-2">
-                     <button type="button" onClick={() => setMuted((value) => !value)} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-black/75 px-3 text-xs font-bold text-white focus:outline-none focus:ring-2 focus:ring-white" aria-label={muted ? "Unmute Exchange Spark" : "Mute Exchange Spark"} aria-pressed={!muted} data-testid="button-toggle-exchange-spark-sound">
+                     <button type="button" onClick={() => setMuted((value) => !value)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-black/75 px-3 text-xs font-bold text-white focus:outline-none focus:ring-2 focus:ring-white" aria-label={muted ? "Unmute Exchange Spark" : "Mute Exchange Spark"} aria-pressed={!muted} data-testid="button-toggle-exchange-spark-sound">
                        {muted ? <VolumeX className="h-4 w-4" aria-hidden="true" /> : <Volume2 className="h-4 w-4" aria-hidden="true" />}
                        {muted ? "Sound off" : "Sound on"}
                      </button>
@@ -446,19 +446,19 @@ export function CommunityExchangeSparks({ onOpenListing }: { onOpenListing: (lis
                  )}
                  {index === activeIndex && playbackLoading && <p role="status" className="absolute left-4 top-16 z-30 rounded-lg bg-black/75 px-3 py-2 text-xs text-white">Loading video…</p>}
                  {index === activeIndex && !spark.media_url && <p role="status" className="absolute left-4 right-4 top-16 z-30 rounded-lg bg-black/75 px-3 py-2 text-xs text-white">This Spark video is no longer available.</p>}
-                {index === activeIndex && playbackError && <div className="absolute left-4 right-4 top-4 z-30 rounded-xl border border-white/20 bg-black/80 p-3 text-sm text-white" role="status"><p>{playbackError}</p>{playbackError !== "Refreshing secure playback…" && <button type="button" onClick={retryPlayback} className="mt-2 inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-3 font-bold text-primary-foreground focus:outline-none focus:ring-2 focus:ring-white"><RefreshCw className="h-4 w-4" aria-hidden="true" /> Retry video</button>}</div>}
+                {index === activeIndex && playbackError && <div className="absolute left-4 right-4 top-4 z-30 rounded-xl border border-white/20 bg-black/80 p-3 text-sm text-white" role="status"><p>{playbackError}</p>{playbackError !== "Refreshing secure playback…" && <button type="button" onClick={retryPlayback} className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-3 font-bold text-primary-foreground focus:outline-none focus:ring-2 focus:ring-white"><RefreshCw className="h-4 w-4" aria-hidden="true" /> Retry video</button>}</div>}
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/90 via-black/45 to-transparent p-5 pt-24 text-white">
                    <p className="mb-1 text-xs font-black">{spark.author_name || "A neighbor"}</p>
                   <p className="flex items-center gap-1.5 text-xs font-bold text-white/80"><MapPin className="h-3.5 w-3.5" aria-hidden="true" />{spark.neighborhood}</p>
                   {spark.caption && <p className="mt-2 text-sm font-semibold leading-relaxed">{spark.caption}</p>}
                 </div>
-                 <button type="button" onClick={() => { savePosition(`${spark.durable ? "durable" : "legacy"}:${spark.id}`); onOpenListing(spark.listing_id); }} className="absolute bottom-4 right-4 z-30 inline-flex min-h-10 items-center gap-2 rounded-xl bg-primary px-3 py-2 text-xs font-black text-primary-foreground shadow-lg focus:outline-none focus:ring-2 focus:ring-white" aria-label="Open connected Exchange listing">
+                 <button type="button" onClick={() => { savePosition(`${spark.durable ? "durable" : "legacy"}:${spark.id}`); onOpenListing(spark.listing_id); }} className="absolute bottom-4 right-4 z-30 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-3 py-2 text-xs font-black text-primary-foreground shadow-lg focus:outline-none focus:ring-2 focus:ring-white" aria-label="Open connected Exchange listing">
                   <Store className="h-4 w-4" aria-hidden="true" /> View Exchange post
                 </button>
               </article>
             ))}
           </div>
-          {cursor && <div className="flex justify-center p-4"><button type="button" onClick={() => void loadMore()} disabled={loadingMore} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-bold disabled:opacity-60" data-testid="button-load-more-exchange-sparks">{loadingMore ? "Loading…" : "Load more Sparks"}</button></div>}
+          {cursor && <div className="flex justify-center p-4"><button type="button" onClick={() => void loadMore()} disabled={loadingMore} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-bold disabled:opacity-60" data-testid="button-load-more-exchange-sparks">{loadingMore ? "Loading…" : "Load more Sparks"}</button></div>}
         </>
       )}
       <p className="border-t border-border px-4 py-3 text-[11px] leading-relaxed text-muted-foreground">Videos start muted. Only the Spark in view plays; moving away stops and releases its media. Location is shown as a neighborhood area only.</p>
