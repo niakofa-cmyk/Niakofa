@@ -37,11 +37,48 @@ const URGENCY_WEIGHT: Record<string, number> = {
 // skills/specialties are free-text the helper typed themselves. A loose,
 // case-insensitive substring match in either direction catches "Tech
 // support", "I do tech repairs", etc. without requiring helpers to type an
-// exact enum value they were never shown.
+// exact enum value they were never shown. Underscores are normalized on
+// BOTH sides: onboarding stores skills like "yard_work"/"pet_care", which
+// previously never matched the identical category value.
 function textsOverlap(category: string, freeText: string): boolean {
-  const normalizedCategory = category.replace(/_/g, " ").toLowerCase();
-  const normalizedText = freeText.toLowerCase();
+  const normalizedCategory = category.replace(/_/g, " ").toLowerCase().trim();
+  const normalizedText = freeText.replace(/_/g, " ").toLowerCase().trim();
+  if (!normalizedCategory || !normalizedText) return false;
   return normalizedText.includes(normalizedCategory) || normalizedCategory.includes(normalizedText);
+}
+
+// Onboarding / Skills Directory vocabulary -> help-request categories.
+// These skill ids (helper-onboarding.tsx, SkillsMarketplaceTab.tsx) share
+// no substring with the category they serve (plumbing -> home_repair,
+// elder_care -> senior_care), so without this map those helpers never
+// earned the skill-match dispatch bonus.
+const SKILL_CATEGORY_ALIASES: Record<string, string[]> = {
+  plumbing: ["home_repair"],
+  electrical: ["home_repair"],
+  licensed_electrician: ["home_repair"],
+  licensed_plumber: ["home_repair"],
+  carpentry: ["home_repair"],
+  carpenter: ["home_repair", "event_setup"],
+  painting: ["home_repair"],
+  heavy_lifting: ["moving_labor"],
+  drives_truck: ["transportation", "moving_labor", "delivery_run"],
+  truck_owner: ["transportation", "moving_labor", "delivery_run"],
+  cdl_driver: ["transportation", "delivery_run"],
+  food_delivery: ["delivery_run", "groceries"],
+  elder_care: ["senior_care"],
+  medical_support: ["medical"],
+  medical_background: ["medical", "emergency"],
+  emergency_first_aid: ["emergency", "medical"],
+  grocery_shopping: ["groceries", "errands"],
+  cooking: ["meal_prep"],
+  food_handler: ["meal_prep", "food_pantry"],
+  translation: ["language_help"],
+  bilingual: ["language_help"],
+};
+
+export function skillMatchesCategory(category: string, skill: string): boolean {
+  const aliases = SKILL_CATEGORY_ALIASES[skill.trim().toLowerCase()] ?? [];
+  return aliases.includes(category) || textsOverlap(category, skill);
 }
 
 export interface HelperProfile {
@@ -141,7 +178,7 @@ export function computeMatchScore(
 
   // ── Skill overlap (+25) ──────────────────────────────────────────────────
   const allSkills = [...(helper.helper_skills ?? []), ...(helper.specialties ?? [])];
-  const hasSkillMatch = allSkills.some((skill) => textsOverlap(category, skill));
+  const hasSkillMatch = allSkills.some((skill) => skillMatchesCategory(category, skill));
   if (hasSkillMatch) {
     score += 25;
     reasons.push("matches your skills");

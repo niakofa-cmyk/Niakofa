@@ -13,14 +13,14 @@ const SKILLS_DIRECTORY = [
   { id: "tech_support",         label: "Tech Support", Icon: Monitor,     desc: "Computer setup, smartphone help, device troubleshooting", cats: ["tech_support"] },
   { id: "cdl_driver",           label: "CDL Driver",   Icon: Car,         desc: "Commercial driver's license — large vehicle expertise", cats: ["transportation","delivery_run"] },
   { id: "food_handler",         label: "Food Handler", Icon: Utensils,    desc: "Safe food preparation and handling certified", cats: ["errands","event_setup"] },
-  { id: "childcare",            label: "Childcare",    Icon: Baby,        desc: "Experienced in caring for children", cats: ["other"] },
+  { id: "childcare",            label: "Childcare",    Icon: Baby,        desc: "Experienced in caring for children", cats: ["childcare"] },
 ];
 
 const CAT_LABELS: Record<string, string> = {
   groceries: "Groceries", transportation: "Transport", errands: "Errands",
   home_repair: "Home Repair", medical: "Medical", emergency: "Emergency",
   stock_shelves: "Stocking", event_setup: "Events", delivery_run: "Delivery",
-  tech_support: "Tech", other: "General",
+  tech_support: "Tech", childcare: "Childcare", other: "General",
 };
 
 export function SkillsMarketplaceTab() {
