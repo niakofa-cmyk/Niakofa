@@ -117,7 +117,16 @@ export class ReverseGeocodeUnavailableError extends Error {
   }
 }
 
+const GEOCODE_CACHE_TTL = 86400; // 24h — city/county/state for a point effectively never changes
+
 export async function reverseGeocode(lat: number, lng: number): Promise<ResolvedPlace | null> {
+  // Jurisdiction lookups repeat constantly (every map viewport, civic
+  // resource/needs read, community assignment) and each one is a paid
+  // Mapbox call. Cache by ~110m grid cell; failures are never cached so a
+  // Mapbox outage retries on the next request instead of sticking.
+  const cacheKey = `geocode:v1:${Math.round(lat * 1000) / 1000}:${Math.round(lng * 1000) / 1000}`;
+  const cachedPlace = await cacheGet<ResolvedPlace>(cacheKey);
+  if (cachedPlace) return cachedPlace;
   if (!MAPBOX_TOKEN) {
     // Fail fast instead of firing a doomed request at Mapbox with an empty
     // token — avoids per-request network latency + log noise when the token
@@ -183,7 +192,9 @@ export async function reverseGeocode(lat: number, lng: number): Promise<Resolved
       }
     }
 
-    return { city, county, state_short, state, place_name: place_name || `${city ?? ""}, ${state_short ?? ""}`.trim() };
+    const place = { city, county, state_short, state, place_name: place_name || `${city ?? ""}, ${state_short ?? ""}`.trim() };
+    await cacheSet(cacheKey, place, GEOCODE_CACHE_TTL);
+    return place;
   } catch (err) {
     if (err instanceof ReverseGeocodeUnavailableError) throw err;
     logger.warn({ err }, "Mapbox reverse geocode failed");
@@ -437,6 +448,14 @@ router.get("/civic/resources/nearby", generalApiLimiter, async (req, res) => {
   const radius = Math.min(50, Math.max(0.1, parsed.data.radius_miles));
   const category = parsed.data.category?.trim().toLowerCase() || null;
 
+  const latR = Math.round(lat * 100) / 100;
+  const lngR = Math.round(lng * 100) / 100;
+  const cacheKey = `civic:v3:nearby:${latR}:${lngR}:${radius}:${category ?? "*"}`;
+  // Cached results were jurisdiction-filtered when stored, so serve them
+  // without paying for a reverse-geocode first.
+  const cached = await cacheGet(cacheKey);
+  if (cached) return res.json(cached);
+
   let place: ResolvedPlace | null;
   try {
     place = await reverseGeocode(lat, lng);
@@ -447,12 +466,6 @@ router.get("/civic/resources/nearby", generalApiLimiter, async (req, res) => {
   const state = normalizeMapboxStateCode(place?.state_short, place?.state);
   const county = normalizeCounty(place?.county);
   if (!state || !county) return res.json([]);
-
-  const latR = Math.round(lat * 100) / 100;
-  const lngR = Math.round(lng * 100) / 100;
-  const cacheKey = `civic:v3:nearby:${latR}:${lngR}:${radius}:${category ?? "*"}`;
-  const cached = await cacheGet(cacheKey);
-  if (cached) return res.json(cached);
 
   // Bounding-box pre-filter (same pattern as helpers/online), then exact
   // Haversine distance + sort. civic_resources has no PostGIS geography
