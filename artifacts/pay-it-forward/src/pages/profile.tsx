@@ -498,7 +498,7 @@ function EmergencyContactsManager() {
             <button
               onClick={() => removeContact(i)}
               disabled={saving}
-              className="p-1 rounded-lg text-muted-foreground hover:text-destructive transition-colors disabled:opacity-40"
+              className="flex items-center justify-center w-11 h-11 shrink-0 rounded-lg text-muted-foreground hover:text-destructive transition-colors disabled:opacity-40"
               aria-label="Remove contact"
             >
               <Trash2 className="w-4 h-4" />
@@ -515,12 +515,12 @@ function EmergencyContactsManager() {
             onChange={e => setNewContact(e.target.value)}
             onKeyDown={e => { if (e.key === "Enter") addContact(); }}
             style={{ fontSize: "16px" }}
-            className="flex-1 bg-background border border-border rounded-xl px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+            className="flex-1 min-w-0 min-h-11 bg-background border border-border rounded-xl px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
           />
           <button
             onClick={addContact}
             disabled={!newContact.trim() || saving}
-            className="flex items-center gap-1.5 px-4 py-2 bg-primary text-primary-foreground rounded-xl text-sm font-bold disabled:opacity-40 transition-opacity"
+            className="flex items-center gap-1.5 min-h-11 px-4 py-2 bg-primary text-primary-foreground rounded-xl text-sm font-bold disabled:opacity-40 transition-opacity"
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
             Add

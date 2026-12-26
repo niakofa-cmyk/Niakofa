@@ -1666,11 +1666,12 @@ function UsersTab({ refreshTick = 0 }: { refreshTick?: number }) {
   const handleAction = async (userId: number, action: "warn" | "ban") => {
     try {
       const tok = getToken();
-      await fetch(`${BASE}/api/users/${userId}/moderation`, {
+      const res = await fetch(`${BASE}/api/users/${userId}/moderation`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json", ...(tok ? { Authorization: `Bearer ${tok}` } : {}) },
         body: JSON.stringify({ action }),
       });
+      if (!res.ok) throw new Error("Failed");
       toast({ title: action === "ban" ? "User banned" : "Warning issued" });
       setActionUser(null);
     } catch {

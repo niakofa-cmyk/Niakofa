@@ -330,7 +330,7 @@ export default function HelperOnboardingScreen() {
 
       // 2. Save availability windows
       if (availSlots.length > 0) {
-        await fetch(`/api/users/${currentUser.id}/availability`, {
+        const availRes = await fetch(`/api/users/${currentUser.id}/availability`, {
           method: "PUT",
           headers: { ...authHeaders(), "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -341,6 +341,7 @@ export default function HelperOnboardingScreen() {
             })),
           }),
         });
+        if (!availRes.ok) throw new Error("Failed to save availability");
       }
 
       toast({ title: "Application submitted! 🎉", description: "We'll review it and notify you shortly." });

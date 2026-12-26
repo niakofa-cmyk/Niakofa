@@ -164,7 +164,7 @@ export function BoundaryImportsReviewWorkflow() {
       };
       if (opts.geometry_verified !== undefined) payload.geometry_verified = opts.geometry_verified;
       const res = await fetch(`${BASE}/api/admin/neighborhood-boundary-imports/${row.id}/review`, {
-        method: "PATCH", headers: authHeaders(), body: JSON.stringify(payload),
+        method: "PATCH", headers: { ...authHeaders(), "Content-Type": "application/json" }, body: JSON.stringify(payload),
       });
       const data = (await res.json().catch(() => ({}))) as BoundaryImportRow & { error?: string };
       if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);

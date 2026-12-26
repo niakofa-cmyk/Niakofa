@@ -330,7 +330,7 @@ export default function CivicPortalPage() {
     try {
       const response = await fetch(`${BASE}/api/civic/funding/budgets`, {
         method: "POST",
-        headers: authHeaders(),
+        headers: { ...authHeaders(), "Content-Type": "application/json" },
         body: JSON.stringify({
           name: budgetForm.name.trim(),
           fiscal_year: budgetForm.fiscal_year.trim(),
@@ -400,7 +400,7 @@ export default function CivicPortalPage() {
     try {
       const response = await fetch(`${BASE}/api/civic/funding/budgets/${budget.id}/payment-intent`, {
         method: "POST",
-        headers: { ...authHeaders(), "Idempotency-Key": operationKey },
+        headers: { ...authHeaders(), "Content-Type": "application/json", "Idempotency-Key": operationKey },
         body: JSON.stringify({ amount }),
       });
       const data = await response.json().catch(() => ({})) as {
@@ -496,7 +496,7 @@ export default function CivicPortalPage() {
     try {
       const response = await fetch(`${BASE}/api/civic/funding/allocations`, {
         method: "POST",
-        headers: authHeaders(),
+        headers: { ...authHeaders(), "Content-Type": "application/json" },
         body: JSON.stringify({
           budget_id: budgetId,
           request_id: requestId,
@@ -543,7 +543,7 @@ export default function CivicPortalPage() {
   const postSingleRequest = async (body: Record<string, unknown>) => {
     const res = await fetch(`${BASE}/api/civic/portal/requests`, {
       method: "POST",
-      headers: authHeaders(),
+      headers: { ...authHeaders(), "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
     if (!res.ok) {
@@ -1149,15 +1149,16 @@ export default function CivicPortalPage() {
                       if (!settingsNote.trim()) return;
                       setSettingsSubmitting(true);
                       try {
-                        await fetch(`${BASE}/api/civic/suggestions`, {
+                        const res = await fetch(`${BASE}/api/civic/suggestions`, {
                           method: "POST",
-                          headers: authHeaders(),
+                          headers: { ...authHeaders(), "Content-Type": "application/json" },
                           body: JSON.stringify({
                             name: `[Settings Change] ${sponsor.entity_name}`,
                             category: "other",
                             description: `County: ${sponsor.county}, ${sponsor.state}. Requested change: ${settingsNote}`,
                           }),
                         });
+                        if (!res.ok) throw new Error("Failed");
                         toast({ title: "Request submitted", description: "An admin will review your settings change." });
                         setSettingsNote("");
                         setShowSettings(false);
