@@ -58,7 +58,7 @@ type FilterKey = "all" | "emergency" | "near";
 
 export default function HelperDashboardScreen() {
   const [, setLocation] = useLocation();
-  const { currentUser, helperModeActive, myLocation } = useAppContext();
+  const { currentUser, helperModeActive, setHelperModeActive, myLocation } = useAppContext();
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState<FilterKey>("all");
   const [wsConnected, setWsConnected] = useState(() => wsIsConnected());
@@ -333,15 +333,25 @@ export default function HelperDashboardScreen() {
             <AlertCircle className="w-5 h-5 text-muted-foreground shrink-0" />
             <div className="flex-1 min-w-0">
               <div className="text-sm font-bold">Helper mode is off</div>
-              <div className="text-xs text-muted-foreground">Enable it from the map to start accepting requests</div>
+              <div className="text-xs text-muted-foreground">
+                {currentUser?.helper_status === "approved"
+                  ? "Go online to start accepting requests"
+                  : currentUser?.helper_status === "pending"
+                    ? "Your helper application is under review"
+                    : "Apply as a helper to go online and receive nearby requests"}
+              </div>
             </div>
             <button
-              onClick={() => setLocation("/")}
+              onClick={() =>
+                currentUser?.helper_status === "approved"
+                  ? setHelperModeActive(true)
+                  : setLocation("/helper-onboarding")
+              }
               style={{ touchAction: "manipulation" }}
               className="shrink-0 flex items-center gap-1.5 bg-primary text-primary-foreground text-xs font-black px-3 py-2 rounded-xl active:scale-95 transition-all"
             >
               <Navigation className="w-3.5 h-3.5" />
-              Map
+              {currentUser?.helper_status === "approved" ? "Go Online" : "Apply"}
             </button>
           </div>
         )}

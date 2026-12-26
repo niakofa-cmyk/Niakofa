@@ -95,7 +95,7 @@ export function RequestListView({
           the button is disabled instead of a silently inert control. */}
       {!helperModeActive && sorted.length > 0 && (
         <p className="text-center text-xs text-muted-foreground mb-3">
-          Switch to Helper Mode in the top bar to claim requests.
+          Tap Accept to claim a request — approved helpers go online automatically.
         </p>
       )}
 

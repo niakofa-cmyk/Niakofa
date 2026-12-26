@@ -186,8 +186,8 @@ export function RequestCard({
           className={`flex-1 font-bold uppercase tracking-wider h-12 ${request.urgency === 'emergency' ? 'bg-destructive hover:bg-destructive/90 text-white' : ''}`}
           variant={request.urgency === 'emergency' ? 'destructive' : 'default'}
           onClick={() => onClaim(request)}
-          disabled={isClaiming || !helperModeActive}
-          title={!helperModeActive ? "Switch to Helper Mode in the top bar to claim requests" : undefined}
+          disabled={isClaiming}
+          title={!helperModeActive ? "Accepting turns Helper Mode on for approved helpers" : undefined}
         >
           {request.urgency === 'emergency' ? '🚨 Help Now' : 'Accept'}
         </Button>

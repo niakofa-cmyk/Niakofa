@@ -141,7 +141,7 @@ function pickBestMatch(requests: HelpRequest[]): HelpRequest | null {
 
 export default function MapScreen() {
   const [, setLocation] = useLocation();
-  const { currentUser, helperModeActive, myLocation, activeRequestId, mapNavOpen } = useAppContext();
+  const { currentUser, helperModeActive, setHelperModeActive, myLocation, activeRequestId, mapNavOpen } = useAppContext();
   const skyTier = useSolarTier(myLocation?.lat ?? null, myLocation?.lng ?? null);
   // Live battery-saver: auto-enables when Battery API ≤ 15 % or low-end device.
   const batterySaverActive = useBatterySaver({ forceOn: IS_LOW_END_DEVICE });
@@ -910,6 +910,11 @@ export default function MapScreen() {
     // now the only thing standing between a logged-out tap and total
     // silence. Same redirect the WebGL-fallback list already used.
     if (!currentUser) { setLocation("/login"); return; }
+    // Same go-online-on-claim as request detail: approved helpers who were
+    // offline shouldn't hit a dead-end Accept button.
+    if (!helperModeActive && currentUser.helper_status === "approved") {
+      setHelperModeActive(true);
+    }
     claimMutation.mutate(
       { id: request.id, data: { helper_id: currentUser.id } },
       {
@@ -930,7 +935,7 @@ export default function MapScreen() {
         },
       }
     );
-  }, [currentUser, claimMutation, queryClient, setLocation]);
+  }, [currentUser, helperModeActive, setHelperModeActive, claimMutation, queryClient, setLocation]);
 
   const safeRequests = Array.isArray(liveRequests) ? liveRequests : [];
   const safeHelpers = Array.isArray(liveHelpers) ? liveHelpers : [];

@@ -36,7 +36,7 @@ function fmtDate(iso: string) {
 export default function RequestDetailScreen() {
   const [, params] = useRoute("/request/:id/view");
   const [, setLocation] = useLocation();
-  const { currentUser, helperModeActive } = useAppContext();
+  const { currentUser, helperModeActive, setHelperModeActive } = useAppContext();
   const queryClient = useQueryClient();
   const requestId = parseInt(params?.id || "0", 10);
 
@@ -68,6 +68,14 @@ export default function RequestDetailScreen() {
   const handleClaim = () => {
     if (!currentUser) { setLocation("/login"); return; }
     if (!request) return;
+    // Claiming is the explicit "I'm helping now" action. Approved helpers
+    // who were offline go online as part of it — previously the Accept
+    // button was hidden entirely while helper mode was off, and the only
+    // toggle lived in Profile (the map top-bar switch only renders once
+    // already online), so an open request showed no claim path at all.
+    if (!helperModeActive && currentUser.helper_status === "approved") {
+      setHelperModeActive(true);
+    }
     claimMutation.mutate(
       { id: requestId, data: { helper_id: currentUser.id } },
       {
@@ -243,11 +251,28 @@ export default function RequestDetailScreen() {
 
         {/* Action buttons */}
         <div className="space-y-2 pt-2">
-          {isOpen && helperModeActive && !isRequester && (
-            <Button className="w-full h-12 font-black gap-2" onClick={handleClaim}>
-              <Navigation2 className="w-4 h-4" />
-              Accept This Request
-            </Button>
+          {isOpen && currentUser && !isRequester && (
+            <>
+              <Button
+                className="w-full h-12 font-black gap-2"
+                onClick={handleClaim}
+                disabled={claimMutation.isPending}
+              >
+                <Navigation2 className="w-4 h-4" />
+                {claimMutation.isPending
+                  ? "Claiming…"
+                  : !helperModeActive && currentUser.helper_status === "approved"
+                    ? "Go Online & Accept This Request"
+                    : "Accept This Request"}
+              </Button>
+              {!helperModeActive && currentUser.helper_status !== "approved" && (
+                <p className="text-xs text-muted-foreground text-center">
+                  {currentUser.helper_status === "pending"
+                    ? "Your helper application is under review — you can still accept this request."
+                    : "You can accept this request now. Apply as a helper in your Profile to go online and receive nearby requests."}
+                </p>
+              )}
+            </>
           )}
           {/* Requester: always show track button once a helper is assigned */}
           {isRequester && request.helper_id && (
