@@ -217,10 +217,10 @@
 .nk-notification-heading h2 { margin: 0; font: 700 1.35rem/1.1 Georgia, serif; letter-spacing: -.035em; }
 .nk-unread-pill { padding: .3rem .55rem; border-radius: 999px; background: #fce5d8; color: #9b492e; font-size: .67rem; font-weight: 900; white-space: nowrap; }
 .nk-drawer-tools { display: flex; align-items: center; gap: .65rem; }
-.nk-text-action { color: var(--nk-teal); font-size: .7rem; font-weight: 900; cursor: pointer; }
+.nk-text-action { display: inline-flex; min-height: 44px; align-items: center; padding: 0 .35rem; color: var(--nk-teal); font-size: .7rem; font-weight: 900; cursor: pointer; }
 .nk-text-action:disabled { opacity: .55; }
 .nk-close-button, .nk-notification-read {
-  display: grid; width: 2.25rem; height: 2.25rem; flex: 0 0 auto; place-items: center;
+  display: grid; width: 2.75rem; height: 2.75rem; flex: 0 0 auto; place-items: center;
   border-radius: 50%; background: #e9eee7; color: var(--nk-ink); cursor: pointer;
 }
 .nk-notification-scroll { min-height: 0; flex: 1; overflow-y: auto; padding: .75rem 1rem 1rem; }
@@ -239,12 +239,12 @@
 .nk-notification-title { color: var(--nk-ink); font-size: .83rem; font-weight: 900; line-height: 1.2; }
 .nk-notification-body { color: #657671; font-size: .73rem; line-height: 1.45; }
 .nk-notification-time { margin-top: .12rem; color: #8b9890; font-size: .62rem; font-weight: 700; }
-.nk-notification-read { width: 1.85rem; height: 1.85rem; background: #e4eee5; color: var(--nk-teal); }
+.nk-notification-read { width: 2.75rem; height: 2.75rem; margin: -.35rem -.35rem -.35rem 0; background: #e4eee5; color: var(--nk-teal); }
 .nk-notification-state { display: flex; min-height: 15rem; flex-direction: column; align-items: center; justify-content: center; padding: 2rem; color: #72837e; text-align: center; }
 .nk-notification-state h3 { margin: .85rem 0 .3rem; color: var(--nk-ink); font: 700 1.15rem Georgia, serif; }
 .nk-notification-state p { max-width: 18rem; margin: 0; font-size: .78rem; line-height: 1.55; }
 .nk-caught-up-mark { display: grid; width: 4rem; height: 4rem; place-items: center; border-radius: 50%; color: var(--nk-teal); background: #e3eee5; }
-.nk-retry-button { display: inline-flex; align-items: center; gap: .4rem; margin-top: 1rem; padding: .6rem .9rem; border-radius: 99px; background: var(--nk-teal); color: white; font-size: .75rem; font-weight: 800; cursor: pointer; }
+.nk-retry-button { display: inline-flex; min-height: 44px; align-items: center; gap: .4rem; margin-top: 1rem; padding: .6rem .9rem; border-radius: 99px; background: var(--nk-teal); color: white; font-size: .75rem; font-weight: 800; cursor: pointer; }
 .nk-inline-error { margin: .65rem 1rem 0; padding: .6rem .75rem; border-radius: .75rem; background: #fce5dd; color: #943d2b; font-size: .72rem; }
 .nk-notification-skeleton { display: grid; gap: .65rem; padding-top: .2rem; }
 .nk-skeleton-row { display: flex; align-items: center; gap: .75rem; padding: .85rem; border-radius: 1rem; background: #efefe7; }

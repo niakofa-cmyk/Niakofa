@@ -86,9 +86,12 @@ export function NotificationsDrawer({ open, onClose }: Props) {
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     };
     document.addEventListener("keydown", onKeyDown);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     return () => {
       window.cancelAnimationFrame(frame);
       document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
       restoreTarget?.focus();
     };
   }, [open]);
