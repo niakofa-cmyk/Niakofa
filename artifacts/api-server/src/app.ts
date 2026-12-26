@@ -295,6 +295,12 @@ if (shouldServeFrontend) {
           res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
           res.setHeader("Pragma", "no-cache");
           res.setHeader("Expires", "0");
+        } else if (
+          // Non-hashed, mutable public files: the 1-year default above would
+          // pin stale copies in browsers/crawlers long after an update.
+          /(?:robots\.txt|sitemap\.xml|manifest\.json|favicon[^/]*)$/.test(filePath)
+        ) {
+          res.setHeader("Cache-Control", "public, max-age=3600");
         }
       },
     }),
@@ -309,6 +315,16 @@ if (shouldServeFrontend) {
     // Skip API and WebSocket routes — let Express 404 them normally
     if (req.path.startsWith("/api") || req.path.startsWith("/ws") || req.path.startsWith("/uploads")) {
       return next();
+    }
+    // A file-like path that static serving did not match is a missing file,
+    // not a client route: return a real 404 instead of index.html with a
+    // 200 (which masked missing sitemap/favicon/asset requests as HTML).
+    if (
+      /\.(?:ico|png|jpe?g|gif|svg|webp|avif|css|js|mjs|map|json|xml|txt|html?|woff2?|ttf|otf|eot|pdf|mp3|mp4|webm|wav)$/i.test(
+        req.path,
+      )
+    ) {
+      return res.status(404).type("text/plain").send("Not found");
     }
     // Serve index.html for GET requests that accept HTML or any content type (*/*).
     // The /api, /ws, /uploads prefix checks above already prevent intercepting
