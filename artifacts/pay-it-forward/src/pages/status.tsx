@@ -205,8 +205,8 @@ export default function StatusPage() {
       <div className="mt-auto px-6 py-8 text-center space-y-3">
         <p className="text-xs text-muted-foreground">
           Having trouble? Email{" "}
-          <a href="mailto:support@niakofa.app" className="text-primary underline underline-offset-2">
-            support@niakofa.app
+          <a href="mailto:support@niakofa.com" className="text-primary underline underline-offset-2">
+            support@niakofa.com
           </a>
         </p>
         <a

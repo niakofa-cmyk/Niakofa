@@ -65,7 +65,7 @@ export default function PendingApprovalScreen() {
     const body = isDenied
       ? `Hi Niakofa team,\n\nI would like to appeal the decision on my ${accountType} account.\n\nAccount: ${extUser?.email ?? ""}\nOrganization: ${orgName}\n\nAdditional context:\n`
       : `Hi Niakofa team,\n\nI have a question about my pending ${accountType} account.\n\nAccount: ${extUser?.email ?? ""}\nOrganization: ${orgName}\n\nMy question:\n`;
-    window.open(`mailto:support@niakofa.app?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`, "_self");
+    window.open(`mailto:support@niakofa.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`, "_self");
   };
 
   // Expected review time based on account type
@@ -222,7 +222,7 @@ export default function PendingApprovalScreen() {
 
         {/* Footer */}
         <p className="text-center text-[10px] text-muted-foreground">
-          support@niakofa.app · We respond within 24 hours
+          support@niakofa.com · We respond within 24 hours
         </p>
       </motion.div>
     </div>

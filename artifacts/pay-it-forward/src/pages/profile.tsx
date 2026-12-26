@@ -145,10 +145,10 @@ function DeleteAccountDialog({ onClose, userId }: { onClose: () => void; userId:
           Your data will be removed within 30 days of confirmation. To request deletion, contact:
         </p>
         <a
-          href="mailto:privacy@niakofa.community?subject=Account%20Deletion%20Request"
+          href="mailto:privacy@niakofa.com?subject=Account%20Deletion%20Request"
           className="block bg-card border border-border rounded-xl p-3 text-sm text-primary hover:border-primary/50 transition-colors"
         >
-          privacy@niakofa.community
+          privacy@niakofa.com
         </a>
         <div className="flex items-center gap-2 p-3 bg-muted/50 rounded-xl">
           <input
@@ -599,10 +599,10 @@ function SafetyDialog({ item, onClose, setShowReportModal }: { item: string; onC
             ))}
           </div>
           <a
-            href="mailto:privacy@niakofa.community"
+            href="mailto:privacy@niakofa.com"
             className="block text-primary text-xs text-center hover:underline"
           >
-            privacy@niakofa.community
+            privacy@niakofa.com
           </a>
         </div>
       ),
@@ -616,7 +616,7 @@ function SafetyDialog({ item, onClose, setShowReportModal }: { item: string; onC
             ["How does Niakofa work?", "A Pay It Forward pledge is optional. If you choose an amount, it follows the two-year repayment and trust-score lifecycle; repayments are initiated manually."],
             ["How do I become a helper?", "Toggle Helper Mode on in the top bar of the map screen. You'll start seeing nearby requests."],
             ["Is my location always shared?", "No — only when helper mode is active or you have an open request. You control this in Account Privacy."],
-            ["How do I contact support?", "Email help@niakofa.community — we respond within 24 hours."],
+            ["How do I contact support?", "Email help@niakofa.com — we respond within 24 hours."],
           ].map(([q, a]) => (
             <div key={q as string} className="border border-border rounded-xl overflow-hidden">
               <div className="bg-muted/50 p-3 font-bold text-sm">{q}</div>
@@ -1818,8 +1818,8 @@ export default function ProfileScreen() {
                         : "We don't have resources for your area yet. Email "}
                       {hasCivicLocation && (
                         <>
-                          <a href="mailto:resources@niakofa.community" className="text-primary hover:underline">
-                            resources@niakofa.community
+                          <a href="mailto:resources@niakofa.com" className="text-primary hover:underline">
+                            resources@niakofa.com
                           </a>{" "}
                           to add your county.
                         </>
@@ -1837,8 +1837,8 @@ export default function ProfileScreen() {
                         : civicData.state
                           ? `We don't have resources for ${civicData.state} yet. Email `
                           : "We don't have resources for your area yet. Email "}
-                      <a href="mailto:resources@niakofa.community" className="text-primary hover:underline">
-                        resources@niakofa.community
+                      <a href="mailto:resources@niakofa.com" className="text-primary hover:underline">
+                        resources@niakofa.com
                       </a>{" "}
                       to add your county.
                     </p>

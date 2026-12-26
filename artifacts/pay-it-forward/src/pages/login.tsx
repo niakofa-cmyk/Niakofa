@@ -726,7 +726,7 @@ export default function LoginScreen() {
         if (data.error_code === "GOOGLE_NOT_CONFIGURED") {
           toast({ title: "Google Sign-In is not set up yet", description: "Please use email + password for now.", variant: "destructive" });
         } else if (data.error_code === "ACCOUNT_SUSPENDED") {
-          toast({ title: "Account suspended", description: "Please contact support@niakofa.app.", variant: "destructive" });
+          toast({ title: "Account suspended", description: "Please contact support@niakofa.com.", variant: "destructive" });
         } else {
           toast({ title: data.error ?? "Google sign-in failed. Please try again.", variant: "destructive" });
         }
@@ -1573,7 +1573,7 @@ export default function LoginScreen() {
                     </section>
                     <section>
                       <h3 className="font-black text-foreground mb-1">6. Changes to These Terms</h3>
-                      <p>Niakofa may update these terms at any time. Continued use after notice of changes constitutes acceptance. Contact support@niakofa.app with questions.</p>
+                      <p>Niakofa may update these terms at any time. Continued use after notice of changes constitutes acceptance. Contact support@niakofa.com with questions.</p>
                     </section>
                   </>
                 ) : (
@@ -1593,7 +1593,7 @@ export default function LoginScreen() {
                     </section>
                     <section>
                       <h3 className="font-black text-foreground mb-1">4. Data Retention</h3>
-                      <p>Your data is retained while your account is active. You may request account deletion at any time by emailing support@niakofa.app. Deleted accounts are purged within 30 days, except where legally required to retain records.</p>
+                      <p>Your data is retained while your account is active. You may request account deletion at any time by emailing support@niakofa.com. Deleted accounts are purged within 30 days, except where legally required to retain records.</p>
                     </section>
                     <section>
                       <h3 className="font-black text-foreground mb-1">5. Push Notifications</h3>
@@ -1601,7 +1601,7 @@ export default function LoginScreen() {
                     </section>
                     <section>
                       <h3 className="font-black text-foreground mb-1">6. Contact</h3>
-                      <p>For privacy requests or questions: <strong>privacy@niakofa.app</strong></p>
+                      <p>For privacy requests or questions: <strong>privacy@niakofa.com</strong></p>
                     </section>
                   </>
                 )}

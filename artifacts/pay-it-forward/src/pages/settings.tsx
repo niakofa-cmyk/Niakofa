@@ -1334,10 +1334,10 @@ export default function SettingsPage() {
                   within 30 days of confirmation. To request deletion, contact:
                 </p>
                 <a
-                  href="mailto:privacy@niakofa.community?subject=Account%20Deletion%20Request"
+                  href="mailto:privacy@niakofa.com?subject=Account%20Deletion%20Request"
                   className="block bg-card border border-border rounded-2xl p-4 text-sm text-primary font-semibold hover:border-primary/50 transition-colors"
                 >
-                  📧 privacy@niakofa.community
+                  📧 privacy@niakofa.com
                 </a>
                 <label className="flex items-start gap-3 rounded-2xl border border-border bg-muted/40 p-4 text-sm">
                   <input

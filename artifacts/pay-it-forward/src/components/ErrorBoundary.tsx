@@ -50,8 +50,8 @@ export class ErrorBoundary extends Component<Props, State> {
           <p className="text-sm text-muted-foreground max-w-xs mb-6 leading-relaxed">
             An unexpected error occurred. Reload the app to try again. If the
             problem persists, contact{" "}
-            <a href="mailto:help@niakofa.community" className="text-primary hover:underline">
-              help@niakofa.community
+            <a href="mailto:help@niakofa.com" className="text-primary hover:underline">
+              help@niakofa.com
             </a>
             .
           </p>
