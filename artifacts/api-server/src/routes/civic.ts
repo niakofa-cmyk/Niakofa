@@ -17,6 +17,18 @@ const VALID_CIVIC_NEED_CATEGORIES = [
   "disaster_relief", "education", "public_safety", "other",
 ];
 
+/**
+ * An open civic need past its due date is stale: it must not stay on the
+ * browse/map dispatch surfaces or remain claimable forever (there is no
+ * expiry job flipping its status). One day of grace covers timezone
+ * differences between the sponsor's local date and the server's UTC date,
+ * so a need due "today" locally stays visible through that day. Claimed
+ * needs are unaffected — work already in progress can still complete.
+ * Sponsor's own list (/civic/needs/mine) still shows past-due needs so
+ * they can cancel/repost.
+ */
+const openNeedNotPastDue = sql`(${civicNeedsTable.due_date} IS NULL OR ${civicNeedsTable.due_date} >= CURRENT_DATE - INTERVAL '1 day')`;
+
 /** Look up the caller's approved gov-sponsor record, or null. */
 async function getApprovedSponsor(userId: number) {
   const [sponsor] = await db
@@ -949,6 +961,10 @@ router.post("/civic/needs", requireAuth, generalApiLimiter, async (req, res) => 
     const parsed = new Date(due_date);
     if (isNaN(parsed.getTime())) return res.status(400).json({ error: "due_date is not a valid date." });
     dueDateValue = parsed.toISOString().slice(0, 10);
+    const graceFloor = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    if (dueDateValue < graceFloor) {
+      return res.status(400).json({ error: "due_date must not be in the past." });
+    }
   }
 
   const [created] = await db.insert(civicNeedsTable).values({
@@ -1014,6 +1030,7 @@ router.get("/civic/needs", requireAuth, generalApiLimiter, async (req, res) => {
     .innerJoin(governmentSponsorsTable, eq(civicNeedsTable.government_sponsor_id, governmentSponsorsTable.id))
     .where(and(
       eq(civicNeedsTable.status, statusParam),
+      ...(statusParam === "open" ? [openNeedNotPastDue] : []),
       eq(governmentSponsorsTable.county, jurisdiction.county),
       eq(governmentSponsorsTable.state, jurisdiction.state),
     ))
@@ -1070,6 +1087,7 @@ router.get("/civic/needs/nearby", requireAuth, generalApiLimiter, async (req, re
     .innerJoin(governmentSponsorsTable, eq(civicNeedsTable.government_sponsor_id, governmentSponsorsTable.id))
     .where(and(
       eq(civicNeedsTable.status, "open"),
+      openNeedNotPastDue,
       eq(governmentSponsorsTable.county, county),
       eq(governmentSponsorsTable.state, state),
     ))
@@ -1145,11 +1163,11 @@ router.patch("/civic/needs/:id/claim", requireAuth, generalApiLimiter, async (re
   // Atomic status guard — WHERE status='open' prevents a claim race.
   const [claimed] = await db.update(civicNeedsTable)
     .set({ status: "claimed", claimed_by_user_id: userId, claimed_at: new Date(), updated_at: new Date() })
-    .where(and(eq(civicNeedsTable.id, id), eq(civicNeedsTable.status, "open")))
+    .where(and(eq(civicNeedsTable.id, id), eq(civicNeedsTable.status, "open"), openNeedNotPastDue))
     .returning();
 
   if (!claimed) {
-    return res.status(409).json({ error: "This need is no longer open (already claimed, completed, or cancelled)." });
+    return res.status(409).json({ error: "This need is no longer open (already claimed, completed, cancelled, or past its due date)." });
   }
 
   logger.info({ civic_need_id: id, claimed_by_user_id: userId }, "civic-needs: need claimed");
