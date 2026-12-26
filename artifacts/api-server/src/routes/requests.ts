@@ -483,21 +483,24 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
 
   // ── ToS waiver server-side gate ───────────────────────────────────────────
   // The liability waiver modal (WaiverModal.tsx) is shown in the frontend for
-  // childcare, senior_care, medical, home_repair, and moving_labor. That is a
-  // UX nicety — not a real control. Anyone hitting the API directly (Postman,
-  // a modified client, a script) can skip the modal entirely. This is the real
-  // gate: we check the DB to confirm the user's tos_waiver_accepted_at is set
-  // before allowing the request to be created. This mirrors exactly how
+  // every SENSITIVE_CATEGORIES entry. That is a UX nicety — not a real
+  // control. Anyone hitting the API directly (Postman, a modified client, a
+  // script) can skip the modal entirely. This is the real gate: we check the
+  // DB to confirm the user's tos_waiver_accepted_at is set before allowing
+  // the request to be created. This mirrors exactly how
   // sensitive_acknowledged works for the care categories above.
+  //
+  // Use isSensitiveCategory (shared @workspace/trust-tiers) rather than a
+  // local list: a hardcoded copy drifted and omitted pet_care + tutoring,
+  // letting API-direct posts in those categories skip the waiver entirely.
   //
   // Note: we use req.authenticatedUserId (not parsed.data.requester_id) so a
   // caller cannot spoof a different user's acceptance record.
-  const WAIVER_GATED_CATEGORIES = ["childcare", "senior_care", "medical", "home_repair", "moving_labor", "legal_aid", "mental_health_peer"];
   // Keep this in sync with WaiverModal.tsx CURRENT_TOS_VERSION.
   // When the ToS is updated, bump both strings — old acceptances are then
   // treated as stale and the gate forces re-acceptance.
   const CURRENT_TOS_VERSION = "2026-07";
-  if (WAIVER_GATED_CATEGORIES.includes(parsed.data.category)) {
+  if (isSensitiveCategory(parsed.data.category)) {
     const authenticatedUserId = req.authenticatedUserId!;
     const [requesterRow] = await db
       .select({
