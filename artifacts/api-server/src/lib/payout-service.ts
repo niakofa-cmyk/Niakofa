@@ -1,5 +1,11 @@
 import Stripe from "stripe";
-import { db, payoutOperationsTable, transactionsTable } from "@workspace/db";
+import {
+  db,
+  governmentRequestFundingTable,
+  paymentTransactionsTable,
+  payoutOperationsTable,
+  transactionsTable,
+} from "@workspace/db";
 import { and, eq } from "drizzle-orm";
 import type { PayoutJobData } from "./queue";
 import { broadcast } from "./ws-hub";
@@ -119,6 +125,49 @@ export async function executeHelperPayout(
       candidate.metadata.platform_fee_cents === String(operation.platform_fee_cents));
     if (exactMatches.length > 1) {
       throw new Error("multiple exact Stripe transfers require payout reconciliation");
+    }
+
+    // Pay Now funding gate: a Pay Now request is broadcast to helpers before
+    // the requester confirms Stripe checkout, so completion alone does not
+    // prove the platform was ever paid. Never create a transfer out of the
+    // platform balance unless confirmed funding covers the gross amount —
+    // either the requester's completed immediate payment (marked completed
+    // only by the signed payment_intent.succeeded webhook) or approved
+    // government funding allocations for this request. An already-created
+    // transfer (exactMatches) is exempt so reconciliation can still record
+    // it. Throwing here lets the completion path enqueue its payout retry,
+    // which succeeds once a delayed webhook lands.
+    if (!exactMatches[0]) {
+      const [paidRows, fundingRows] = await Promise.all([
+        db
+          .select({ amount: paymentTransactionsTable.amount })
+          .from(paymentTransactionsTable)
+          .where(and(
+            eq(paymentTransactionsTable.request_id, operation.request_id),
+            eq(paymentTransactionsTable.requester_id, operation.requester_id),
+            eq(paymentTransactionsTable.payment_type, "immediate"),
+            eq(paymentTransactionsTable.state, "completed"),
+          )),
+        db
+          .select({ amount: governmentRequestFundingTable.amount })
+          .from(governmentRequestFundingTable)
+          .where(and(
+            eq(governmentRequestFundingTable.request_id, operation.request_id),
+            eq(governmentRequestFundingTable.status, "approved"),
+          )),
+      ]);
+      const fundedCents =
+        paidRows.reduce((sum, row) => sum + Math.round(row.amount * 100), 0) +
+        fundingRows.reduce((sum, row) => sum + Math.round(Number(row.amount) * 100), 0);
+      if (fundedCents < operation.amount_cents) {
+        throw Object.assign(
+          new Error(
+            `requester payment not confirmed for request ${operation.request_id}: ` +
+            `funded ${fundedCents} of ${operation.amount_cents} cents — payout held`,
+          ),
+          { code: "payment_not_confirmed" },
+        );
+      }
     }
 
     try {

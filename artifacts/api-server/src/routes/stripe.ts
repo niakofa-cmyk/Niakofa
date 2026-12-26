@@ -1525,15 +1525,26 @@ router.post("/stripe/payout", requireAuth, requireApproved, requireOwnership("he
     });
   }
 
-  const transfer = await executeHelperPayout({
-    request_id: requestId,
-    helper_id: helperId,
-    requester_id: request.requester_id,
-    amount_cents: amountCents,
-    platform_fee_cents: platformFeeCents,
-    stripe_account_id: acct.stripe_account_id,
-    request_title: description ?? request.title,
-  }, 1, stripe!);
+  let transfer;
+  try {
+    transfer = await executeHelperPayout({
+      request_id: requestId,
+      helper_id: helperId,
+      requester_id: request.requester_id,
+      amount_cents: amountCents,
+      platform_fee_cents: platformFeeCents,
+      stripe_account_id: acct.stripe_account_id,
+      request_title: description ?? request.title,
+    }, 1, stripe!);
+  } catch (err) {
+    if ((err as { code?: string }).code === "payment_not_confirmed") {
+      return res.status(402).json({
+        error: "The requester's Pay Now payment has not been confirmed yet, so the payout is held.",
+        code: "payment_not_confirmed",
+      });
+    }
+    throw err;
+  }
 
   return res.json({
     transferId: transfer.id,
