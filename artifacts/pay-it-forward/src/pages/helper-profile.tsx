@@ -97,7 +97,7 @@ export default function HelperProfileScreen() {
           <ChevronLeft className="w-5 h-5" />
         </Button>
         <span className="font-black text-base truncate">{helper.name}</span>
-        <button onClick={handleReport} className="ml-auto text-xs text-muted-foreground active:text-destructive transition-colors px-2 py-1">
+        <button onClick={handleReport} className="ml-auto min-h-11 text-xs text-muted-foreground active:text-destructive transition-colors px-3 py-1">
           Report
         </button>
       </div>

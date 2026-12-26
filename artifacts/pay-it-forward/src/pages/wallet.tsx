@@ -1057,7 +1057,7 @@ export default function WalletScreen() {
                       {!isDefaulted && (
                         <button
                           onClick={() => { setSchedulerRequest(r); setSchedulerOpen(true); }}
-                          className="text-[10px] font-black text-purple-400 bg-purple-500/10 border border-purple-500/30 px-2.5 py-1.5 rounded-lg hover:border-purple-500/60 transition-all flex items-center gap-1 shrink-0"
+                          className="min-h-11 text-[10px] font-black text-purple-400 bg-purple-500/10 border border-purple-500/30 px-2.5 py-1.5 rounded-lg hover:border-purple-500/60 transition-all flex items-center gap-1 shrink-0"
                         >
                           <Calendar className="w-3 h-3" /> Schedule Later
                         </button>
@@ -1117,7 +1117,7 @@ export default function WalletScreen() {
                             animate={{ opacity: 1 }}
                             exit={{ opacity: 0 }}
                             onClick={() => { setRepayRequestId(r.id); setRepayAmount(""); }}
-                            className="w-full flex items-center justify-center gap-1.5 text-[10px] font-bold text-green-400 bg-green-500/10 border border-green-500/30 hover:border-green-500/60 rounded-lg px-2.5 py-1.5 transition-all active:scale-95"
+                            className="min-h-11 w-full flex items-center justify-center gap-1.5 text-[10px] font-bold text-green-400 bg-green-500/10 border border-green-500/30 hover:border-green-500/60 rounded-lg px-2.5 py-1.5 transition-all active:scale-95"
                           >
                             <RotateCcw className="w-3 h-3" />
                             Pay some back to reinstate your account
@@ -1135,7 +1135,7 @@ export default function WalletScreen() {
                     ) : (
                       <button
                         onClick={() => setHardshipRequestId(hardshipRequestId === r.id ? null : r.id)}
-                        className="w-full flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground hover:text-primary border border-border hover:border-primary/30 rounded-lg px-2.5 py-1.5 transition-all"
+                        className="min-h-11 w-full flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground hover:text-primary border border-border hover:border-primary/30 rounded-lg px-2.5 py-1.5 transition-all"
                       >
                         <LifeBuoy className="w-3 h-3" />
                         Can't pay right now? Request a hardship waiver
@@ -1665,7 +1665,7 @@ export default function WalletScreen() {
                       key={v}
                       type="button"
                       onClick={() => setCashoutAmount(String(v))}
-                      className="flex-1 py-1.5 text-xs font-bold rounded-lg bg-muted hover:bg-primary/10 hover:text-primary border border-border transition-all"
+                      className="min-h-11 flex-1 py-1.5 text-xs font-bold rounded-lg bg-muted hover:bg-primary/10 hover:text-primary border border-border transition-all"
                     >
                       ${v}
                     </button>
@@ -1673,7 +1673,7 @@ export default function WalletScreen() {
                   <button
                     type="button"
                     onClick={() => setCashoutAmount(wallet.toFixed(2))}
-                    className="flex-1 py-1.5 text-xs font-bold rounded-lg bg-muted hover:bg-primary/10 hover:text-primary border border-border transition-all"
+                    className="min-h-11 flex-1 py-1.5 text-xs font-bold rounded-lg bg-muted hover:bg-primary/10 hover:text-primary border border-border transition-all"
                   >
                     All
                   </button>

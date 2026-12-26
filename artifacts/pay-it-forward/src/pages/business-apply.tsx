@@ -212,7 +212,7 @@ function MemberList({ businessId, isOwner }: { businessId: number; isOwner: bool
         {isOwner && (
           <button
             onClick={() => setShowInvite(true)}
-            className="flex items-center gap-1.5 text-xs font-black text-primary bg-primary/10 border border-primary/30 rounded-full px-3 py-1"
+            className="flex min-h-11 items-center gap-1.5 text-xs font-black text-primary bg-primary/10 border border-primary/30 rounded-full px-3 py-1"
           >
             <UserPlus className="w-3 h-3" /> Invite
           </button>

@@ -333,7 +333,7 @@ export default function RecurringScreen() {
           </div>
           <button
             onClick={() => setShowCreate(true)}
-            className="flex items-center gap-1.5 bg-primary text-primary-foreground px-3 py-1.5 rounded-xl text-xs font-black transition-all active:scale-95"
+            className="flex min-h-11 items-center gap-1.5 bg-primary text-primary-foreground px-3 py-1.5 rounded-xl text-xs font-black transition-all active:scale-95"
             aria-label={t("recurring.create_new_recurring_request")}
           >
             <Plus className="w-3.5 h-3.5" />

@@ -771,7 +771,7 @@ export default function ActiveRequestScreen() {
 
         <button
           onClick={handleShare}
-          className="flex items-center gap-1.5 bg-card/90 backdrop-blur-md border border-border px-3 py-1.5 rounded-full shadow-lg hover:border-primary/50 transition-colors"
+          className="flex min-h-11 items-center gap-1.5 bg-card/90 backdrop-blur-md border border-border px-3 py-1.5 rounded-full shadow-lg hover:border-primary/50 transition-colors"
           title="Share trip"
         >
           <Share2 className="w-3 h-3 text-muted-foreground" />

@@ -1254,13 +1254,13 @@ export function CommunityMomentsExperience({
         {interactionError && (
           <div className="mx-4 mt-4 flex items-center justify-between gap-2 rounded-xl border border-white/15 bg-black/80 px-3 py-2 text-sm text-white" role="alert">
             <span>{interactionError}</span>
-            <button type="button" onClick={() => setInteractionError("")} className="rounded-lg px-2 py-1 font-bold hover:bg-white/10" aria-label="Dismiss interaction error">Dismiss</button>
+            <button type="button" onClick={() => setInteractionError("")} className="min-h-11 rounded-lg px-3 py-1 font-bold hover:bg-white/10" aria-label="Dismiss interaction error">Dismiss</button>
           </div>
         )}
         {moderationNotice && (
           <div className="mx-4 mt-3 flex items-center justify-between gap-2 rounded-xl border border-primary/25 bg-primary/5 px-3 py-2 text-sm" role="status" data-testid="status-moment-moderation">
             <span>{moderationNotice}</span>
-            <button type="button" onClick={() => setModerationNotice("")} className="rounded-lg px-2 py-1 font-bold hover:bg-muted" aria-label="Dismiss moderation notice" data-testid="button-dismiss-moderation-notice">Dismiss</button>
+            <button type="button" onClick={() => setModerationNotice("")} className="min-h-11 rounded-lg px-3 py-1 font-bold hover:bg-muted" aria-label="Dismiss moderation notice" data-testid="button-dismiss-moderation-notice">Dismiss</button>
           </div>
         )}
 

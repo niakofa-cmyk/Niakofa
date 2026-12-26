@@ -97,7 +97,7 @@ function SkillsStep({
                   key={skill}
                   type="button"
                   onClick={() => onToggle(skill)}
-                  className={`text-xs px-3 py-1.5 rounded-full border font-semibold transition-all ${
+                  className={`min-h-11 text-xs px-3 py-1.5 rounded-full border font-semibold transition-all ${
                     active
                       ? "bg-primary text-primary-foreground border-primary"
                       : "bg-card border-border text-muted-foreground hover:border-primary/50"
@@ -463,7 +463,7 @@ export default function HelperOnboardingScreen() {
         {step > 0 && step < STEPS.length - 1 && (
           <button
             onClick={() => setStep(s => s + 1)}
-            className="w-full text-center text-xs text-muted-foreground py-1 active:opacity-70"
+            className="min-h-11 w-full text-center text-xs text-muted-foreground py-1 active:opacity-70"
           >
             Skip this step
           </button>

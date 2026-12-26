@@ -492,8 +492,8 @@ export default function HubLeaderDashboard() {
                          <p className="text-[10px] text-muted-foreground">Requested {new Date(membership.requested_at).toLocaleDateString()}</p>
                        </div>
                        <div className="flex shrink-0 gap-1.5">
-                         <button type="button" disabled={busy} onClick={() => void updateMembership(membership.id, "approved")} className="rounded-lg bg-primary px-2.5 py-1.5 text-[10px] font-bold text-primary-foreground disabled:opacity-50">Approve</button>
-                         <button type="button" disabled={busy} onClick={() => void updateMembership(membership.id, "revoked")} className="rounded-lg border border-border px-2.5 py-1.5 text-[10px] font-bold text-muted-foreground disabled:opacity-50">Decline</button>
+                         <button type="button" disabled={busy} onClick={() => void updateMembership(membership.id, "approved")} className="min-h-11 rounded-lg bg-primary px-3 py-1.5 text-[10px] font-bold text-primary-foreground disabled:opacity-50">Approve</button>
+                         <button type="button" disabled={busy} onClick={() => void updateMembership(membership.id, "revoked")} className="min-h-11 rounded-lg border border-border px-3 py-1.5 text-[10px] font-bold text-muted-foreground disabled:opacity-50">Decline</button>
                        </div>
                      </div>
                    ))}

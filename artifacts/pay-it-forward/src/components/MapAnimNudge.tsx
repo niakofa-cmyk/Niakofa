@@ -80,7 +80,7 @@ export function MapAnimNudge() {
       <span className="truncate">Bird animations paused by OS settings</span>
       <button
         onClick={handleEnable}
-        className="shrink-0 px-2 py-0.5 rounded-lg bg-primary text-primary-foreground text-[10px] font-black uppercase tracking-wide active:opacity-80"
+        className="min-h-11 shrink-0 px-3 py-0.5 rounded-lg bg-primary text-primary-foreground text-[10px] font-black uppercase tracking-wide active:opacity-80"
         style={{ fontSize: "10px", touchAction: "manipulation" }}
         aria-label="Enable bird animations"
       >
@@ -88,7 +88,7 @@ export function MapAnimNudge() {
       </button>
       <button
         onClick={handleDismiss}
-        className="shrink-0 text-muted-foreground active:text-foreground"
+        className="flex min-h-11 min-w-11 shrink-0 items-center justify-center text-muted-foreground active:text-foreground"
         aria-label="Dismiss this notification"
         style={{ touchAction: "manipulation" }}
       >
