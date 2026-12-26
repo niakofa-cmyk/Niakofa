@@ -1371,8 +1371,8 @@ export default function LoginScreen() {
                       <div className={`font-black text-sm ${isHelper ? "text-primary" : "text-foreground"}`}>
                         I want to be a helper
                       </div>
-                      <div className="text-xs text-muted-foreground mt-0.5">
-                        {isHelper ? "Fill in your skills below to apply" : "Receive requests, earn goodwill & pay"}
+                      <div className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
+                        {isHelper ? "Fill in your skills below to apply" : "Receive nearby requests, earn goodwill, and get paid for completed help"}
                       </div>
                     </div>
                     <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${isHelper ? "bg-primary border-primary" : "border-border"}`}>
