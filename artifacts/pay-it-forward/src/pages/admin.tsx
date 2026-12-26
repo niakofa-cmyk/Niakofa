@@ -826,7 +826,7 @@ function PledgeWriteOffCard() {
       {pledges.length > 5 && (
         <button
           onClick={() => setShowAll(v => !v)}
-          className="w-full text-xs text-primary underline py-1"
+          className="min-h-11 w-full text-xs text-primary underline py-1"
         >{showAll ? "Show less" : `Show all ${pledges.length}`}</button>
       )}
     </div>
@@ -972,7 +972,7 @@ function AuditLogTable() {
         <button
           onClick={exportCsv}
           disabled={exporting || loading || filtered.length === 0}
-          className="flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1.5 rounded-lg border border-border bg-card hover:bg-muted disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          className="min-h-11 flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1.5 rounded-lg border border-border bg-card hover:bg-muted disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         >
           <Download className="w-3.5 h-3.5" />
           {exporting ? "Exporting…" : "Export CSV"}
@@ -1112,7 +1112,7 @@ function BulkHelperApprovals() {
         <div className="text-xs font-black uppercase tracking-wider text-muted-foreground">Bulk Helper Approvals ({pending.length})</div>
         <button
           onClick={selectAll}
-          className="text-[10px] font-black px-2.5 py-1.5 rounded-full border border-border bg-card active:bg-muted"
+          className="min-h-11 text-[10px] font-black px-2.5 py-1.5 rounded-full border border-border bg-card active:bg-muted"
         >
           {selected.size === pending.length ? "Deselect All" : "Select All"}
         </button>
@@ -1737,7 +1737,7 @@ function UsersTab({ refreshTick = 0 }: { refreshTick?: number }) {
         </div>
         <button
           onClick={() => { setBulkMode(!bulkMode); setSelectedUsers(new Set()); }}
-          className={`text-[10px] font-black px-2.5 py-1.5 rounded-full border transition-all ${
+          className={`min-h-11 text-[10px] font-black px-2.5 py-1.5 rounded-full border transition-all ${
             bulkMode ? "bg-primary text-primary-foreground border-primary" : "bg-card border-border text-muted-foreground"
           }`}
         >
@@ -1807,7 +1807,7 @@ function UsersTab({ refreshTick = 0 }: { refreshTick?: number }) {
                 <select
                   value={user.diaspora_hub_id ?? ""}
                   onChange={(event) => void setCanonicalHomeHub(user.id, event.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-normal text-foreground outline-none focus:ring-1 focus:ring-primary"
+                  className="min-h-11 mt-1.5 w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-normal text-foreground outline-none focus:ring-1 focus:ring-primary"
                 >
                   <option value="">Not assigned</option>
                   {homeHubs.map((hub) => (
@@ -2888,7 +2888,7 @@ function HeldExchangeSparksSection() {
               maxLength={500}
               rows={2}
               placeholder="Explain the moderation decision"
-              className="mt-1.5 w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-normal normal-case tracking-normal text-foreground outline-none focus:border-primary"
+              className="min-h-11 mt-1.5 w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-normal normal-case tracking-normal text-foreground outline-none focus:border-primary"
             />
           </label>
           <div className="grid grid-cols-2 gap-2">
@@ -3301,7 +3301,7 @@ function UserReportsSection({ authed, refreshTick = 0 }: { authed: boolean; refr
           <AlertCircle className="w-4 h-4 text-yellow-500 shrink-0" />
           <span className="text-sm font-bold text-yellow-600 dark:text-yellow-400">{pendingCount} report{pendingCount !== 1 ? "s" : ""} awaiting review</span>
           <button onClick={() => setStatusFilter("pending")} style={{ touchAction: "manipulation" }}
-            className="ml-auto text-[10px] font-black bg-yellow-500 text-black px-2.5 py-1 rounded-full">View</button>
+            className="min-h-11 ml-auto text-[10px] font-black bg-yellow-500 text-black px-2.5 py-1 rounded-full">View</button>
         </div>
       )}
       <div className="flex gap-2 overflow-x-auto scrollbar-none pb-1 -mx-4 px-4">
@@ -3310,7 +3310,7 @@ function UserReportsSection({ authed, refreshTick = 0 }: { authed: boolean; refr
           const isActive = statusFilter === s;
           return (
             <button key={s} onClick={() => setStatusFilter(s)} style={{ touchAction: "manipulation" }}
-              className={`shrink-0 text-[11px] font-bold px-3 py-2 rounded-full border transition-all ${isActive ? s === "all" ? "bg-primary text-primary-foreground border-primary" : (meta?.color ?? "bg-primary text-primary-foreground border-primary") : "bg-card border-border text-muted-foreground"}`}>
+              className={`min-h-11 shrink-0 text-[11px] font-bold px-3 py-2 rounded-full border transition-all ${isActive ? s === "all" ? "bg-primary text-primary-foreground border-primary" : (meta?.color ?? "bg-primary text-primary-foreground border-primary") : "bg-card border-border text-muted-foreground"}`}>
               {s === "all" ? "All" : meta?.label ?? s}
             </button>
           );
@@ -3508,7 +3508,7 @@ function ReportsTab({ authed, refreshTick = 0 }: { authed: boolean; refreshTick?
       <div className="flex gap-2 overflow-x-auto scrollbar-none pb-1 -mx-4 px-4">
         {SECTIONS.map(({ key, label, icon: Icon }) => (
           <button key={key} onClick={() => setSection(key)} style={{ touchAction: "manipulation" }}
-            className={`shrink-0 flex items-center gap-1.5 text-[11px] font-bold px-3.5 py-2 rounded-full border transition-all ${section === key ? "bg-primary text-primary-foreground border-primary" : "bg-card border-border text-muted-foreground"}`}>
+            className={`min-h-11 shrink-0 flex items-center gap-1.5 text-[11px] font-bold px-3.5 py-2 rounded-full border transition-all ${section === key ? "bg-primary text-primary-foreground border-primary" : "bg-card border-border text-muted-foreground"}`}>
             <Icon className="w-3.5 h-3.5" />{label}
           </button>
         ))}
@@ -3952,7 +3952,7 @@ function DisputesTab() {
             aria-selected={section === key}
             onClick={() => setSection(key)}
             style={{ touchAction: "manipulation" }}
-            className={`shrink-0 text-[11px] font-bold px-3.5 py-2 rounded-full border transition-all ${
+            className={`min-h-11 shrink-0 text-[11px] font-bold px-3.5 py-2 rounded-full border transition-all ${
               section === key ? "bg-primary text-primary-foreground border-primary" : "bg-card border-border text-muted-foreground"
             }`}
           >
@@ -4305,15 +4305,15 @@ function HardshipPanel() {
               <p className="text-[10px] text-muted-foreground">Requested {new Date(r.hardship_requested_at).toLocaleDateString()}</p>
               <div className="flex gap-1.5">
                 <button onClick={() => resolve(r.id, "forgiven")} disabled={busy === r.id} style={{ touchAction: "manipulation" }}
-                  className="flex-1 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider bg-primary/10 border border-primary/30 text-primary active:bg-primary/20 disabled:opacity-50">
+                  className="min-h-11 flex-1 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider bg-primary/10 border border-primary/30 text-primary active:bg-primary/20 disabled:opacity-50">
                   {busy === r.id ? <Loader2 className="w-3 h-3 animate-spin mx-auto" /> : "Forgive"}
                 </button>
                 <button onClick={() => resolve(r.id, "written_off")} disabled={busy === r.id} style={{ touchAction: "manipulation" }}
-                  className="flex-1 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider bg-muted border border-border text-muted-foreground active:bg-border disabled:opacity-50">
+                  className="min-h-11 flex-1 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider bg-muted border border-border text-muted-foreground active:bg-border disabled:opacity-50">
                   Write Off
                 </button>
                 <button onClick={() => resolve(r.id, "dismiss")} disabled={busy === r.id} style={{ touchAction: "manipulation" }}
-                  className="flex-1 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider bg-muted border border-border text-muted-foreground active:bg-border disabled:opacity-50">
+                  className="min-h-11 flex-1 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider bg-muted border border-border text-muted-foreground active:bg-border disabled:opacity-50">
                   Dismiss
                 </button>
               </div>
@@ -4392,11 +4392,11 @@ function BusinessApprovalsPanel() {
               {(r.approval_status === "pending" || r.approval_status === "pending_review") && (
                 <div className="flex gap-2 pt-1">
                   <button onClick={() => setApproval(r.id, "approved")} disabled={busy === r.id} style={{ touchAction: "manipulation" }}
-                    className="flex-1 py-2 rounded-xl text-xs font-black uppercase tracking-wider bg-primary/15 border border-primary/30 text-primary active:bg-primary/25 disabled:opacity-50">
+                    className="min-h-11 flex-1 py-2 rounded-xl text-xs font-black uppercase tracking-wider bg-primary/15 border border-primary/30 text-primary active:bg-primary/25 disabled:opacity-50">
                     {busy === r.id ? <Loader2 className="w-3 h-3 animate-spin mx-auto" /> : "Approve"}
                   </button>
                   <button onClick={() => setApproval(r.id, "rejected")} disabled={busy === r.id} style={{ touchAction: "manipulation" }}
-                    className="py-2 px-4 rounded-xl text-xs font-black uppercase tracking-wider bg-muted border border-border text-muted-foreground active:bg-border disabled:opacity-50">
+                    className="min-h-11 py-2 px-4 rounded-xl text-xs font-black uppercase tracking-wider bg-muted border border-border text-muted-foreground active:bg-border disabled:opacity-50">
                     Reject
                   </button>
                 </div>
@@ -4519,7 +4519,7 @@ function PoolSettlementsPanel() {
               onChange={(event) => setReference((current) => ({ ...current, [row.id]: event.target.value }))}
               placeholder="Payout reference (required)"
               maxLength={200}
-              className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3 py-2 text-xs"
+              className="min-h-11 min-w-0 flex-1 rounded-xl border border-border bg-background px-3 py-2 text-xs"
             />
             <Button size="sm" disabled={busyId === row.id} onClick={() => void markPaidOut(row.id)}>
               {busyId === row.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Confirm paid out"}
@@ -5943,7 +5943,7 @@ function NeighborhoodsSection() {
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 <button onClick={() => toggleVerify(n)} disabled={processing === n.id}
-                  className={`text-[10px] font-black px-2.5 py-1 rounded-lg border transition-all disabled:opacity-50 ${n.verified ? "border-green-500/30 text-green-400 bg-green-500/10" : "border-border text-muted-foreground hover:border-green-500/30 hover:text-green-400"}`}>
+                  className={`min-h-11 text-[10px] font-black px-2.5 py-1 rounded-lg border transition-all disabled:opacity-50 ${n.verified ? "border-green-500/30 text-green-400 bg-green-500/10" : "border-border text-muted-foreground hover:border-green-500/30 hover:text-green-400"}`}>
                   {processing === n.id ? <RefreshCw className="w-3 h-3 animate-spin" /> : n.verified ? "✓ Verified" : "Verify"}
                 </button>
                 <button onClick={() => deleteItem(n.id)} disabled={processing === n.id}
@@ -5968,7 +5968,7 @@ function NeighborhoodsSection() {
                 <button
                   onClick={() => toggleGeometryVerified(n)}
                   disabled={processing === n.id}
-                  className={`ml-auto text-[10px] font-black px-2.5 py-1 rounded-lg border transition-all disabled:opacity-50 ${
+                  className={`min-h-11 ml-auto text-[10px] font-black px-2.5 py-1 rounded-lg border transition-all disabled:opacity-50 ${
                     n.geometry_verified
                       ? "border-green-500/30 text-green-400 bg-green-500/10"
                       : "border-border text-muted-foreground hover:border-green-500/30 hover:text-green-400"
@@ -5978,27 +5978,27 @@ function NeighborhoodsSection() {
                 </button>
                 <button
                   onClick={() => editingId === n.id ? setEditingId(null) : beginGeometryEdit(n)}
-                  className="text-[10px] font-black px-2.5 py-1 rounded-lg border border-border text-muted-foreground hover:text-foreground"
+                  className="min-h-11 text-[10px] font-black px-2.5 py-1 rounded-lg border border-border text-muted-foreground hover:text-foreground"
                 >
                   {editingId === n.id ? "Close editor" : "Edit geometry"}
                 </button>
               </div>
               {editingId === n.id && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 border-t border-border/60 pt-3">
-                  <input value={geometryDraft.source} onChange={e => setGeometryDraft(d => ({ ...d, source: e.target.value }))} placeholder="Source (e.g. city GIS)" className="px-3 py-2 rounded-lg border border-border bg-background text-xs" />
-                  <input value={geometryDraft.version} onChange={e => setGeometryDraft(d => ({ ...d, version: e.target.value }))} placeholder="Version (e.g. 2026-09)" className="px-3 py-2 rounded-lg border border-border bg-background text-xs" />
+                  <input value={geometryDraft.source} onChange={e => setGeometryDraft(d => ({ ...d, source: e.target.value }))} placeholder="Source (e.g. city GIS)" className="min-h-11 px-3 py-2 rounded-lg border border-border bg-background text-xs" />
+                  <input value={geometryDraft.version} onChange={e => setGeometryDraft(d => ({ ...d, version: e.target.value }))} placeholder="Version (e.g. 2026-09)" className="min-h-11 px-3 py-2 rounded-lg border border-border bg-background text-xs" />
                   <label className="text-[10px] text-muted-foreground">Effective date<input type="datetime-local" value={geometryDraft.effectiveAt} onChange={e => setGeometryDraft(d => ({ ...d, effectiveAt: e.target.value }))} className="mt-1 w-full px-3 py-2 rounded-lg border border-border bg-background text-xs text-foreground" /></label>
                   <div className="grid grid-cols-3 gap-2">
-                    <input value={geometryDraft.centerLat} onChange={e => setGeometryDraft(d => ({ ...d, centerLat: e.target.value }))} placeholder="Center lat" inputMode="decimal" className="px-2 py-2 rounded-lg border border-border bg-background text-xs" />
-                    <input value={geometryDraft.centerLng} onChange={e => setGeometryDraft(d => ({ ...d, centerLng: e.target.value }))} placeholder="Center lng" inputMode="decimal" className="px-2 py-2 rounded-lg border border-border bg-background text-xs" />
-                    <input value={geometryDraft.radiusMeters} onChange={e => setGeometryDraft(d => ({ ...d, radiusMeters: e.target.value }))} placeholder="Radius m" inputMode="decimal" className="px-2 py-2 rounded-lg border border-border bg-background text-xs" />
+                    <input value={geometryDraft.centerLat} onChange={e => setGeometryDraft(d => ({ ...d, centerLat: e.target.value }))} placeholder="Center lat" inputMode="decimal" className="min-h-11 px-2 py-2 rounded-lg border border-border bg-background text-xs" />
+                    <input value={geometryDraft.centerLng} onChange={e => setGeometryDraft(d => ({ ...d, centerLng: e.target.value }))} placeholder="Center lng" inputMode="decimal" className="min-h-11 px-2 py-2 rounded-lg border border-border bg-background text-xs" />
+                    <input value={geometryDraft.radiusMeters} onChange={e => setGeometryDraft(d => ({ ...d, radiusMeters: e.target.value }))} placeholder="Radius m" inputMode="decimal" className="min-h-11 px-2 py-2 rounded-lg border border-border bg-background text-xs" />
                   </div>
                   <label className="sm:col-span-2 text-[10px] text-muted-foreground">GeoJSON Polygon or MultiPolygon (use this instead of center/radius when available)
                     <textarea value={geometryDraft.polygon} onChange={e => setGeometryDraft(d => ({ ...d, polygon: e.target.value }))} rows={4} placeholder='{"type":"Polygon","coordinates":[...]}' className="mt-1 w-full px-3 py-2 rounded-lg border border-border bg-background text-xs font-mono" />
                   </label>
                   <div className="sm:col-span-2 flex justify-end gap-2">
-                    <button onClick={() => setEditingId(null)} className="px-3 py-2 rounded-lg border border-border text-xs font-bold">Cancel</button>
-                    <button onClick={() => saveGeometry(n)} disabled={processing === n.id} className="px-3 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-black disabled:opacity-50">Save geometry</button>
+                    <button onClick={() => setEditingId(null)} className="min-h-11 px-3 py-2 rounded-lg border border-border text-xs font-bold">Cancel</button>
+                    <button onClick={() => saveGeometry(n)} disabled={processing === n.id} className="min-h-11 px-3 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-black disabled:opacity-50">Save geometry</button>
                   </div>
                 </div>
               )}
@@ -6092,7 +6092,7 @@ function RegionCrisisSection() {
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button onClick={() => toggleVerify(item)} disabled={processing === item.id}
-                    className={`text-[10px] font-black px-2 py-1 rounded-lg border transition-all disabled:opacity-50 ${item.verified ? "border-green-500/30 text-green-400" : "border-border text-muted-foreground"}`}>
+                    className={`min-h-11 text-[10px] font-black px-2 py-1 rounded-lg border transition-all disabled:opacity-50 ${item.verified ? "border-green-500/30 text-green-400" : "border-border text-muted-foreground"}`}>
                     {item.verified ? "✓" : "Verify"}
                   </button>
                   <button onClick={() => deleteItem(item.id)} disabled={processing === item.id}
@@ -6158,7 +6158,7 @@ function CashoutSection() {
       <div className="flex gap-1.5 overflow-x-auto scrollbar-none pb-1 -mx-1 px-1">
         {STATES.map(s => (
           <button key={s} onClick={() => setFilter(s)}
-            className={`shrink-0 text-[10px] font-black px-2.5 py-1 rounded-full border transition-all capitalize ${filter === s ? (STATE_COLORS[s] ?? "bg-primary text-primary-foreground border-primary") : "border-border text-muted-foreground"}`}>
+            className={`min-h-11 shrink-0 text-[10px] font-black px-2.5 py-1 rounded-full border transition-all capitalize ${filter === s ? (STATE_COLORS[s] ?? "bg-primary text-primary-foreground border-primary") : "border-border text-muted-foreground"}`}>
             {s === "all" ? "All" : s.replace(/_/g, " ")}
           </button>
         ))}
@@ -6444,7 +6444,7 @@ function GlobalOpsSection() {
                 ].map(([label, ok, value]) => (
                   <div
                     key={label as string}
-                    className={`flex items-center gap-1.5 px-2.5 py-2 rounded-xl border text-[11px] font-semibold ${
+                    className={`min-h-11 flex items-center gap-1.5 px-2.5 py-2 rounded-xl border text-[11px] font-semibold ${
                       ok
                         ? "text-green-400 bg-green-400/10 border-green-400/20"
                         : "text-yellow-400 bg-yellow-400/10 border-yellow-400/20"
@@ -6804,7 +6804,7 @@ function SystemTab() {
           type="button"
           onClick={() => void startMediaProbe()}
           disabled={mediaProbeBusy || mediaProbe !== null}
-          className="rounded-lg border border-primary/40 px-3 py-2 text-xs font-bold text-primary hover:bg-primary/10 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="min-h-11 rounded-lg border border-primary/40 px-3 py-2 text-xs font-bold text-primary hover:bg-primary/10 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {mediaProbeBusy ? "Starting…" : "Run one-time probe"}
         </button>
@@ -6996,21 +6996,21 @@ function SystemTab() {
                     <button
                       onClick={() => resolveHardship(h.id, "forgiven")}
                       disabled={resolvingId === h.id}
-                      className="flex-1 py-2 text-xs font-black rounded-xl bg-green-500/10 border border-green-500/30 text-green-400 hover:border-green-500/60 transition-all disabled:opacity-50 active:scale-95"
+                      className="min-h-11 flex-1 py-2 text-xs font-black rounded-xl bg-green-500/10 border border-green-500/30 text-green-400 hover:border-green-500/60 transition-all disabled:opacity-50 active:scale-95"
                     >
                       {resolvingId === h.id ? <Loader2 className="w-3.5 h-3.5 animate-spin mx-auto" /> : "Forgive"}
                     </button>
                     <button
                       onClick={() => resolveHardship(h.id, "written_off")}
                       disabled={resolvingId === h.id}
-                      className="flex-1 py-2 text-xs font-black rounded-xl bg-muted border border-border text-muted-foreground hover:border-border/80 transition-all disabled:opacity-50 active:scale-95"
+                      className="min-h-11 flex-1 py-2 text-xs font-black rounded-xl bg-muted border border-border text-muted-foreground hover:border-border/80 transition-all disabled:opacity-50 active:scale-95"
                     >
                       Write Off
                     </button>
                     <button
                       onClick={() => resolveHardship(h.id, "dismiss")}
                       disabled={resolvingId === h.id}
-                      className="flex-1 py-2 text-xs font-black rounded-xl bg-muted border border-border text-muted-foreground hover:border-border/80 transition-all disabled:opacity-50 active:scale-95"
+                      className="min-h-11 flex-1 py-2 text-xs font-black rounded-xl bg-muted border border-border text-muted-foreground hover:border-border/80 transition-all disabled:opacity-50 active:scale-95"
                     >
                       Dismiss
                     </button>
@@ -7339,7 +7339,7 @@ function CommunitiesTab() {
         <button
           onClick={openNew}
           style={{ touchAction: "manipulation" }}
-          className="text-[11px] font-black px-3 py-2 rounded-xl bg-primary text-primary-foreground active:opacity-80"
+          className="min-h-11 text-[11px] font-black px-3 py-2 rounded-xl bg-primary text-primary-foreground active:opacity-80"
           data-testid="button-create-community"
         >
           + New
@@ -7568,7 +7568,7 @@ function CommunitiesTab() {
                       onClick={() => setDefaultCommunity(c.id)}
                       disabled={settingDefault !== null}
                       style={{ touchAction: "manipulation" }}
-                      className="px-2.5 py-1.5 text-[10px] font-black rounded-xl border border-primary/40 bg-primary/10 text-primary active:opacity-70 disabled:opacity-50"
+                      className="min-h-11 px-2.5 py-1.5 text-[10px] font-black rounded-xl border border-primary/40 bg-primary/10 text-primary active:opacity-70 disabled:opacity-50"
                     >
                       {settingDefault === c.id ? "…" : "Set Default"}
                     </button>
@@ -7576,7 +7576,7 @@ function CommunitiesTab() {
                   <button
                     onClick={() => openEdit(c)}
                     style={{ touchAction: "manipulation" }}
-                    className="px-3 py-1.5 text-[10px] font-black rounded-xl border border-border bg-muted active:opacity-70"
+                    className="min-h-11 px-3 py-1.5 text-[10px] font-black rounded-xl border border-border bg-muted active:opacity-70"
                   >
                     Edit
                   </button>
