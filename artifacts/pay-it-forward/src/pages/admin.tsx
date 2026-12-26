@@ -7787,12 +7787,14 @@ function CommunitiesTab() {
 
 // ── Main Admin Screen ─────────────────────────────────────────────────────────
 export default function AdminScreen() {
-  const [authed, setAuthed] = useState(false);
-
   // Primary auth: if the logged-in user has is_admin=true (verified by the
   // server on every API call via requireAdmin()), auto-authenticate them into
   // the admin session without requiring a separate secret.
   const { currentUser } = useAppContext();
+  // Seed from the already-restored signed-in user (AppContext reads it
+  // synchronously from storage) so a signed-in admin never sees the
+  // sign-in gate flash for a frame before an effect flips `authed`.
+  const [authed, setAuthed] = useState(() => !!currentUser?.is_admin);
   useEffect(() => {
     if (currentUser?.is_admin) setAuthed(true);
   }, [currentUser?.is_admin]);
