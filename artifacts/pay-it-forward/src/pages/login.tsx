@@ -438,7 +438,7 @@ export default function LoginScreen() {
     { text: "Salaam", sub: "Peace be upon you", lang: "Arabic" },
     { text: "Shalom", sub: "Peace and wholeness", lang: "Hebrew" },
     { text: "Namaste", sub: "The divine in me greets the divine in you", lang: "Sanskrit" },
-    { text: "As-Salaam-Alaikum", sub: "Peace be unto you", lang: "Swahili" },
+    { text: "Jambo", sub: "Hello — how are you?", lang: "Swahili" },
     { text: "Aloha", sub: "Love, peace, compassion", lang: "Hawaiian" },
   ];
 
@@ -942,7 +942,7 @@ export default function LoginScreen() {
                       style={{ fontSize: "16px" }}
                       autoComplete="new-password"
                     />
-                    <button type="button" onClick={() => setShowForgotNewPass(v => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors" tabIndex={-1}>
+                    <button type="button" aria-label={showForgotNewPass ? "Hide new password" : "Show new password"} aria-pressed={showForgotNewPass} onClick={() => setShowForgotNewPass(v => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors" tabIndex={-1}>
                       {showForgotNewPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
@@ -957,7 +957,7 @@ export default function LoginScreen() {
                       style={{ fontSize: "16px" }}
                       autoComplete="new-password"
                     />
-                    <button type="button" onClick={() => setShowForgotConfirmPass(v => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors" tabIndex={-1}>
+                    <button type="button" aria-label={showForgotConfirmPass ? "Hide confirm password" : "Show confirm password"} aria-pressed={showForgotConfirmPass} onClick={() => setShowForgotConfirmPass(v => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors" tabIndex={-1}>
                       {showForgotConfirmPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
@@ -1042,7 +1042,7 @@ export default function LoginScreen() {
                       style={{ fontSize: "16px" }}
                       autoComplete="new-password"
                     />
-                    <button onClick={() => setShowNewPass(p => !p)} className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground active:text-foreground transition-colors">
+                    <button type="button" aria-label={showNewPass ? "Hide new password" : "Show new password"} aria-pressed={showNewPass} onClick={() => setShowNewPass(p => !p)} className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground active:text-foreground transition-colors">
                       {showNewPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
@@ -1299,7 +1299,7 @@ export default function LoginScreen() {
               className="w-full bg-card border border-border rounded-2xl pl-11 pr-12 py-3.5 text-sm outline-none focus:ring-1 focus:ring-primary transition-all placeholder:text-muted-foreground"
               autoComplete={mode === "login" ? "current-password" : "new-password"}
             />
-            <button type="button" onClick={() => setShowPass(p => !p)} className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground active:text-foreground transition-colors">
+            <button type="button" aria-label={showPass ? "Hide password" : "Show password"} aria-pressed={showPass} onClick={() => setShowPass(p => !p)} className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground active:text-foreground transition-colors">
               {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
           </div>
