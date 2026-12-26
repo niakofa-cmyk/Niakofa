@@ -104,11 +104,11 @@ function MiniCalendar({
   return (
     <div>
       <div className="flex items-center justify-between mb-3">
-        <button onClick={prevMonth} className="p-1 rounded-lg hover:bg-muted transition-colors">
+        <button onClick={prevMonth} aria-label="Previous month" className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-muted transition-colors">
           <ChevronLeft className="w-4 h-4" />
         </button>
         <span className="text-sm font-black">{MONTHS[viewMonth]} {viewYear}</span>
-        <button onClick={nextMonth} className="p-1 rounded-lg hover:bg-muted transition-colors">
+        <button onClick={nextMonth} aria-label="Next month" className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-muted transition-colors">
           <ChevronRight className="w-4 h-4" />
         </button>
       </div>
@@ -425,7 +425,7 @@ export function RepaymentSchedulerModal({
                             <button
                               key={opt.period}
                               onClick={() => setPeriod(opt.period)}
-                              className={`py-2 px-3 rounded-xl text-xs font-bold border transition-all ${
+                              className={`min-h-11 py-2 px-3 rounded-xl text-xs font-bold border transition-all ${
                                 period === opt.period
                                   ? "bg-primary/15 border-primary text-primary"
                                   : "bg-background border-border text-muted-foreground hover:border-primary/40"
@@ -471,7 +471,7 @@ export function RepaymentSchedulerModal({
                         <button
                           key={preset}
                           onClick={() => setAmount(preset)}
-                          className={`flex-1 py-1.5 rounded-lg text-xs font-black border transition-all ${
+                          className={`min-h-11 flex-1 py-1.5 rounded-lg text-xs font-black border transition-all ${
                             selectedAmount === preset
                               ? "bg-primary text-primary-foreground border-primary"
                               : "bg-background border-border text-muted-foreground hover:border-primary/50"

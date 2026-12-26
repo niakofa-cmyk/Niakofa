@@ -194,7 +194,7 @@ export function DispatchIntelligenceCard({
       >
         <p>{error}</p>
         <button
-          className="mt-2 text-xs underline font-semibold"
+          className="mt-2 inline-flex min-h-11 items-center text-xs underline font-semibold"
           onClick={fetchDispatch}
         >
           Retry
@@ -231,7 +231,7 @@ export function DispatchIntelligenceCard({
             Dispatch Intelligence
           </span>
           <button
-            className="text-[10px] text-muted-foreground underline"
+            className="inline-flex min-h-11 items-center px-2 text-[10px] text-muted-foreground underline"
             onClick={fetchDispatch}
             aria-label="Refresh dispatch"
           >
@@ -329,7 +329,7 @@ export function DispatchIntelligenceCard({
 
               {/* Assign button */}
               <button
-                className={`flex-shrink-0 text-xs font-semibold rounded-xl px-3 py-1.5 transition-colors ${
+                className={`min-h-11 flex-shrink-0 text-xs font-semibold rounded-xl px-3 py-1.5 transition-colors ${
                   isAssigned
                     ? "bg-green-500/20 text-green-600 cursor-default"
                     : isAssigning

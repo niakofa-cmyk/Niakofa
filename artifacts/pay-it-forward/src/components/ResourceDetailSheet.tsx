@@ -34,7 +34,7 @@ export function ResourceDetailSheet({ resource, onClose }: ResourceDetailSheetPr
             <DrawerHeader className="pb-0">
               <div className="flex items-start justify-between gap-2">
                 <DrawerTitle className="text-left">{resource.org_name}</DrawerTitle>
-                <button onClick={onClose} aria-label="Close" className="text-muted-foreground shrink-0">
+                <button onClick={onClose} aria-label="Close" className="flex h-11 w-11 items-center justify-center text-muted-foreground shrink-0">
                   <X className="w-4 h-4" />
                 </button>
               </div>
@@ -58,7 +58,7 @@ export function ResourceDetailSheet({ resource, onClose }: ResourceDetailSheetPr
                     href={`https://maps.google.com/maps?q=${encodeURIComponent(resource.address)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-muted/50 hover:bg-muted transition-colors"
+                    className="flex min-h-11 items-center gap-2.5 px-3 py-2.5 rounded-xl bg-muted/50 hover:bg-muted transition-colors"
                   >
                     <Navigation2 className="w-4 h-4 text-primary shrink-0" />
                     <span className="text-sm flex-1 min-w-0 truncate">{resource.address}</span>
@@ -68,7 +68,7 @@ export function ResourceDetailSheet({ resource, onClose }: ResourceDetailSheetPr
                 {resource.phone && (
                   <a
                     href={`tel:${resource.phone}`}
-                    className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-muted/50 hover:bg-muted transition-colors"
+                    className="flex min-h-11 items-center gap-2.5 px-3 py-2.5 rounded-xl bg-muted/50 hover:bg-muted transition-colors"
                   >
                     <Phone className="w-4 h-4 text-primary shrink-0" />
                     <span className="text-sm flex-1">{resource.phone}</span>
@@ -86,7 +86,7 @@ export function ResourceDetailSheet({ resource, onClose }: ResourceDetailSheetPr
                     href={resource.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-center text-xs font-bold text-primary underline py-1"
+                    className="flex min-h-11 items-center justify-center text-center text-xs font-bold text-primary underline py-1"
                   >
                     Visit website
                   </a>

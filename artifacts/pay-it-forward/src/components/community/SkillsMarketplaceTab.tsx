@@ -82,7 +82,7 @@ export function SkillsMarketplaceTab() {
                   <Link
                     key={cat}
                     href={`/community/requests?category=${encodeURIComponent(cat)}`}
-                    className="text-[10px] font-bold bg-muted border border-border px-2 py-1 rounded-full transition hover:border-primary/50 hover:bg-primary/10 hover:text-primary"
+                    className="inline-flex min-h-11 items-center text-[10px] font-bold bg-muted border border-border px-2 py-1 rounded-full transition hover:border-primary/50 hover:bg-primary/10 hover:text-primary"
                   >
                     {CAT_LABELS[cat] ?? cat}
                   </Link>

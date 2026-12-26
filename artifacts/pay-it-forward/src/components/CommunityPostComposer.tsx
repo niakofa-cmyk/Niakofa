@@ -112,7 +112,7 @@ export function CommunityPostComposer({ onPosted }: CommunityPostComposerProps) 
                 <button
                   key={opt.value}
                   onClick={() => setType(opt.value)}
-                  className={`flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg transition-colors ${
+                  className={`flex min-h-11 items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg transition-colors ${
                     type === opt.value ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -122,7 +122,7 @@ export function CommunityPostComposer({ onPosted }: CommunityPostComposerProps) 
               );
             })}
           </div>
-          <button onClick={() => setOpen(false)} className="text-muted-foreground hover:text-foreground shrink-0">
+          <button onClick={() => setOpen(false)} aria-label="Close composer" className="flex h-11 w-11 items-center justify-center text-muted-foreground hover:text-foreground shrink-0">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -141,7 +141,7 @@ export function CommunityPostComposer({ onPosted }: CommunityPostComposerProps) 
             <img src={photoDataUrl} alt="" className="h-24 rounded-lg border border-border object-cover" />
             <button
               onClick={() => setPhotoDataUrl(null)}
-              className="absolute -top-1.5 -right-1.5 bg-background border border-border rounded-full p-0.5"
+              aria-label="Remove photo" className="absolute -top-1.5 -right-1.5 flex h-11 w-11 items-center justify-center bg-background border border-border rounded-full"
             >
               <X className="w-3 h-3" />
             </button>
@@ -158,7 +158,7 @@ export function CommunityPostComposer({ onPosted }: CommunityPostComposerProps) 
         <div className="flex items-center justify-between pt-1">
           <button
             onClick={() => fileInputRef.current?.click()}
-            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+            className="flex min-h-11 items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
           >
             <ImageIcon className="w-4 h-4" />
             Add photo
@@ -168,7 +168,7 @@ export function CommunityPostComposer({ onPosted }: CommunityPostComposerProps) 
           <button
             onClick={handleSubmit}
             disabled={!message.trim() || submitting}
-            className="flex items-center gap-1.5 bg-primary text-primary-foreground text-sm font-semibold px-4 py-2 rounded-xl disabled:opacity-40"
+            className="flex min-h-11 items-center gap-1.5 bg-primary text-primary-foreground text-sm font-semibold px-4 py-2 rounded-xl disabled:opacity-40"
           >
             <Send className="w-3.5 h-3.5" />
             {submitting ? "Posting…" : "Post"}

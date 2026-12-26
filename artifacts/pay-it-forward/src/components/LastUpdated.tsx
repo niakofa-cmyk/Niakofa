@@ -51,7 +51,7 @@ export function LastUpdated({
       onClick={onRefresh}
       disabled={refreshing}
       title="Refresh"
-      className={`inline-flex items-center gap-1.5 text-xs rounded-full px-2.5 py-1 border transition-colors ${
+      className={`inline-flex min-h-11 items-center gap-1.5 text-xs rounded-full px-2.5 py-1 border transition-colors ${
         isStale
           ? "border-amber-500/40 bg-amber-500/10 text-amber-400"
           : "border-border/60 bg-muted/40 text-muted-foreground"

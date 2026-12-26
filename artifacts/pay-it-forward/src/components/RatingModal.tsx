@@ -116,7 +116,7 @@ export function RatingModal({ requestId, role, helperName, requesterName, onClos
                     onMouseEnter={() => setHovered(n)}
                     onMouseLeave={() => setHovered(0)}
                     onClick={() => setStars(n)}
-                    className="transition-transform hover:scale-110 active:scale-95"
+                    className="flex h-11 w-11 items-center justify-center transition-transform hover:scale-110 active:scale-95"
                     aria-label={`${n} star${n !== 1 ? "s" : ""}`}
                   >
                     <Star
@@ -169,7 +169,7 @@ export function RatingModal({ requestId, role, helperName, requesterName, onClos
 
               <button
                 onClick={onClose}
-                className="w-full text-sm text-muted-foreground py-1 hover:text-foreground transition-colors"
+                className="min-h-11 w-full text-sm text-muted-foreground py-1 hover:text-foreground transition-colors"
               >
                 Skip for now
               </button>
