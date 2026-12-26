@@ -30,7 +30,7 @@ import { getRedisConnection, QUEUE } from "../lib/queue";
 import { broadcast } from "../lib/ws-hub";
 import { logger } from "../lib/logger";
 import { trackWorker } from "../lib/worker-lifecycle";
-import { sendPushToUser } from "../routes/push";
+import { sendPushToUser, sendPushToNearbyHelpers } from "../routes/push";
 import { deleteExpiredRecording } from "../lib/circleRecordingPolicy";
 import { refundImmediatePaymentForRequest } from "../lib/request-refund";
 
@@ -67,7 +67,7 @@ async function sendPreExpiryNudges(now: Date): Promise<number> {
         and(
           eq(requestsTable.status, "open"),
           eq(requestsTable.urgency, urgency),
-          lt(requestsTable.created_at, halfwayCutoff),
+          lt(sql`greatest(${requestsTable.created_at}, coalesce(${requestsTable.updated_at}, ${requestsTable.created_at}))`, halfwayCutoff),
           isNull(requestsTable.expiry_nudge_sent_at)
         )
       )
@@ -134,7 +134,11 @@ async function runCleanupCore(): Promise<void> {
         and(
           eq(requestsTable.status, "open"),
           eq(requestsTable.urgency, urgency),
-          lt(requestsTable.created_at, cutoff)
+          // Open window runs from go-live / last rematch (updated_at
+          // stamped on payment release + helper cancel + orphan reset),
+          // not original creation — a paid-late or helper-dropped request
+          // must not expire the moment it (re-)opens.
+          lt(sql`greatest(${requestsTable.created_at}, coalesce(${requestsTable.updated_at}, ${requestsTable.created_at}))`, cutoff)
         )
       )
       .returning({ id: requestsTable.id, title: requestsTable.title, requester_id: requestsTable.requester_id });
@@ -213,14 +217,14 @@ async function runCleanupCore(): Promise<void> {
   const orphanCutoff = new Date(now.getTime() - ORPHAN_CLAIMED_MS);
   const orphaned = await db
     .update(requestsTable)
-    .set({ status: "open", helper_id: null, claimed_at: null })
+    .set({ status: "open", helper_id: null, claimed_at: null, en_route_at: null, arrived_at: null, updated_at: now, expiry_nudge_sent_at: null })
     .where(
       and(
         eq(requestsTable.status, "claimed"),
         lt(requestsTable.claimed_at, orphanCutoff)
       )
     )
-    .returning({ id: requestsTable.id });
+    .returning({ id: requestsTable.id, title: requestsTable.title, urgency: requestsTable.urgency, lat: requestsTable.lat, lng: requestsTable.lng, requester_id: requestsTable.requester_id, payment_type: requestsTable.payment_type, pledge_amount: requestsTable.pledge_amount });
 
   if (orphaned.length > 0) {
     totalExpired += orphaned.length;
@@ -229,11 +233,30 @@ async function runCleanupCore(): Promise<void> {
       "cleanup-worker: reset orphaned claimed requests back to open (helper unresponsive > 4h)"
     );
     for (const req of orphaned) {
-      // Re-broadcast as "open" so another helper can pick it up
+      // Re-broadcast as "open" so another helper can pick it up, push
+      // nearby helpers (best-effort rematch at the same price), and tell
+      // the requester they can wait or cancel (full refund if paid).
       broadcast({
         type: "request_updated",
         payload: { id: req.id, status: "open" },
       });
+      const urgent = req.urgency === "emergency" || req.urgency === "high";
+      sendPushToNearbyHelpers(req.lat, req.lng, urgent ? 15 : 5, {
+        title: req.urgency === "emergency" ? "🚨 EMERGENCY — Help Needed Now!" : urgent ? "🔴 Urgent Request Nearby" : "💙 Help Request Near You",
+        body: req.title,
+        urgency: req.urgency,
+        requestId: req.id,
+        notifType: req.urgency === "emergency" ? "emergency" : "nearby_requests",
+      }).catch(err => logger.warn({ err, requestId: req.id }, "cleanup-worker: orphan rematch push failed"));
+      const paidUpFront = req.payment_type === "immediate" && (req.pledge_amount ?? 0) > 0;
+      sendPushToUser(req.requester_id, {
+        title: "Your helper went quiet",
+        body: paidUpFront
+          ? `We're finding a replacement helper for "${req.title}" at the same price — no extra charge. Prefer not to wait? Cancel the request anytime for a full refund.`
+          : `We're finding a replacement helper for "${req.title}" at the same price. Prefer not to wait? You can cancel the request anytime.`,
+        notifType: "wallet",
+        requestId: req.id,
+      }).catch(err => logger.warn({ err, requestId: req.id }, "cleanup-worker: orphan requester notice failed"));
     }
   }
 

@@ -387,7 +387,8 @@ export async function sendPushToNearbyHelpers(
   lat: number,
   lng: number,
   radiusMiles: number,
-  payload: PushPayload
+  payload: PushPayload,
+  excludeUserId?: number
 ): Promise<void> {
   const isEmergency = payload.notifType === "emergency";
   if (!VAPID_PUBLIC || !VAPID_PRIVATE) {
@@ -398,7 +399,7 @@ export async function sendPushToNearbyHelpers(
         .from(usersTable)
         .where(eq(usersTable.helper_mode_active, true));
       await Promise.allSettled(
-        helpers.map(h =>
+        helpers.filter(h => h.id !== excludeUserId).map(h =>
           sendAlertEmail({
             to: h.email,
             subject: `🚨 Emergency request near you: ${payload.title}`,
@@ -444,6 +445,7 @@ export async function sendPushToNearbyHelpers(
       .filter(h => haversineMiles(lat, lng, h.lat!, h.lng!) <= radiusMiles);
   }
 
+  if (excludeUserId != null) nearbyHelpers = nearbyHelpers.filter(h => h.id !== excludeUserId);
   if (nearbyHelpers.length === 0) return;
 
   // Deliver push + email fallback for each nearby helper in parallel

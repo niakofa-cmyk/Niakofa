@@ -1272,6 +1272,11 @@ router.post("/requests/:id/cancel", requireAuth, async (req, res) => {
         en_route_at: null,
         arrived_at: null,
         cancelled_at: new Date(),
+        // Rematch gets a fresh expiry window (cleanup counts open expiry
+        // from greatest(created_at, updated_at)) and a fresh pre-expiry
+        // nudge — a late helper drop must not expire the request at once.
+        updated_at: new Date(),
+        expiry_nudge_sent_at: null,
         last_helper_cancel_reason: cancelReason ?? null,
         last_cancelled_by_helper_id: callerId,
       })
@@ -1305,6 +1310,28 @@ router.post("/requests/:id/cancel", requireAuth, async (req, res) => {
 
     const enriched = { ...updated, requester_name: null, requester_avatar: null, helper_name: null, distance_miles: null, estimated_duration_min: null };
     broadcastRequestEvent("REQUEST_CREATED", "request_updated", enriched); // re-open → back in the pool
+    // Best-effort rematch at the same price: push nearby helpers exactly
+    // as creation would (the cancelling helper is excluded), and tell the
+    // requester they can wait for a replacement or cancel for a refund.
+    // Previously re-open was broadcast-only — helpers who weren't watching
+    // the map never knew, and the requester was never told.
+    const rematchUrgent = updated.urgency === "emergency" || updated.urgency === "high";
+    sendPushToNearbyHelpers(updated.lat, updated.lng, rematchUrgent ? 15 : 5, {
+      title: updated.urgency === "emergency" ? "🚨 EMERGENCY — Help Needed Now!" : rematchUrgent ? "🔴 Urgent Request Nearby" : "💙 Help Request Near You",
+      body: updated.title,
+      urgency: updated.urgency,
+      requestId: updated.id,
+      notifType: updated.urgency === "emergency" ? "emergency" : "nearby_requests",
+    }, callerId).catch(err => logger.warn({ err, requestId }, "push: rematch nearby delivery failed — request still re-opened"));
+    const paidUpFront = updated.payment_type === "immediate" && (updated.pledge_amount ?? 0) > 0;
+    sendPushToUser(updated.requester_id, {
+      title: "Your helper can't make it",
+      body: paidUpFront
+        ? `We're finding a replacement helper for "${updated.title}" at the same price — no extra charge. Prefer not to wait? Cancel the request anytime for a full refund.`
+        : `We're finding a replacement helper for "${updated.title}" at the same price. Prefer not to wait? You can cancel the request anytime.`,
+      notifType: "wallet",
+      requestId: updated.id,
+    }).catch(err => logger.warn({ err, requestId }, "push: helper-cancel requester notice failed"));
     logger.info(
       { request_id: requestId, helper_id: callerId, reason: cancelReason ?? null, no_show_forgiven: isForgiven },
       "Helper released claim — request re-opened"

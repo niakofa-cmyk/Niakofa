@@ -603,7 +603,7 @@ router.post("/stripe/webhook", async (req, res) => {
           if (txRow.payment_type === "immediate" && txRow.request_id) {
             const [released] = await db
               .update(requestsTable)
-              .set({ status: "open" })
+              .set({ status: "open", updated_at: new Date(), expiry_nudge_sent_at: null }) // go-live starts the open expiry window, not the checkout start
               .where(and(
                 eq(requestsTable.id, txRow.request_id),
                 eq(requestsTable.status, "pending_payment"),
