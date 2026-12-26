@@ -13,6 +13,7 @@ import { authHeaders } from "@/lib/auth";
 import { useTranslation } from "react-i18next";
 import { Star, CheckCircle2, MapPin as MapPinIcon } from "lucide-react";
 import { TrustTierBadge } from "@/components/TrustTierBadge";
+import { WaiverModal, WAIVER_CATEGORIES, CURRENT_TOS_VERSION, type WaiverCategory } from "@/components/WaiverModal";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -587,11 +588,21 @@ function CreateSheet({
   const [timeOfDay, setTimeOfDay] = useState("09:00");
   const [loading, setLoading] = useState(false);
   const [step, setStep] = useState<"details" | "schedule">("details");
+  const [showWaiverModal, setShowWaiverModal] = useState(false);
+  const [waiverAccepted, setWaiverAccepted] = useState(false);
+  const [waiverPending, setWaiverPending] = useState(false);
 
   const valid = title.trim().length >= 3;
+  const isWaiverCategory = WAIVER_CATEGORIES.includes(category as WaiverCategory);
 
   const submit = async () => {
     if (!valid) return;
+    // Sensitive categories require the liability waiver first (server enforces
+    // it too); show the modal, then re-run submit after acceptance.
+    if (isWaiverCategory && !waiverAccepted) {
+      setShowWaiverModal(true);
+      return;
+    }
     setLoading(true);
     try {
       const res = await fetch(`${base}/api/recurring`, {
@@ -818,6 +829,55 @@ function CreateSheet({
           )}
         </div>
       </motion.div>
+
+      {showWaiverModal && isWaiverCategory && (
+        <WaiverModal
+          category={category as WaiverCategory}
+          isSubmitting={waiverPending}
+          onAccept={async () => {
+            setWaiverPending(true);
+            try {
+              await fetch(`${base}/api/users/me/accept-tos`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", ...authHeader() },
+                body: JSON.stringify({ version: CURRENT_TOS_VERSION }),
+              });
+              setWaiverAccepted(true);
+              setShowWaiverModal(false);
+              // waiverAccepted state hasn't flushed yet; submit directly now
+              // that acceptance is recorded server-side.
+              setLoading(true);
+              const res = await fetch(`${base}/api/recurring`, {
+                method: "POST",
+                headers: authHeader(),
+                body: JSON.stringify({
+                  title: title.trim(),
+                  description: description.trim() || undefined,
+                  category,
+                  payment_type: paymentType,
+                  lat,
+                  lng,
+                  recurrence,
+                  day_of_week: recurrence === "weekly" ? dayOfWeek : undefined,
+                  time_of_day: timeOfDay,
+                }),
+              });
+              if (!res.ok) {
+                const err = await res.json() as { error?: string };
+                throw new Error(err.error ?? "Failed");
+              }
+              toast({ title: t("recurring.recurring_request_scheduled") });
+              onCreated();
+            } catch (err) {
+              toast({ title: err instanceof Error ? err.message : "Failed to create", variant: "destructive" });
+            } finally {
+              setWaiverPending(false);
+              setLoading(false);
+            }
+          }}
+          onClose={() => setShowWaiverModal(false)}
+        />
+      )}
     </>
   );
 }

@@ -10,6 +10,7 @@ import { requireAuth, requireApproved } from "../middlewares/auth";
 import { db, recurringRequestsTable, requestsTable, usersTable, helperAvailabilityTable } from "@workspace/db";
 import { eq, and, desc, lte, inArray } from "drizzle-orm";
 import { logger } from "../lib/logger";
+import { isSensitiveCategory } from "@workspace/trust-tiers";
 import { z } from "zod";
 
 const router = Router();
@@ -122,6 +123,32 @@ router.post("/recurring", requireAuth, requireApproved, async (req, res) => {
   }
 
   const data = parsed.data;
+
+  // ToS waiver gate, mirroring POST /requests: a recurring subscription in a
+  // sensitive category auto-posts requests in that category, so it must not
+  // bypass the liability-waiver acceptance normal posting requires.
+  // Keep CURRENT_TOS_VERSION in sync with requests.ts / WaiverModal.tsx.
+  const CURRENT_TOS_VERSION = "2026-07";
+  if (isSensitiveCategory(data.category)) {
+    const [requesterRow] = await db
+      .select({
+        tos_waiver_accepted_at: usersTable.tos_waiver_accepted_at,
+        tos_waiver_version: usersTable.tos_waiver_version,
+      })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .limit(1);
+    if (!requesterRow?.tos_waiver_accepted_at || requesterRow.tos_waiver_version !== CURRENT_TOS_VERSION) {
+      return res.status(400).json({
+        error:
+          "You must accept the community liability waiver before scheduling a recurring request in this category. " +
+          "Please complete the waiver in the app before submitting.",
+        requires_tos_waiver: true,
+        category: data.category,
+      });
+    }
+  }
+
   const next_fire_at = computeNextFireAt(
     data.recurrence,
     data.day_of_week ?? null,
