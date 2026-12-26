@@ -243,7 +243,7 @@ export function BoundaryImportsReviewWorkflow() {
       </div>
 
       <div className="flex flex-wrap gap-2">{(["all", "fort_worth", "kansas_city_missouri"] as CityFilter[]).map((c) => (
-        <button key={c} type="button" onClick={() => setCityFilter(c)} className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border transition-colors ${cityFilter === c ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:bg-muted"}`}>
+        <button key={c} type="button" onClick={() => setCityFilter(c)} className={`text-[11px] font-bold px-2.5 py-1 min-h-11 rounded-lg border transition-colors ${cityFilter === c ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:bg-muted"}`}>
           {c === "all" ? "All cities" : c === "fort_worth" ? "Fort Worth" : "Kansas City, MO"}
         </button>
       ))}</div>
@@ -263,7 +263,7 @@ export function BoundaryImportsReviewWorkflow() {
             )}
           </p>
           {counts.reviewed > 0 && statusFilter !== "reviewed" && (
-            <button type="button" onClick={() => setStatusFilter("reviewed")} className="text-[11px] font-bold px-3 py-1.5 rounded-lg border border-primary/40 bg-primary/10 text-primary">
+            <button type="button" onClick={() => setStatusFilter("reviewed")} className="text-[11px] font-bold px-3 py-1.5 min-h-11 rounded-lg border border-primary/40 bg-primary/10 text-primary">
               Show Reviewed ({counts.reviewed}) — Verify Geometry
             </button>
           )}
@@ -294,18 +294,18 @@ export function BoundaryImportsReviewWorkflow() {
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {!row.reviewed && row.geometry_valid && !isGenerated(row) && (
-                    <button type="button" disabled={busy} onClick={() => void review(row, { reviewed: true })} className="text-[11px] font-bold px-2.5 py-1 rounded-lg border border-border hover:bg-muted disabled:opacity-50">Mark reviewed</button>
+                    <button type="button" disabled={busy} onClick={() => void review(row, { reviewed: true })} className="text-[11px] font-bold px-2.5 py-1 min-h-11 rounded-lg border border-border hover:bg-muted disabled:opacity-50">Mark reviewed</button>
                   )}
                   {canVerify && (
-                    <button type="button" disabled={busy} onClick={() => setVerificationRow(row)} className="text-[11px] font-bold px-2.5 py-1.5 rounded-lg border border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 disabled:opacity-50 flex items-center gap-1.5">
+                    <button type="button" disabled={busy} onClick={() => setVerificationRow(row)} className="text-[11px] font-bold px-2.5 py-1.5 min-h-11 rounded-lg border border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 disabled:opacity-50 flex items-center gap-1.5">
                       <MapIcon className="w-3.5 h-3.5" />Verify Geometry
                     </button>
                   )}
                   {canPromote && !active && (
-                    <button type="button" disabled={busy} onClick={() => void promote(row)} className="text-[11px] font-bold px-2.5 py-1 rounded-lg border border-green-500/40 bg-green-500/10 text-green-500 hover:bg-green-500/20 disabled:opacity-50 flex items-center gap-1"><Upload className="w-3 h-3" />Promote → Host Signal</button>
+                    <button type="button" disabled={busy} onClick={() => void promote(row)} className="text-[11px] font-bold px-2.5 py-1 min-h-11 rounded-lg border border-green-500/40 bg-green-500/10 text-green-500 hover:bg-green-500/20 disabled:opacity-50 flex items-center gap-1"><Upload className="w-3 h-3" />Promote → Host Signal</button>
                   )}
                   {row.reviewed && !active && (
-                    <button type="button" disabled={busy} onClick={() => void review(row, { reviewed: false, geometry_verified: false })} className="text-[11px] font-bold px-2.5 py-1 rounded-lg border border-border text-muted-foreground hover:bg-muted disabled:opacity-50">Unreview</button>
+                    <button type="button" disabled={busy} onClick={() => void review(row, { reviewed: false, geometry_verified: false })} className="text-[11px] font-bold px-2.5 py-1 min-h-11 rounded-lg border border-border text-muted-foreground hover:bg-muted disabled:opacity-50">Unreview</button>
                   )}
                 </div>
                 {stage === "reviewed" && <div className="text-[10px] text-yellow-500 flex items-center gap-1"><ChevronRight className="w-3 h-3" />Next: open Verify Geometry to inspect the imported boundary.</div>}

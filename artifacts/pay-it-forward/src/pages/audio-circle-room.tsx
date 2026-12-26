@@ -593,7 +593,7 @@ function HostHeroTile({
           >
             {onMute && (
               <button
-                className="w-full text-left px-3 py-2 text-xs flex items-center gap-2 hover:bg-muted"
+                className="w-full text-left px-3 py-2 min-h-11 text-xs flex items-center gap-2 hover:bg-muted"
                 onClick={onMute}
               >
                 {p.muted ? (
@@ -609,7 +609,7 @@ function HostHeroTile({
             )}
             {onDemote && (
               <button
-                className="w-full text-left px-3 py-2 text-xs flex items-center gap-2 hover:bg-muted"
+                className="w-full text-left px-3 py-2 min-h-11 text-xs flex items-center gap-2 hover:bg-muted"
                 onClick={onDemote}
               >
                 <UserMinus className="w-3 h-3" /> Move to Audience
@@ -617,7 +617,7 @@ function HostHeroTile({
             )}
             {onAssignCohost && (
               <button
-                className="w-full text-left px-3 py-2 text-xs flex items-center gap-2 hover:bg-muted text-blue-400"
+                className="w-full text-left px-3 py-2 min-h-11 text-xs flex items-center gap-2 hover:bg-muted text-blue-400"
                 onClick={onAssignCohost}
               >
                 <Shield className="w-3 h-3" /> Make Co-host
@@ -625,7 +625,7 @@ function HostHeroTile({
             )}
             {onRemoveCohost && (
               <button
-                className="w-full text-left px-3 py-2 text-xs flex items-center gap-2 hover:bg-muted text-blue-400"
+                className="w-full text-left px-3 py-2 min-h-11 text-xs flex items-center gap-2 hover:bg-muted text-blue-400"
                 onClick={onRemoveCohost}
               >
                 <Shield className="w-3 h-3" /> Remove Co-host
@@ -633,7 +633,7 @@ function HostHeroTile({
             )}
             {onKick && (
               <button
-                className="w-full text-left px-3 py-2 text-xs flex items-center gap-2 hover:bg-muted text-red-400"
+                className="w-full text-left px-3 py-2 min-h-11 text-xs flex items-center gap-2 hover:bg-muted text-red-400"
                 onClick={onKick}
               >
                 <Flag className="w-3 h-3" /> Remove from Spiral
@@ -641,7 +641,7 @@ function HostHeroTile({
             )}
             {onBlock && (
               <button
-                className="w-full text-left px-3 py-2 text-xs flex items-center gap-2 hover:bg-muted text-amber-400"
+                className="w-full text-left px-3 py-2 min-h-11 text-xs flex items-center gap-2 hover:bg-muted text-amber-400"
                 onClick={onBlock}
               >
                 <Ban className="w-3 h-3" /> Block user
@@ -649,7 +649,7 @@ function HostHeroTile({
             )}
             {onReport && (
               <button
-                className="w-full text-left px-3 py-2 text-xs flex items-center gap-2 hover:bg-muted text-amber-400"
+                className="w-full text-left px-3 py-2 min-h-11 text-xs flex items-center gap-2 hover:bg-muted text-amber-400"
                 onClick={onReport}
               >
                 <AlertTriangle className="w-3 h-3" /> Report user
@@ -3298,7 +3298,7 @@ export default function AudioCircleRoomScreen() {
                     onClick={() => {
                       void checkPreJoinDevices();
                     }}
-                    className="ml-auto rounded-lg border border-amber-400/40 px-2 py-1 text-[10px] font-bold text-amber-200 hover:bg-amber-400/10"
+                    className="ml-auto rounded-lg border border-amber-400/40 px-2 py-1 min-h-11 text-[10px] font-bold text-amber-200 hover:bg-amber-400/10"
                   >
                     Check again
                   </button>
@@ -3309,7 +3309,7 @@ export default function AudioCircleRoomScreen() {
                     onClick={() => {
                       void sessionManagerRef.current?.retry("manual-rejoin");
                     }}
-                    className={`${preJoinStatus !== "ready" && canPublishMedia ? "" : "ml-auto"} rounded-lg border border-amber-400/40 px-2 py-1 text-[10px] font-bold text-amber-200 hover:bg-amber-400/10`}
+                    className={`${preJoinStatus !== "ready" && canPublishMedia ? "" : "ml-auto"} rounded-lg border border-amber-400/40 px-2 py-1 min-h-11 text-[10px] font-bold text-amber-200 hover:bg-amber-400/10`}
                   >
                     Rejoin media
                   </button>
@@ -3653,7 +3653,7 @@ export default function AudioCircleRoomScreen() {
                                 audioPlayerRef.current.play();
                               }
                             }}
-                            className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-muted text-left text-xs transition-colors"
+                            className="w-full flex items-center gap-2 px-2 py-1.5 min-h-11 rounded-lg hover:bg-muted text-left text-xs transition-colors"
                           >
                             <span className="text-[10px] font-mono text-primary shrink-0 w-10">
                               {formatSeconds(ch.start)}
@@ -5097,7 +5097,7 @@ export default function AudioCircleRoomScreen() {
                               e.currentTarget.value = "";
                             }
                           }}
-                          className="mt-2 w-full px-2 py-1.5 bg-background border border-border rounded-lg text-xs focus:outline-none focus:border-primary"
+                          className="mt-2 w-full px-2 py-1.5 min-h-11 bg-background border border-border rounded-lg text-xs focus:outline-none focus:border-primary"
                         />
                       )}
                     </div>
@@ -5464,7 +5464,7 @@ function DesktopChatPanel({
             if (e.key === "Enter") onSend();
           }}
           placeholder="Message…"
-          className="flex-1 px-2.5 py-1.5 bg-background border border-border rounded-full text-xs focus:outline-none focus:border-primary"
+          className="flex-1 px-2.5 py-1.5 min-h-11 bg-background border border-border rounded-full text-xs focus:outline-none focus:border-primary"
           style={{ fontSize: "16px" }}
         />
         <Button
@@ -5527,7 +5527,7 @@ function DevicePickerDropdown({
       <div className="border-t border-border mt-1 pt-1">
         <button
           onClick={onClose}
-          className="w-full text-center text-[10px] text-muted-foreground py-1.5 hover:bg-muted rounded-b-xl"
+          className="w-full text-center text-[10px] text-muted-foreground py-1.5 min-h-11 hover:bg-muted rounded-b-xl"
         >
           Close
         </button>
@@ -5747,7 +5747,7 @@ function DesktopPeopleRail({
                 {!showAllAudience && audienceOverflow > 0 && (
                   <button
                     onClick={() => setShowAllAudience(true)}
-                    className="w-full text-center text-xs font-bold text-primary py-1.5 hover:bg-primary/5 rounded-lg transition-colors"
+                    className="w-full text-center text-xs font-bold text-primary py-1.5 min-h-11 hover:bg-primary/5 rounded-lg transition-colors"
                   >
                     See all ({audienceOverflow} more)
                   </button>
@@ -5755,7 +5755,7 @@ function DesktopPeopleRail({
                 {showAllAudience && audience.length > AUDIENCE_VISIBLE && (
                   <button
                     onClick={() => setShowAllAudience(false)}
-                    className="w-full text-center text-xs font-bold text-muted-foreground py-1.5 hover:bg-muted rounded-lg transition-colors"
+                    className="w-full text-center text-xs font-bold text-muted-foreground py-1.5 min-h-11 hover:bg-muted rounded-lg transition-colors"
                   >
                     Show less
                   </button>
@@ -5933,7 +5933,7 @@ function DesktopSpeakerVideoTile({
             onClick={(e) => e.stopPropagation()}
           >
             <button
-              className="w-full text-left px-3 py-2 text-xs flex items-center gap-2 hover:bg-muted"
+              className="w-full text-left px-3 py-2 min-h-11 text-xs flex items-center gap-2 hover:bg-muted"
               onClick={onMute}
             >
               {s.muted ? (
@@ -5947,33 +5947,33 @@ function DesktopSpeakerVideoTile({
               )}
             </button>
             <button
-              className="w-full text-left px-3 py-2 text-xs flex items-center gap-2 hover:bg-muted"
+              className="w-full text-left px-3 py-2 min-h-11 text-xs flex items-center gap-2 hover:bg-muted"
               onClick={onDemote}
             >
               <UserMinus className="w-3 h-3" /> Move to Audience
             </button>
             {onAssignCohost && (
               <button
-                className="w-full text-left px-3 py-2 text-xs flex items-center gap-2 hover:bg-muted text-blue-400"
+                className="w-full text-left px-3 py-2 min-h-11 text-xs flex items-center gap-2 hover:bg-muted text-blue-400"
                 onClick={onAssignCohost}
               >
                 <Shield className="w-3 h-3" /> Make Co-host
               </button>
             )}
             <button
-              className="w-full text-left px-3 py-2 text-xs flex items-center gap-2 hover:bg-muted text-red-400"
+              className="w-full text-left px-3 py-2 min-h-11 text-xs flex items-center gap-2 hover:bg-muted text-red-400"
               onClick={onKick}
             >
               <Flag className="w-3 h-3" /> Remove
             </button>
             <button
-              className="w-full text-left px-3 py-2 text-xs flex items-center gap-2 hover:bg-muted text-amber-400"
+              className="w-full text-left px-3 py-2 min-h-11 text-xs flex items-center gap-2 hover:bg-muted text-amber-400"
               onClick={onBlock}
             >
               <Ban className="w-3 h-3" /> Block
             </button>
             <button
-              className="w-full text-left px-3 py-2 text-xs flex items-center gap-2 hover:bg-muted text-amber-400"
+              className="w-full text-left px-3 py-2 min-h-11 text-xs flex items-center gap-2 hover:bg-muted text-amber-400"
               onClick={onReport}
             >
               <AlertTriangle className="w-3 h-3" /> Report
@@ -6274,7 +6274,7 @@ function SpeakerTile({
             onClick={(e) => e.stopPropagation()}
           >
             <button
-              className="w-full text-left px-3 py-2 text-xs flex items-center gap-2 hover:bg-muted"
+              className="w-full text-left px-3 py-2 min-h-11 text-xs flex items-center gap-2 hover:bg-muted"
               onClick={onMute}
             >
               {s.muted ? (
@@ -6288,33 +6288,33 @@ function SpeakerTile({
               )}
             </button>
             <button
-              className="w-full text-left px-3 py-2 text-xs flex items-center gap-2 hover:bg-muted"
+              className="w-full text-left px-3 py-2 min-h-11 text-xs flex items-center gap-2 hover:bg-muted"
               onClick={onDemote}
             >
               <UserMinus className="w-3 h-3" /> Move to Audience
             </button>
             {onAssignCohost && (
               <button
-                className="w-full text-left px-3 py-2 text-xs flex items-center gap-2 hover:bg-muted text-blue-400"
+                className="w-full text-left px-3 py-2 min-h-11 text-xs flex items-center gap-2 hover:bg-muted text-blue-400"
                 onClick={onAssignCohost}
               >
                 <Shield className="w-3 h-3" /> Make Co-host
               </button>
             )}
             <button
-              className="w-full text-left px-3 py-2 text-xs flex items-center gap-2 hover:bg-muted text-red-400"
+              className="w-full text-left px-3 py-2 min-h-11 text-xs flex items-center gap-2 hover:bg-muted text-red-400"
               onClick={onKick}
             >
               <Flag className="w-3 h-3" /> Remove from Spiral
             </button>
             <button
-              className="w-full text-left px-3 py-2 text-xs flex items-center gap-2 hover:bg-muted text-amber-400"
+              className="w-full text-left px-3 py-2 min-h-11 text-xs flex items-center gap-2 hover:bg-muted text-amber-400"
               onClick={onBlock}
             >
               <Ban className="w-3 h-3" /> Block user
             </button>
             <button
-              className="w-full text-left px-3 py-2 text-xs flex items-center gap-2 hover:bg-muted text-amber-400"
+              className="w-full text-left px-3 py-2 min-h-11 text-xs flex items-center gap-2 hover:bg-muted text-amber-400"
               onClick={onReport}
             >
               <AlertTriangle className="w-3 h-3" /> Report user
@@ -6726,7 +6726,7 @@ function ManagementPanelBody({
                         prev === p.user_id ? "" : p.user_id,
                       )
                     }
-                    className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-lg border text-left transition-colors ${
+                    className={`w-full flex items-center gap-2 px-2 py-1.5 min-h-11 rounded-lg border text-left transition-colors ${
                       targetId === p.user_id
                         ? "border-primary bg-primary/10"
                         : "border-transparent hover:bg-muted/60"
