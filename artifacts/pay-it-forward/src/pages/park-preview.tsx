@@ -269,7 +269,7 @@ export default function ParkPreviewPage() {
                   <p className="mt-1 text-sm leading-6 text-muted-foreground">{searchError}</p>
                 </div>
               </div>
-              <button type="button" onClick={retrySearch} className="inline-flex min-h-10 items-center justify-center gap-2 self-start rounded-lg border border-border bg-card px-4 text-sm font-semibold transition-colors hover:bg-secondary sm:self-center" data-testid="button-retry-parks">
+              <button type="button" onClick={retrySearch} className="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-lg border border-border bg-card px-4 text-sm font-semibold transition-colors hover:bg-secondary sm:self-center" data-testid="button-retry-parks">
                 <RefreshCw size={15} aria-hidden="true" /> Try again
               </button>
             </div>
@@ -283,10 +283,10 @@ export default function ParkPreviewPage() {
                 We didn’t find park listings for this location. You can try the search again or head back to the map.
               </p>
               <div className="mt-5 flex flex-wrap justify-center gap-3">
-                <button type="button" onClick={retrySearch} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border bg-background px-4 text-sm font-semibold transition-colors hover:bg-secondary" data-testid="button-retry-empty">
+                <button type="button" onClick={retrySearch} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-background px-4 text-sm font-semibold transition-colors hover:bg-secondary" data-testid="button-retry-empty">
                   <RefreshCw size={15} aria-hidden="true" /> Search again
                 </button>
-                <button type="button" onClick={() => setLocation("/")} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground transition-transform hover:-translate-y-0.5" data-testid="button-empty-back-to-map">
+                <button type="button" onClick={() => setLocation("/")} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground transition-transform hover:-translate-y-0.5" data-testid="button-empty-back-to-map">
                   <MapPin size={15} aria-hidden="true" /> Return to map
                 </button>
               </div>
@@ -338,7 +338,7 @@ export default function ParkPreviewPage() {
           <button
             type="button"
             onClick={() => setLocation("/")}
-            className="inline-flex min-h-10 items-center gap-2 self-start font-semibold text-foreground transition-colors hover:text-primary sm:self-auto"
+            className="inline-flex min-h-11 items-center gap-2 self-start font-semibold text-foreground transition-colors hover:text-primary sm:self-auto"
             data-testid="button-return-to-map"
           >
             <ArrowLeft size={15} aria-hidden="true" /> Return to Niakofa Map

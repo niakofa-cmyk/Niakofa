@@ -744,7 +744,7 @@ export default function WalletScreen() {
                 Set up Stripe Connect to receive immediate-pay job earnings directly to your bank. Takes ~5 minutes.
               </p>
               <Button
-                className="w-full h-10 font-black text-sm"
+                className="w-full h-11 font-black text-sm"
                 onClick={handleStripeOnboard}
                 disabled={stripeOnboarding}
               >
@@ -938,14 +938,14 @@ export default function WalletScreen() {
                     <button
                       onClick={submitHardship}
                       disabled={hardshipLoading}
-                      className="flex-1 h-10 bg-primary text-primary-foreground text-sm font-black rounded-xl flex items-center justify-center gap-1.5 disabled:opacity-50 active:scale-95 transition-all"
+                      className="flex-1 h-11 bg-primary text-primary-foreground text-sm font-black rounded-xl flex items-center justify-center gap-1.5 disabled:opacity-50 active:scale-95 transition-all"
                     >
                       {hardshipLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <LifeBuoy className="w-3.5 h-3.5" />}
                       Submit Request
                     </button>
                     <button
                       onClick={() => { setHardshipRequestId(null); setHardshipNote(""); }}
-                      className="w-10 h-10 border border-border rounded-xl flex items-center justify-center text-muted-foreground hover:bg-muted transition-colors"
+                      className="w-11 h-11 border border-border rounded-xl flex items-center justify-center text-muted-foreground hover:bg-muted transition-colors"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -1261,7 +1261,7 @@ export default function WalletScreen() {
                   <p className="text-xs text-muted-foreground">
                     Immediate-pay earnings stay in your goodwill balance until you connect a bank account via Stripe.
                   </p>
-                  <Button className="w-full h-10 font-black text-sm" onClick={handleStripeOnboard} disabled={stripeOnboarding}>
+                  <Button className="w-full h-11 font-black text-sm" onClick={handleStripeOnboard} disabled={stripeOnboarding}>
                     {stripeOnboarding ? (
                       <span className="flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" />Opening…</span>
                     ) : (

@@ -213,7 +213,7 @@ export default function PendingApprovalScreen() {
           <button
             onClick={handleLogout}
             style={{ touchAction: "manipulation" }}
-            className="w-full flex items-center justify-center gap-2 h-10 rounded-2xl text-muted-foreground text-xs font-bold active:bg-muted"
+            className="w-full flex items-center justify-center gap-2 h-11 rounded-2xl text-muted-foreground text-xs font-bold active:bg-muted"
           >
             <LogOut className="w-3.5 h-3.5" />
             Sign Out

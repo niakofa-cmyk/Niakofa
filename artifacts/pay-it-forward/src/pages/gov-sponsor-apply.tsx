@@ -210,7 +210,7 @@ export default function GovSponsorApplyPage() {
                 name="state"
                 value={form.state}
                 onChange={handleChange}
-                className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+                className="w-full h-11 px-3 rounded-md border border-input bg-background text-sm"
                 required
               >
                 {US_STATES.map(s => <option key={s} value={s}>{s}</option>)}

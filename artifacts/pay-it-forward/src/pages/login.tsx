@@ -1514,7 +1514,7 @@ export default function LoginScreen() {
         <a
           href="/kids/"
           data-testid="link-niakofa-kids-login"
-          className="mt-3 inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-border px-4 text-xs font-bold text-muted-foreground transition hover:border-primary/50 hover:text-primary"
+          className="mt-3 inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-border px-4 text-xs font-bold text-muted-foreground transition hover:border-primary/50 hover:text-primary"
         >
           <Baby className="h-4 w-4" aria-hidden="true" />
           Explore Niakofa Kids

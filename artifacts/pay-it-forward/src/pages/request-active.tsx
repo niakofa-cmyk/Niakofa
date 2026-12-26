@@ -886,7 +886,7 @@ export default function ActiveRequestScreen() {
           }}
           style={{ touchAction: "manipulation" }}
           aria-label={voiceEnabled ? "Mute voice guidance" : "Enable voice guidance"}
-          className={`absolute top-[4.5rem] right-4 z-30 w-10 h-10 rounded-full flex items-center justify-center border shadow-lg transition-all active:scale-90 backdrop-blur-sm ${
+          className={`absolute top-[4.5rem] right-4 z-30 w-11 h-11 rounded-full flex items-center justify-center border shadow-lg transition-all active:scale-90 backdrop-blur-sm ${
             voiceEnabled
               ? "bg-primary/20 border-primary/40 text-primary"
               : "bg-card/90 border-border text-muted-foreground"

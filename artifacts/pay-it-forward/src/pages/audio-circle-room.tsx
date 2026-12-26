@@ -3559,7 +3559,7 @@ export default function AudioCircleRoomScreen() {
                         if (audioPlayerPlaying) audioPlayerRef.current?.pause();
                         else audioPlayerRef.current?.play();
                       }}
-                      className="w-10 h-10 rounded-full bg-primary text-primary-foreground flex items-center justify-center shrink-0 hover:opacity-90"
+                      className="w-11 h-11 rounded-full bg-primary text-primary-foreground flex items-center justify-center shrink-0 hover:opacity-90"
                     >
                       {audioPlayerPlaying ? (
                         <Pause className="w-4 h-4" />
@@ -4880,7 +4880,7 @@ export default function AudioCircleRoomScreen() {
                       <button
                         key={n}
                         onClick={() => setSettingsSpeakerLimit(n)}
-                        className={`w-10 h-10 rounded-xl border text-sm font-black transition-colors ${
+                        className={`w-11 h-11 rounded-xl border text-sm font-black transition-colors ${
                           settingsSpeakerLimit === n
                             ? "border-primary bg-primary/20 text-primary"
                             : "border-border bg-muted/40 hover:bg-muted"
