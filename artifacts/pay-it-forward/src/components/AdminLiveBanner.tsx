@@ -171,8 +171,8 @@ export function AdminLiveBanner({ onNavigate }: { onNavigate?: (tab: string) => 
                 <div className="font-bold text-sm">SOS — {alert.triggered_by_name ?? "A participant"}{alert.role ? ` (${alert.role})` : ""} on request #{alert.request_id}{alert.request_title ? ` "${alert.request_title}"` : ""}</div>
                 <div className="text-[11px] text-red-100">Triggered {new Date(alert.triggered_at).toLocaleTimeString()} — contact the participant or emergency services now.</div>
               </div>
-              <button onClick={() => onNavigate?.("reports")} className="shrink-0 px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-bold">View</button>
-              <button onClick={() => dismissSos(alert.request_id)} className="shrink-0 w-6 h-6 flex items-center justify-center rounded hover:bg-white/15" title="Dismiss"><X className="w-4 h-4" /></button>
+              <button onClick={() => onNavigate?.("reports")} className="shrink-0 min-h-11 px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-bold">View</button>
+              <button onClick={() => dismissSos(alert.request_id)} className="shrink-0 w-11 h-11 flex items-center justify-center rounded hover:bg-white/15" title="Dismiss" aria-label="Dismiss SOS alert"><X className="w-4 h-4" /></button>
             </div>
           </motion.div>
         ))}
@@ -183,7 +183,7 @@ export function AdminLiveBanner({ onNavigate }: { onNavigate?: (tab: string) => 
           <div className="px-4 py-2 flex items-center gap-3 flex-wrap">
             <Wallet className="w-4 h-4 shrink-0" />
             <div className="flex-1 min-w-0 text-xs font-bold">Community Pool {pool.pool_status === "critical" ? "critical" : "low"} — ${pool.balance.toFixed(2)} available{pool.required_reserve > 0 ? ` (reserve target ~$${pool.required_reserve.toFixed(0)})` : ""}</div>
-            <button type="button" onClick={() => onNavigate?.("operations")} className="shrink-0 px-2.5 py-1 rounded-lg bg-card/40 border border-border text-[11px] font-bold hover:bg-card/70">Open Operations</button>
+            <button type="button" onClick={() => onNavigate?.("operations")} className="shrink-0 min-h-11 px-2.5 py-1 rounded-lg bg-card/40 border border-border text-[11px] font-bold hover:bg-card/70">Open Operations</button>
           </div>
         </div>
       )}
@@ -197,7 +197,7 @@ export function AdminLiveBanner({ onNavigate }: { onNavigate?: (tab: string) => 
           {items.length > 0 ? (
             <div className="flex items-center gap-2 flex-wrap flex-1">
               {items.map(item => (
-                <button key={item.tab} onClick={() => onNavigate?.(item.tab)} className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-card border border-border hover:border-primary/50 text-xs font-bold">
+                <button key={item.tab} onClick={() => onNavigate?.(item.tab)} className="flex min-h-11 items-center gap-1.5 px-2.5 py-1 rounded-lg bg-card border border-border hover:border-primary/50 text-xs font-bold">
                   <item.icon className={`w-3.5 h-3.5 ${item.color}`} />
                   <span className={`tabular-nums ${item.color}`}>{item.count}</span>
                   <span className="text-muted-foreground">{item.label}</span>
@@ -213,7 +213,7 @@ export function AdminLiveBanner({ onNavigate }: { onNavigate?: (tab: string) => 
           </AnimatePresence>
           <div className="flex items-center gap-2 shrink-0 ml-auto">
             {lastRefreshed && <span className="text-[10px] text-muted-foreground hidden sm:block">Updated {lastRefreshed.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>}
-            <button onClick={() => fetchSummary()} disabled={loading} className="w-6 h-6 flex items-center justify-center rounded text-muted-foreground hover:text-foreground" title="Refresh now"><RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} /></button>
+            <button onClick={() => fetchSummary()} disabled={loading} className="w-11 h-11 flex items-center justify-center rounded text-muted-foreground hover:text-foreground" title="Refresh now" aria-label="Refresh now"><RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} /></button>
           </div>
         </div>
         <div className="px-4 pb-2 flex items-center gap-4 text-[10px] text-muted-foreground flex-wrap">
