@@ -2,7 +2,11 @@
 <html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+    <!-- viewport-fit=cover is required for env(safe-area-inset-*) to be non-zero
+         on notched/home-indicator phones; without it pb-safe/pt-safe and every
+         other safe-area rule in the app silently resolves to 0. No maximum-scale:
+         pinch-zoom must stay available. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Niakofa — The Global Village. Help Today. Pay It Forward Tomorrow.</title>
     <meta name="description" content="Niakofa: real-time mutual aid for the Global Village. Request help, offer help, and pay it forward when you can — starting in your neighborhood." />
     <meta name="robots" content="index, follow" />

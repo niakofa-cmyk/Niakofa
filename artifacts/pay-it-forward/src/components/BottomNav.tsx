@@ -426,7 +426,7 @@ export function BottomNav() {
         onClick={() => setNavDrawerOpen(true)}
         aria-label="Open navigation menu"
         style={{ touchAction: "manipulation", zIndex: Z_NAV }}
-        className="lg:hidden fixed top-4 left-4 w-10 h-10 rounded-full flex items-center justify-center bg-card/90 backdrop-blur-sm border border-border shadow-lg active:scale-95 transition-transform"
+        className="lg:hidden fixed top-4 left-4 w-11 h-11 rounded-full flex items-center justify-center bg-card/90 backdrop-blur-sm border border-border shadow-lg active:scale-95 transition-transform"
       >
         <Menu className="w-4 h-4" />
       </button>
@@ -483,7 +483,7 @@ export function BottomNav() {
                 aria-label={`${t(tab.labelKey)}${isActive ? " (current page)" : ""}`}
                 aria-current={isActive ? "page" : undefined}
               >
-                <div className="flex flex-col items-center gap-1 px-3 py-1 rounded-xl transition-all min-w-[52px] relative">
+                <div className="flex flex-col items-center justify-center gap-1 px-3 py-1 rounded-xl transition-all min-w-[52px] min-h-[44px] relative">
                   <tab.icon
                     aria-hidden="true"
                     className={`w-5 h-5 transition-colors ${isActive ? "text-primary" : "text-muted-foreground"}`}
@@ -502,7 +502,7 @@ export function BottomNav() {
         <button
           onClick={openNotifications}
           aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ""}`}
-          className="absolute -top-4 right-3 w-9 h-9 rounded-full bg-card border border-border flex items-center justify-center shadow-lg active:scale-95 transition-transform"
+          className="absolute -top-5 right-3 w-11 h-11 rounded-full bg-card border border-border flex items-center justify-center shadow-lg active:scale-95 transition-transform"
         >
           <Bell className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
           {unreadCount > 0 && (
