@@ -158,7 +158,7 @@ export function CommunitySocialShell({
                 onChange={(event) => onSearch(event.target.value)}
                 placeholder="Search Niakofa"
                 aria-label="Search Niakofa Community"
-                className="h-10 w-full rounded-full bg-muted pl-10 pr-4 text-sm outline-none ring-0 focus:bg-background focus:ring-2 focus:ring-primary/20"
+                className="h-11 w-full rounded-full bg-muted pl-10 pr-4 text-sm outline-none ring-0 focus:bg-background focus:ring-2 focus:ring-primary/20"
               />
             </label>
           </div>
@@ -205,7 +205,7 @@ export function CommunitySocialShell({
                 placeholder="Search Niakofa"
                 aria-label="Search Niakofa Community"
                 autoFocus
-                className="h-10 w-full rounded-full bg-muted pl-10 pr-4 text-sm outline-none focus:bg-background"
+                className="h-11 w-full rounded-full bg-muted pl-10 pr-4 text-sm outline-none focus:bg-background"
               />
             </label>
           </div>

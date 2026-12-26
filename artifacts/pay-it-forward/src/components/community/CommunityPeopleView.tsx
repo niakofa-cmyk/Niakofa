@@ -114,7 +114,7 @@ export function CommunityPeopleView({ hubId }: { hubId: number | null }) {
               <button
                 type="button"
                 onClick={() => setRetryKey((value) => value + 1)}
-                className="mt-3 inline-flex min-h-10 items-center justify-center rounded-xl border border-[#e8b99f] bg-white px-4 font-bold text-[#a94f25] transition hover:bg-[#fff3eb]"
+                className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl border border-[#e8b99f] bg-white px-4 font-bold text-[#a94f25] transition hover:bg-[#fff3eb]"
                 data-testid="button-retry-people-search"
               >
                 Try search again

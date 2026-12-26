@@ -144,12 +144,12 @@ export function StoryShareSheet({
               readOnly
               onFocus={(event) => event.currentTarget.select()}
               aria-label="Shareable Spark link"
-              className="min-h-10 min-w-0 flex-1 rounded-lg border border-border bg-background px-2 text-xs"
+              className="min-h-11 min-w-0 flex-1 rounded-lg border border-border bg-background px-2 text-xs"
             />
             <button
               type="button"
               onClick={() => void copySparkLink()}
-              className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground"
               data-testid="button-copy-spark-link"
             >
               <Copy className="h-4 w-4" aria-hidden="true" />
@@ -160,7 +160,7 @@ export function StoryShareSheet({
             <button
               type="button"
               onClick={() => void shareSparkLink()}
-              className="mt-2 inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-xs font-bold"
+              className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 text-xs font-bold"
               data-testid="button-share-spark-link"
             >
               <Share2 className="h-4 w-4" aria-hidden="true" />

@@ -63,7 +63,7 @@ export function ArrivalState({
         <button
           type="button"
           onClick={onComplete}
-          className="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-green-500 px-3 text-xs font-black text-white hover:bg-green-600"
+          className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-green-500 px-3 text-xs font-black text-white hover:bg-green-600"
         >
           <Navigation2 className="h-3.5 w-3.5" aria-hidden="true" />
           Mark help complete

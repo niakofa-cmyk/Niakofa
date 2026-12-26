@@ -54,7 +54,7 @@ export function ActiveHelpCard({
       <button
         type="button"
         onClick={onOpen}
-        className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-primary px-3 text-[11px] font-black text-primary-foreground transition hover:bg-primary/90"
+        className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-primary px-3 text-[11px] font-black text-primary-foreground transition hover:bg-primary/90"
         aria-label={isRequester ? "Track your helper" : "Continue helping"}
       >
         <Navigation2 className="h-3.5 w-3.5" aria-hidden="true" />

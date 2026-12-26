@@ -222,7 +222,7 @@ export function BestMatchCard({
           <button
             onClick={() => onAccept(bestMatch)}
             disabled={isClaiming}
-            className={`w-full h-10 rounded-xl text-sm font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all ${
+            className={`w-full h-11 rounded-xl text-sm font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all ${
               isClaiming
                 ? "bg-primary/50 text-primary-foreground/70 cursor-wait"
                 : bestMatch.urgency === "emergency"

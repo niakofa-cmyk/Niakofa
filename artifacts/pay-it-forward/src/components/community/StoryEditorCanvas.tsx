@@ -360,24 +360,24 @@ export function StoryEditorCanvas({
           aria-label={`Controls for ${selected.type}`}
         >
           {selected.type !== "drawing" && <>
-            <button type="button" className="flex h-10 w-10 items-center justify-center rounded-xl hover:bg-white/10" onClick={() => updateSelected({ scale: clamp(selected.scale - 0.1, 0.5, 3) })} aria-label="Shrink Spark element">
+            <button type="button" className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-white/10" onClick={() => updateSelected({ scale: clamp(selected.scale - 0.1, 0.5, 3) })} aria-label="Shrink Spark element">
               <Shrink className="h-4 w-4" />
             </button>
-            <button type="button" className="flex h-10 w-10 items-center justify-center rounded-xl hover:bg-white/10" onClick={() => updateSelected({ scale: clamp(selected.scale + 0.1, 0.5, 3) })} aria-label="Grow Spark element">
+            <button type="button" className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-white/10" onClick={() => updateSelected({ scale: clamp(selected.scale + 0.1, 0.5, 3) })} aria-label="Grow Spark element">
               <ZoomIn className="h-4 w-4" />
             </button>
-            <button type="button" className="flex h-10 w-10 items-center justify-center rounded-xl hover:bg-white/10" onClick={() => updateSelected({ rotation: ((selected.rotation + 15 + 180) % 360) - 180 })} aria-label="Rotate Spark element">
+            <button type="button" className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-white/10" onClick={() => updateSelected({ rotation: ((selected.rotation + 15 + 180) % 360) - 180 })} aria-label="Rotate Spark element">
               <RotateCw className="h-4 w-4" />
             </button>
           </>}
-          <button type="button" className="flex h-10 w-10 items-center justify-center rounded-xl hover:bg-white/10" onClick={() => { commit(elements.filter((element) => element.id !== selected.id)); setSelectedId(null); }} aria-label="Delete Spark element">
+          <button type="button" className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-white/10" onClick={() => { commit(elements.filter((element) => element.id !== selected.id)); setSelectedId(null); }} aria-label="Delete Spark element">
             <Trash2 className="h-4 w-4" />
           </button>
           <span className="mx-1 h-6 w-px bg-white/10" />
-          <button type="button" disabled={!past.length} className="flex h-10 w-10 items-center justify-center rounded-xl hover:bg-white/10 disabled:opacity-30" onClick={undo} aria-label="Undo Spark edit">
+          <button type="button" disabled={!past.length} className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-white/10 disabled:opacity-30" onClick={undo} aria-label="Undo Spark edit">
             <Undo2 className="h-4 w-4" />
           </button>
-          <button type="button" disabled={!future.length} className="flex h-10 w-10 items-center justify-center rounded-xl hover:bg-white/10 disabled:opacity-30" onClick={redo} aria-label="Redo Spark edit">
+          <button type="button" disabled={!future.length} className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-white/10 disabled:opacity-30" onClick={redo} aria-label="Redo Spark edit">
             <Redo2 className="h-4 w-4" />
           </button>
         </div>

@@ -599,7 +599,7 @@ export function MediaDiscoveryView({ hubId }: { hubId: number | null }) {
                     onClick={() => void toggleSave(quickViewItem)}
                     disabled={savingIds.has(quickViewItem.id)}
                     aria-pressed={quickViewItem.viewer_saved}
-                    className={`flex min-h-10 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-bold transition hover:bg-primary/10 disabled:cursor-wait disabled:opacity-50 ${quickViewItem.viewer_saved ? "border-primary/40 text-primary" : "border-border"}`}
+                    className={`flex min-h-11 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-bold transition hover:bg-primary/10 disabled:cursor-wait disabled:opacity-50 ${quickViewItem.viewer_saved ? "border-primary/40 text-primary" : "border-border"}`}
                   >
                     <Bookmark className={`h-4 w-4 ${quickViewItem.viewer_saved ? "fill-current" : ""}`} />
                     {quickViewItem.viewer_saved ? "Saved privately" : "Save for later"}
@@ -612,7 +612,7 @@ export function MediaDiscoveryView({ hubId }: { hubId: number | null }) {
                       media_kind: mediaKindFromMime(quickViewItem.mime_type),
                       context_type: "hub_post",
                     })}
-                    className="flex min-h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground transition hover:bg-primary/90"
+                    className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground transition hover:bg-primary/90"
                   >
                     Open Hub post
                     <ArrowUpRight className="h-4 w-4" />

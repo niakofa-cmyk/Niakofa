@@ -175,7 +175,7 @@ export function IdentityVerificationCard() {
                     className="w-full bg-muted border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-1 focus:ring-primary transition-all"
                   />
                 ))}
-                <Button className="w-full h-10 font-black text-sm" onClick={savePanicContacts}>
+                <Button className="w-full h-11 font-black text-sm" onClick={savePanicContacts}>
                   Save Emergency Contacts
                 </Button>
               </div>

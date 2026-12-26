@@ -89,7 +89,7 @@ export function MessengerMobileHome({
       <header className="px-4 pb-2 pt-5">
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
-            <button type="button" onClick={onBackToApp} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-muted" aria-label="Back to Niakofa app" title="Back to Niakofa app">
+            <button type="button" onClick={onBackToApp} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-muted" aria-label="Back to Niakofa app" title="Back to Niakofa app">
               <ArrowLeft className="h-5 w-5" />
             </button>
             <h1 className="truncate text-[2rem] font-black tracking-[-0.04em]">Messages</h1>

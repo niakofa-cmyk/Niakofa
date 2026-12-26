@@ -35,11 +35,11 @@ export function HelperContextCard({
         <span className="truncate">{request.neighborhood ?? "Destination details are shown on the map"}</span>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <button type="button" onClick={onOpen} className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-black text-primary-foreground">
+        <button type="button" onClick={onOpen} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-black text-primary-foreground">
           <Navigation2 className="h-3.5 w-3.5" aria-hidden="true" /> Open navigation
         </button>
         {onMessage && (
-          <button type="button" onClick={onMessage} className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-border bg-background/60 px-3 text-xs font-bold">
+          <button type="button" onClick={onMessage} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-border bg-background/60 px-3 text-xs font-bold">
             <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" /> Message
           </button>
         )}
