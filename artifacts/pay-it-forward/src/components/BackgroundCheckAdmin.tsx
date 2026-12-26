@@ -37,23 +37,41 @@ const STATUS_CONFIG: Record<BgCheckStatus, { label: string; color: string; icon:
 export function BackgroundCheckAdmin() {
   const [helpers, setHelpers] = useState<HelperWithBgCheck[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [overriding, setOverriding] = useState<number | null>(null);
   const [filter, setFilter] = useState<BgCheckStatus | "all">("all");
 
   const load = useCallback(() => {
     setLoading(true);
+    setLoadError(null);
     const tok = getToken();
+    // Timeout so a hung request can't spin "Loading helpers…" forever.
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
     fetch(`${BASE}/api/users?limit=500`, {
       headers: tok ? { Authorization: `Bearer ${tok}` } : {},
+      signal: controller.signal,
     })
-      .then(r => r.ok ? r.json() : { users: [] })
+      .then(r => {
+        if (!r.ok) throw new Error(`Request failed (${r.status})`);
+        return r.json();
+      })
       .then((data: { users?: HelperWithBgCheck[] }) => {
         const users = Array.isArray(data.users) ? data.users : [];
         // Show only helpers (or those who applied to be helpers)
         setHelpers(users.filter(u => u.is_helper || (u.help_count ?? 0) > 0));
-        setLoading(false);
       })
-      .catch(() => setLoading(false));
+      .catch((err: unknown) => {
+        setLoadError(
+          err instanceof DOMException && err.name === "AbortError"
+            ? "Loading helpers timed out. Check your connection and try again."
+            : "Couldn't load helpers. Try again.",
+        );
+      })
+      .finally(() => {
+        clearTimeout(timer);
+        setLoading(false);
+      });
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -143,7 +161,19 @@ export function BackgroundCheckAdmin() {
         </div>
       )}
 
-      {!loading && filtered.length === 0 && (
+      {!loading && loadError && (
+        <div className="text-center py-8 space-y-3" role="alert">
+          <p className="text-destructive text-xs">{loadError}</p>
+          <button
+            onClick={load}
+            className="px-4 py-2 min-h-11 rounded-full bg-primary/20 border border-primary/60 text-primary text-xs font-bold active:scale-95"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {!loading && !loadError && filtered.length === 0 && (
         <div className="text-center py-8 text-muted-foreground text-xs">No helpers match this filter</div>
       )}
 
