@@ -583,6 +583,7 @@ function CreateSheet({
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState("groceries");
   const [paymentType, setPaymentType] = useState("goodwill");
+  const [amount, setAmount] = useState("");
   const [recurrence, setRecurrence] = useState<"daily" | "weekly" | "monthly">("weekly");
   const [dayOfWeek, setDayOfWeek] = useState(2); // Tuesday default
   const [timeOfDay, setTimeOfDay] = useState("09:00");
@@ -592,7 +593,9 @@ function CreateSheet({
   const [waiverAccepted, setWaiverAccepted] = useState(false);
   const [waiverPending, setWaiverPending] = useState(false);
 
-  const valid = title.trim().length >= 3;
+  const amountValue = parseFloat(amount);
+  const amountValid = paymentType === "goodwill" || (Number.isFinite(amountValue) && amountValue >= 1 && amountValue <= 500);
+  const valid = title.trim().length >= 3 && amountValid;
   const isWaiverCategory = WAIVER_CATEGORIES.includes(category as WaiverCategory);
 
   const submit = async () => {
@@ -613,6 +616,7 @@ function CreateSheet({
           description: description.trim() || undefined,
           category,
           payment_type: paymentType,
+          pay_it_forward_amount: paymentType === "goodwill" ? undefined : amountValue,
           lat,
           lng,
           recurrence,
@@ -730,6 +734,33 @@ function CreateSheet({
                       </button>
                     ))}
                   </div>
+                  {paymentType !== "goodwill" && (
+                    <div className="mt-2">
+                      <label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground block mb-1.5">
+                        {paymentType === "immediate" ? "Amount you pay each time (USD)" : "Pay It Forward amount (USD)"}
+                      </label>
+                      <Input
+                        type="number"
+                        inputMode="decimal"
+                        min={1}
+                        max={500}
+                        step="0.01"
+                        value={amount}
+                        onChange={e => setAmount(e.target.value)}
+                        placeholder="e.g. 25"
+                        className="bg-muted border-border rounded-xl h-11"
+                        aria-label="Amount in US dollars"
+                      />
+                      <div className="text-[10px] text-muted-foreground mt-1">
+                        {paymentType === "immediate"
+                          ? "Each occurrence stays private until you complete payment from its request page, then it goes live to helpers."
+                          : "The Community Pool fronts this amount to your helper when funded; you pay it forward later."}
+                      </div>
+                      {!amountValid && (
+                        <div className="text-[10px] text-destructive mt-1">Enter an amount between $1 and $500.</div>
+                      )}
+                    </div>
+                  )}
                 </div>
               </motion.div>
             ) : (
@@ -856,6 +887,7 @@ function CreateSheet({
                   description: description.trim() || undefined,
                   category,
                   payment_type: paymentType,
+                  pay_it_forward_amount: paymentType === "goodwill" ? undefined : amountValue,
                   lat,
                   lng,
                   recurrence,

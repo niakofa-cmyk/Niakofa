@@ -126,6 +126,17 @@ router.post("/recurring", requireAuth, requireApproved, async (req, res) => {
 
   const data = parsed.data;
 
+  // Paid recurring types must carry an amount: pay_it_forward_amount doubles
+  // as the amount due (same convention as POST /requests). Without it an
+  // immediate occurrence fired open with nothing to charge and a PIF
+  // occurrence skipped the funded-reserve gate — helpers dispatched on a
+  // payment promise with no amount behind it.
+  if (data.payment_type !== "goodwill" && !(data.pay_it_forward_amount && data.pay_it_forward_amount >= 1)) {
+    return res.status(400).json({
+      error: "Enter an amount of at least $1 for Immediate Payment or Pay It Forward recurring requests, or choose Goodwill.",
+    });
+  }
+
   // ToS waiver gate, mirroring POST /requests: a recurring subscription in a
   // sensitive category auto-posts requests in that category, so it must not
   // bypass the liability-waiver acceptance normal posting requires.
@@ -164,7 +175,7 @@ router.post("/recurring", requireAuth, requireApproved, async (req, res) => {
       description: data.description ?? null,
       category: data.category,
       payment_type: data.payment_type,
-      pay_it_forward_amount: data.pay_it_forward_amount ?? null,
+      pay_it_forward_amount: data.payment_type === "goodwill" ? null : data.pay_it_forward_amount ?? null,
       lat: data.lat,
       lng: data.lng,
       neighborhood: data.neighborhood ?? null,
@@ -447,6 +458,37 @@ export async function processRecurringRequests(): Promise<void> {
 
   for (const sub of due) {
     try {
+      // Legacy paid subscriptions created before amounts were required:
+      // an immediate/PIF occurrence with no amount cannot be charged or
+      // reserve-checked, so firing it would dispatch helpers on an empty
+      // payment promise. Skip, advance, and tell the requester to recreate
+      // it with an amount (payment type/amount aren't editable via PATCH).
+      if (sub.payment_type !== "goodwill" && !((sub.pay_it_forward_amount ?? 0) > 0)) {
+        const nextFire = computeNextFireAt(sub.recurrence, sub.day_of_week, sub.time_of_day, now);
+        await db.update(recurringRequestsTable).set({
+          next_fire_at: nextFire,
+        }).where(eq(recurringRequestsTable.id, sub.id));
+        await sendPushToUser(sub.user_id, {
+          title: "Recurring request not posted — amount needed",
+          body:
+            `"${sub.title}" wasn't posted: it is set to ` +
+            `${sub.payment_type === "immediate" ? "Immediate Payment" : "Pay It Forward"} ` +
+            "but has no amount. Delete it and recreate it with an amount, or choose Goodwill. " +
+            "The next scheduled occurrence will check again.",
+          urgency: "normal",
+          notifType: "nearby_requests" as const,
+        }).catch(() => {
+          logger.warn(
+            { recurringId: sub.id },
+            "recurring-worker: amount-needed notice push failed",
+          );
+        });
+        logger.warn(
+          { recurringId: sub.id, paymentType: sub.payment_type, nextFire },
+          "recurring-worker: skipped paid occurrence with no amount",
+        );
+        continue;
+      }
       // PIF funded reserve before dispatch (approved hybrid model), same
       // gate as POST /requests: a recurring pay-it-forward occurrence is
       // only dispatched when the unrestricted pool balance — minus pledges
@@ -508,7 +550,15 @@ export async function processRecurringRequests(): Promise<void> {
         description: sub.description ?? undefined,
         category: sub.category as "groceries" | "transportation" | "errands" | "home_repair" | "medical" | "emergency" | "other" | "stock_shelves" | "event_setup" | "delivery_run" | "tech_support" | "local_farm" | "food_pantry" | "moving_labor" | "pet_care" | "childcare" | "senior_care" | "yard_work" | "tutoring" | "cleaning" | "meal_prep" | "paperwork" | "business_services" | "legal_aid" | "financial_coaching" | "job_assistance" | "language_help" | "mental_health_peer" | "technology_help",
         urgency: "medium",
-        status: "open",
+        // Pay Now hold (approved hybrid model), mirroring POST /requests:
+        // an immediate-pay occurrence stays pending_payment — not pushed to
+        // helpers, listed, or claimable — until the requester completes
+        // checkout from the request page and the Stripe webhook flips it to
+        // open. Abandoned checkouts expire after 72h (cleanup worker).
+        status:
+          sub.payment_type === "immediate" && (sub.pay_it_forward_amount ?? 0) > 0
+            ? "pending_payment"
+            : "open",
         payment_type: sub.payment_type as "immediate" | "pay_it_forward" | "goodwill",
         requester_id: sub.user_id,
         lat: sub.lat,
@@ -527,7 +577,22 @@ export async function processRecurringRequests(): Promise<void> {
         .where(eq(usersTable.id, sub.user_id)).limit(1);
       const userName = user?.name ?? "A neighbor";
 
-      await sendPushToNearbyHelpers(sub.lat, sub.lng, 10, {
+      if (newReq?.status === "pending_payment") {
+        await sendPushToUser(sub.user_id, {
+          title: "Complete payment to post your recurring request",
+          body:
+            `"${sub.title}" is ready: complete the $${sub.pay_it_forward_amount!.toFixed(2)} ` +
+            "payment from the request page and it will go live to nearby helpers.",
+          urgency: "normal",
+          requestId: newReq?.id,
+          notifType: "nearby_requests" as const,
+        }).catch(() => {
+          logger.warn(
+            { recurringId: sub.id },
+            "recurring-worker: payment-needed push failed",
+          );
+        });
+      } else await sendPushToNearbyHelpers(sub.lat, sub.lng, 10, {
         title: `📅 Recurring Help Needed`,
         body: `${userName} needs help with "${sub.title}". It's a ${sub.recurrence} request — tap to claim.`,
         urgency: "normal",
