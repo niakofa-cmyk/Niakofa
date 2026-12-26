@@ -508,6 +508,20 @@ async function getTotalGovernmentReservedBalance(
   return reserved > 0 ? reserved : 0;
 }
 
+/**
+ * Pool balance available for general (non-ring-fenced) spending: total
+ * ledger balance minus hub reserves and government-budget reserves.
+ * This is the figure a new Pay It Forward pledge must be funded from.
+ */
+export async function getUnrestrictedPoolBalance(): Promise<number> {
+  const [total, hubReserved, governmentReserved] = await Promise.all([
+    getPoolBalance(),
+    getTotalHubReservedBalance(),
+    getTotalGovernmentReservedBalance(),
+  ]);
+  return roundMoney(total - hubReserved - governmentReserved);
+}
+
 interface PoolDebitParams {
   entryType: "helper_front" | "guaranteed_minimum";
   amount: number; // positive dollars to pay OUT of the pool

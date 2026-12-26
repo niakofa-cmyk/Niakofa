@@ -25,7 +25,8 @@ import { requestCreationLimiter, requestClaimLimiter, adminLimiter } from "../mi
 import { resolveRequestPaymentType } from "../lib/request-payment-type";
 import { enqueuePayoutRetry } from "../lib/queue";
 import { sendPushToNearbyHelpers, sendPushToAllHelpers, sendPushToUser, type PushPayload } from "./push";
-import { payHelperFromPool, payHelpersFromPool, getGuaranteedMinimum, isPoolEnabled, queuePendingMinimum, maybeAlertLowBalance, getHourlyMinimumRate, roundMoney, resolveHelperClaimScope } from "../lib/community-pool";
+import { payHelperFromPool, payHelpersFromPool, getGuaranteedMinimum, getUnrestrictedPoolBalance, isPoolEnabled, queuePendingMinimum, maybeAlertLowBalance, getHourlyMinimumRate, roundMoney, resolveHelperClaimScope } from "../lib/community-pool";
+import { checkPifReserve } from "../lib/pool-reserve";
 import { broadcastLeaderboardUpdate } from "./leaderboard";
 import { getTrustTier, meetsQualityGate, TIER_RANK, tierAtLeast, isSensitiveCategory, getHubLeadershipTrustBonus } from "@workspace/trust-tiers";
 import type { TrustTier } from "@workspace/trust-tiers";
@@ -715,6 +716,46 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
           "Pay any amount in your wallet to restore your posting ability.",
         code: "pif_pledge_cap_exceeded",
         unpaid_pif_count: unpaidCount,
+      });
+    }
+  }
+
+  // ── PIF funded reserve before dispatch (approved hybrid model) ───────────
+  // The pool fronts the pledge at completion, so a pay-it-forward request is
+  // only dispatched when the unrestricted pool balance — minus pledges
+  // already committed to in-flight PIF requests — can actually front it.
+  // Otherwise helpers would complete work with no funded payment behind the
+  // promised amount. Emergency urgency is exempt (life-safety never waits
+  // on funding, same as the Pay Now hold); a disabled pool keeps the legacy
+  // requester-repays-helper-later path.
+  if (
+    parsed.data.payment_type === "pay_it_forward" &&
+    (parsed.data.pay_it_forward_amount ?? 0) > 0 &&
+    parsed.data.urgency !== "emergency" &&
+    (await isPoolEnabled())
+  ) {
+    const [outstanding] = await db
+      .select({ total: sql<number>`COALESCE(SUM(${requestsTable.pay_it_forward_amount}), 0)::float8` })
+      .from(requestsTable)
+      .where(
+        and(
+          eq(requestsTable.payment_type, "pay_it_forward"),
+          inArray(requestsTable.status, ["open", "claimed", "en_route", "arrived"]),
+        )
+      );
+    const reserve = checkPifReserve({
+      pledge: parsed.data.pay_it_forward_amount!,
+      unrestrictedBalance: await getUnrestrictedPoolBalance(),
+      outstandingPledges: outstanding?.total ?? 0,
+    });
+    if (!reserve.funded) {
+      return res.status(402).json({
+        error:
+          `The Community Pool can currently fund up to $${reserve.available.toFixed(2)} for a new ` +
+          "pay-it-forward request, so this amount isn't backed yet. Lower the amount, choose " +
+          "Pay Now, or post it as Goodwill — helpers are only dispatched when their pay is funded.",
+        code: "pif_pool_insufficient",
+        pool_available: reserve.available,
       });
     }
   }
