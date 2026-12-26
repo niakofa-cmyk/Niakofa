@@ -64,6 +64,8 @@ const CATEGORIES = [
   { value: "language_help",     label: "🌐 Translation / Interpretation" },
   { value: "mental_health_peer",label: "💜 Peer Support" },
   { value: "technology_help",   label: "📱 Technology Help" },
+  { value: "stock_shelves",     label: "🛒 Stock Shelves" },
+  { value: "event_setup",       label: "🎪 Event Setup" },
   { value: "other",             label: "💙 Other" },
 ];
 const PAYMENT_TYPES = [

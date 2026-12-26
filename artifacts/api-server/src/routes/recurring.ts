@@ -19,8 +19,12 @@ const router = Router();
 const createRecurringSchema = z.object({
   title: z.string().min(3).max(120),
   description: z.string().max(500).optional(),
-  // BUG-H09: must match requestCategoryEnum exactly (DB pgEnum)
-  category: z.enum(["groceries", "transportation", "errands", "home_repair", "medical", "emergency", "other", "stock_shelves", "event_setup", "delivery_run", "tech_support", "local_farm", "food_pantry"]).default("other"),
+  // Full 29-category help taxonomy (category columns are text). The old
+  // 13-value list rejected 16 categories the recurring UI offers
+  // (childcare, yard_work, cleaning, tutoring, ...), so those recurring
+  // requests always failed with 400. Sensitive categories remain
+  // claim-gated to verified helpers at claim time.
+  category: z.enum(["groceries", "transportation", "errands", "home_repair", "medical", "emergency", "other", "stock_shelves", "event_setup", "delivery_run", "tech_support", "local_farm", "food_pantry", "moving_labor", "pet_care", "childcare", "senior_care", "yard_work", "tutoring", "cleaning", "meal_prep", "paperwork", "business_services", "legal_aid", "financial_coaching", "job_assistance", "language_help", "mental_health_peer", "technology_help"]).default("other"),
   payment_type: z.enum(["immediate", "pay_it_forward", "goodwill"]).default("goodwill"),
   pay_it_forward_amount: z.number().min(1).max(500).optional(),
   lat: z.number().min(-90).max(90),
@@ -417,7 +421,7 @@ export async function processRecurringRequests(): Promise<void> {
       const [newReq] = await db.insert(requestsTable).values({
         title: sub.title,
         description: sub.description ?? undefined,
-        category: sub.category as "groceries" | "transportation" | "errands" | "home_repair" | "medical" | "emergency" | "other" | "stock_shelves" | "event_setup" | "delivery_run" | "tech_support" | "local_farm" | "food_pantry",
+        category: sub.category as "groceries" | "transportation" | "errands" | "home_repair" | "medical" | "emergency" | "other" | "stock_shelves" | "event_setup" | "delivery_run" | "tech_support" | "local_farm" | "food_pantry" | "moving_labor" | "pet_care" | "childcare" | "senior_care" | "yard_work" | "tutoring" | "cleaning" | "meal_prep" | "paperwork" | "business_services" | "legal_aid" | "financial_coaching" | "job_assistance" | "language_help" | "mental_health_peer" | "technology_help",
         urgency: "medium",
         status: "open",
         payment_type: sub.payment_type as "immediate" | "pay_it_forward" | "goodwill",
