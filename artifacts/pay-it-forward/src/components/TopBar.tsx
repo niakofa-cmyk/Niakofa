@@ -294,7 +294,7 @@ export function TopBar({
               onClick={onCivicPortalClick}
               aria-label="Civic portal — browse county needs"
               style={{ touchAction: "manipulation" }}
-              className="w-10 h-10 rounded-full flex items-center justify-center bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 active:scale-95 transition-all shadow-lg"
+              className="w-11 h-11 rounded-full flex items-center justify-center bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 active:scale-95 transition-all shadow-lg"
             >
               <Building2 className="w-[18px] h-[18px]" />
             </button>
@@ -304,7 +304,7 @@ export function TopBar({
               aria-label="SOS — emergency safety options"
               title="SOS"
               style={{ touchAction: "manipulation" }}
-              className="w-10 h-10 rounded-full flex items-center justify-center bg-destructive/15 border border-destructive/40 text-destructive active:bg-destructive/25 active:scale-95 transition-all shadow-lg"
+              className="w-11 h-11 rounded-full flex items-center justify-center bg-destructive/15 border border-destructive/40 text-destructive active:bg-destructive/25 active:scale-95 transition-all shadow-lg"
             >
               <ShieldAlert className="w-[18px] h-[18px]" />
             </button>
@@ -372,7 +372,7 @@ export function TopBar({
                 aria-label="Helpers and civic needs"
                 aria-expanded={communityPanelOpen}
                 style={{ touchAction: "manipulation" }}
-                className={`w-9 h-9 rounded-full flex items-center justify-center border backdrop-blur-sm active:scale-95 transition-all shadow-lg ${
+                className={`w-11 h-11 rounded-full flex items-center justify-center border backdrop-blur-sm active:scale-95 transition-all shadow-lg ${
                   communityPanelOpen
                     ? "bg-primary/20 border-primary/40 text-primary"
                     : "bg-card/80 border-border text-foreground"
@@ -394,7 +394,7 @@ export function TopBar({
                 aria-label={viewMode === "list" ? "Switch to map view" : "Switch to accessible list view"}
                 aria-pressed={viewMode === "list"}
                 style={{ touchAction: "manipulation" }}
-                className={`w-9 h-9 rounded-full flex items-center justify-center border backdrop-blur-sm active:scale-95 transition-all shadow-lg ${
+                className={`w-11 h-11 rounded-full flex items-center justify-center border backdrop-blur-sm active:scale-95 transition-all shadow-lg ${
                   viewMode === "list"
                     ? "bg-primary/20 border-primary/40 text-primary"
                     : "bg-card/80 border-border text-foreground"
@@ -410,7 +410,7 @@ export function TopBar({
                 aria-pressed={searchActive}
                 aria-expanded={searchActive}
                 style={{ touchAction: "manipulation" }}
-                className={`w-9 h-9 rounded-full flex items-center justify-center border backdrop-blur-sm active:scale-95 transition-all shadow-lg ${
+                className={`w-11 h-11 rounded-full flex items-center justify-center border backdrop-blur-sm active:scale-95 transition-all shadow-lg ${
                   searchActive
                     ? "bg-primary/20 border-primary/40 text-primary"
                     : "bg-card/80 border-border text-foreground"
@@ -421,7 +421,9 @@ export function TopBar({
             )}
             <button
               onClick={() => setLocation("/profile")}
-              className="w-9 h-9 rounded-full overflow-hidden border-2 border-border bg-card/80 backdrop-blur-sm flex items-center justify-center active:scale-95 transition-all shadow-lg"
+              aria-label="Your profile"
+              style={{ touchAction: "manipulation" }}
+              className="w-11 h-11 rounded-full overflow-hidden border-2 border-border bg-card/80 backdrop-blur-sm flex items-center justify-center active:scale-95 transition-all shadow-lg"
             >
               {currentUser?.avatar_url ? (
                 <img src={currentUser.avatar_url} alt="Profile" className="w-full h-full object-cover" />
