@@ -49,7 +49,7 @@ export function ConversationList({
             <h2 className="text-base font-black">Conversations</h2>
           </div>
           {onCompose && (
-            <button type="button" onClick={onCompose} data-testid="button-new-message-list" className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl bg-primary/10 text-primary hover:bg-primary/15" aria-label="New message">
+            <button type="button" onClick={onCompose} data-testid="button-new-message-list" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl bg-primary/10 text-primary hover:bg-primary/15" aria-label="New message">
               <span className="text-xl leading-none">+</span>
             </button>
           )}

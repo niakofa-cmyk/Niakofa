@@ -104,14 +104,14 @@ export function ConversationThread({
             }}
             placeholder="Search in conversation"
             aria-label="Search in conversation"
-            className="min-h-10 min-w-0 flex-1 rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary"
+            className="min-h-11 min-w-0 flex-1 rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary"
           />
           <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground" aria-live="polite">
             {searchMatchCount ? `${(searchMatchIndex ?? 0) + 1}/${searchMatchCount}` : "No matches"}
           </span>
-          <button type="button" onClick={onPreviousSearchMatch} disabled={!searchMatchCount} className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl hover:bg-muted disabled:opacity-40" aria-label="Previous search match"><ChevronUp className="h-4 w-4" /></button>
-          <button type="button" onClick={onNextSearchMatch} disabled={!searchMatchCount} className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl hover:bg-muted disabled:opacity-40" aria-label="Next search match"><ChevronDown className="h-4 w-4" /></button>
-          <button type="button" onClick={onCloseSearch} className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl hover:bg-muted" aria-label="Close conversation search"><X className="h-4 w-4" /></button>
+          <button type="button" onClick={onPreviousSearchMatch} disabled={!searchMatchCount} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl hover:bg-muted disabled:opacity-40" aria-label="Previous search match"><ChevronUp className="h-4 w-4" /></button>
+          <button type="button" onClick={onNextSearchMatch} disabled={!searchMatchCount} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl hover:bg-muted disabled:opacity-40" aria-label="Next search match"><ChevronDown className="h-4 w-4" /></button>
+          <button type="button" onClick={onCloseSearch} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl hover:bg-muted" aria-label="Close conversation search"><X className="h-4 w-4" /></button>
         </div>
       )}
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-4" aria-live="polite">

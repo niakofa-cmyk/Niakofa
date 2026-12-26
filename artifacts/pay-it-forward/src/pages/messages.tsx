@@ -730,13 +730,13 @@ export default function MessagesPage() {
         <>
           <div className="mx-auto hidden w-full max-w-[82rem] items-center justify-between px-3 pb-2 pt-3 lg:flex">
             <div className="flex items-center gap-2">
-              <button type="button" onClick={() => navigate("/")} className="inline-flex min-h-10 items-center gap-2 rounded-xl px-3 text-sm font-bold text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Back to Niakofa app">
+              <button type="button" onClick={() => navigate("/")} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-bold text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Back to Niakofa app">
                 <ArrowLeft className="h-4 w-4" /> Niakofa
               </button>
               <span className="text-border">/</span>
               <h1 className="text-xl font-black">Messages</h1>
             </div>
-            <button type="button" onClick={() => navigate("/community")} className="inline-flex min-h-10 items-center gap-2 rounded-xl px-3 text-sm font-bold text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Open Niakofa Community">
+            <button type="button" onClick={() => navigate("/community")} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-bold text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Open Niakofa Community">
               <UsersRound className="h-4 w-4" /> Community
             </button>
           </div>
@@ -848,8 +848,8 @@ export default function MessagesPage() {
             <p className="mt-1 text-xs text-muted-foreground">Reports are reviewed through the existing safety workflow.</p>
             <textarea value={reportReason} onChange={(event) => setReportReason(event.target.value)} maxLength={500} rows={4} className="mt-3 w-full resize-none rounded-2xl border border-border bg-background p-3 text-sm outline-none focus:border-primary" placeholder="Tell us what happened" />
             <div className="mt-3 flex justify-end gap-2">
-              <button type="button" onClick={() => { setShowReport(false); setReportReason(""); }} className="min-h-10 rounded-xl px-3 text-sm font-bold text-muted-foreground">Cancel</button>
-              <button type="button" disabled={working || !reportReason.trim()} onClick={() => void reportConversation()} className="min-h-10 rounded-xl bg-rose-500 px-3 text-sm font-black text-white disabled:opacity-50">Submit report</button>
+              <button type="button" onClick={() => { setShowReport(false); setReportReason(""); }} className="min-h-11 rounded-xl px-3 text-sm font-bold text-muted-foreground">Cancel</button>
+              <button type="button" disabled={working || !reportReason.trim()} onClick={() => void reportConversation()} className="min-h-11 rounded-xl bg-rose-500 px-3 text-sm font-black text-white disabled:opacity-50">Submit report</button>
             </div>
           </div>
         </div>

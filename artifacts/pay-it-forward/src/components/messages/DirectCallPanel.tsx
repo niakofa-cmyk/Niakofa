@@ -242,7 +242,7 @@ export function DirectCallPanel({
               </div>
             )}
             {audioNeedsStart && (
-              <button type="button" onClick={() => void roomRef.current?.startAudio().then(() => setAudioNeedsStart(false)).catch(reportClientSideEffectFailure("components.direct-call.start-audio"))} className="mx-auto mb-3 block min-h-10 rounded-xl bg-primary px-4 text-xs font-black text-primary-foreground">
+              <button type="button" onClick={() => void roomRef.current?.startAudio().then(() => setAudioNeedsStart(false)).catch(reportClientSideEffectFailure("components.direct-call.start-audio"))} className="mx-auto mb-3 block min-h-11 rounded-xl bg-primary px-4 text-xs font-black text-primary-foreground">
                 Start audio
               </button>
             )}

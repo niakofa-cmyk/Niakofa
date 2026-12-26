@@ -169,7 +169,7 @@ export function MetaStyleDirectPane({
         ) : (
           <>
             <header className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2.5">
-              <button type="button" onClick={onBackToList} className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl hover:bg-muted lg:hidden" aria-label="Back to conversations">
+              <button type="button" onClick={onBackToList} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl hover:bg-muted lg:hidden" aria-label="Back to conversations">
                 <ArrowLeft className="h-5 w-5" />
               </button>
               <Avatar user={recipient} size={36} />
@@ -183,10 +183,10 @@ export function MetaStyleDirectPane({
               </div>
               {selectedId && (
                 <>
-                  <button type="button" onClick={onToggleReport} className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted" aria-label="Report conversation">
+                  <button type="button" onClick={onToggleReport} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted" aria-label="Report conversation">
                     <ShieldAlert className="h-4 w-4" />
                   </button>
-                  <button type="button" onClick={onBlock} disabled={working} className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-rose-500/10 hover:text-rose-300" aria-label="Block user">
+                  <button type="button" onClick={onBlock} disabled={working} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-rose-500/10 hover:text-rose-300" aria-label="Block user">
                     <Ban className="h-4 w-4" />
                   </button>
                 </>
@@ -198,8 +198,8 @@ export function MetaStyleDirectPane({
                 <label className="text-xs font-bold text-muted-foreground" htmlFor="direct-report-reason">Why are you reporting this conversation?</label>
                 <textarea id="direct-report-reason" value={reportReason} onChange={(e) => onReportReasonChange(e.target.value)} maxLength={500} rows={2} className="mt-2 w-full resize-none rounded-xl border border-border bg-background p-2 text-sm outline-none focus:border-primary" />
                 <div className="mt-2 flex justify-end gap-2">
-                  <button type="button" onClick={onCancelReport} className="inline-flex min-h-10 items-center gap-1 rounded-xl px-3 text-xs font-bold text-muted-foreground hover:bg-muted"><X className="h-3.5 w-3.5" /> Cancel</button>
-                  <button type="button" disabled={working || !reportReason.trim()} onClick={onReport} className="min-h-10 rounded-xl bg-rose-500 px-3 text-xs font-black text-white disabled:opacity-50">Submit report</button>
+                  <button type="button" onClick={onCancelReport} className="inline-flex min-h-11 items-center gap-1 rounded-xl px-3 text-xs font-bold text-muted-foreground hover:bg-muted"><X className="h-3.5 w-3.5" /> Cancel</button>
+                  <button type="button" disabled={working || !reportReason.trim()} onClick={onReport} className="min-h-11 rounded-xl bg-rose-500 px-3 text-xs font-black text-white disabled:opacity-50">Submit report</button>
                 </div>
               </div>
             )}

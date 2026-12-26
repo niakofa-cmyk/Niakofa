@@ -25,7 +25,7 @@ export function MessagesSidebar({
       <div className="flex items-center justify-between border-b border-border px-4 py-3">
         <h2 className="text-lg font-black">Messages</h2>
         {onCompose && (
-          <button type="button" onClick={onCompose} className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl bg-primary/10 text-primary hover:bg-primary/15" aria-label="New message">
+          <button type="button" onClick={onCompose} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl bg-primary/10 text-primary hover:bg-primary/15" aria-label="New message">
             <PenSquare className="h-4 w-4" />
           </button>
         )}

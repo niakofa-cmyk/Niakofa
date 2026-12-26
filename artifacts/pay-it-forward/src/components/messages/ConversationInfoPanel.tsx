@@ -49,7 +49,7 @@ export function ConversationInfoPanel({
           <p className="mt-2 truncate text-sm font-black">{contextTitle}</p>
           {contextStatus && <p className="mt-1 text-xs capitalize text-muted-foreground">{contextStatus.replaceAll("_", " ")}</p>}
           {contextMeta && <p className="mt-1 text-xs text-muted-foreground">{contextMeta}</p>}
-          {onOpenContext && <button type="button" onClick={onOpenContext} data-testid="button-open-conversation-context" className="mt-3 min-h-10 w-full rounded-xl border border-primary/30 text-xs font-black text-primary hover:bg-primary/10">{kind === "request" ? "Open live request" : "Open Hub conversation"}</button>}
+          {onOpenContext && <button type="button" onClick={onOpenContext} data-testid="button-open-conversation-context" className="mt-3 min-h-11 w-full rounded-xl border border-primary/30 text-xs font-black text-primary hover:bg-primary/10">{kind === "request" ? "Open live request" : "Open Hub conversation"}</button>}
         </div>
       )}
       <div className="space-y-1 p-3">

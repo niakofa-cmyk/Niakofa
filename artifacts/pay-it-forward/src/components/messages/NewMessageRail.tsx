@@ -80,7 +80,7 @@ export function NewMessageRail({
           <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
           <input value={query} onChange={(event) => setQuery(event.target.value)} disabled={tab !== "people"}
             placeholder={tab === "people" ? "Search users, hubs..." : tab === "hubs" ? "Choose a Hub below" : "Discover communities"}
-            className="min-h-10 w-full rounded-2xl border border-border bg-background pl-9 pr-3 text-xs outline-none focus:border-primary disabled:opacity-60" />
+            className="min-h-11 w-full rounded-2xl border border-border bg-background pl-9 pr-3 text-xs outline-none focus:border-primary disabled:opacity-60" />
         </label>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-2.5">

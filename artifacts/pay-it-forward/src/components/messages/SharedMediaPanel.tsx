@@ -114,7 +114,7 @@ export function SharedMediaPanel({
       <section className="flex max-h-[min(44rem,calc(100dvh-1.5rem))] w-full max-w-3xl flex-col overflow-hidden rounded-[2rem] border border-border bg-card shadow-2xl">
         <header className="flex items-center justify-between gap-4 border-b border-border px-5 py-4">
           <div><p className="text-[10px] font-black uppercase tracking-[0.18em] text-primary">Conversation</p><h2 className="mt-1 text-xl font-black">Shared Media & Files</h2><p className="mt-1 text-xs text-muted-foreground">{items.length} stored attachments in this conversation.</p></div>
-          <button type="button" onClick={onClose} className="flex h-10 w-10 items-center justify-center rounded-xl hover:bg-muted" aria-label="Close shared media"><X className="h-5 w-5" /></button>
+          <button type="button" onClick={onClose} className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-muted" aria-label="Close shared media"><X className="h-5 w-5" /></button>
         </header>
         <div className="border-b border-border p-3">
           <div className="grid grid-cols-3 gap-1 rounded-2xl bg-background p-1 sm:grid-cols-6">
@@ -126,7 +126,7 @@ export function SharedMediaPanel({
                   type="button"
                   onClick={() => setTab(value)}
                   aria-pressed={selected}
-                  className={`group flex min-h-10 items-center justify-center gap-1 rounded-xl px-2 text-[10px] font-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
+                  className={`group flex min-h-11 items-center justify-center gap-1 rounded-xl px-2 text-[10px] font-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
                     selected
                       ? "bg-primary text-primary-foreground"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground"

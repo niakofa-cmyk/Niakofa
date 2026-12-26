@@ -378,7 +378,7 @@ export default function HubMessagesPanel({
           <div className="mt-3 flex items-center justify-between gap-3">
             <p className="text-[11px] text-muted-foreground">Membership authorizes the source identity; target membership is not required to receive or contact a Hub.</p>
             <button type="button" onClick={() => void openConversation()} disabled={working || !sourceId || !targetId}
-              className="min-h-10 rounded-xl bg-primary px-3 text-xs font-black text-primary-foreground disabled:opacity-40">
+              className="min-h-11 rounded-xl bg-primary px-3 text-xs font-black text-primary-foreground disabled:opacity-40">
               {working ? "Opening…" : "Open conversation"}
             </button>
           </div>

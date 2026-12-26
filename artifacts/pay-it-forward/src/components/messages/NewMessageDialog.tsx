@@ -76,11 +76,11 @@ export function NewMessageDialog({
       <div className="flex max-h-[min(42rem,calc(100dvh-1.5rem))] w-full max-w-lg flex-col overflow-hidden rounded-[2rem] border border-border bg-card shadow-2xl">
         <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
           <div><p className="text-[10px] font-black uppercase tracking-[0.18em] text-primary">Messages</p><h2 id="new-message-title" className="mt-1 text-xl font-black">New Message</h2><p className="mt-1 text-xs text-muted-foreground">Start with an approved person, Hub, or community.</p></div>
-          <button type="button" onClick={onClose} data-testid="button-close-new-message" className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl hover:bg-muted" aria-label="Close new message"><X className="h-5 w-5" /></button>
+          <button type="button" onClick={onClose} data-testid="button-close-new-message" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl hover:bg-muted" aria-label="Close new message"><X className="h-5 w-5" /></button>
         </div>
         <div className="border-b border-border px-5 pt-3">
           <div className="flex gap-1 rounded-2xl bg-background p-1">
-            {tabs.map(({ value, label, icon: Icon }) => <button key={value} type="button" onClick={() => { setTab(value); setQuery(""); }} data-testid={`button-new-message-tab-${value}`} className={`flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-black ${tab === value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}><Icon className="h-3.5 w-3.5" />{label}</button>)}
+            {tabs.map(({ value, label, icon: Icon }) => <button key={value} type="button" onClick={() => { setTab(value); setQuery(""); }} data-testid={`button-new-message-tab-${value}`} className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-black ${tab === value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}><Icon className="h-3.5 w-3.5" />{label}</button>)}
           </div>
           <label className="relative my-3 block">
             <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
