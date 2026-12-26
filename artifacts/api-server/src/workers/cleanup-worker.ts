@@ -32,6 +32,7 @@ import { logger } from "../lib/logger";
 import { trackWorker } from "../lib/worker-lifecycle";
 import { sendPushToUser } from "../routes/push";
 import { deleteExpiredRecording } from "../lib/circleRecordingPolicy";
+import { refundImmediatePaymentForRequest } from "../lib/request-refund";
 
 const CLEANUP_JOB_NAME = "daily-request-cleanup";
 const CLEANUP_REPEAT   = { pattern: "0 3 * * *" }; // 3 AM daily (low traffic)
@@ -149,19 +150,55 @@ async function runCleanupCore(): Promise<void> {
       // requester know directly — an expired request otherwise just silently
       // disappears with no explanation.
       for (const req of expired) {
+        // Pay Now: refund a confirmed up-front payment — the request
+        // expired unclaimed, so the requester must not fund the platform.
+        const refund = await refundImmediatePaymentForRequest(req.id, "request_expired");
         broadcast({
           type: "request_updated",
           payload: { id: req.id, status: "expired", title: req.title },
         });
         sendPushToUser(req.requester_id, {
           title: "Request expired",
-          body: `"${req.title}" expired with no helper claiming it. You can repost it anytime.`,
+          body: refund.refunded > 0
+            ? `"${req.title}" expired with no helper claiming it. Your $${refund.amount.toFixed(2)} payment is being refunded. You can repost it anytime.`
+            : `"${req.title}" expired with no helper claiming it. You can repost it anytime.`,
           notifType: "wallet",
           requestId: req.id,
         }).catch(err =>
           logger.warn({ err, requestId: req.id }, "cleanup-worker: expiry push failed")
         );
       }
+    }
+  }
+
+  // 1b. Expire abandoned Pay Now checkouts: pending_payment requests are
+  // hidden from helpers and count toward the requester's active cap, so a
+  // checkout abandoned for 72h (the longest open-request window) expires
+  // instead of blocking new requests forever. No money has moved; if a
+  // payment somehow lands later, the webhook refunds it.
+  const pendingCutoff = new Date(now.getTime() - EXPIRY_MS.low);
+  const abandoned = await db
+    .update(requestsTable)
+    .set({ status: "expired" })
+    .where(
+      and(
+        eq(requestsTable.status, "pending_payment"),
+        lt(requestsTable.created_at, pendingCutoff)
+      )
+    )
+    .returning({ id: requestsTable.id, title: requestsTable.title, requester_id: requestsTable.requester_id });
+  if (abandoned.length > 0) {
+    totalExpired += abandoned.length;
+    logger.info({ count: abandoned.length }, "cleanup-worker: expired abandoned pending_payment requests");
+    for (const req of abandoned) {
+      sendPushToUser(req.requester_id, {
+        title: "Request expired",
+        body: `"${req.title}" expired before payment was completed, so it never went live. You can repost it anytime.`,
+        notifType: "wallet",
+        requestId: req.id,
+      }).catch(err =>
+        logger.warn({ err, requestId: req.id }, "cleanup-worker: pending_payment expiry push failed")
+      );
     }
   }
 

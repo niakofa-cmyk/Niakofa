@@ -30,6 +30,7 @@ import { paymentLimiter } from "../middlewares/rate-limit";
 import { reversePoolContributionOnRefund } from "../lib/pool-contribution-refund";
 import { z } from "zod";
 import { executeHelperPayout } from "../lib/payout-service";
+import { refundImmediatePaymentForRequest } from "../lib/request-refund";
 import { logHandledFailure } from "../lib/handled-failure";
 import {
   recordGovernmentConnectedPayout,
@@ -627,6 +628,19 @@ router.post("/stripe/webhook", async (req, res) => {
                 logger.warn({ err, requestId: released.id }, "push: nearby delivery failed after payment release — request is live");
               });
               logger.info({ request_id: released.id }, "Pay Now payment confirmed — held request released to open");
+            } else {
+              // Payment landed after the request was cancelled/expired
+              // (checkout raced the cancel) — refund it; there is no work
+              // left for this money to fund. Open/claimed statuses mean
+              // the emergency path already went live, so leave those.
+              const [current] = await db
+                .select({ status: requestsTable.status })
+                .from(requestsTable)
+                .where(eq(requestsTable.id, txRow.request_id))
+                .limit(1);
+              if (current && (current.status === "cancelled" || current.status === "expired")) {
+                await refundImmediatePaymentForRequest(txRow.request_id, `payment_after_${current.status}`);
+              }
             }
           }
 

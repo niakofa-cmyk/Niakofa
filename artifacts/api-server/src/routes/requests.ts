@@ -32,6 +32,7 @@ import type { TrustTier } from "@workspace/trust-tiers";
 import { stripTags } from "../lib/sanitize";
 import { logger } from "../lib/logger";
 import { getStripeSecretKey } from "../lib/stripe-config";
+import { refundImmediatePaymentForRequest } from "../lib/request-refund";
 import { sendReceipt } from "../lib/mailer";
 import { moderateRequestText } from "../lib/post-moderation";
 import Stripe from "stripe";
@@ -1294,8 +1295,19 @@ router.post("/requests/:id/cancel", requireAuth, async (req, res) => {
 
   const enriched = { ...updated, requester_name: null, requester_avatar: null, helper_name: null, distance_miles: null, estimated_duration_min: null };
   broadcastRequestEvent("REQUEST_CANCELLED", "request_updated", enriched);
-  logger.info({ request_id: requestId, requester_id: callerId }, "Requester withdrew request");
-  return res.json({ ...enriched, message: "Request withdrawn." });
+  // Pay Now: a confirmed up-front payment must go back when the requester
+  // withdraws before completion — previously it was silently kept.
+  const refund = await refundImmediatePaymentForRequest(requestId, "requester_cancelled");
+  logger.info({ request_id: requestId, requester_id: callerId, refund }, "Requester withdrew request");
+  return res.json({
+    ...enriched,
+    refund_initiated: refund.refunded > 0,
+    message: refund.refunded > 0
+      ? `Request withdrawn. Your $${refund.amount.toFixed(2)} payment is being refunded.`
+      : refund.failed > 0
+        ? "Request withdrawn. Your refund could not be processed automatically — support@niakofa.com can help."
+        : "Request withdrawn.",
+  });
 });
 
 router.post("/requests/:id/complete", requireAuth, requireApproved, async (req, res) => {
