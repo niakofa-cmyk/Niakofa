@@ -370,7 +370,7 @@ export default function WalletScreen() {
   const wallet = currentUser?.benevolence_wallet ?? 0;
   const goodwill = currentUser?.goodwill_score ?? 0;
   const helpCount = currentUser?.help_count ?? 0;
-  const _trustScore = currentUser?.trust_score ?? 0;
+  const trustScore = currentUser?.trust_score ?? 0;
 
   const totalEarned = transactions.filter(t => t.type === "earned").reduce((s, t) => s + t.amount, 0);
   const totalReceived = transactions.filter(t => t.type === "pledge_received").reduce((s, t) => s + t.amount, 0);
@@ -649,7 +649,7 @@ export default function WalletScreen() {
         <div className="bg-gradient-to-br from-primary/20 via-primary/5 to-background border border-primary/30 rounded-3xl p-6 shadow-[0_0_40px_rgba(0,212,255,0.1)] flex flex-col items-center gap-4">
           <KindnessImpactRing
             helpCount={helpCount}
-            trustScore={goodwill}
+            trustScore={trustScore}
             size={160}
           />
           <div className="text-center">

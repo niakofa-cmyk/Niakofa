@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useLocation } from "wouter";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
@@ -61,7 +62,7 @@ function NotificationRow({ item, onOpen, onRead, index = 0 }: {
 
 export function NotificationsDrawer({ open, onClose }: Props) {
   const reduceMotion = useReducedMotion();
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
   const { notifications, unreadCount, isLoading, isError, error, refetch, markRead, markAllRead,
     isMarkingAllRead, markReadError, markAllReadError } = useCommunityNotifications();
   const panelRef = useRef<HTMLElement>(null);
@@ -92,6 +93,18 @@ export function NotificationsDrawer({ open, onClose }: Props) {
     };
   }, [open]);
 
+  // Close when the route changes underneath the drawer (e.g. browser back
+  // or a nav tap behind the scrim) so it never persists across pages.
+  const openedAtLocationRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!open) { openedAtLocationRef.current = null; return; }
+    if (openedAtLocationRef.current === null) {
+      openedAtLocationRef.current = location;
+    } else if (openedAtLocationRef.current !== location) {
+      onCloseRef.current();
+    }
+  }, [open, location]);
+
   const openNotification = (item: LiveNotification) => {
     if (!item.read_at) void markRead(item.id);
     if (item.actionUrl) {
@@ -100,7 +113,7 @@ export function NotificationsDrawer({ open, onClose }: Props) {
     }
   };
 
-  return (
+  return createPortal(
     <AnimatePresence>
       {open && (
         <div className="nk-drawer-layer">
@@ -150,6 +163,7 @@ export function NotificationsDrawer({ open, onClose }: Props) {
           </motion.section>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }

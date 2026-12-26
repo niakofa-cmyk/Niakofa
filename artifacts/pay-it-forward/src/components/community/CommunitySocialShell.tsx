@@ -36,7 +36,8 @@ export type CommunityNavKey =
   | "requests"
   | "services"
   | "circles"
-  | "media";
+  | "media"
+  | "resources";
 
 interface CommunitySocialShellProps {
   active: CommunityNavKey;

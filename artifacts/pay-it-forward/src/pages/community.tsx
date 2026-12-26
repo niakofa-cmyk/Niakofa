@@ -14,6 +14,7 @@ import { CommunityHubsView } from "@/components/community/CommunityHubsView";
 import { CommunityMomentsView } from "@/components/community/CommunityMomentsView";
 import { CommunityRequestsView } from "@/components/community/CommunityRequestsView";
 import { CommunityExchangeView } from "@/components/community/CommunityExchangeView";
+import { CommunityResourcesView } from "@/components/community/CommunityResourcesView";
 import {
   canonicalCommunitySectionRoute,
   normalizeCommunitySection,
@@ -33,6 +34,7 @@ const COMMUNITY_SECTIONS = new Set<CommunityNavKey>([
   "services",
   "circles",
   "media",
+  "resources",
 ]);
 
 export default function CommunityScreen() {
@@ -171,6 +173,7 @@ export default function CommunityScreen() {
         {normalizedSection === "spirals" && <CommunitySpiralsTab />}
         {normalizedSection === "media" && <MediaDiscoveryView hubId={effectiveHubId} />}
         {normalizedSection === "more" && <CommunityMoreDirectory />}
+        {normalizedSection === "resources" && <CommunityResourcesView />}
 
         {/* Legacy redirect logic or additional sections can be added here if needed */}
         {normalizedSection === "services" && <SkillsMarketplaceTab />}

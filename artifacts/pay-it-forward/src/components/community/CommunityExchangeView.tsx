@@ -1088,7 +1088,7 @@ export function CommunityExchangeView() {
       <p className="flex items-center gap-2 px-1 text-[11px] leading-relaxed text-muted-foreground"><CircleHelp className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" /> Exchange is for free community sharing only. Niakofa does not handle payments or checkout here.</p>
 
       {locationOpen && (
-        <ModalFrame title="Set your local area" eyebrow="Privacy first" onClose={() => location && setLocationOpen(false)}>
+        <ModalFrame title="Set your local area" eyebrow="Privacy first" onClose={() => setLocationOpen(false)}>
           <div className="rounded-2xl border border-primary/20 bg-primary/10 p-4"><div className="flex gap-3"><ShieldCheck className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" /><p className="text-sm leading-relaxed text-muted-foreground">We use a coarse area to show nearby posts. Your exact location is never sent to Exchange, and browser location is reduced to “Nearby area” on this device.</p></div></div>
           <form onSubmit={saveLocation} className="mt-5 space-y-4">
              <div className="space-y-2"><FieldLabel htmlFor="exchange-city">City or community</FieldLabel><select id="exchange-city" value={city} onChange={(event) => setCity(event.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/30" data-testid="select-location-city">{CITY_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}</select></div>
