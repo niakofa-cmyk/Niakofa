@@ -395,7 +395,7 @@ export function CommunityExchangeSparks({ onOpenListing }: { onOpenListing: (lis
         }} />
       </div>
 
-      {error && <div className="mx-4 mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm" role="alert"><span>{error}</span><button type="button" onClick={retryFeed} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-3 font-bold"><RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Retry</button></div>}
+      {error && <div className="mx-4 mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm" role="alert"><span>{error}</span><button type="button" onClick={retryFeed} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border px-3 font-bold"><RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Retry</button></div>}
 
       {loading ? (
         <div className="grid min-h-64 place-items-center p-8 text-sm text-muted-foreground" role="status">Loading nearby Exchange Sparks…</div>
@@ -408,8 +408,8 @@ export function CommunityExchangeSparks({ onOpenListing }: { onOpenListing: (lis
           <div className="flex items-center justify-between gap-3 border-b border-border/70 px-4 py-2 text-xs text-muted-foreground">
             <span aria-live="polite" data-testid="text-exchange-spark-position">Spark {activeIndex + 1} of {sparks.length}</span>
             <div className="flex gap-1">
-              <button type="button" onClick={() => moveTo(Math.max(0, activeIndex - 1))} disabled={activeIndex === 0} className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-border disabled:opacity-40" aria-label="Previous Exchange Spark" data-testid="button-previous-exchange-spark"><ArrowUp className="h-4 w-4" aria-hidden="true" /></button>
-              <button type="button" onClick={() => moveTo(Math.min(sparks.length - 1, activeIndex + 1))} disabled={activeIndex === sparks.length - 1} className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-border disabled:opacity-40" aria-label="Next Exchange Spark" data-testid="button-next-exchange-spark"><ArrowDown className="h-4 w-4" aria-hidden="true" /></button>
+              <button type="button" onClick={() => moveTo(Math.max(0, activeIndex - 1))} disabled={activeIndex === 0} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border disabled:opacity-40" aria-label="Previous Exchange Spark" data-testid="button-previous-exchange-spark"><ArrowUp className="h-4 w-4" aria-hidden="true" /></button>
+              <button type="button" onClick={() => moveTo(Math.min(sparks.length - 1, activeIndex + 1))} disabled={activeIndex === sparks.length - 1} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border disabled:opacity-40" aria-label="Next Exchange Spark" data-testid="button-next-exchange-spark"><ArrowDown className="h-4 w-4" aria-hidden="true" /></button>
             </div>
           </div>
           <div ref={cardListRef} onScroll={() => savePosition()} className="mx-auto flex h-[min(78dvh,780px)] max-h-[780px] max-w-md snap-y snap-mandatory flex-col overflow-y-auto overscroll-contain bg-black scroll-smooth sm:my-5 sm:rounded-2xl" aria-label="Swipe or scroll through Exchange videos" role="feed" aria-busy={loadingMore} data-testid="list-exchange-sparks">

@@ -94,7 +94,7 @@ export function SkillsMarketplaceTab() {
                 </p>
                 <Link
                   href={`/community/requests?category=${encodeURIComponent(skill.cats[0])}`}
-                  className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-xl bg-primary px-3 text-[11px] font-black text-primary-foreground transition hover:bg-primary/90"
+                  className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-primary px-3 text-[11px] font-black text-primary-foreground transition hover:bg-primary/90"
                 >
                   Find open requests
                 </Link>

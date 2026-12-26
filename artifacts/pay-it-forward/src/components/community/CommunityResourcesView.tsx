@@ -114,7 +114,7 @@ export function CommunityResourcesView() {
                   href={resource.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-primary px-3 py-1.5 text-xs font-black text-primary-foreground hover:bg-primary/90"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-primary px-3 py-1.5 text-xs font-black text-primary-foreground hover:bg-primary/90"
                 >
                   Visit <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                 </a>
@@ -122,7 +122,7 @@ export function CommunityResourcesView() {
               {resource.phone && (
                 <a
                   href={`tel:${resource.phone}`}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-border px-3 py-1.5 text-xs font-bold hover:bg-muted"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border px-3 py-1.5 text-xs font-bold hover:bg-muted"
                 >
                   <Phone className="h-3.5 w-3.5" aria-hidden="true" /> {resource.phone}
                 </a>

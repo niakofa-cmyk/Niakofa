@@ -2198,7 +2198,7 @@ export function CommunityStoryRail({
                         setUploadedMusicAssetId(null);
                         setMusicRightsAccepted(false);
                         setMusicLicenseReference("");
-                      }} className="min-h-9 rounded-lg border border-white/20 px-3 text-xs font-bold hover:bg-white/10" data-testid="button-remove-spark-music">Remove</button>
+                      }} className="min-h-11 rounded-lg border border-white/20 px-3 text-xs font-bold hover:bg-white/10" data-testid="button-remove-spark-music">Remove</button>
                     </div>
                     {musicPreviewUrls[0] && <audio className="w-full" controls preload="metadata" src={musicPreviewUrls[0]}>Audio preview unavailable.</audio>}
                     {!selectedVideo && <p className="text-xs text-amber-200">Select at least one video for background music.</p>}

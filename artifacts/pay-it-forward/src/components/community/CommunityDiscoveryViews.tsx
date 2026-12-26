@@ -429,7 +429,7 @@ export function MediaDiscoveryView({ hubId }: { hubId: number | null }) {
             type="button"
             onClick={() => setSavedOnly((current) => !current)}
             aria-pressed={savedOnly}
-            className={`flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-bold transition sm:px-3 ${savedOnly ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}
+            className={`flex min-h-11 items-center gap-1 rounded-lg px-2 text-xs font-bold transition sm:px-3 ${savedOnly ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}
           >
             <Bookmark className={`h-3.5 w-3.5 ${savedOnly ? "fill-current" : ""}`} />
             <span className="hidden sm:inline">Saved</span>
@@ -452,7 +452,7 @@ export function MediaDiscoveryView({ hubId }: { hubId: number | null }) {
                 setKind(value);
               }}
               aria-pressed={kind === value}
-              className={`flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-bold transition sm:px-3 ${kind === value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}
+              className={`flex min-h-11 items-center gap-1 rounded-lg px-2 text-xs font-bold transition sm:px-3 ${kind === value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}
             >
               <Icon className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">{label}</span>

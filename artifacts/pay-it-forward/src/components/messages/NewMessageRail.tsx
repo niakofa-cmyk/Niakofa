@@ -71,7 +71,7 @@ export function NewMessageRail({
             ["communities", "Groups"],
           ] as const).map(([value, label]) => (
             <button key={value} type="button" onClick={() => { setTab(value); setQuery(""); }}
-              className={"min-h-9 rounded-xl px-1 text-[10px] font-black " + (tab === value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
+              className={"min-h-11 rounded-xl px-1 text-[10px] font-black " + (tab === value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
               {label}
             </button>
           ))}

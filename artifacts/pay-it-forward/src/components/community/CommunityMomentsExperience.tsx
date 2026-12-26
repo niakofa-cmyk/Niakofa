@@ -1189,20 +1189,20 @@ export function CommunityMomentsExperience({
             <button type="button" onClick={() => setFiltersOpen((open) => !open)} aria-expanded={filtersOpen} aria-controls="moment-filters" className="nia-moments__filters-toggle inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-bold hover:bg-muted active:bg-muted" data-testid="button-toggle-moment-filters">
               Filters
             </button>
-            <button type="button" onClick={() => setMutedAuthorsOpen(true)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-bold hover:bg-muted" aria-label="Manage hidden Moment authors" data-testid="button-manage-hidden-authors">
+            <button type="button" onClick={() => setMutedAuthorsOpen(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-bold hover:bg-muted" aria-label="Manage hidden Moment authors" data-testid="button-manage-hidden-authors">
               <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
               Hidden authors
             </button>
-            <button type="button" onClick={() => setBlockedUsersOpen(true)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-bold hover:bg-muted" aria-label="Manage accounts you blocked" data-testid="button-manage-blocked-users">
+            <button type="button" onClick={() => setBlockedUsersOpen(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-bold hover:bg-muted" aria-label="Manage accounts you blocked" data-testid="button-manage-blocked-users">
               Blocked accounts
             </button>
             {!loading && sparks.length > 0 && (
               <>
                 <span className="hidden text-xs text-muted-foreground sm:inline" aria-live="polite">Spark {activeIndex + 1} of {sparks.length}</span>
-                <button type="button" onClick={() => moveTo(Math.max(0, activeIndex - 1))} disabled={activeIndex === 0} className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-border disabled:opacity-40" aria-label="Previous Spark" data-testid="button-previous-spark">
+                <button type="button" onClick={() => moveTo(Math.max(0, activeIndex - 1))} disabled={activeIndex === 0} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border disabled:opacity-40" aria-label="Previous Spark" data-testid="button-previous-spark">
                   <ArrowUp className="h-4 w-4" aria-hidden="true" />
                 </button>
-                <button type="button" onClick={() => moveTo(Math.min(sparks.length - 1, activeIndex + 1))} disabled={activeIndex === sparks.length - 1} className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-border disabled:opacity-40" aria-label="Next Spark" data-testid="button-next-spark">
+                <button type="button" onClick={() => moveTo(Math.min(sparks.length - 1, activeIndex + 1))} disabled={activeIndex === sparks.length - 1} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border disabled:opacity-40" aria-label="Next Spark" data-testid="button-next-spark">
                   <ArrowDown className="h-4 w-4" aria-hidden="true" />
                 </button>
               </>
@@ -1246,7 +1246,7 @@ export function CommunityMomentsExperience({
         {error && (
           <div className="mx-4 mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm" role="alert" data-testid="status-moments-error">
             <span>{error}</span>
-            <button type="button" onClick={() => sparks.length === 0 ? setRetry((value) => value + 1) : void loadMore()} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-3 font-bold" data-testid="button-retry-moments">
+            <button type="button" onClick={() => sparks.length === 0 ? setRetry((value) => value + 1) : void loadMore()} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border px-3 font-bold" data-testid="button-retry-moments">
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Retry
             </button>
           </div>

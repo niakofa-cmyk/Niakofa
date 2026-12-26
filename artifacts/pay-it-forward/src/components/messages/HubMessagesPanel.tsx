@@ -360,10 +360,10 @@ export default function HubMessagesPanel({
                   <p className="mt-0.5 text-[10px] text-muted-foreground">{hubFeed.hub.region} · {hubFeed.counts.members} members · {hubFeed.counts.open_requests} open requests</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <a href={hubFeed.actions.community} className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-border bg-card px-2.5 text-[10px] font-black hover:bg-muted">
+                  <a href={hubFeed.actions.community} className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-border bg-card px-2.5 text-[10px] font-black hover:bg-muted">
                     Community <ExternalLink className="h-3 w-3" />
                   </a>
-                  <a href={hubFeed.actions.spirals} className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-border bg-card px-2.5 text-[10px] font-black hover:bg-muted">
+                  <a href={hubFeed.actions.spirals} className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-border bg-card px-2.5 text-[10px] font-black hover:bg-muted">
                     Spirals <ExternalLink className="h-3 w-3" />
                   </a>
                 </div>
