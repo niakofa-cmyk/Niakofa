@@ -979,7 +979,15 @@ function PayoutSetup({ userId }: { userId: number }) {
         );
         if (res.ok) {
           const data = await res.json();
-          setStripeAccountStatus(data.status);
+          // Server returns { connected, payoutsEnabled, detailsSubmitted },
+          // not a status string.
+          setStripeAccountStatus(
+            !data.connected
+              ? "not_connected"
+              : data.payoutsEnabled
+                ? "connected"
+                : "pending_requirements"
+          );
         } else {
           setStripeAccountStatus("not_connected");
         }
@@ -996,13 +1004,11 @@ function PayoutSetup({ userId }: { userId: number }) {
     setLoading(true);
     try {
       const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
-      const res = await fetch(
-        `${base}/api/stripe/connect/onboard/${userId}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-        }
-      );
+      const res = await fetch(`${base}/api/stripe/connect/onboard`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...authHeaders() },
+        body: JSON.stringify({ userId }),
+      });
       const data = await res.json();
       if (data.url) {
         window.location.href = data.url;
