@@ -394,7 +394,7 @@ function LeaderboardRecalculateCard() {
         onClick={recalculate}
         disabled={running}
         style={{ touchAction: "manipulation" }}
-        className="w-full h-10 rounded-xl border border-primary/40 bg-primary/10 text-primary text-sm font-black disabled:opacity-50 active:scale-95 transition-all flex items-center justify-center gap-2"
+        className="w-full h-11 rounded-xl border border-primary/40 bg-primary/10 text-primary text-sm font-black disabled:opacity-50 active:scale-95 transition-all flex items-center justify-center gap-2"
       >
         {running ? <><RefreshCw className="w-4 h-4 animate-spin" /> Recalculating…</> : <><RotateCcw className="w-4 h-4" /> Recalculate Now</>}
       </button>
@@ -807,14 +807,14 @@ function PledgeWriteOffCard() {
                 <button
                   onClick={() => markStatus(p.id, "forgiven")}
                   disabled={isPending}
-                  className="flex-1 h-9 rounded-lg bg-blue-500/10 border border-blue-500/30 text-blue-600 text-[11px] font-black disabled:opacity-50 active:scale-95 transition-all"
+                  className="flex-1 h-11 rounded-lg bg-blue-500/10 border border-blue-500/30 text-blue-600 text-[11px] font-black disabled:opacity-50 active:scale-95 transition-all"
                 >
                   {isPending ? <span className="inline-block w-3 h-3 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" /> : "🤝 Forgive"}
                 </button>
                 <button
                   onClick={() => markStatus(p.id, "written_off")}
                   disabled={isPending}
-                  className="flex-1 h-9 rounded-lg bg-muted border border-border text-muted-foreground text-[11px] font-black disabled:opacity-50 active:scale-95 transition-all"
+                  className="flex-1 h-11 rounded-lg bg-muted border border-border text-muted-foreground text-[11px] font-black disabled:opacity-50 active:scale-95 transition-all"
                 >
                   {isPending ? <span className="inline-block w-3 h-3 border-2 border-muted-foreground border-t-transparent rounded-full animate-spin" /> : "📝 Write Off"}
                 </button>
@@ -1150,14 +1150,14 @@ function BulkHelperApprovals() {
           <button
             onClick={bulkReject}
             disabled={processing}
-            className="flex-1 h-10 rounded-xl border border-destructive/40 bg-destructive/10 text-destructive text-xs font-black disabled:opacity-50"
+            className="flex-1 h-11 rounded-xl border border-destructive/40 bg-destructive/10 text-destructive text-xs font-black disabled:opacity-50"
           >
             {processing ? <RefreshCw className="w-4 h-4 animate-spin mx-auto" /> : `Reject ${selected.size}`}
           </button>
           <button
             onClick={bulkApprove}
             disabled={processing}
-            className="flex-1 h-10 rounded-xl bg-green-500 text-white text-xs font-black disabled:opacity-50"
+            className="flex-1 h-11 rounded-xl bg-green-500 text-white text-xs font-black disabled:opacity-50"
           >
             {processing ? <RefreshCw className="w-4 h-4 animate-spin mx-auto" /> : `Approve ${selected.size}`}
           </button>
@@ -1223,7 +1223,7 @@ function ReportDetailSheet({ report, onClose, onReviewed }: {
             <h3 className="font-black text-lg">Report #{report.id}</h3>
           </div>
           <button onClick={onClose} style={{ touchAction: "manipulation" }}
-            className="w-9 h-9 rounded-full border border-border flex items-center justify-center active:bg-muted">
+            className="w-11 h-11 rounded-full border border-border flex items-center justify-center active:bg-muted">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -1349,10 +1349,10 @@ function HardDeleteUserButton({ userId, userName, onDeleted }: {
         style={{ fontSize: "16px" }} autoFocus />
       <div className="grid grid-cols-2 gap-2">
         <button onClick={() => { setExpanded(false); setConfirm(""); }}
-          className="h-10 rounded-xl border border-border text-sm text-muted-foreground font-bold">Cancel</button>
+          className="h-11 rounded-xl border border-border text-sm text-muted-foreground font-bold">Cancel</button>
         <button onClick={doDelete}
           disabled={confirm.trim().toLowerCase() !== userName.toLowerCase() || deleting}
-          className="h-10 rounded-xl bg-destructive text-white text-sm font-black disabled:opacity-40 active:scale-95 transition-all">
+          className="h-11 rounded-xl bg-destructive text-white text-sm font-black disabled:opacity-40 active:scale-95 transition-all">
           {deleting ? <RefreshCw className="w-4 h-4 animate-spin mx-auto" /> : "Request Deletion"}
         </button>
       </div>
@@ -1492,14 +1492,14 @@ function PendingAccountsCard({ refreshTick = 0 }: { refreshTick?: number }) {
               <button
                 onClick={() => decide(u.id, "denied")}
                 disabled={processing === u.id}
-                className="flex-1 h-9 rounded-lg border border-destructive/40 bg-destructive/10 text-destructive text-xs font-black disabled:opacity-50 active:opacity-70"
+                className="flex-1 h-11 rounded-lg border border-destructive/40 bg-destructive/10 text-destructive text-xs font-black disabled:opacity-50 active:opacity-70"
               >
                 Deny
               </button>
               <button
                 onClick={() => decide(u.id, "approved")}
                 disabled={processing === u.id}
-                className="flex-1 h-9 rounded-lg bg-green-500 hover:bg-green-600 text-white text-xs font-black disabled:opacity-50 active:opacity-70 transition-colors"
+                className="flex-1 h-11 rounded-lg bg-green-500 hover:bg-green-600 text-white text-xs font-black disabled:opacity-50 active:opacity-70 transition-colors"
               >
                 {processing === u.id ? "Processing…" : "Approve ✓"}
               </button>
@@ -1581,12 +1581,12 @@ function PendingBusinessesCard() {
             <button
               onClick={() => decide(b.id, "rejected")}
               disabled={processing === b.id}
-              className="h-9 px-3 rounded-lg border border-destructive/40 bg-destructive/10 text-destructive text-xs font-black disabled:opacity-50"
+              className="h-11 px-3 rounded-lg border border-destructive/40 bg-destructive/10 text-destructive text-xs font-black disabled:opacity-50"
             >Reject</button>
             <button
               onClick={() => decide(b.id, "approved")}
               disabled={processing === b.id}
-              className="h-9 px-3 rounded-lg bg-green-500 text-white text-xs font-black disabled:opacity-50"
+              className="h-11 px-3 rounded-lg bg-green-500 text-white text-xs font-black disabled:opacity-50"
             >Approve</button>
           </div>
         </div>
@@ -1820,7 +1820,7 @@ function UsersTab({ refreshTick = 0 }: { refreshTick?: number }) {
             <button
               onClick={() => setActionUser(user)}
               style={{ touchAction: "manipulation" }}
-              className="w-10 h-10 rounded-xl border border-border flex items-center justify-center active:bg-muted transition-colors"
+              className="w-11 h-11 rounded-xl border border-border flex items-center justify-center active:bg-muted transition-colors"
             >
               <AlertTriangle className="w-4 h-4 text-muted-foreground" />
             </button>
@@ -1955,7 +1955,7 @@ function UsersTab({ refreshTick = 0 }: { refreshTick?: number }) {
                 setSelectedUsers(new Set());
                 setBulkMode(false);
               }}
-              className="flex-1 h-10 rounded-xl border border-yellow-500/40 bg-yellow-500/10 text-yellow-600 text-xs font-black"
+              className="flex-1 h-11 rounded-xl border border-yellow-500/40 bg-yellow-500/10 text-yellow-600 text-xs font-black"
             >
               Suspend
             </button>
@@ -1973,7 +1973,7 @@ function UsersTab({ refreshTick = 0 }: { refreshTick?: number }) {
                 setSelectedUsers(new Set());
                 setBulkMode(false);
               }}
-              className="flex-1 h-10 rounded-xl bg-destructive text-white text-xs font-black"
+              className="flex-1 h-11 rounded-xl bg-destructive text-white text-xs font-black"
             >
               Ban
             </button>
@@ -2669,12 +2669,12 @@ function FlaggedRequestsSection() {
             <button
               onClick={() => decide(item.id, "reject")}
               disabled={processing === item.id}
-              className="h-9 rounded-xl border border-destructive/40 bg-destructive/10 text-destructive text-xs font-black disabled:opacity-50 active:scale-95 transition-all"
+              className="h-11 rounded-xl border border-destructive/40 bg-destructive/10 text-destructive text-xs font-black disabled:opacity-50 active:scale-95 transition-all"
             >{processing === item.id ? <RefreshCw className="w-3.5 h-3.5 animate-spin mx-auto" /> : "✕ Reject"}</button>
             <button
               onClick={() => decide(item.id, "approve")}
               disabled={processing === item.id}
-              className="h-9 rounded-xl bg-green-500 text-white text-xs font-black disabled:opacity-50 active:scale-95 transition-all"
+              className="h-11 rounded-xl bg-green-500 text-white text-xs font-black disabled:opacity-50 active:scale-95 transition-all"
             >{processing === item.id ? <RefreshCw className="w-3.5 h-3.5 animate-spin mx-auto" /> : "✓ Approve"}</button>
           </div>
         </div>
@@ -2755,12 +2755,12 @@ function PostModerationSection() {
             <button
               onClick={() => decide(post.id, "reject")}
               disabled={processing === post.id}
-              className="h-9 rounded-xl border border-destructive/40 bg-destructive/10 text-destructive text-xs font-black disabled:opacity-50 active:scale-95 transition-all"
+              className="h-11 rounded-xl border border-destructive/40 bg-destructive/10 text-destructive text-xs font-black disabled:opacity-50 active:scale-95 transition-all"
             >{processing === post.id ? <RefreshCw className="w-3.5 h-3.5 animate-spin mx-auto" /> : "Remove Post"}</button>
             <button
               onClick={() => decide(post.id, "approve")}
               disabled={processing === post.id}
-              className="h-9 rounded-xl bg-green-500 text-white text-xs font-black disabled:opacity-50 active:scale-95 transition-all"
+              className="h-11 rounded-xl bg-green-500 text-white text-xs font-black disabled:opacity-50 active:scale-95 transition-all"
             >{processing === post.id ? <RefreshCw className="w-3.5 h-3.5 animate-spin mx-auto" /> : "Publish ✓"}</button>
           </div>
         </div>
@@ -2895,12 +2895,12 @@ function HeldExchangeSparksSection() {
             <button
               onClick={() => void decide(spark, "reject")}
               disabled={processing === spark.id}
-              className="h-9 rounded-xl border border-destructive/40 bg-destructive/10 text-destructive text-xs font-black disabled:opacity-50 active:scale-95 transition-all"
+              className="h-11 rounded-xl border border-destructive/40 bg-destructive/10 text-destructive text-xs font-black disabled:opacity-50 active:scale-95 transition-all"
             >{processing === spark.id ? <RefreshCw className="w-3.5 h-3.5 animate-spin mx-auto" /> : "✕ Reject"}</button>
             <button
               onClick={() => void decide(spark, "approve")}
               disabled={processing === spark.id}
-              className="h-9 rounded-xl bg-green-500 text-white text-xs font-black disabled:opacity-50 active:scale-95 transition-all"
+              className="h-11 rounded-xl bg-green-500 text-white text-xs font-black disabled:opacity-50 active:scale-95 transition-all"
             >{processing === spark.id ? <RefreshCw className="w-3.5 h-3.5 animate-spin mx-auto" /> : "✓ Approve & publish"}</button>
           </div>
         </div>
@@ -3210,12 +3210,12 @@ function GriotReportsSection() {
                     <button
                       onClick={() => decide(r, "resolved_dismissed")}
                       disabled={processing === r.id}
-                      className="h-9 rounded-xl border border-border bg-muted/40 text-xs font-black disabled:opacity-50 active:scale-95 transition-all"
+                      className="h-11 rounded-xl border border-border bg-muted/40 text-xs font-black disabled:opacity-50 active:scale-95 transition-all"
                     >{processing === r.id ? <RefreshCw className="w-3.5 h-3.5 animate-spin mx-auto" /> : "Dismiss — story stays up"}</button>
                     <button
                       onClick={() => decide(r, "resolved_banned")}
                       disabled={processing === r.id}
-                      className="h-9 rounded-xl bg-destructive text-destructive-foreground text-xs font-black disabled:opacity-50 active:scale-95 transition-all"
+                      className="h-11 rounded-xl bg-destructive text-destructive-foreground text-xs font-black disabled:opacity-50 active:scale-95 transition-all"
                     >{processing === r.id ? <RefreshCw className="w-3.5 h-3.5 animate-spin mx-auto" /> : "Remove story"}</button>
                   </div>
                 ) : (
@@ -3465,15 +3465,15 @@ function ExchangeReportsSection({ authed, refreshTick = 0 }: { authed: boolean; 
               {open ? (
                 <div className="grid grid-cols-2 gap-2">
                   <button onClick={() => void decide(report, "under_review")} disabled={processing === report.id}
-                    className="h-9 rounded-xl border border-yellow-500/40 bg-yellow-500/10 text-yellow-700 dark:text-yellow-300 text-xs font-black disabled:opacity-50">
+                    className="h-11 rounded-xl border border-yellow-500/40 bg-yellow-500/10 text-yellow-700 dark:text-yellow-300 text-xs font-black disabled:opacity-50">
                     {processing === report.id ? <RefreshCw className="w-3.5 h-3.5 animate-spin mx-auto" /> : "Hold for review"}
                   </button>
                   <button onClick={() => void decide(report, "resolved_dismissed")} disabled={processing === report.id}
-                    className="h-9 rounded-xl border border-border bg-muted/40 text-xs font-black disabled:opacity-50">Dismiss</button>
+                    className="h-11 rounded-xl border border-border bg-muted/40 text-xs font-black disabled:opacity-50">Dismiss</button>
                   <button onClick={() => void decide(report, "resolved_warned")} disabled={processing === report.id}
-                    className="h-9 rounded-xl border border-orange-500/40 bg-orange-500/10 text-orange-700 dark:text-orange-300 text-xs font-black disabled:opacity-50">Confirm + warn</button>
+                    className="h-11 rounded-xl border border-orange-500/40 bg-orange-500/10 text-orange-700 dark:text-orange-300 text-xs font-black disabled:opacity-50">Confirm + warn</button>
                   <button onClick={() => void decide(report, "resolved_banned")} disabled={processing === report.id}
-                    className="h-9 rounded-xl bg-destructive text-destructive-foreground text-xs font-black disabled:opacity-50">Confirm + remove</button>
+                    className="h-11 rounded-xl bg-destructive text-destructive-foreground text-xs font-black disabled:opacity-50">Confirm + remove</button>
                 </div>
               ) : (
                 <div className="text-[11px] text-muted-foreground">
@@ -4649,13 +4649,13 @@ function OrgsTab({ authed }: { authed: boolean }) {
           onClick={() => decide(id, "rejected")}
           disabled={processing === key}
           style={{ touchAction: "manipulation" }}
-          className="h-9 rounded-xl border border-destructive/40 bg-destructive/10 text-destructive text-xs font-black disabled:opacity-50"
+          className="h-11 rounded-xl border border-destructive/40 bg-destructive/10 text-destructive text-xs font-black disabled:opacity-50"
         >{processing === key ? <RefreshCw className="w-3 h-3 animate-spin mx-auto" /> : "Reject"}</button>
         <button
           onClick={() => decide(id, "approved")}
           disabled={processing === key}
           style={{ touchAction: "manipulation" }}
-          className="h-9 rounded-xl bg-green-500 text-white text-xs font-black disabled:opacity-50"
+          className="h-11 rounded-xl bg-green-500 text-white text-xs font-black disabled:opacity-50"
         >{processing === key ? <RefreshCw className="w-3 h-3 animate-spin mx-auto" /> : "Approve ✓"}</button>
       </div>
     );
@@ -4743,7 +4743,7 @@ function OrgsTab({ authed }: { authed: boolean }) {
                             placeholder="0.00"
                             value={fundAmount}
                             onChange={e => setFundAmount(e.target.value)}
-                            className="w-full h-9 rounded-xl bg-muted/40 border border-primary/30 text-sm pl-6 pr-3 outline-none focus:ring-1 focus:ring-primary"
+                            className="w-full h-11 rounded-xl bg-muted/40 border border-primary/30 text-sm pl-6 pr-3 outline-none focus:ring-1 focus:ring-primary"
                             style={{ fontSize: "16px" }}
                           />
                         </div>
@@ -4751,18 +4751,18 @@ function OrgsTab({ authed }: { authed: boolean }) {
                           onClick={() => fundPool(g.id, g.entity_name)}
                           disabled={processing === `fund-${g.id}`}
                           style={{ touchAction: "manipulation" }}
-                          className="h-9 px-3 rounded-xl bg-primary text-black text-xs font-black disabled:opacity-50 shrink-0"
+                          className="h-11 px-3 rounded-xl bg-primary text-black text-xs font-black disabled:opacity-50 shrink-0"
                         >{processing === `fund-${g.id}` ? <RefreshCw className="w-3 h-3 animate-spin" /> : "Fund Pool"}</button>
                         <button
                           onClick={() => { setFundingId(null); setFundAmount(""); }}
-                          className="h-9 px-2 rounded-xl border border-border text-xs text-muted-foreground"
+                          className="h-11 px-2 rounded-xl border border-border text-xs text-muted-foreground"
                         >✕</button>
                       </div>
                     ) : (
                       <button
                         onClick={() => setFundingId(g.id)}
                         style={{ touchAction: "manipulation" }}
-                        className="w-full h-9 rounded-xl border border-primary/40 bg-primary/10 text-primary text-xs font-black"
+                        className="w-full h-11 rounded-xl border border-primary/40 bg-primary/10 text-primary text-xs font-black"
                       >+ Fund Community Pool</button>
                     )}
                   </div>
@@ -4875,7 +4875,7 @@ function AdminCivicRequestsTab() {
             key={t}
             onClick={() => setSubTab(t)}
             style={{ touchAction: "manipulation" }}
-            className={`flex-1 h-9 rounded-xl border text-xs font-black capitalize transition-all ${
+            className={`flex-1 h-11 rounded-xl border text-xs font-black capitalize transition-all ${
               subTab === t ? "bg-primary text-primary-foreground border-primary" : "bg-card border-border text-muted-foreground"
             }`}
           >
@@ -5191,7 +5191,7 @@ function CivicResourcesSection() {
         onChange={e => setForm(prev => ({ ...prev, [key]: e.target.value }))}
         placeholder={opts?.placeholder}
         style={{ fontSize: "16px" }}
-        className="w-full mt-1 h-9 px-3 rounded-lg bg-background border border-border text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+        className="w-full mt-1 h-11 px-3 rounded-lg bg-background border border-border text-sm focus:outline-none focus:ring-1 focus:ring-primary"
       />
     </div>
   );
@@ -5223,7 +5223,7 @@ function CivicResourcesSection() {
         onChange={e => setQuery(e.target.value)}
         placeholder="Search by org name, city, or state…"
         style={{ fontSize: "16px" }}
-        className="w-full h-9 px-3 rounded-lg bg-background border border-border text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+        className="w-full h-11 px-3 rounded-lg bg-background border border-border text-sm focus:outline-none focus:ring-1 focus:ring-primary"
       />
 
       {editingId !== null && (
@@ -5254,8 +5254,8 @@ function CivicResourcesSection() {
             />
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <button onClick={cancelEdit} className="h-10 rounded-xl border border-border text-sm text-muted-foreground font-bold">Cancel</button>
-            <button onClick={() => void save()} disabled={saving} className="h-10 rounded-xl bg-primary text-primary-foreground text-sm font-black disabled:opacity-50 active:scale-95">
+            <button onClick={cancelEdit} className="h-11 rounded-xl border border-border text-sm text-muted-foreground font-bold">Cancel</button>
+            <button onClick={() => void save()} disabled={saving} className="h-11 rounded-xl bg-primary text-primary-foreground text-sm font-black disabled:opacity-50 active:scale-95">
               {saving ? <RefreshCw className="w-4 h-4 animate-spin mx-auto" /> : "Save"}
             </button>
           </div>
@@ -5417,7 +5417,7 @@ function CrisisModeSection() {
               <div className="grid grid-cols-3 gap-2">
                 {(["info", "warning", "critical"] as const).map(l => (
                   <button key={l} onClick={() => setLevel(l)}
-                    className={`h-9 rounded-xl border text-xs font-black capitalize transition-all ${level === l ? levelColor(l) : "border-border text-muted-foreground"}`}>
+                    className={`h-11 rounded-xl border text-xs font-black capitalize transition-all ${level === l ? levelColor(l) : "border-border text-muted-foreground"}`}>
                     {l}
                   </button>
                 ))}
@@ -5430,9 +5430,9 @@ function CrisisModeSection() {
               />
               <div className="grid grid-cols-2 gap-2">
                 <button onClick={() => setShowActivate(false)}
-                  className="h-10 rounded-xl border border-border text-sm text-muted-foreground font-bold">Cancel</button>
+                  className="h-11 rounded-xl border border-border text-sm text-muted-foreground font-bold">Cancel</button>
                 <button onClick={activate} disabled={acting}
-                  className="h-10 rounded-xl bg-destructive text-white text-sm font-black disabled:opacity-50 active:scale-95">
+                  className="h-11 rounded-xl bg-destructive text-white text-sm font-black disabled:opacity-50 active:scale-95">
                   {acting ? <RefreshCw className="w-4 h-4 animate-spin mx-auto" /> : "⚠️ Activate"}
                 </button>
               </div>
