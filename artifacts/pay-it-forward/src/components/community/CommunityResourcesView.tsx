@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
-import { ClipboardList, ExternalLink, Loader2, MapPin, Phone, Search } from "lucide-react";
+import { ClipboardList, Clock, ExternalLink, Loader2, MapPin, Phone, Search } from "lucide-react";
 import { useAppContext } from "@/lib/AppContext";
+import { formatOpenHours } from "@/lib/open-hours";
 import { useCivicResources } from "@/hooks/useCivicResources";
 
 /**
@@ -100,7 +101,12 @@ export function CommunityResourcesView() {
                   {[resource.address, resource.city, resource.state].filter(Boolean).join(", ")}
                 </p>
               )}
-              {resource.open_hours && <p>{resource.open_hours}</p>}
+              {formatOpenHours(resource.open_hours) && (
+                <p className="flex items-center gap-1.5">
+                  <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  {formatOpenHours(resource.open_hours)}
+                </p>
+              )}
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
               {resource.url && (
