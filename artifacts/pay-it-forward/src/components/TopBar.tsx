@@ -10,6 +10,7 @@ import { toast } from "@/hooks/use-toast";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { subscribeToPush } from "@/lib/push";
+import { authHeaders } from "@/lib/auth";
 import { ShieldAlert, X, Phone, Heart, MapPin, MessageSquare, Search, List, Map as MapIcon, Building2, Menu } from "lucide-react";
 import { NiaOrb } from "@/components/NiaDrawer";
 import { Z_TOPBAR, Z_MODAL } from "@/lib/zLayers";
@@ -91,7 +92,7 @@ function SOSModal({ open, onClose }: { open: boolean; onClose: () => void }) {
     try {
       const response = await fetch("/api/verification/sos", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({
           user_id: currentUser?.id,
           lat: myLocation?.lat,
