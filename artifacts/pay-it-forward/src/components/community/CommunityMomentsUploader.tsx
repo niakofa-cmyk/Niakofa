@@ -228,7 +228,7 @@ export function CommunityMomentsUploader({
         />
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-border bg-background px-3 text-xs font-bold hover:border-primary/50">
+        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-border bg-background px-3 text-xs font-bold hover:border-primary/50">
           <Upload className="h-4 w-4" aria-hidden="true" /> Add photo, video, or audio
           <input
             type="file"
@@ -243,7 +243,7 @@ export function CommunityMomentsUploader({
             }}
           />
         </label>
-        <button type="button" data-testid="button-clear-community-moment-draft" onClick={() => void clearDraft()} disabled={uploading || loadingDraft || uploadedMediaAssetIds.length > 0} className="min-h-10 rounded-xl px-3 text-xs font-bold text-muted-foreground hover:bg-muted disabled:opacity-50">
+        <button type="button" data-testid="button-clear-community-moment-draft" onClick={() => void clearDraft()} disabled={uploading || loadingDraft || uploadedMediaAssetIds.length > 0} className="min-h-11 rounded-xl px-3 text-xs font-bold text-muted-foreground hover:bg-muted disabled:opacity-50">
           Clear saved draft
         </button>
       </div>
@@ -303,7 +303,7 @@ export function CommunityMomentsUploader({
         data-testid="button-upload-community-moment"
         disabled={loadingDraft || uploading || (!caption.trim() && files.length === 0)}
         onClick={() => void submit()}
-        className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50"
+        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50"
       >
         {uploading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
         {uploading ? "Uploading…" : "Upload Moment"}
