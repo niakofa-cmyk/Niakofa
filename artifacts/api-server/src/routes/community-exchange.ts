@@ -36,7 +36,10 @@ import { requireAdmin } from "../middlewares/authz";
 
 const router = Router();
 
-const CATEGORY_VALUES = ["household", "clothing", "food", "books", "electronics", "children", "urgent_aid", "other"] as const;
+// Goods categories plus non-sensitive service categories mirroring the help-request
+// taxonomy. Waiver-gated help categories (childcare, moving, home repair, tutoring,
+// senior/medical/legal care, pet care) stay in the help flow, not the Exchange board.
+const CATEGORY_VALUES = ["household", "clothing", "food", "books", "electronics", "children", "yard_work", "cleaning", "errands", "transportation", "meal_prep", "technology_help", "paperwork", "language_help", "job_assistance", "urgent_aid", "other"] as const;
 const CONDITION_VALUES = ["new", "like_new", "good", "well_loved"] as const;
 const LISTING_TYPE_VALUES = ["offer", "need"] as const;
 const RESOURCE_TYPE_VALUES = ["goods", "services"] as const;
@@ -65,7 +68,8 @@ const listingBody = z.object({
   title: z.string().trim().min(3).max(100),
   description: z.string().trim().min(10).max(2000),
   category: z.enum(CATEGORY_VALUES),
-  condition: z.enum(CONDITION_VALUES),
+  // Services have no condition; default keeps older clients working.
+  condition: z.enum(CONDITION_VALUES).default("good"),
   neighborhood: z.string().trim().min(2).max(80),
   pickup_location_type: z.enum(PICKUP_LOCATION_TYPE_VALUES).default("other_public"),
   pickup_notes: z.string().trim().max(500).optional().default(""),
