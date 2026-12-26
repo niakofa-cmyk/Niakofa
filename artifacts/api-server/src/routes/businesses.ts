@@ -5,6 +5,7 @@ import { db, businessesTable, businessMembersTable, usersTable, requestsTable, s
 import { eq, and } from "drizzle-orm";
 import { logger } from "../lib/logger";
 import { adminLimiter, generalApiLimiter } from "../middlewares/rate-limit";
+import { sendPushToUser } from "./push";
 
 const router = Router();
 
@@ -408,7 +409,14 @@ router.patch("/businesses/:id/requests/:requestId/approve", requireAuth, general
   }
 
   const [request] = await db
-    .select({ id: requestsTable.id, requester_id: requestsTable.requester_id })
+    .select({
+      id: requestsTable.id,
+      requester_id: requestsTable.requester_id,
+      title: requestsTable.title,
+      payment_type: requestsTable.payment_type,
+      pay_it_forward_amount: requestsTable.pay_it_forward_amount,
+      urgency: requestsTable.urgency,
+    })
     .from(requestsTable)
     .where(
       and(
@@ -430,12 +438,34 @@ router.patch("/businesses/:id/requests/:requestId/approve", requireAuth, general
     return res.json({ ok: true, action: "rejected" });
   }
 
+  // Pay Now hold (same rule as request creation): an approved staff
+  // immediate-pay request with an amount due goes to pending_payment, not
+  // straight to open — otherwise helpers are dispatched on a job nobody
+  // has paid for and the payout gate blocks their pay at completion.
+  // Emergency urgency is exempt so life-safety help is never delayed.
+  // The requester completes checkout from the request page; the Stripe
+  // webhook flips pending_payment -> open once payment confirms.
+  const needsPayment =
+    request.payment_type === "immediate" &&
+    (request.pay_it_forward_amount ?? 0) > 0 &&
+    request.urgency !== "emergency";
+  const nextStatus = needsPayment ? "pending_payment" : "open";
   await db
     .update(requestsTable)
-    .set({ status: "open" })
+    .set({ status: nextStatus })
     .where(eq(requestsTable.id, requestId));
-  logger.info({ request_id: requestId, business_id: businessId, owner_id: callerId }, "Business request approved by owner");
-  return res.json({ ok: true, action: "approved" });
+  logger.info({ request_id: requestId, business_id: businessId, owner_id: callerId, status: nextStatus }, "Business request approved by owner");
+  sendPushToUser(request.requester_id, {
+    title: needsPayment ? "Approved — complete payment" : "Request approved",
+    body: needsPayment
+      ? `The owner approved "${request.title}". Complete payment from the request page to send it to helpers.`
+      : `The owner approved "${request.title}" and it is now live for helpers.`,
+    notifType: "wallet",
+    requestId,
+  }).catch((err) =>
+    logger.warn({ err, request_id: requestId }, "business approval push failed"),
+  );
+  return res.json({ ok: true, action: "approved", status: nextStatus });
 });
 
 // ── PATCH /businesses/:id/members/:memberId/cap — set staff spending cap ──────

@@ -647,8 +647,8 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
   // (browse/map filter status=open), or claimable (claim requires open) —
   // until the Stripe webhook confirms payment and flips it to open.
   // Emergency urgency is exempt so life-safety help is never delayed by
-  // checkout; business staff posts keep pending_owner_approval (owner flow
-  // has no payment step yet); the payout gate still protects helper pay.
+  // checkout; business staff posts keep pending_owner_approval here and get
+  // the same pending_payment hold when the owner approves (businesses.ts).
   if (
     requestStatus === "open" &&
     resolveRequestPaymentType(parsed.data.payment_type) === "immediate" &&
