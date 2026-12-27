@@ -30,6 +30,10 @@ import { logger } from "../lib/logger";
 import { getSystemSetting, setSystemSetting } from "../lib/db-helpers";
 import { normalizeMapboxStateCode } from "../lib/civic-geo";
 import {
+  isValidCommunityHourlyRate,
+  isValidCommunityTargetReserve,
+} from "../lib/money-amounts";
+import {
   COMMUNITY_POOL_ACTIVE_WINDOW_DAYS,
   getCommunityPoolReadiness,
 } from "../lib/community-pool-readiness";
@@ -37,10 +41,6 @@ import {
 const router = Router();
 
 const MAX_NAME_LEN = 120;
-
-function isValidTargetReserve(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value) && value > 0;
-}
 
 function normalizeCounty(value: string): string {
   return value.replace(/\s+County$/i, "").replace(/\s+/g, " ").trim();
@@ -252,14 +252,14 @@ router.post("/admin/communities", requireAuth, requireAdmin(), adminLimiter, asy
   if (trimmedName.length > MAX_NAME_LEN) {
     return res.status(400).json({ error: `name must be ${MAX_NAME_LEN} characters or fewer` });
   }
-  if (target_reserve_amount !== undefined && !isValidTargetReserve(target_reserve_amount)) {
-    return res.status(400).json({ error: "target_reserve_amount must be a positive number" });
+  if (target_reserve_amount !== undefined && !isValidCommunityTargetReserve(target_reserve_amount)) {
+    return res.status(400).json({ error: "target_reserve_amount must be a whole number of cents between $0.01 and $10,000,000" });
   }
   // hourly_rate: a positive number sets this county's livable-wage floor at
   // creation time; omitted or null means it inherits the global platform rate.
   if (hourly_rate !== undefined && hourly_rate !== null &&
-      (typeof hourly_rate !== "number" || !Number.isFinite(hourly_rate) || hourly_rate <= 0)) {
-    return res.status(400).json({ error: "hourly_rate must be a positive number or null" });
+      !isValidCommunityHourlyRate(hourly_rate)) {
+    return res.status(400).json({ error: "hourly_rate must be a whole number of cents between $0.01 and $999, or null" });
   }
 
   const county = rawCounty?.trim() ? normalizeCounty(rawCounty) : null;
@@ -341,13 +341,13 @@ router.patch("/admin/communities/:id", requireAuth, requireAdmin(), adminLimiter
       return res.status(400).json({ error: `name must be ${MAX_NAME_LEN} characters or fewer` });
     }
   }
-  if (target_reserve_amount !== undefined && !isValidTargetReserve(target_reserve_amount)) {
-    return res.status(400).json({ error: "target_reserve_amount must be a positive number" });
+  if (target_reserve_amount !== undefined && !isValidCommunityTargetReserve(target_reserve_amount)) {
+    return res.status(400).json({ error: "target_reserve_amount must be a whole number of cents between $0.01 and $10,000,000" });
   }
   // hourly_rate: null clears county override (falls back to global rate); positive number sets it.
   if (hourly_rate !== undefined && hourly_rate !== null &&
-      (typeof hourly_rate !== "number" || !Number.isFinite(hourly_rate) || hourly_rate <= 0)) {
-    return res.status(400).json({ error: "hourly_rate must be a positive number or null" });
+      !isValidCommunityHourlyRate(hourly_rate)) {
+    return res.status(400).json({ error: "hourly_rate must be a whole number of cents between $0.01 and $999, or null" });
   }
 
   const patch: Record<string, unknown> = {};

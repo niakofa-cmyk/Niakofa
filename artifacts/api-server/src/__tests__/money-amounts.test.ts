@@ -1,4 +1,4 @@
-import { HubPledgeBody, RecurringPayAmount, TipWalletBody, isExactCentAmount, isNonNegativeExactCentAmount } from "../lib/money-amounts";
+import { HubPledgeBody, RecurringPayAmount, TipWalletBody, isExactCentAmount, isNonNegativeExactCentAmount, isValidCommunityHourlyRate, isValidCommunityTargetReserve } from "../lib/money-amounts";
 
 describe("TipWalletBody", () => {
   it("accepts whole cents in range", () => {
@@ -80,5 +80,30 @@ describe("RecurringPayAmount", () => {
     expect(RecurringPayAmount.safeParse(0.99).success).toBe(false);
     expect(RecurringPayAmount.safeParse(500.01).success).toBe(false);
     expect(RecurringPayAmount.safeParse("25").success).toBe(false);
+  });
+});
+
+describe("community pool settings", () => {
+  it("accepts exact-cent hourly rates and target reserves in range", () => {
+    expect(isValidCommunityHourlyRate(15)).toBe(true);
+    expect(isValidCommunityHourlyRate(22.5)).toBe(true);
+    expect(isValidCommunityHourlyRate(999)).toBe(true);
+    expect(isValidCommunityTargetReserve(10_000)).toBe(true);
+    expect(isValidCommunityTargetReserve(10_000_000)).toBe(true);
+  });
+
+  it("rejects sub-cent, non-finite, and unbounded values", () => {
+    expect(isValidCommunityHourlyRate(15.005)).toBe(false);
+    expect(isValidCommunityHourlyRate(0)).toBe(false);
+    expect(isValidCommunityHourlyRate(999.01)).toBe(false);
+    expect(isValidCommunityHourlyRate(1e308)).toBe(false);
+    expect(isValidCommunityHourlyRate(Number.NaN)).toBe(false);
+    expect(isValidCommunityHourlyRate("15")).toBe(false);
+    expect(isValidCommunityTargetReserve(10_000.005)).toBe(false);
+    expect(isValidCommunityTargetReserve(0)).toBe(false);
+    expect(isValidCommunityTargetReserve(10_000_000.01)).toBe(false);
+    expect(isValidCommunityTargetReserve(1e308)).toBe(false);
+    expect(isValidCommunityTargetReserve(Number.POSITIVE_INFINITY)).toBe(false);
+    expect(isValidCommunityTargetReserve("10000")).toBe(false);
   });
 });

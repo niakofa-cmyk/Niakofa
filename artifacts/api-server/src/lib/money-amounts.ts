@@ -47,3 +47,21 @@ export function isExactCentAmount(amount: unknown): amount is number {
 export function isNonNegativeExactCentAmount(amount: unknown, maxAmount: number): amount is number {
   return isExactCentAmount(amount) && amount >= 0 && amount <= maxAmount;
 }
+
+// Admin community pool settings (POST/PATCH /admin/communities). hourly_rate
+// is the county livable-wage floor behind every guaranteed-minimum payout in
+// that community, so it shares the global pool_minimum_hourly_rate cap (999);
+// target_reserve_amount is the denominator of the pool-health wage multiplier
+// and the readiness target. Both were any positive finite number: a sub-cent
+// rate drifted every payout it touched, and an unbounded value (1e308) either
+// promised an unpayable minimum or overflowed the real column into a 500.
+export const COMMUNITY_HOURLY_RATE_MAX = 999;
+export const COMMUNITY_TARGET_RESERVE_MAX = 10_000_000;
+
+export function isValidCommunityHourlyRate(amount: unknown): amount is number {
+  return isExactCentAmount(amount) && amount > 0 && amount <= COMMUNITY_HOURLY_RATE_MAX;
+}
+
+export function isValidCommunityTargetReserve(amount: unknown): amount is number {
+  return isExactCentAmount(amount) && amount > 0 && amount <= COMMUNITY_TARGET_RESERVE_MAX;
+}
