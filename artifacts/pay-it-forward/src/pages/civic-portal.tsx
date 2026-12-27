@@ -204,6 +204,11 @@ export default function CivicPortalPage() {
 
   const [sponsor, setSponsor] = useState<GovSponsorApp | null>(null);
   const [loadingSponsor, setLoadingSponsor] = useState(true);
+  // A failed sponsor check must not render as "no application": an approved
+  // sponsor would be told to apply again. Same for the request list below —
+  // a failed load is not "No community needs posted yet."
+  const [sponsorLoadFailed, setSponsorLoadFailed] = useState(false);
+  const [requestsLoadFailed, setRequestsLoadFailed] = useState(false);
   // Data-loss fix: was plain useState([]) — unmounting this screen (nav
   // away) and coming back, or a hard refresh, always restarted from an
   // empty list and flashed "no requests" before the re-fetch resolved.
@@ -247,17 +252,27 @@ export default function CivicPortalPage() {
   const [fundingPaymentIntent, setFundingPaymentIntent] = useState<FundingPaymentIntent | null>(null);
 
   // Load the user's approved gov-sponsor record
-  useEffect(() => {
+  const loadSponsor = useCallback(() => {
     if (!currentUser) { setLoadingSponsor(false); return; }
+    setLoadingSponsor(true);
     fetch(`${BASE}/api/gov-sponsors/mine`, { headers: authHeaders() })
-      .then(r => r.ok ? r.json() as Promise<GovSponsorApp[]> : [])
+      .then(r => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json() as Promise<GovSponsorApp[]>;
+      })
       .then((apps: GovSponsorApp[]) => {
         const approved = apps.find(a => a.approval_status === "approved");
         setSponsor(approved ?? (apps[0] ?? null));
+        setSponsorLoadFailed(false);
       })
-      .catch(reportClientSideEffectFailure("pages.civic-portal.sponsor"))
+      .catch((err) => {
+        setSponsorLoadFailed(true);
+        reportClientSideEffectFailure("pages.civic-portal.sponsor")(err);
+      })
       .finally(() => setLoadingSponsor(false));
   }, [currentUser]);
+
+  useEffect(() => { loadSponsor(); }, [loadSponsor]);
 
   // Load civic requests for this sponsor.
   // hasLoadedRef: only show the loading skeleton on the very first fetch so
@@ -269,8 +284,11 @@ export default function CivicPortalPage() {
     if (!requestsLoadedRef.current) setLoadingRequests(true);
     fetch(`${BASE}/api/civic/portal/requests`, { headers: authHeaders() })
       .then(r => r.ok ? r.json() as Promise<CivicRequest[]> : Promise.reject(r.status))
-      .then(data => { setRequests(data); requestsLoadedRef.current = true; })
-      .catch(reportClientSideEffectFailure("pages.civic-portal.requests"))
+      .then(data => { setRequests(data); requestsLoadedRef.current = true; setRequestsLoadFailed(false); })
+      .catch((err) => {
+        setRequestsLoadFailed(true);
+        reportClientSideEffectFailure("pages.civic-portal.requests")(err);
+      })
       .finally(() => setLoadingRequests(false));
   }, [sponsor, setRequests]);
 
@@ -643,6 +661,30 @@ export default function CivicPortalPage() {
     );
   }
 
+  // ── Sponsor check failed ───────────────────────────────────────────────────
+  if (sponsorLoadFailed && !sponsor) {
+    return (
+      <div className="min-h-[100dvh] bg-background flex flex-col items-center justify-center gap-4 px-6 text-center">
+        <AlertCircle className="w-14 h-14 text-destructive" />
+        <div>
+          <h2 className="text-xl font-bold mb-2">Couldn&rsquo;t load your sponsor account</h2>
+          <p className="text-sm text-muted-foreground leading-relaxed max-w-xs">
+            We couldn&rsquo;t check your government sponsor status. If you&rsquo;re already
+            approved, this doesn&rsquo;t mean that changed — please try again before
+            submitting a new application.
+          </p>
+        </div>
+        <Button className="min-h-11" onClick={loadSponsor}>Try again</Button>
+        <button
+          className="min-h-11 px-3 text-xs text-muted-foreground underline underline-offset-2"
+          onClick={() => setLocation("/")}
+        >
+          Back to map
+        </button>
+      </div>
+    );
+  }
+
   // ── No application ─────────────────────────────────────────────────────────
   if (!sponsor) {
     return (
@@ -659,7 +701,7 @@ export default function CivicPortalPage() {
           Apply as a Government Sponsor
         </Button>
         <button
-          className="text-xs text-muted-foreground underline underline-offset-2"
+          className="min-h-11 px-3 text-xs text-muted-foreground underline underline-offset-2"
           onClick={() => setLocation("/")}
         >
           Back to map
@@ -1373,9 +1415,10 @@ export default function CivicPortalPage() {
           <div className="flex items-center justify-between mb-2">
             <h2 className="text-sm font-semibold">Your Civic Requests</h2>
             <button
-              className="p-1.5 rounded-full hover:bg-white/10"
+              className="min-h-11 min-w-11 flex items-center justify-center rounded-full hover:bg-white/10"
               onClick={loadRequests}
               title="Refresh"
+              aria-label="Refresh your civic requests"
             >
               <RefreshCw className={`w-4 h-4 ${loadingRequests ? "animate-spin" : ""}`} />
             </button>
@@ -1385,7 +1428,16 @@ export default function CivicPortalPage() {
             <div className="flex justify-center py-8">
               <div className="w-6 h-6 border-4 border-primary border-t-transparent rounded-full animate-spin" />
             </div>
-          ) : requests.length === 0 ? (
+          ) : requestsLoadFailed && requests.length === 0 ? (
+            <div role="alert" className="text-center py-10 text-muted-foreground space-y-3">
+              <AlertCircle className="w-10 h-10 mx-auto opacity-40" />
+              <p className="text-sm">
+                Couldn&rsquo;t load your civic requests — this isn&rsquo;t an empty list,
+                and your posted needs haven&rsquo;t vanished.
+              </p>
+              <Button variant="outline" className="min-h-11" onClick={loadRequests}>Try again</Button>
+            </div>
+          ) : !requestsLoadFailed && requests.length === 0 ? (
             <div className="text-center py-10 text-muted-foreground">
               <ClipboardList className="w-10 h-10 mx-auto mb-2 opacity-40" />
               <p className="text-sm">No community needs posted yet.</p>
@@ -1393,6 +1445,14 @@ export default function CivicPortalPage() {
             </div>
           ) : (
             <div className="space-y-2">
+              {requestsLoadFailed && requests.length > 0 && (
+                <div role="alert" className="flex flex-col items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-xs text-muted-foreground">
+                    Couldn&rsquo;t refresh — showing your last loaded civic requests.
+                  </p>
+                  <Button variant="outline" className="min-h-11 shrink-0" onClick={loadRequests}>Try again</Button>
+                </div>
+              )}
               {requests.map(r => (
                 <div
                   key={r.id}

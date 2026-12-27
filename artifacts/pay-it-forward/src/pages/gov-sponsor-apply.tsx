@@ -11,9 +11,9 @@ import { reportClientSideEffectFailure } from "@/lib/client-error-reporting";
  *
  * Route: /gov-sponsor-apply
  */
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useLocation } from "wouter";
-import { ChevronLeft, Landmark, CheckCircle2, Clock, AlertCircle } from "lucide-react";
+import { ChevronLeft, Landmark, CheckCircle2, Clock, AlertCircle, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/hooks/use-toast";
@@ -44,6 +44,9 @@ export default function GovSponsorApplyPage() {
 
   const [myApps, setMyApps] = useState<GovSponsorApp[]>([]);
   const [loadingApps, setLoadingApps] = useState(true);
+  // A failed existing-applications check must not render as "no applications"
+  // with a fresh form: an approved/pending sponsor could submit a duplicate.
+  const [appsLoadFailed, setAppsLoadFailed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const [form, setForm] = useState({
@@ -58,16 +61,25 @@ export default function GovSponsorApplyPage() {
     website_url: "",
   });
 
-  useEffect(() => {
+  const loadApps = useCallback(() => {
     if (!currentUser) return;
+    setLoadingApps(true);
     fetch(`${BASE}/api/gov-sponsors/mine`, {
       headers: getToken() ? { Authorization: `Bearer ${getToken()}` } : {},
     })
-      .then(r => r.ok ? r.json() as Promise<GovSponsorApp[]> : [])
-      .then(setMyApps)
-      .catch(reportClientSideEffectFailure("pages.gov-sponsor-apply.load"))
+      .then(r => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json() as Promise<GovSponsorApp[]>;
+      })
+      .then((apps) => { setMyApps(apps); setAppsLoadFailed(false); })
+      .catch((err) => {
+        setAppsLoadFailed(true);
+        reportClientSideEffectFailure("pages.gov-sponsor-apply.load")(err);
+      })
       .finally(() => setLoadingApps(false));
   }, [currentUser]);
+
+  useEffect(() => { loadApps(); }, [loadApps]);
 
   if (!currentUser) {
     return (
@@ -129,7 +141,7 @@ export default function GovSponsorApplyPage() {
       <div className="sticky top-0 z-10 bg-card/95 backdrop-blur-xl border-b border-border px-4 py-3 flex items-center gap-3">
         <button
           onClick={() => setLocation("/")}
-          className="p-2 rounded-full hover:bg-muted transition-colors -ml-1"
+          className="min-h-11 min-w-11 flex items-center justify-center rounded-full hover:bg-muted transition-colors -ml-1"
           aria-label="Back"
         >
           <ChevronLeft className="w-5 h-5" />
@@ -172,7 +184,25 @@ export default function GovSponsorApplyPage() {
           </div>
         )}
 
-        {/* Application form */}
+        {/* Application form — only once existing applications are known, so a
+            failed or pending check can't produce a duplicate application. */}
+        {loadingApps ? (
+          <div className="flex items-center justify-center py-10 gap-2 text-muted-foreground">
+            <RefreshCw className="w-5 h-5 animate-spin" />
+            <span className="text-sm">Checking your existing applications…</span>
+          </div>
+        ) : appsLoadFailed ? (
+          <div role="alert" className="rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-center space-y-3">
+            <p className="text-sm font-bold">Couldn&rsquo;t check your existing applications</p>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              If you already applied, your application is unchanged — this doesn&rsquo;t
+              mean you have none. Please try again before submitting a new one.
+            </p>
+            <Button variant="outline" className="min-h-11" onClick={loadApps}>
+              <RefreshCw className="w-4 h-4 mr-2" /> Try again
+            </Button>
+          </div>
+        ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
           <p className="text-xs font-black uppercase tracking-wider text-muted-foreground">New Application</p>
 
@@ -298,6 +328,7 @@ export default function GovSponsorApplyPage() {
             publicly in the pool transparency ledger. Your contact info is used for coordination only.
           </p>
         </form>
+        )}
       </div>
     </div>
   );
