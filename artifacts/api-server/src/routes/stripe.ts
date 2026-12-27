@@ -18,7 +18,7 @@ import {
 } from "@workspace/db";
 import { and, eq, sql } from "drizzle-orm";
 import { broadcast, broadcastRequestEvent } from "../lib/ws-hub";
-import { sendPushToUser, sendPushToNearbyHelpers } from "./push";
+import { sendPushToUser, sendPushToNearbyHelpers, nearbyRequestAlert } from "./push";
 import { wasRequestFronted, recordPoolContributionSettlement, getPoolBalance, processPendingMinimums, syncHubReservedBalance } from "../lib/community-pool";
 import {
   getStripeRefundNetBreakdown,
@@ -618,13 +618,11 @@ router.post("/stripe/webhook", async (req, res) => {
                 distance_miles: null,
                 estimated_duration_min: null,
               });
-              sendPushToNearbyHelpers(released.lat, released.lng, 5, {
-                title: "💙 Help Request Near You",
-                body: released.title,
-                urgency: released.urgency,
-                requestId: released.id,
-                notifType: "nearby_requests" as const,
-              }).catch((err) => {
+              // Same radius/class as creation: an emergency/high request
+              // held for payment must not downgrade to a 5-mile gated
+              // alert when it finally goes live.
+              const alert = nearbyRequestAlert(released);
+              sendPushToNearbyHelpers(released.lat, released.lng, alert.radiusMiles, alert.payload).catch((err) => {
                 logger.warn({ err, requestId: released.id }, "push: nearby delivery failed after payment release — request is live");
               });
               logger.info({ request_id: released.id }, "Pay Now payment confirmed — held request released to open");
