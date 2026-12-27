@@ -138,6 +138,7 @@ jest.unstable_mockModule("../lib/community-pool.js", () => ({
   getHourlyMinimumRate: jest.fn().mockResolvedValue(0),
   roundMoney: jest.fn((amount: number) => amount),
   resolveHelperClaimScope: jest.fn().mockResolvedValue({ ok: true }),
+  getUnrestrictedPoolBalance: jest.fn().mockResolvedValue(0),
 }));
 
 jest.unstable_mockModule("../lib/queue.js", () => ({

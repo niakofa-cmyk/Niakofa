@@ -69,6 +69,11 @@ const tx = {
 };
 
 const db = {
+  select: jest.fn(() => ({
+    from: jest.fn(() => ({
+      where: jest.fn(async () => [{ amount: 10000 }]),
+    })),
+  })),
   transaction: jest.fn(async (callback: (transaction: typeof tx) => Promise<void>) => callback(tx)),
   insert: jest.fn(),
   update: jest.fn(() => ({
@@ -83,6 +88,8 @@ jest.unstable_mockModule("@workspace/db", () => ({
   db,
   payoutOperationsTable,
   transactionsTable,
+  governmentRequestFundingTable: { request_id: "request_id", status: "status", amount: "amount" },
+  paymentTransactionsTable: { request_id: "request_id", state: "state", amount: "amount", requester_id: "requester_id", payment_type: "payment_type" },
 }));
 
 jest.unstable_mockModule("stripe", () => ({
@@ -120,6 +127,9 @@ jest.unstable_mockModule("../lib/worker-lifecycle", () => ({ trackWorker: jest.f
 jest.unstable_mockModule("drizzle-orm", () => ({
   and: jest.fn((...conditions: unknown[]) => conditions),
   eq: jest.fn((left: unknown, right: unknown) => [left, right]),
+  isNotNull: jest.fn((value: unknown) => value),
+  isNull: jest.fn((value: unknown) => value),
+  sql: jest.fn(),
 }));
 
 let processPayout: (job: unknown) => Promise<void>;

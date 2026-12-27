@@ -436,7 +436,7 @@ function LanguageSwitcher({ userId }: { userId: number }) {
     let cancelled = false;
     const local = (() => { try { return localStorage.getItem("niakofa_lang"); } catch { return null; } })();
     if (local && languages.some((l) => l.code === local)) {
-      saveSettings(userId, { preferred_language: local }).catch(() => {});
+      saveSettings(userId, { preferred_language: local }).catch(() => { console.warn("language account sync failed"); });
       return;
     }
     fetchSettings(userId).then((data) => {
@@ -447,7 +447,7 @@ function LanguageSwitcher({ userId }: { userId: number }) {
         try { localStorage.setItem("niakofa_lang", saved); } catch { /* private mode */ }
         setLang(saved);
       }
-    }).catch(() => {});
+    }).catch(() => { console.warn("saved language load failed"); });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);

@@ -190,6 +190,7 @@ jest.unstable_mockModule("../src/lib/community-pool.js", () => ({
   recordPoolRepayment:       jest.fn().mockResolvedValue(undefined),
   toCents:                   jest.fn((x: number) => Math.round(x * 100)),
   roundMoney:                jest.fn((x: number) => x),
+  getUnrestrictedPoolBalance: jest.fn().mockResolvedValue(0),
 }));
 
 jest.unstable_mockModule("../src/lib/scheduler.js", () => ({

@@ -68,9 +68,12 @@ jest.unstable_mockModule("@workspace/db", () => ({
   systemSettingsTable: { key: "key", value: "value" },
   diasporaHubsTable: { id: "id" },
   diasporaHubPledgesTable: { id: "id" },
+  governmentRequestFundingTable: { id: "id", request_id: "request_id", status: "status", amount: "amount" },
 }));
 
 jest.unstable_mockModule("drizzle-orm", () => ({
+  isNotNull: jest.fn(),
+  isNull: jest.fn(),
   and: jest.fn(),
   desc: jest.fn(),
   eq: drizzleEq,
@@ -116,10 +119,17 @@ jest.unstable_mockModule("../middlewares/rate-limit", () => ({
 
 jest.unstable_mockModule("../lib/ws-hub", () => ({
   broadcast: jest.fn(),
+  broadcastRequestEvent: jest.fn(),
+  sendToUser: jest.fn(),
+  sendToUsers: jest.fn(),
+  sendToRequestParticipants: jest.fn(),
 }));
 
 jest.unstable_mockModule("../routes/push", () => ({
   sendPushToUser: jest.fn(),
+  sendPushToUsers: jest.fn(),
+  sendPushToNearbyHelpers: jest.fn(),
+  sendPushToAllHelpers: jest.fn(),
 }));
 
 jest.unstable_mockModule("../lib/community-pool", () => ({
@@ -138,6 +148,7 @@ jest.unstable_mockModule("../lib/community-pool", () => ({
   isPoolEnabled: jest.fn(),
   processPendingMinimums: jest.fn(),
   syncHubReservedBalance: jest.fn(),
+  getUnrestrictedPoolBalance: jest.fn().mockResolvedValue(0),
 }));
 
 jest.unstable_mockModule("../lib/pool-contribution-refund", () => ({
