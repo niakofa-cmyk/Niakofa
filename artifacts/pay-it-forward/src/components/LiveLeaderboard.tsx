@@ -9,6 +9,7 @@ import { TrustTierBadge } from "@/components/TrustTierBadge";
 import { MapPin, Trophy, Flame, Star, TrendingUp, ChevronDown } from "lucide-react";
 import { useLocation } from "wouter";
 import { authHeaders } from "@/lib/auth";
+import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -86,6 +87,7 @@ export default function LiveLeaderboard() {
 
   // Initial HTTP fetch
   useEffect(() => {
+    if (!isLaunchFeatureEnabled("rewards")) return;
     const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
     const cityParam = selectedCity ? `?city=${encodeURIComponent(selectedCity)}` : "";
     setLoading(true);
@@ -100,6 +102,7 @@ export default function LiveLeaderboard() {
 
   // Fetch cities list once
   useEffect(() => {
+    if (!isLaunchFeatureEnabled("rewards")) return;
     const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
     fetch(`${base}/api/leaderboard/cities`, { headers: authHeaders() })
       .then(r => r.ok ? r.json() : [])
@@ -109,7 +112,7 @@ export default function LiveLeaderboard() {
 
   // Live WebSocket updates
   useWebSocket((event: WsEvent) => {
-    if (event.type !== "leaderboard_update") return;
+    if (!isLaunchFeatureEnabled("rewards") || event.type !== "leaderboard_update") return;
     const payload = event.payload as LeaderboardPayload;
 
     // Filter by city if one is selected (payload entries are global)
@@ -141,6 +144,10 @@ export default function LiveLeaderboard() {
 
   // Monthly totals for the selected city view
   const totalMonthlyHelps = entries.reduce((s, e) => s + e.monthly_contributions, 0);
+
+  // Leaderboard/rewards are deferred for launch: render nothing (and the
+  // effects above never fetch) even if this component is wired back in.
+  if (!isLaunchFeatureEnabled("rewards")) return null;
 
   // Flash-empty fix: only show the skeleton on first load (when we have zero
   // data to display). Subsequent city-filter changes keep the old entries

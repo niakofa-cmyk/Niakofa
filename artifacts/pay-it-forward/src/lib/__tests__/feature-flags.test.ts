@@ -131,6 +131,14 @@ describe("launch deferral flags", () => {
     );
   });
 
+  test("map helper marker and dispatch card hide trust score while rewards are deferred", () => {
+    const marker = source("../../components/HelperMarker.tsx");
+    assert.match(marker, /isLaunchFeatureEnabled\("rewards"\) && helper\.trust_score != null/);
+    assert.doesNotMatch(marker, /\{helper\.trust_score\}% trust · \{helper\.help_count/);
+    const dispatch = source("../../components/DispatchIntelligenceCard.tsx");
+    assert.match(dispatch, /isLaunchFeatureEnabled\("rewards"\) && helper\.trust_score != null/);
+  });
+
   test("core Messages hides Hub surfaces while Diaspora is deferred", () => {
     for (const surface of [
       "../../components/messages/MessageTypeTabs.tsx",

@@ -2,6 +2,7 @@ import type { HelperLocation } from "@workspace/api-client-react";
 import { useState, useRef, useEffect, useCallback, memo } from "react";
 import { useLocation } from "wouter";
 import { useIsAnimationSuppressed } from "@/hooks/useAnimationPreference";
+import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 
 interface ExtendedHelperLocation extends HelperLocation {
   eta_minutes?: number | null;
@@ -95,7 +96,7 @@ function HelperMarkerImpl({ helper }: HelperMarkerProps) {
 
   const ariaLabel = [
     `Helper ${helper.name}`,
-    helper.trust_score != null ? `${helper.trust_score}% trust` : null,
+    isLaunchFeatureEnabled("rewards") && helper.trust_score != null ? `${helper.trust_score}% trust` : null,
     h.eta_minutes != null ? `${h.eta_minutes} minutes away` : null,
   ]
     .filter(Boolean)
@@ -181,11 +182,12 @@ function HelperMarkerImpl({ helper }: HelperMarkerProps) {
           `}</style>
           <div className="bg-card/95 backdrop-blur-md border border-border rounded-xl px-3 py-2 shadow-2xl">
             <div className="text-xs font-bold truncate">{helper.name}</div>
-            {helper.trust_score != null && (
+            {(isLaunchFeatureEnabled("rewards") && helper.trust_score != null) || helper.help_count != null ? (
               <div className="text-[10px] text-muted-foreground">
-                {helper.trust_score}% trust · {helper.help_count ?? 0} helps
+                {isLaunchFeatureEnabled("rewards") && helper.trust_score != null ? `${helper.trust_score}% trust · ` : ""}
+                {helper.help_count ?? 0} helps
               </div>
-            )}
+            ) : null}
             {h.eta_minutes != null && (
               <div className="text-[10px] text-primary font-bold mt-0.5">
                 ~{h.eta_minutes} min away

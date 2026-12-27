@@ -24,6 +24,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { reportClientSideEffectFailure } from "@/lib/client-error-reporting";
+import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -310,7 +311,7 @@ export function DispatchIntelligenceCard({
                   )}
                 </div>
                 <div className="text-[10px] text-muted-foreground flex gap-2 mt-0.5 flex-wrap">
-                  {helper.trust_score != null && (
+                  {isLaunchFeatureEnabled("rewards") && helper.trust_score != null && (
                     <span>{helper.trust_score}% trust</span>
                   )}
                   {helper.help_count != null && (
@@ -358,7 +359,7 @@ export function DispatchIntelligenceCard({
       {/* Footer */}
       <div className="px-4 py-2 border-t border-border/50">
         <p className="text-[10px] text-muted-foreground">
-          Ranked by trust score, distance, and category match for{" "}
+          {isLaunchFeatureEnabled("rewards") ? "Ranked by trust score, distance, and category match for " : "Ranked by distance and category match for "}
           <span className="font-medium">{requestCategory}</span> requests.
         </p>
       </div>

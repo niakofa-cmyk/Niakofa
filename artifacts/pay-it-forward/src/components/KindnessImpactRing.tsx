@@ -23,6 +23,7 @@
 
 import { useEffect, useRef, useState, useMemo } from "react";
 import { useIsAnimationSuppressed } from "@/hooks/useAnimationPreference";
+import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 
 // ─── Tier system (single source of truth) ────────────────────────────────────
 
@@ -134,6 +135,10 @@ export function KindnessImpactRing({
       ? `${nextTier.minHelps - helpCount} more helps to reach ${nextTier.name}.`
       : "Maximum tier reached.",
   ].join(" ");
+
+  // Trust score / tier ring is a rewards surface, deferred for launch.
+  // Gate here as well as at the wallet call site so no future caller leaks it.
+  if (!isLaunchFeatureEnabled("rewards")) return null;
 
   return (
     <div
