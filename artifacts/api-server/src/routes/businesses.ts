@@ -6,6 +6,7 @@ import { eq, and } from "drizzle-orm";
 import { logger } from "../lib/logger";
 import { adminLimiter, generalApiLimiter } from "../middlewares/rate-limit";
 import { sendPushToUser } from "./push";
+import { toPublicBusiness, toBusinessMemberView } from "../lib/business-public";
 
 const router = Router();
 
@@ -37,7 +38,7 @@ async function requireBusinessOwner(
 async function requireBusinessMember(
   businessId: number,
   userId: number,
-): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
+): Promise<{ ok: true; role: string } | { ok: false; status: number; error: string }> {
   const [membership] = await db
     .select({ role: businessMembersTable.role, status: businessMembersTable.status })
     .from(businessMembersTable)
@@ -51,7 +52,7 @@ async function requireBusinessMember(
   if (!membership || membership.status !== "active") {
     return { ok: false, status: 403, error: "You are not an active member of this business." };
   }
-  return { ok: true };
+  return { ok: true, role: membership.role };
 }
 
 // ── POST /businesses — create a business application (starts pending) ─────────
@@ -110,7 +111,7 @@ router.post("/businesses", requireAuth, generalApiLimiter, async (req, res) => {
     .where(eq(usersTable.id, userId));
 
   logger.info({ business_id: business.id, owner_id: userId }, "Business application submitted");
-  return res.status(201).json(business);
+  return res.status(201).json(toPublicBusiness(business));
 });
 
 // ── GET /businesses/mine — list businesses the caller belongs to ───────────────
@@ -132,7 +133,7 @@ router.get("/businesses/mine", requireAuth, generalApiLimiter, async (req, res) 
     );
 
   return res.json(
-    rows.map(r => ({ ...r.business, member_role: r.role, member_status: r.status })),
+    rows.map(r => ({ ...toPublicBusiness(r.business), member_role: r.role, member_status: r.status })),
   );
 });
 
@@ -160,6 +161,7 @@ router.get("/businesses/:id", requireAuth, generalApiLimiter, async (req, res) =
   if (!caller?.is_admin) {
     const guard = await requireBusinessMember(businessId, userId);
     if (!guard.ok) return res.status(guard.status).json({ error: guard.error });
+    return res.json(toPublicBusiness(business));
   }
 
   return res.json(business);
@@ -187,7 +189,7 @@ router.patch("/businesses/:id", requireAuth, generalApiLimiter, async (req, res)
     .where(eq(businessesTable.id, businessId))
     .returning();
 
-  return res.json(updated);
+  return res.json(toPublicBusiness(updated));
 });
 
 // ── GET /businesses/:id/members — list all members (members only) ─────────────
@@ -207,6 +209,7 @@ router.get("/businesses/:id/members", requireAuth, generalApiLimiter, async (req
       status: businessMembersTable.status,
       invited_at: businessMembersTable.invited_at,
       accepted_at: businessMembersTable.accepted_at,
+      spending_cap_cents: businessMembersTable.spending_cap_cents,
       name: usersTable.name,
       email: usersTable.email,
       avatar_url: usersTable.avatar_url,
@@ -215,7 +218,9 @@ router.get("/businesses/:id/members", requireAuth, generalApiLimiter, async (req
     .innerJoin(usersTable, eq(usersTable.id, businessMembersTable.user_id))
     .where(eq(businessMembersTable.business_id, businessId));
 
-  return res.json(members);
+  return res.json(
+    members.map(m => toBusinessMemberView(m, { userId, role: guard.role })),
+  );
 });
 
 // ── POST /businesses/:id/members — invite a user by email (owner only) ────────
