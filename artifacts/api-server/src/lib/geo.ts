@@ -22,11 +22,11 @@ export function distanceMiles(
   const R = 3958.8;
   const dLat = ((lat2 - lat1) * Math.PI) / 180;
   const dLng = ((lng2 - lng1) * Math.PI) / 180;
-  const a =
+  const a = Math.min(1, Math.max(0,
     Math.sin(dLat / 2) ** 2 +
     Math.cos((lat1 * Math.PI) / 180) *
       Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLng / 2) ** 2;
+      Math.sin(dLng / 2) ** 2));
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
@@ -43,10 +43,22 @@ export function distanceMeters(
   const R = 6_371_000;
   const dLat = ((lat2 - lat1) * Math.PI) / 180;
   const dLng = ((lng2 - lng1) * Math.PI) / 180;
-  const a =
+  const a = Math.min(1, Math.max(0,
     Math.sin(dLat / 2) ** 2 +
     Math.cos((lat1 * Math.PI) / 180) *
       Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLng / 2) ** 2;
+      Math.sin(dLng / 2) ** 2));
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+/**
+ * Rough helper ETA in whole minutes from straight-line distance.
+ * 3 min/mile (~20 mph urban driving baseline). A helper who is any
+ * positive distance away must never read "~0 min away" — floor at 1.
+ * Returns null for unknown/invalid distance so callers can hide the ETA.
+ */
+export function estimateEtaMinutes(distanceMilesValue: number | null | undefined): number | null {
+  if (distanceMilesValue == null || !Number.isFinite(distanceMilesValue) || distanceMilesValue < 0) return null;
+  if (distanceMilesValue === 0) return 0;
+  return Math.max(1, Math.round(distanceMilesValue * 3));
 }

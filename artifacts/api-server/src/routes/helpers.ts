@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { distanceMiles } from "../lib/geo.js";
+import { distanceMiles, estimateEtaMinutes } from "../lib/geo.js";
 import { db, usersTable, requestsTable, userSettingsTable, helperAvailabilityTable } from "@workspace/db";
 import { requireAuth } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/authz";
@@ -106,7 +106,7 @@ router.get("/helpers/online", requireAuth, async (req, res) => {
     .map(h => {
       const dist = location ? distanceMiles(location.lat, location.lng, h.lat!, h.lng!) : null;
       // Wait-time estimate: 3 min/mile walking baseline, adjusted by trust score
-      const eta_minutes = dist != null ? Math.round(dist * 3) : null;
+      const eta_minutes = estimateEtaMinutes(dist);
       const { lat: fLat, lng: fLng } = fuzzHelperCoords(h.lat!, h.lng!, h.id);
       return {
         id: h.id,
@@ -246,7 +246,7 @@ router.post("/helpers/auto-assign/:requestId", requireAuth, requireAdmin(), asyn
     helper_id: nearest.id,
     helper_name: nearest.name,
     distance_miles: nearest.dist,
-    eta_minutes: Math.round(nearest.dist * 3),
+    eta_minutes: estimateEtaMinutes(nearest.dist),
     match_score: nearest.score,
   });
 });
