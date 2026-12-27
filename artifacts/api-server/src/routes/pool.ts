@@ -337,26 +337,28 @@ router.get("/pool/my-ledger", requireAuth, async (req, res) => {
     }
 
     const limit = Math.min(Math.max(parseInt(String(req.query["limit"] ?? "25")) || 25, 1), 50);
+    // Member view is community-wide activity, not the caller's own rows, so
+    // it gets the same allowlist as the public ledger: never select notes
+    // (request titles / Stripe PaymentIntent ids), paid_out_reference, or
+    // stripe_*_transaction_id — see lib/pool-ledger-public.ts.
     const rows = await db
       .select({
         id: communityPoolLedgerTable.id,
         entry_type: communityPoolLedgerTable.entry_type,
         amount: communityPoolLedgerTable.amount,
-        notes: communityPoolLedgerTable.notes,
         created_at: communityPoolLedgerTable.created_at,
+        user_name: usersTable.name,
         gross_amount_cents: communityPoolFinancialEventsTable.gross_amount_cents,
         stripe_fee_cents: communityPoolFinancialEventsTable.stripe_fee_cents,
         climate_contribution_cents: communityPoolFinancialEventsTable.climate_contribution_cents,
         net_amount_cents: communityPoolFinancialEventsTable.net_amount_cents,
-         stripe_verification_status: communityPoolFinancialEventsTable.stripe_verification_status,
+        stripe_verification_status: communityPoolFinancialEventsTable.stripe_verification_status,
         settlement_status: communityPoolFinancialEventsTable.settlement_status,
         available_on: communityPoolFinancialEventsTable.available_on,
-         paid_out_at: communityPoolFinancialEventsTable.paid_out_at,
-         paid_out_reference: communityPoolFinancialEventsTable.paid_out_reference,
-        stripe_balance_transaction_id: communityPoolFinancialEventsTable.stripe_balance_transaction_id,
-         stripe_climate_transaction_id: communityPoolFinancialEventsTable.stripe_climate_transaction_id,
+        paid_out_at: communityPoolFinancialEventsTable.paid_out_at,
       })
       .from(communityPoolLedgerTable)
+      .leftJoin(usersTable, eq(communityPoolLedgerTable.user_id, usersTable.id))
       .leftJoin(
         communityPoolFinancialEventsTable,
         eq(communityPoolFinancialEventsTable.community_pool_ledger_id, communityPoolLedgerTable.id),
@@ -364,7 +366,7 @@ router.get("/pool/my-ledger", requireAuth, async (req, res) => {
       .where(eq(communityPoolLedgerTable.community_id, member.community_id))
       .orderBy(desc(communityPoolLedgerTable.created_at))
       .limit(limit);
-    return res.json({ entries: rows });
+    return res.json({ entries: rows.map(toPublicPoolLedgerEntry) });
   } catch (err) {
     logger.error({ err }, "Failed to load member Community Pool ledger");
     return res.status(500).json({ error: "Failed to load your Community Pool activity" });
