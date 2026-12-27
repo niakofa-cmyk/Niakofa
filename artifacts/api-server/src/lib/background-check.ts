@@ -67,7 +67,15 @@ export async function initiateBackgroundCheck(userId: number, opts: {
   zip_code?: string;
 }): Promise<InitiateResult> {
   if (!isCheckrConfigured()) {
-    logger.warn({ userId }, "background-check: CHECKR_API_KEY not set — manual mode");
+    // Record the request as pending so it actually reaches the admin
+    // review queue (BackgroundCheckAdmin) — previously the message said
+    // "your request has been noted" but nothing was written, so manual
+    // requests vanished and helpers could re-request forever.
+    await db
+      .update(usersTable)
+      .set({ background_check_status: "pending" })
+      .where(eq(usersTable.id, userId));
+    logger.warn({ userId }, "background-check: CHECKR_API_KEY not set — manual mode, marked pending for admin review");
     return {
       mode: "manual",
       message:

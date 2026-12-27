@@ -18,6 +18,7 @@ import { ReportModal } from "@/components/ReportModal";
 import { Button } from "@/components/ui/button";
 import { useAppContext } from "@/lib/AppContext";
 import { authHeaders } from "@/lib/auth";
+import { startBackgroundCheck } from "@/lib/backgroundCheck";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/hooks/use-toast";
 import {
@@ -1147,6 +1148,9 @@ export default function ProfileScreen() {
   const [openDialog, setOpenDialog] = useState<string | null>(null);
   const [showReportModal, setShowReportModal] = useState(false);
   const [isVerifyingIdentity, setIsVerifyingIdentity] = useState(false);
+  const [isStartingBackgroundCheck, setIsStartingBackgroundCheck] = useState(false);
+  const [backgroundCheckInvitationUrl, setBackgroundCheckInvitationUrl] = useState<string | null>(null);
+  const [backgroundCheckStatusOverride, setBackgroundCheckStatusOverride] = useState<string | null>(null);
   const userId = currentUser?.id;
   usePoolHistoryRefresh(userId);
 
@@ -1170,6 +1174,24 @@ export default function ProfileScreen() {
       toast({ title: "Verification failed — please try again", variant: "destructive" });
     } finally {
       setIsVerifyingIdentity(false);
+    }
+  }, [userId]);
+
+  const startBackgroundCheckFromProfile = useCallback(async () => {
+    if (!userId) return;
+    setIsStartingBackgroundCheck(true);
+    try {
+      const result = await startBackgroundCheck();
+      if (result.status) setBackgroundCheckStatusOverride(result.status);
+      setBackgroundCheckInvitationUrl(result.invitationUrl ?? null);
+      toast({ title: "Background check", description: result.message });
+    } catch (err) {
+      toast({
+        title: err instanceof Error ? err.message : "Could not start background check",
+        variant: "destructive",
+      });
+    } finally {
+      setIsStartingBackgroundCheck(false);
     }
   }, [userId]);
 
@@ -1780,16 +1802,17 @@ export default function ProfileScreen() {
                   // file instead of claiming "Verified". Background check
                   // status is not_started/pending/passed/failed — it is
                   // never "completed", so passed helpers previously never
-                  // saw this row done. Only Government ID has a Verify
-                  // action (Stripe Identity); the old button appeared on
-                  // every unfinished row and started ID verification.
+                  // saw this row done. Government ID starts Stripe
+                  // Identity; Background check starts the Checkr/manual
+                  // flow — approved helpers who skipped onboarding need
+                  // this entry point, onboarding is closed to them.
                   const u = currentUser as typeof currentUser & {
                     phone_masked?: string | null;
                     identity_verified?: boolean;
                     background_check_status?: string | null;
                   };
-                  const bg = u.background_check_status ?? "not_started";
-                  const items: { label: string; done: boolean; desc: string; action?: boolean }[] = [
+                  const bg = backgroundCheckStatusOverride ?? u.background_check_status ?? "not_started";
+                  const items: { label: string; done: boolean; desc: string; action?: "identity" | "background" }[] = [
                     {
                       label: "Phone number",
                       done: !!u.phone_masked,
@@ -1804,7 +1827,7 @@ export default function ProfileScreen() {
                       label: "Government ID",
                       done: u.identity_verified === true,
                       desc: u.identity_verified ? "Verified" : "One way to clear sensitive categories, with Verified Helper tier",
-                      action: true,
+                      action: "identity",
                     },
                     {
                       label: "Background check",
@@ -1814,11 +1837,13 @@ export default function ProfileScreen() {
                         : bg === "pending"
                           ? "In progress"
                           : bg === "failed"
-                            ? "Not passed"
+                            ? "Not passed — you can try again"
                             : "Alternative to ID verification for sensitive categories",
+                      action: bg === "not_started" || bg === "failed" ? "background" : undefined,
                     },
                   ];
-                  return items.map(item => (
+                  return <>
+                    {items.map(item => (
                     <div key={item.label} className="flex items-center justify-between gap-2">
                       <div className="flex-1 min-w-0">
                         <div className="text-sm font-semibold">{item.label}</div>
@@ -1826,7 +1851,7 @@ export default function ProfileScreen() {
                       </div>
                       {item.done
                         ? <CheckCircle2 className="w-4 h-4 text-green-400 shrink-0" />
-                        : item.action
+                        : item.action === "identity"
                           ? (
                             <Button
                               variant="outline"
@@ -1838,10 +1863,33 @@ export default function ProfileScreen() {
                               {isVerifyingIdentity ? "Starting…" : "Verify"}
                             </Button>
                           )
-                          : <Clock className="w-4 h-4 text-muted-foreground shrink-0" aria-hidden="true" />
+                          : item.action === "background"
+                            ? (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="text-xs min-h-11 shrink-0"
+                                onClick={startBackgroundCheckFromProfile}
+                                disabled={isStartingBackgroundCheck}
+                              >
+                                {isStartingBackgroundCheck ? "Starting…" : bg === "failed" ? "Try again" : "Start"}
+                              </Button>
+                            )
+                            : <Clock className="w-4 h-4 text-muted-foreground shrink-0" aria-hidden="true" />
                       }
                     </div>
-                  ));
+                    ))}
+                    {backgroundCheckInvitationUrl && (
+                      <a
+                        href={backgroundCheckInvitationUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground"
+                      >
+                        Complete Background Check
+                      </a>
+                    )}
+                  </>;
                 })()}
               </div>
             </div>

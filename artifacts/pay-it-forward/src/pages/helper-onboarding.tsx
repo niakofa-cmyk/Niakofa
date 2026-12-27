@@ -21,6 +21,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useAppContext } from "@/lib/AppContext";
 import { authHeaders } from "@/lib/auth";
+import { startBackgroundCheck } from "@/lib/backgroundCheck";
 import { toast } from "@/hooks/use-toast";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -66,10 +67,10 @@ const TIME_SLOTS = [
 ];
 
 const BG_CHECK_STATUS_INFO: Record<string, { label: string; color: string; icon: string; desc: string }> = {
-  not_started: { label: "Not Started", color: "text-muted-foreground", icon: "○", desc: "Start a background check to build trust with requesters. It only takes a few minutes." },
+  not_started: { label: "Not Started", color: "text-muted-foreground", icon: "○", desc: "A passed background check — or identity verification — plus Verified Helper tier clears you for sensitive requests like childcare and senior care." },
   pending:     { label: "In Progress", color: "text-amber-400",          icon: "◑", desc: "Your background check is being processed. This usually takes 1–3 business days." },
-  passed:      { label: "Passed ✓",    color: "text-green-400",          icon: "●", desc: "Your background check has passed. Requesters can see you're verified." },
-  failed:      { label: "Not Passed",  color: "text-destructive",        icon: "✕", desc: "Your background check did not pass. You can still help with goodwill requests." },
+  passed:      { label: "Passed ✓",    color: "text-green-400",          icon: "●", desc: "Your background check has passed. With Verified Helper tier, it clears you for sensitive requests like childcare and senior care." },
+  failed:      { label: "Not Passed",  color: "text-destructive",        icon: "✕", desc: "Your background check did not pass. You can still help with non-sensitive requests, and you can try the check again." },
 };
 
 interface AvailabilitySlot { day: number; start: number; end: number; }
@@ -176,42 +177,77 @@ function AvailabilityStep({
   );
 }
 
-function BackgroundCheckStep({ status }: { status: string }) {
+function BackgroundCheckStep({ status: initialStatus }: { status: string }) {
+  const [status, setStatus] = useState(initialStatus);
+  const [starting, setStarting] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [invitationUrl, setInvitationUrl] = useState<string | null>(null);
   const info = BG_CHECK_STATUS_INFO[status] ?? BG_CHECK_STATUS_INFO["not_started"];
+
+  const handleStart = async () => {
+    setStarting(true);
+    setMessage(null);
+    try {
+      const result = await startBackgroundCheck();
+      if (result.status) setStatus(result.status);
+      setInvitationUrl(result.invitationUrl ?? null);
+      setMessage(result.message);
+    } catch (err) {
+      toast({
+        title: err instanceof Error ? err.message : "Could not start background check",
+        variant: "destructive",
+      });
+    } finally {
+      setStarting(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       <div className="text-center space-y-1 mb-2">
         <Shield className="w-8 h-8 text-primary mx-auto" />
         <h2 className="text-lg font-black text-foreground">Background Check</h2>
-        <p className="text-xs text-muted-foreground">Optional but highly recommended — builds trust with requesters.</p>
+        <p className="text-xs text-muted-foreground">Optional — one of the two ways to clear sensitive requests, alongside identity verification.</p>
       </div>
       <div className="bg-card border border-border rounded-2xl p-5 text-center space-y-3">
         <div className={`text-3xl font-black ${info.color}`}>{info.icon}</div>
         <div className={`text-base font-black ${info.color}`}>{info.label}</div>
-        <p className="text-xs text-muted-foreground leading-relaxed">{info.desc}</p>
-        {status === "not_started" && (
+        <p className="text-xs text-muted-foreground leading-relaxed">{message ?? info.desc}</p>
+        {invitationUrl ? (
           <a
-            href="https://checkr.com"
+            href={invitationUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 bg-primary text-primary-foreground font-bold text-sm px-5 py-2.5 rounded-xl"
+            className="inline-flex min-h-11 items-center gap-1.5 bg-primary text-primary-foreground font-bold text-sm px-5 py-2.5 rounded-xl"
           >
-            <Shield className="w-4 h-4" /> Start Background Check
+            <Shield className="w-4 h-4" /> Complete Background Check
           </a>
+        ) : (status === "not_started" || status === "failed") && (
+          <button
+            type="button"
+            onClick={handleStart}
+            disabled={starting}
+            className="inline-flex min-h-11 items-center gap-1.5 bg-primary text-primary-foreground font-bold text-sm px-5 py-2.5 rounded-xl disabled:opacity-50"
+          >
+            {starting
+              ? <Loader2 className="w-4 h-4 animate-spin" />
+              : <Shield className="w-4 h-4" />}
+            {starting ? "Starting…" : status === "failed" ? "Try Background Check Again" : "Start Background Check"}
+          </button>
         )}
-        {status === "pending" && (
+        {status === "pending" && !invitationUrl && (
           <div className="flex items-center justify-center gap-2 text-xs text-amber-400">
             <Loader2 className="w-3.5 h-3.5 animate-spin" /> Processing…
           </div>
         )}
         {status === "passed" && (
           <div className="inline-flex items-center gap-1.5 bg-green-500/10 text-green-400 border border-green-500/20 text-xs font-bold px-4 py-2 rounded-full">
-            <Check className="w-3.5 h-3.5" /> Verified Helper
+            <Check className="w-3.5 h-3.5" /> Background Check Passed
           </div>
         )}
       </div>
       <p className="text-[10px] text-muted-foreground text-center">
-        You can skip this step and complete it later from your profile.
+        You can skip this step and start it later from Profile → Identity Verification.
       </p>
     </div>
   );
@@ -372,7 +408,8 @@ export default function HelperOnboardingScreen() {
       <div className="flex items-center gap-3 px-4 pt-12 pb-4">
         <button
           onClick={() => step === 0 ? setLocation("/profile") : setStep(s => s - 1)}
-          className="w-9 h-9 rounded-full bg-card border border-border flex items-center justify-center"
+          aria-label={step === 0 ? "Back to profile" : "Previous step"}
+          className="w-11 h-11 rounded-full bg-card border border-border flex items-center justify-center shrink-0"
         >
           <ChevronLeft className="w-4 h-4 text-foreground" />
         </button>
