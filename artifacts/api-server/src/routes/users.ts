@@ -523,7 +523,7 @@ router.post("/users/:id/change-password", requireAuth, resolveMeParam, requireOw
 
   const pwToken = signTokenById(updatedPw.id, updatedPw.token_version);
   const { password_hash: _ph3, is_disposable_test_account: _disposableTestAccount, ...safePwUser } = updatedPw;
-  return res.json({ user: safePwUser, token: pwToken });
+  return res.json({ user: await sessionUser(safePwUser), token: pwToken });
 });
 
 // GET /users/:id/public — public helper profile, no ownership required.

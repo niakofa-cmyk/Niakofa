@@ -96,7 +96,8 @@ async function fetchLeaderboard(city?: string) {
   const entries = top.map((u, i) => {
     const anonymous = anonymousIds.has(u.id);
     return {
-    id: u.id,
+    // A real id would resolve to a name via /users/:id/public.
+    id: anonymous ? -(i + 1) : u.id,
     name: anonymous ? "Anonymous" : u.name,
     anonymous,
     neighborhood: anonymous ? null : u.neighborhood ?? null,
@@ -153,6 +154,9 @@ export async function broadcastLeaderboardUpdate(
       .limit(1),
   ]);
 
+  const hideIdentity = !!changedSettings?.privacy_anonymous_giving;
+  const publicChangedId = hideIdentity ? 0 : changedUserId;
+
   const newTier = updatedUser
     ? getTierName(updatedUser.trust_score ?? 0, updatedUser.help_count ?? 0)
     : null;
@@ -164,13 +168,13 @@ export async function broadcastLeaderboardUpdate(
     type: "leaderboard_update",
     payload: {
       entries,
-      changed_user_id: changedUserId,
+      changed_user_id: publicChangedId,
       tier_change:
         newTier && newTier !== oldTier && updatedUser
           ? {
-              user_id: changedUserId,
+              user_id: publicChangedId,
               // Respect anonymous giving in the tier-up banner too.
-              name: changedSettings?.privacy_anonymous_giving
+              name: hideIdentity
                 ? "Anonymous"
                 : updatedUser.name,
               from_tier: oldTier,

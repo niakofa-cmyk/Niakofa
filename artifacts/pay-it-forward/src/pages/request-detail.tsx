@@ -1,6 +1,6 @@
 import { reportClientSideEffectFailure } from "@/lib/client-error-reporting";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRoute, useLocation } from "wouter";
 import { ChevronLeft, MapPin, Clock, DollarSign, Heart, Gift, AlertTriangle, Share2, Users, CheckCircle2, Navigation2, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -99,6 +99,24 @@ export default function RequestDetailScreen() {
       setCreatingPaymentIntent(false);
     }
   };
+
+  // Emergency Pay Now requests go live before checkout; ask the server whether
+  // payment is still owed so a skipped checkout can be resumed.
+  const [paymentDue, setPaymentDue] = useState(false);
+  const mayOwePayment =
+    !!currentUser && !!request && request.requester_id === currentUser.id &&
+    request.payment_type === "immediate" && (request.pay_it_forward_amount ?? 0) > 0 &&
+    request.urgency === "emergency";
+  useEffect(() => {
+    if (!mayOwePayment) { setPaymentDue(false); return; }
+    let cancelled = false;
+    const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
+    fetch(`${base}/api/stripe/payment-due/${requestId}`, { headers: authHeaders() })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { due?: boolean } | null) => { if (!cancelled) setPaymentDue(!!data?.due); })
+      .catch(reportClientSideEffectFailure("pages.request-detail.payment-due"));
+    return () => { cancelled = true; };
+  }, [mayOwePayment, requestId, request?.status, pendingPayment]);
 
   const handleShare = async () => {
     const url = window.location.href;
@@ -340,6 +358,18 @@ export default function RequestDetailScreen() {
                   : `Complete Payment${request.pay_it_forward_amount ? ` — $${request.pay_it_forward_amount.toFixed(2)}` : ""} to Go Live`}
               </Button>
             </>
+          )}
+          {paymentDue && (
+            <Button
+              className="w-full h-12 font-black gap-2"
+              onClick={handleResumePayment}
+              disabled={creatingPaymentIntent}
+            >
+              <DollarSign className="w-4 h-4" />
+              {creatingPaymentIntent
+                ? "Opening secure checkout…"
+                : `Complete Payment — $${(request.pay_it_forward_amount ?? 0).toFixed(2)}`}
+            </Button>
           )}
           {/* Requester: always show track button once a helper is assigned */}
           {isRequester && request.helper_id && (

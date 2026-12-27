@@ -27,6 +27,7 @@ import { enqueuePayoutRetry } from "../lib/queue";
 import { sendPushToNearbyHelpers, sendPushToAllHelpers, sendPushToUser, type PushPayload } from "./push";
 import { payHelperFromPool, payHelpersFromPool, getGuaranteedMinimum, getUnrestrictedPoolBalance, isPoolEnabled, queuePendingMinimum, maybeAlertLowBalance, getHourlyMinimumRate, roundMoney, resolveHelperClaimScope } from "../lib/community-pool";
 import { checkPifReserve } from "../lib/pool-reserve";
+import { withPifReserveLock } from "../lib/pif-reserve-lock";
 import { broadcastLeaderboardUpdate } from "./leaderboard";
 import { getTrustTier, meetsQualityGate, TIER_RANK, isSensitiveCategory, evaluateSensitiveHelperGate, getHubLeadershipTrustBonus } from "@workspace/trust-tiers";
 import type { TrustTier } from "@workspace/trust-tiers";
@@ -639,7 +640,7 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
             eq(requestsTable.business_id, businessId),
             eq(requestsTable.requester_id, authenticatedRequesterId),
             eq(requestsTable.payment_type, "immediate"),
-            inArray(requestsTable.status, ["open", "claimed", "en_route", "arrived", "completed", "pending_owner_approval"]),
+            inArray(requestsTable.status, ["open", "claimed", "en_route", "arrived", "completed", "pending_owner_approval", "pending_payment"]),
           )
         );
       const currentSpentCents = Math.round(spent?.total_cents ?? 0);
@@ -743,37 +744,11 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
   // promised amount. Emergency urgency is exempt (life-safety never waits
   // on funding, same as the Pay Now hold); a disabled pool keeps the legacy
   // requester-repays-helper-later path.
-  if (
+  const needsPifReserve =
     parsed.data.payment_type === "pay_it_forward" &&
     (parsed.data.pay_it_forward_amount ?? 0) > 0 &&
     parsed.data.urgency !== "emergency" &&
-    (await isPoolEnabled())
-  ) {
-    const [outstanding] = await db
-      .select({ total: sql<number>`COALESCE(SUM(${requestsTable.pay_it_forward_amount}), 0)::float8` })
-      .from(requestsTable)
-      .where(
-        and(
-          eq(requestsTable.payment_type, "pay_it_forward"),
-          inArray(requestsTable.status, ["open", "claimed", "en_route", "arrived"]),
-        )
-      );
-    const reserve = checkPifReserve({
-      pledge: parsed.data.pay_it_forward_amount!,
-      unrestrictedBalance: await getUnrestrictedPoolBalance(),
-      outstandingPledges: outstanding?.total ?? 0,
-    });
-    if (!reserve.funded) {
-      return res.status(402).json({
-        error:
-          `The Community Pool can currently fund up to $${reserve.available.toFixed(2)} for a new ` +
-          "pay-it-forward request, so this amount isn't backed yet. Lower the amount, choose " +
-          "Pay Now, or post it as Goodwill — helpers are only dispatched when their pay is funded.",
-        code: "pif_pool_insufficient",
-        pool_available: reserve.available,
-      });
-    }
-  }
+    (await isPoolEnabled());
 
   // ── Content moderation ─────────────────────────────────────────────────────
   // Emergency requests bypass screening entirely — life safety cannot wait for
@@ -812,7 +787,7 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
     }
   }
 
-  const [request] = await db.insert(requestsTable).values({
+  const insertRequest = (executor: Pick<typeof db, "insert">) => executor.insert(requestsTable).values({
     title: stripTags(parsed.data.title),
     description: parsed.data.description != null ? stripTags(parsed.data.description) : null,
     category: parsed.data.category ?? "other",
@@ -833,6 +808,39 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
     estimated_hours: estimatedHours,
     client_request_id: clientRequestId || null,
   }).returning();
+
+  // PIF funded reserve: check and insert under one lock so concurrent posts
+  // cannot both commit the same pool balance.
+  const inserted = !needsPifReserve
+    ? { rows: await insertRequest(db) }
+    : await withPifReserveLock(async (tx) => {
+        const [outstanding] = await db
+          .select({ total: sql<number>`COALESCE(SUM(${requestsTable.pay_it_forward_amount}), 0)::float8` })
+          .from(requestsTable)
+          .where(
+            and(
+              eq(requestsTable.payment_type, "pay_it_forward"),
+              inArray(requestsTable.status, ["open", "claimed", "en_route", "arrived"]),
+            )
+          );
+        const reserve = checkPifReserve({
+          pledge: parsed.data.pay_it_forward_amount!,
+          unrestrictedBalance: await getUnrestrictedPoolBalance(),
+          outstandingPledges: outstanding?.total ?? 0,
+        });
+        return reserve.funded ? { rows: await insertRequest(tx) } : { rows: null, available: reserve.available };
+      });
+  if (!inserted.rows) {
+    return res.status(402).json({
+      error:
+        `The Community Pool can currently fund up to $${inserted.available!.toFixed(2)} for a new ` +
+        "pay-it-forward request, so this amount isn't backed yet. Lower the amount, choose " +
+        "Pay Now, or post it as Goodwill — helpers are only dispatched when their pay is funded.",
+      code: "pif_pool_insufficient",
+      pool_available: inserted.available,
+    });
+  }
+  const [request] = inserted.rows;
 
   // ── Livable-wage floor transparency ────────────────────────────────────────
   // Compute the expected pool-backed floor for this request so the frontend
@@ -1334,7 +1342,9 @@ router.post("/requests/:id/cancel", requireAuth, async (req, res) => {
       requestId: updated.id,
       notifType: updated.urgency === "emergency" ? "emergency" : "nearby_requests",
     }, callerId).catch(err => logger.warn({ err, requestId }, "push: rematch nearby delivery failed — request still re-opened"));
-    const paidUpFront = updated.payment_type === "immediate" && (updated.pledge_amount ?? 0) > 0;
+    // Pay Now amounts live in pay_it_forward_amount. Emergencies go live
+    // before checkout, so never promise them a refund here.
+    const paidUpFront = updated.payment_type === "immediate" && (updated.pay_it_forward_amount ?? 0) > 0 && updated.urgency !== "emergency";
     sendPushToUser(updated.requester_id, {
       title: "Your helper can't make it",
       body: paidUpFront

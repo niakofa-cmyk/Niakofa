@@ -203,8 +203,9 @@ async function notifyExchangeActivity(listing: typeof exchangeListingsTable.$inf
       eq(usersTable.is_suspended, false),
       eq(usersTable.deletion_status, "active"),
       ne(usersTable.id, listing.seller_id),
-    ))
-    .limit(500);
+    ));
+  // No row limit above: the selector filters by distance/area first, then
+  // caps recipients, so nearby members are never cut off by distant ones.
   const recipientIds = selectExchangeActivityRecipients(candidates, listing);
   const kind = listing.listing_type === "need" ? "need" : "offer";
   await Promise.allSettled(recipientIds.map((userId) => sendPushToUser(userId, {

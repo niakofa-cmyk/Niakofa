@@ -30,6 +30,7 @@ import { paymentLimiter } from "../middlewares/rate-limit";
 import { reversePoolContributionOnRefund } from "../lib/pool-contribution-refund";
 import { z } from "zod";
 import { executeHelperPayout } from "../lib/payout-service";
+import { releaseHeldPayout } from "../lib/held-payout";
 import { refundImmediatePaymentForRequest } from "../lib/request-refund";
 import { logHandledFailure } from "../lib/handled-failure";
 import {
@@ -638,6 +639,10 @@ router.post("/stripe/webhook", async (req, res) => {
                 .limit(1);
               if (current && (current.status === "cancelled" || current.status === "expired")) {
                 await refundImmediatePaymentForRequest(txRow.request_id, `payment_after_${current.status}`);
+              } else if (current?.status === "completed") {
+                // Emergency work can finish before checkout. The held payout's
+                // retries are finite, so run it now that funding is confirmed.
+                await releaseHeldPayout(txRow.request_id);
               }
             }
           }
@@ -1421,6 +1426,43 @@ router.post("/stripe/connect/onboard", requireAuth, requireApproved, requireOwne
 });
 
 // ── CONNECT ACCOUNT STATUS ──────────────────────────────────────────────────
+// Whether the requester still owes checkout for a Pay Now request. Emergency
+// requests go live before payment, so status alone cannot tell the client.
+router.get("/stripe/payment-due/:requestId", requireAuth, async (req, res) => {
+  const requestId = Number(req.params["requestId"]);
+  if (!Number.isInteger(requestId) || requestId <= 0) {
+    return res.status(400).json({ error: "Invalid requestId" });
+  }
+  const [request] = await db
+    .select({
+      requester_id: requestsTable.requester_id,
+      status: requestsTable.status,
+      payment_type: requestsTable.payment_type,
+      amount: requestsTable.pay_it_forward_amount,
+    })
+    .from(requestsTable)
+    .where(eq(requestsTable.id, requestId))
+    .limit(1);
+  if (!request || request.requester_id !== req.authenticatedUserId) {
+    return res.status(404).json({ error: "Request not found" });
+  }
+  if (
+    request.payment_type !== "immediate" ||
+    !((request.amount ?? 0) > 0) ||
+    ["cancelled", "expired", "pending_owner_approval"].includes(request.status)
+  ) {
+    return res.json({ due: false });
+  }
+  const payments = await db
+    .select({ state: paymentTransactionsTable.state })
+    .from(paymentTransactionsTable)
+    .where(and(
+      eq(paymentTransactionsTable.request_id, requestId),
+      eq(paymentTransactionsTable.payment_type, "immediate"),
+    ));
+  return res.json({ due: !payments.some((p) => p.state === "completed" || p.state === "refunded") });
+});
+
 router.get("/stripe/connect/status/:userId", requireAuth, requireOwnership("userId"), async (req, res) => {
   const userId = parseInt(String(req.params.userId), 10);
   if (isNaN(userId)) return res.status(400).json({ error: "Invalid userId" });

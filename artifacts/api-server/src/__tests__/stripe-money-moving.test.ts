@@ -162,6 +162,9 @@ jest.unstable_mockModule("../lib/logger", () => ({
   logger: { warn: jest.fn(), info: jest.fn(), error: jest.fn() },
 }));
 
+const releaseHeldPayout = jest.fn(async (_requestId: number) => undefined);
+jest.unstable_mockModule("../lib/held-payout", () => ({ releaseHeldPayout }));
+
 jest.unstable_mockModule("../lib/payout-service", () => ({
   executeHelperPayout,
 }));
@@ -551,6 +554,30 @@ describe("POST /api/stripe/webhook", () => {
     // Receipt, failed-status, and the later Stripe retry make this race
     // recoverable rather than acknowledging and losing the settlement.
     expect(db.execute).toHaveBeenCalledTimes(2);
+  });
+
+  it("releases a held payout when payment lands after the work was completed", async () => {
+    stripeConstructEvent.mockReturnValue({
+      id: "evt_late_payment",
+      livemode: true,
+      type: "payment_intent.succeeded",
+      data: { object: { id: "pi_late_payment", amount: 1000, metadata: { requestId: "12" } } },
+    });
+    db.limit
+      .mockResolvedValueOnce([{ id: 5, state: "pending", request_id: 12, payment_type: "immediate", amount: 10 }])
+      .mockResolvedValueOnce([{ status: "completed" }]);
+    db.returning
+      .mockResolvedValueOnce([{ id: 5 }])
+      .mockResolvedValueOnce([]);
+
+    const response = await request(app)
+      .post("/api/stripe/webhook")
+      .set("stripe-signature", "offline-signature")
+      .set("content-type", "application/json")
+      .send("{}");
+
+    expect(response.status).toBe(200);
+    expect(releaseHeldPayout).toHaveBeenCalledWith(12);
   });
 
   it("uses the urgency-specific nearby alert when a Pay Now hold is released", async () => {

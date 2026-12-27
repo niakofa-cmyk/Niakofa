@@ -224,7 +224,7 @@ async function runCleanupCore(): Promise<void> {
         lt(requestsTable.claimed_at, orphanCutoff)
       )
     )
-    .returning({ id: requestsTable.id, title: requestsTable.title, urgency: requestsTable.urgency, lat: requestsTable.lat, lng: requestsTable.lng, requester_id: requestsTable.requester_id, payment_type: requestsTable.payment_type, pledge_amount: requestsTable.pledge_amount });
+    .returning({ id: requestsTable.id, title: requestsTable.title, urgency: requestsTable.urgency, lat: requestsTable.lat, lng: requestsTable.lng, requester_id: requestsTable.requester_id, payment_type: requestsTable.payment_type, pay_it_forward_amount: requestsTable.pay_it_forward_amount });
 
   if (orphaned.length > 0) {
     totalExpired += orphaned.length;
@@ -248,7 +248,7 @@ async function runCleanupCore(): Promise<void> {
         requestId: req.id,
         notifType: req.urgency === "emergency" ? "emergency" : "nearby_requests",
       }).catch(err => logger.warn({ err, requestId: req.id }, "cleanup-worker: orphan rematch push failed"));
-      const paidUpFront = req.payment_type === "immediate" && (req.pledge_amount ?? 0) > 0;
+      const paidUpFront = req.payment_type === "immediate" && (req.pay_it_forward_amount ?? 0) > 0 && req.urgency !== "emergency";
       sendPushToUser(req.requester_id, {
         title: "Your helper went quiet",
         body: paidUpFront

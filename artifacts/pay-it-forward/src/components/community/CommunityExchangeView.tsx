@@ -579,8 +579,17 @@ export function CommunityExchangeView() {
         if (query.trim()) filter.q = query;
         const result = await getExchangeListings(filter);
         if (!cancelled) {
-          setListings(result.listings ?? []);
-          setNextCursor(result.next_cursor ?? null);
+          const fresh = result.listings ?? [];
+          const loaded = listingsRef.current;
+          if (!keyChanged && loaded.length > 50) {
+            // The server caps a page at 50: keep older Load-More rows and
+            // their cursor instead of replacing the board with one page.
+            const freshIds = new Set(fresh.map((listing) => listing.id));
+            setListings([...fresh, ...loaded.slice(50).filter((listing) => !freshIds.has(listing.id))]);
+          } else {
+            setListings(fresh);
+            setNextCursor(result.next_cursor ?? null);
+          }
           setListingsError("");
         }
       } catch (error) {

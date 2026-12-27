@@ -12,6 +12,7 @@ import { eq, and, desc, lte, inArray, sql } from "drizzle-orm";
 import { logger } from "../lib/logger";
 import { getUnrestrictedPoolBalance, isPoolEnabled } from "../lib/community-pool";
 import { checkPifReserve } from "../lib/pool-reserve";
+import { withPifReserveLock } from "../lib/pif-reserve-lock";
 import { isSensitiveCategory } from "@workspace/trust-tiers";
 import { z } from "zod";
 
@@ -503,62 +504,16 @@ export async function processRecurringRequests(): Promise<void> {
         continue;
       }
       // PIF funded reserve before dispatch (approved hybrid model), same
-      // gate as POST /requests: a recurring pay-it-forward occurrence is
-      // only dispatched when the unrestricted pool balance — minus pledges
-      // already committed to in-flight PIF requests — can front it at
-      // completion. The check belongs here, at fire time, not subscription
-      // creation (the pool balance then says nothing about fire day). An
-      // unfunded occurrence is skipped, the schedule advances to the next
-      // occurrence (which re-checks), and the requester is told why so they
-      // can lower the amount or switch to Pay Now/Goodwill. A disabled pool
-      // keeps the legacy requester-repays-helper-later path.
-      if (
+      // gate as POST /requests, checked at fire time and under the same lock
+      // as the insert. An unfunded occurrence is skipped, the schedule
+      // advances (the next occurrence re-checks), and the requester is told.
+      // A disabled pool keeps the requester-repays-helper-later path.
+      const needsPifReserve =
         sub.payment_type === "pay_it_forward" &&
         (sub.pay_it_forward_amount ?? 0) > 0 &&
-        (await isPoolEnabled())
-      ) {
-        const [outstanding] = await db
-          .select({ total: sql<number>`COALESCE(SUM(${requestsTable.pay_it_forward_amount}), 0)::float8` })
-          .from(requestsTable)
-          .where(
-            and(
-              eq(requestsTable.payment_type, "pay_it_forward"),
-              inArray(requestsTable.status, ["open", "claimed", "en_route", "arrived"]),
-            )
-          );
-        const reserve = checkPifReserve({
-          pledge: sub.pay_it_forward_amount!,
-          unrestrictedBalance: await getUnrestrictedPoolBalance(),
-          outstandingPledges: outstanding?.total ?? 0,
-        });
-        if (!reserve.funded) {
-          const nextFire = computeNextFireAt(sub.recurrence, sub.day_of_week, sub.time_of_day, now);
-          await db.update(recurringRequestsTable).set({
-            next_fire_at: nextFire,
-          }).where(eq(recurringRequestsTable.id, sub.id));
-          await sendPushToUser(sub.user_id, {
-            title: "Recurring request not posted — pool funding",
-            body:
-              `"${sub.title}" wasn't posted: the Community Pool can currently fund up to ` +
-              `$${reserve.available.toFixed(2)} for pay-it-forward, below this request's ` +
-              `$${sub.pay_it_forward_amount!.toFixed(2)}. Lower the amount, or post it as ` +
-              "Pay Now or Goodwill. The next scheduled occurrence will check again.",
-            urgency: "normal",
-            notifType: "task_accepted" as const,
-          }).catch(() => {
-            logger.warn(
-              { recurringId: sub.id },
-              "recurring-worker: unfunded-PIF notice push failed",
-            );
-          });
-          logger.warn(
-            { recurringId: sub.id, pledge: sub.pay_it_forward_amount, available: reserve.available, nextFire },
-            "recurring-worker: skipped unfunded pay-it-forward occurrence",
-          );
-          continue;
-        }
-      }
-      const [newReq] = await db.insert(requestsTable).values({
+        (await isPoolEnabled());
+
+      const insertOccurrence = (executor: Pick<typeof db, "insert">) => executor.insert(requestsTable).values({
         title: sub.title,
         description: sub.description ?? undefined,
         category: sub.category as "groceries" | "transportation" | "errands" | "home_repair" | "medical" | "emergency" | "other" | "stock_shelves" | "event_setup" | "delivery_run" | "tech_support" | "local_farm" | "food_pantry" | "moving_labor" | "pet_care" | "childcare" | "senior_care" | "yard_work" | "tutoring" | "cleaning" | "meal_prep" | "paperwork" | "business_services" | "legal_aid" | "financial_coaching" | "job_assistance" | "language_help" | "mental_health_peer" | "technology_help",
@@ -579,6 +534,53 @@ export async function processRecurringRequests(): Promise<void> {
         neighborhood: sub.neighborhood ?? undefined,
         pay_it_forward_amount: sub.pay_it_forward_amount ?? undefined,
       }).returning();
+
+      const inserted = !needsPifReserve
+        ? { rows: await insertOccurrence(db) }
+        : await withPifReserveLock(async (tx) => {
+          const [outstanding] = await db
+            .select({ total: sql<number>`COALESCE(SUM(${requestsTable.pay_it_forward_amount}), 0)::float8` })
+            .from(requestsTable)
+            .where(
+              and(
+                eq(requestsTable.payment_type, "pay_it_forward"),
+                inArray(requestsTable.status, ["open", "claimed", "en_route", "arrived"]),
+              )
+            );
+          const reserve = checkPifReserve({
+            pledge: sub.pay_it_forward_amount!,
+            unrestrictedBalance: await getUnrestrictedPoolBalance(),
+            outstandingPledges: outstanding?.total ?? 0,
+          });
+            return reserve.funded ? { rows: await insertOccurrence(tx) } : { rows: null, available: reserve.available };
+          });
+      if (!inserted.rows) {
+        const nextFire = computeNextFireAt(sub.recurrence, sub.day_of_week, sub.time_of_day, now);
+        await db.update(recurringRequestsTable).set({
+          next_fire_at: nextFire,
+        }).where(eq(recurringRequestsTable.id, sub.id));
+        await sendPushToUser(sub.user_id, {
+          title: "Recurring request not posted — pool funding",
+          body:
+            `"${sub.title}" wasn't posted: the Community Pool can currently fund up to ` +
+            `$${inserted.available!.toFixed(2)} for pay-it-forward, below this request's ` +
+            `$${sub.pay_it_forward_amount!.toFixed(2)}. Lower the amount, or post it as ` +
+            "Pay Now or Goodwill. The next scheduled occurrence will check again.",
+          urgency: "normal",
+          notifType: "task_accepted" as const,
+        }).catch(() => {
+          logger.warn(
+            { recurringId: sub.id },
+            "recurring-worker: unfunded-PIF notice push failed",
+          );
+        });
+        logger.warn(
+          { recurringId: sub.id, pledge: sub.pay_it_forward_amount, available: inserted.available!, nextFire },
+          "recurring-worker: skipped unfunded pay-it-forward occurrence",
+        );
+        continue;
+      }
+      const [newReq] = inserted.rows;
 
       const nextFire = computeNextFireAt(sub.recurrence, sub.day_of_week, sub.time_of_day, now);
       await db.update(recurringRequestsTable).set({

@@ -14,6 +14,7 @@ import { safeStorage } from "./safeStorage";
 import { getIpLocation } from "./locale-utils";
 import { toast } from "../hooks/use-toast";
 import { publishMapLocation } from "./spiralLocationStore";
+import i18n from "../i18n";
 
 export interface Location {
   lat: number;
@@ -104,6 +105,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
     return null;
   });
+
+  // A device with no local language choice adopts the saved account language
+  // at sign-in, not only once Settings is opened.
+  const languageUserId = currentUser?.id;
+  useEffect(() => {
+    if (!languageUserId || safeStorage.local.getItem("niakofa_lang")) return;
+    let cancelled = false;
+    const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
+    const token = getToken();
+    fetch(`${base}/api/users/${languageUserId}/settings`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { preferred_language?: string } | null) => {
+        const saved = data?.preferred_language;
+        if (cancelled || !saved || safeStorage.local.getItem("niakofa_lang")) return;
+        void i18n.changeLanguage(saved);
+        safeStorage.local.setItem("niakofa_lang", saved);
+      })
+      .catch(reportClientSideEffectFailure("lib.AppContext.language"));
+    return () => { cancelled = true; };
+  }, [languageUserId]);
 
   // ── Nia kill-switch — single source of truth ─────────────────────────────
   // null = still loading (fail-closed: nothing shows until first poll resolves)
