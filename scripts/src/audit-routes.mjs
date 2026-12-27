@@ -11,6 +11,10 @@ const importPatterns = [
   /(?:const|let)\s+(\w+)\s*=\s*lazy\(\(\)\s*=>\s*import\(["']@\/(pages|components)\/([^"']+)["']\)/g,
 ];
 
+for (const match of source.matchAll(/import\s+\{\s*(\w+)\s*\}\s+from\s+["']@\/(pages|components)\/([^"']+)["']/g)) {
+  importedModules.set(match[1], { root: match[2], module: match[3] });
+}
+
 for (const pattern of importPatterns) {
   for (const match of source.matchAll(pattern)) {
     importedModules.set(match[1], {
@@ -25,6 +29,11 @@ for (const pattern of importPatterns) {
 const localAliases = [...source.matchAll(
   /(?:const|let)\s+(\w+)\s*=\s*(\w+)\s*;/g,
 )].map((match) => [match[1], match[2]]);
+// A deferred wrapper such as `const X = () => <DeferredFeaturePage ... />`
+// resolves to the page it renders.
+for (const match of source.matchAll(/const\s+(\w+)\s*=\s*\(\)\s*=>\s*<(\w+)\s[^>]*\/>\s*;/g)) {
+  localAliases.push([match[1], match[2]]);
+}
 let aliasesResolved = true;
 while (aliasesResolved) {
   aliasesResolved = false;
@@ -43,11 +52,16 @@ const routePattern =
 for (const match of source.matchAll(routePattern)) {
   const path = match[1];
   const component = match[2].trim();
+  // Launch-flag routes render one of two pages; both must resolve.
+  const gated = component.match(/^isLaunchFeatureEnabled\(["']\w+["']\)\s*\?\s*(\w+)\s*:\s*(\w+)$/);
+  const targets = gated ? [gated[1], gated[2]] : [component];
+  const resolved = targets.map((name) => importedModules.get(name));
   routes.push({
     path,
     component,
     inline: component.startsWith("()"),
-    imported: importedModules.get(component),
+    imported: resolved.every(Boolean) ? resolved[0] : undefined,
+    alternates: resolved.every(Boolean) ? resolved.slice(1) : [],
   });
 }
 
@@ -70,17 +84,12 @@ const missingImports = routes.filter(
   (route) => route.path !== "<fallback>" && !route.inline && !route.imported,
 );
 
-const missingModules = routes.filter((route) => {
-  if (!route.imported) return false;
-  const moduleRoot = resolve(
-    root,
-    "artifacts/pay-it-forward/src",
-    route.imported.root,
-  );
-  return ![".ts", ".tsx"].some((extension) =>
-    existsSync(resolve(moduleRoot, `${route.imported.module}${extension}`)),
-  );
-});
+const moduleExists = (imported) => [".ts", ".tsx"].some((extension) =>
+  existsSync(resolve(root, "artifacts/pay-it-forward/src", imported.root, `${imported.module}${extension}`)),
+);
+const missingModules = routes.filter((route) =>
+  route.imported && ![route.imported, ...(route.alternates ?? [])].every(moduleExists),
+);
 
 console.log(`Route audit: ${routes.length - 1} declared routes + fallback`);
 console.log(`Component/page imports: ${importedModules.size}`);
