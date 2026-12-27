@@ -21,6 +21,7 @@ import { RecurringPayAmount } from "../lib/money-amounts";
 import { CURRENT_TOS_VERSION } from "../lib/tos-waiver";
 import { moderateRequestText, moderationStorage, isHeldRequestModeration } from "../lib/post-moderation";
 import { recordContentModerationEvent } from "../lib/content-moderation-audit";
+import { recurringOwnerMayFire } from "../lib/recurring-owner-gate";
 
 export { computeNextFireAt };
 import { z } from "zod";
@@ -525,6 +526,27 @@ export async function processRecurringRequests(): Promise<void> {
 
   for (const sub of due) {
     try {
+      // Owner eligibility is re-checked at fire time, not only at creation:
+      // an account suspended/banned/un-approved or pending deletion since
+      // subscribing must not auto-post requests, push helpers, or reserve
+      // pool funds. Skip and advance; a reinstated owner fires next time.
+      const [owner] = await db
+        .select({
+          approval_status: usersTable.approval_status,
+          is_suspended: usersTable.is_suspended,
+          trust_score: usersTable.trust_score,
+          deletion_status: usersTable.deletion_status,
+        })
+        .from(usersTable)
+        .where(eq(usersTable.id, sub.user_id))
+        .limit(1);
+      if (!recurringOwnerMayFire(owner)) {
+        const nextFire = computeNextFireAt(sub.recurrence, sub.day_of_week, sub.time_of_day, now);
+        await db.update(recurringRequestsTable).set({ next_fire_at: nextFire })
+          .where(eq(recurringRequestsTable.id, sub.id));
+        logger.info({ recurringId: sub.id }, "recurring-worker: owner not eligible to fire, occurrence skipped");
+        continue;
+      }
       if (isHeldRequestModeration(sub) || sub.moderation_status !== "approved") {
         const nextFire = computeNextFireAt(sub.recurrence, sub.day_of_week, sub.time_of_day, now);
         await db.update(recurringRequestsTable).set({ next_fire_at: nextFire })
