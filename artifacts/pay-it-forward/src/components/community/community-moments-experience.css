@@ -771,3 +771,9 @@
     padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
   }
 }
+/* Retest fix: full-bleed Moments must not cover the primary dock. */
+.nia-moments--fullbleed {
+  inset: 0 0 calc(4.9rem + env(safe-area-inset-bottom, 0px)) 0;
+  height: auto;
+  max-height: none;
+}

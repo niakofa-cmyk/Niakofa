@@ -32,7 +32,7 @@ export function CommunityHomeView({
           <div className="nia-home__skeleton" />
           <div className="nia-home__skeleton" />
         </div>
-        <span className="sr-only">Loading your Hub</span>
+        <span className="sr-only">Loading your Community</span>
       </section>
     );
   }

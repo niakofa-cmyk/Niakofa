@@ -418,7 +418,7 @@ export function CommunityExchangeSparkComposer({ onPublished }: { onPublished: (
   if (!draftEntryVisible) return null;
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-primary/25 bg-card" aria-label="Create an Exchange Spark">
+    <section id="exchange-spark-composer" className="scroll-mt-24 overflow-hidden rounded-2xl border border-primary/25 bg-card" aria-label="Create an Exchange Spark">
       <div className="flex flex-wrap items-center justify-between gap-3 p-4">
         <div>
           <p className="inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.16em] text-primary"><Video className="h-4 w-4" aria-hidden="true" /> Exchange video draft</p>

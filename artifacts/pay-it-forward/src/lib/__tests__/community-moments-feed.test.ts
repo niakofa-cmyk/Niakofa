@@ -201,7 +201,7 @@ describe("authorized Community Moments browsing feed", () => {
   });
 
   test("Exchange creation defaults to the unified Studio and keeps legacy draft recovery available", () => {
-    assert.match(exchange, /href="\/community\/moments\?composer=1"/);
+    assert.match(exchange, /href="#exchange-spark-composer"/);
     assert.match(exchange, /Create Exchange Spark/);
     assert.match(exchange, /bg-\[#00cfff\]/);
     assert.match(exchange, /text-\[#08182b\]/);

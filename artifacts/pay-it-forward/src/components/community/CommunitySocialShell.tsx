@@ -20,6 +20,7 @@ import {
 import { NotificationsDrawer } from "@/components/NotificationsDrawer";
 import { useCommunityNotifications } from "@/components/community/useCommunityNotifications";
 import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
+import { useAppContext } from "@/lib/AppContext";
 import "./community-social-v4.css";
 
 export type CommunityNavKey =
@@ -98,6 +99,8 @@ export function CommunitySocialShell({
   const [searchOpen, setSearchOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const { unreadCount } = useCommunityNotifications();
+  const { currentUser } = useAppContext();
+  const placeLabel = currentUser?.city?.trim() || "Fort Worth";
   const menuRef = useRef<HTMLElement>(null);
   const menuCloseRef = useRef<HTMLButtonElement>(null);
 
@@ -157,7 +160,7 @@ export function CommunitySocialShell({
             <span className="nk-community-brand-name">Niakofa</span>
             <span className="nk-community-brand-line">Community · Mutual Aid</span>
           </button>
-          <span className="nk-community-place">Fort Worth</span>
+          <span className="nk-community-place">{placeLabel}</span>
 
           <div className="nk-community-v4-search">
             <label className="relative mx-auto block max-w-[360px]">

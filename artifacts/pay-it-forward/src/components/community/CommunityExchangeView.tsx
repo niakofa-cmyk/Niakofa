@@ -343,12 +343,20 @@ export function CommunityExchangeView() {
   const selectedId = exchangeListingId(search);
   const editRequested = new URLSearchParams(search).get("edit") === "1";
   const setSelectedId = (id: number | null) => navigate(exchangeListingRoute(search, id));
-  const initialLocation = readLocation();
+  const savedLocation = readLocation();
+  // Default to the account city (Fort Worth pilot fallback) instead of
+  // blocking first visit with a choose-your-area modal; users can change it.
+  const accountCity = currentUser?.city?.trim();
+  const initialLocation: LocalLocation = savedLocation ?? {
+    label: accountCity || "Fort Worth",
+    city: accountCity || "Fort Worth, TX",
+    source: "area",
+  };
   const [location, setLocation] = useState<LocalLocation | null>(initialLocation);
-  const [locationOpen, setLocationOpen] = useState(!initialLocation);
+  const [locationOpen, setLocationOpen] = useState(false);
   const [zip, setZip] = useState(initialLocation?.source === "zip" ? initialLocation.label : "");
   const [area, setArea] = useState(initialLocation?.source === "area" ? initialLocation.label : "");
-  const [city, setCity] = useState(initialLocation?.city ?? "Fort Worth, TX");
+  const [city, setCity] = useState(initialLocation.city);
   const [locationError, setLocationError] = useState("");
   const [locating, setLocating] = useState(false);
   const [feedFilter, setFeedFilter] = useState<FeedFilter>(() =>

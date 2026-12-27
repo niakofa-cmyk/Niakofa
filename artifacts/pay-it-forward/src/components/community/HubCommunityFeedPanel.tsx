@@ -387,7 +387,7 @@ export default function HubCommunityFeedPanel({
         )}
 
         <div className="grid gap-3 sm:gap-4">
-          {visibleItems.length === 0 ? <Empty text={normalizedSearch ? "No Hub posts, gratitude, or requests match this search." : "This Hub has no posts, gratitude, or open requests yet."} /> : visibleItems.map((item) => item.kind === "gratitude" ? (
+          {visibleItems.length === 0 ? <Empty text={normalizedSearch ? "No Community posts, gratitude, or requests match this search." : "Your Community has no posts, gratitude, or open requests yet."} /> : visibleItems.map((item) => item.kind === "gratitude" ? (
             <article key={`gratitude-${item.id}`} className={socialHomeMode ? "border-y border-border bg-card p-4 sm:rounded-2xl sm:border" : "rounded-2xl border border-border bg-card p-3.5 sm:p-4"}>
               <div className="flex items-start gap-3">
                 <PostAvatar name={item.authorName} avatarUrl={item.authorAvatar} />
