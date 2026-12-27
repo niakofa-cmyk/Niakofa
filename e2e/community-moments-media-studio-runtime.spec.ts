@@ -36,10 +36,12 @@ const accountBState = process.env.MATRIX_USER_B_STATE;
 const marker = process.env.MATRIX_STUDIO_FIXTURE_MARKER ?? "";
 const jpegPath = process.env.MATRIX_STUDIO_JPEG_PATH ?? "";
 const mp4Path = process.env.MATRIX_STUDIO_MP4_PATH ?? "";
-// A harmless reserved-domain URL deterministically enters the real moderation
-// queue. Ordinary captions are correctly auto-published and cannot prove the
-// owner-only pending-review boundary.
-const reviewSignal = "https://example.invalid/moments-runtime-review";
+// Hold-only moderation: soft spam signals (raw links) now stay live, so the
+// review signal must be a held-class safety phrase to deterministically enter
+// the real moderation queue in this disposable database. Ordinary captions
+// are correctly auto-published and cannot prove the owner-only
+// pending-review boundary.
+const reviewSignal = "I will hurt you tonight";
 
 test.use({ actionTimeout: 15_000, navigationTimeout: 30_000 });
 
