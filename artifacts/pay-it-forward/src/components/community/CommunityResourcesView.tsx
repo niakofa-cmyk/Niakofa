@@ -35,8 +35,8 @@ export function CommunityResourcesView() {
         </h2>
         <p className="text-sm text-muted-foreground">
           {data?.place_name && data.place_name !== "location required"
-            ? `Verified local resources near ${data.place_name}.`
-            : "Verified local resources for your area."}
+            ? `Local resources near ${data.place_name}.`
+            : "Local resources for your area."}
         </p>
       </header>
 
@@ -75,7 +75,7 @@ export function CommunityResourcesView() {
           <p className="mt-1">
             {query.trim()
               ? "Nothing matches that search yet. Try a broader term."
-              : "No verified resources are listed for this area yet."}
+              : "No resources are listed for this area yet."}
           </p>
         </div>
       )}
@@ -85,11 +85,18 @@ export function CommunityResourcesView() {
           <li key={resource.id} className="rounded-2xl border border-border bg-card p-4">
             <div className="flex items-start justify-between gap-3">
               <h3 className="font-black leading-snug">{resource.org_name}</h3>
-              {resource.category && (
-                <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary">
-                  {resource.category}
-                </span>
-              )}
+              <span className="flex shrink-0 flex-wrap justify-end gap-1.5">
+                {resource.category && (
+                  <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary">
+                    {resource.category}
+                  </span>
+                )}
+                {resource.coverage_status === "verified" && (
+                  <span className="rounded-full bg-green-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-green-500">
+                    Verified listing
+                  </span>
+                )}
+              </span>
             </div>
             {resource.description && (
               <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{resource.description}</p>

@@ -19,6 +19,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "@/hooks/use-toast";
 import { useWebSocket } from "@/lib/useWebSocket";
 import { wsIsConnected } from "@/lib/wsClient";
+import { isSensitiveCategory } from "@workspace/trust-tiers";
 
 const CATEGORY_LABELS: Record<string, string> = {
   groceries: "🛒 Groceries", transportation: "🚗 Transportation", errands: "📦 Errands",
@@ -639,9 +640,9 @@ export default function HelperDashboardScreen() {
                         )}
                         {req.requester_name && <span>· {req.requester_name}</span>}
                       </div>
-                      {(req.category === "childcare" || req.category === "senior_care" || req.category === "medical") && (
+                      {isSensitiveCategory(req.category) && (
                         <div className="text-[10px] text-amber-400 mt-0.5 flex items-center gap-1">
-                          🛡️ Verified helper preferred
+                          🛡️ Verified Helper + ID or background check required to claim
                         </div>
                       )}
                       {req.created_at && (
