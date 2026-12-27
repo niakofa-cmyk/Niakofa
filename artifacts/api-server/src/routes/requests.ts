@@ -1344,7 +1344,7 @@ router.post("/requests/:id/cancel", requireAuth, async (req, res) => {
       body: paidUpFront
         ? `We're finding a replacement helper for "${updated.title}" at the same price — no extra charge. Prefer not to wait? Cancel the request anytime for a full refund.`
         : `We're finding a replacement helper for "${updated.title}" at the same price. Prefer not to wait? You can cancel the request anytime.`,
-      notifType: "wallet",
+      notifType: "task_accepted",
       requestId: updated.id,
     }).catch(err => logger.warn({ err, requestId }, "push: helper-cancel requester notice failed"));
     logger.info(

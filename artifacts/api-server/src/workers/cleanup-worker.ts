@@ -79,7 +79,7 @@ async function sendPreExpiryNudges(now: Date): Promise<number> {
       sendPushToUser(req.requester_id, {
         title: "Still looking for a helper",
         body: `No one's claimed "${req.title}" yet. Want to widen your radius or bump the${label} urgency?`,
-        notifType: "wallet",
+        notifType: "task_accepted",
         requestId: req.id,
       }).catch(err =>
         logger.warn({ err, requestId: req.id }, "cleanup-worker: expiry nudge push failed")
@@ -166,7 +166,7 @@ async function runCleanupCore(): Promise<void> {
           body: refund.refunded > 0
             ? `"${req.title}" expired with no helper claiming it. Your $${refund.amount.toFixed(2)} payment is being refunded. You can repost it anytime.`
             : `"${req.title}" expired with no helper claiming it. You can repost it anytime.`,
-          notifType: "wallet",
+          notifType: "task_accepted",
           requestId: req.id,
         }).catch(err =>
           logger.warn({ err, requestId: req.id }, "cleanup-worker: expiry push failed")
@@ -201,7 +201,7 @@ async function runCleanupCore(): Promise<void> {
       sendPushToUser(req.requester_id, {
         title: "Request expired",
         body: `"${req.title}" expired before payment was completed, so it never went live. You can repost it anytime.`,
-        notifType: "wallet",
+        notifType: "task_accepted",
         requestId: req.id,
       }).catch(err =>
         logger.warn({ err, requestId: req.id }, "cleanup-worker: pending_payment expiry push failed")
@@ -254,7 +254,7 @@ async function runCleanupCore(): Promise<void> {
         body: paidUpFront
           ? `We're finding a replacement helper for "${req.title}" at the same price — no extra charge. Prefer not to wait? Cancel the request anytime for a full refund.`
           : `We're finding a replacement helper for "${req.title}" at the same price. Prefer not to wait? You can cancel the request anytime.`,
-        notifType: "wallet",
+        notifType: "task_accepted",
         requestId: req.id,
       }).catch(err => logger.warn({ err, requestId: req.id }, "cleanup-worker: orphan requester notice failed"));
     }
