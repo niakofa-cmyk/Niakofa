@@ -512,6 +512,24 @@ router.get("/users/:id/public", requireAuth, resolveMeParam, async (req, res) =>
   if (isNaN(id)) return res.status(400).json({ error: "Invalid id" });
   const [user] = await db.select().from(usersTable).where(eq(usersTable.id, id)).limit(1);
   if (!user) return res.status(404).json({ error: "User not found" });
+  // Enforce the "Profile discoverable" privacy toggle: it saved to
+  // user_settings but nothing read it, so turning it off changed nothing.
+  // A hidden profile reads as not-found to everyone except the owner and
+  // admins (same 404 as a missing user, so existence isn't confirmed).
+  const callerId = req.authenticatedUserId;
+  if (callerId !== id) {
+    const [settings] = await db
+      .select({ privacy_profile_visible: userSettingsTable.privacy_profile_visible })
+      .from(userSettingsTable)
+      .where(eq(userSettingsTable.user_id, id))
+      .limit(1);
+    if (settings?.privacy_profile_visible === false) {
+      const [caller] = callerId
+        ? await db.select({ is_admin: usersTable.is_admin }).from(usersTable).where(eq(usersTable.id, callerId)).limit(1)
+        : [undefined];
+      if (!caller?.is_admin) return res.status(404).json({ error: "User not found" });
+    }
+  }
   // Return only public-safe fields — never email, password, lat/lng, tokens,
   // or any admin/moderation field.
   return res.json({
