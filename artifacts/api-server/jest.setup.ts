@@ -37,8 +37,17 @@ if (strictLocalRuntime || communityMediaRuntime) {
       : "The community media runtime suite requires its disposable loopback test database.");
   }
   process.env.DATABASE_URL = localDatabaseUrl;
-  process.env.REDIS_URL = "";
-  process.env.REDIS_URLS = "";
+  // The browser-acceptance leg exercises the real BullMQ media worker, so it
+  // keeps its loopback-only disposable Redis; every other runtime suite
+  // must never open a real Redis connection.
+  const localRedisUrl = process.env.REDIS_URL ? new URL(process.env.REDIS_URL) : null;
+  const keepLoopbackRedis = communityMediaRuntime && realLocalMediaRuntime
+    && localRedisUrl?.protocol === "redis:"
+    && loopbackHosts.has(localRedisUrl.hostname);
+  if (!keepLoopbackRedis) {
+    process.env.REDIS_URL = "";
+    process.env.REDIS_URLS = "";
+  }
   if (authorizationMatrixRuntime) process.env.MEDIA_PLATFORM_V21 = "0";
   if (contentModerationRuntime) process.env.MEDIA_PLATFORM_V21 = "0";
   if (communityMediaRuntime) process.env.MEDIA_PLATFORM_V21 = "0";
