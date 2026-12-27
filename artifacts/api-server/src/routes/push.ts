@@ -74,6 +74,9 @@ export type PushPayload = {
   body: string;
   urgency?: string;
   requestId?: number;
+  // Same-origin path the notification opens on click (service worker
+  // rejects anything that is not a root-relative path).
+  url?: string;
   icon?: string;
   // notifType drives user-settings gate:
   //   "nearby_requests"    → notif_nearby_requests

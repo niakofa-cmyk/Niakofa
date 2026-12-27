@@ -181,7 +181,11 @@ self.addEventListener("push", (event) => {
     renotify: true,
     data: {
       requestId: data.requestId || null,
-      url: data.requestId ? `/?open_request=${data.requestId}` : "/",
+      url: data.requestId
+        ? `/?open_request=${data.requestId}`
+        : (typeof data.url === "string" && data.url.startsWith("/") && !data.url.startsWith("//")
+          ? data.url
+          : "/"),
     },
     actions: data.requestId
       ? [

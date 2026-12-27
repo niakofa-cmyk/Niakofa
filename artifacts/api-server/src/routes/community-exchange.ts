@@ -14,6 +14,7 @@ import {
   mediaProcessingJobsTable,
   reportsTable,
   usersTable,
+  userSettingsTable,
 } from "@workspace/db";
 import { z } from "zod";
 import { requireApproved, requireAuth } from "../middlewares/auth";
@@ -31,6 +32,7 @@ import {
   getExchangeMatchingLocation,
 } from "../lib/exchange-location";
 import { sanitizePublicPickupArea } from "../lib/exchange-privacy";
+import { selectExchangeActivityRecipients } from "../lib/exchange-activity";
 import { exchangePickupDisputesTable } from "@workspace/db/schema";
 import { requireAdmin } from "../middlewares/authz";
 
@@ -179,6 +181,41 @@ async function notifyExchangeParticipant(input: {
       ...(input.action ? { action: input.action } : {}),
     },
   });
+}
+
+/**
+ * Immediate "Exchange activity near me" alert for a newly approved listing.
+ * Recipients opted in via notif_exchange_activity; the push gate re-checks
+ * the granular needs/offers/goods/services/urgent-aid filters and the
+ * optional-notification pause before anything is delivered.
+ */
+async function notifyExchangeActivity(listing: typeof exchangeListingsTable.$inferSelect): Promise<void> {
+  const candidates = await db.select({
+    id: usersTable.id,
+    lat: usersTable.lat,
+    lng: usersTable.lng,
+    area: userSettingsTable.exchange_digest_area,
+  }).from(usersTable)
+    .innerJoin(userSettingsTable, eq(userSettingsTable.user_id, usersTable.id))
+    .where(and(
+      eq(userSettingsTable.notif_exchange_activity, true),
+      eq(userSettingsTable.notif_optional_paused, false),
+      eq(usersTable.is_suspended, false),
+      eq(usersTable.deletion_status, "active"),
+      ne(usersTable.id, listing.seller_id),
+    ))
+    .limit(500);
+  const recipientIds = selectExchangeActivityRecipients(candidates, listing);
+  const kind = listing.listing_type === "need" ? "need" : "offer";
+  await Promise.allSettled(recipientIds.map((userId) => sendPushToUser(userId, {
+    title: `New Exchange ${kind} near you`,
+    body: `${safeListingLabel(listing.title)} (${listing.neighborhood})`,
+    notifType: "exchange",
+    url: "/community?tab=exchange",
+    exchangeListingType: kind,
+    exchangeResourceType: listing.resource_type === "services" ? "services" : "goods",
+    exchangeUrgentAid: listing.category === "urgent_aid",
+  })));
 }
 
 function serialize(value: unknown): unknown {
@@ -834,6 +871,11 @@ router.post("/community/exchange/listings", requireAuth, requireApproved, commun
   }
   if (result.kind === "invalid-media") return res.status(400).json({ error: result.error });
   const listing = result.listing;
+  if (moderation.status === "approved") {
+    void notifyExchangeActivity(listing).catch((error) => {
+      logger.warn({ errorName: error instanceof Error ? error.name : typeof error }, "community exchange: activity notification failed");
+    });
+  }
   return res.status(201).json({
     listing: await serializeListingWithMedia(listing, req.authenticatedUserId!),
     message: moderation.status === "approved"
