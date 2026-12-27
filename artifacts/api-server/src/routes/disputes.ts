@@ -25,6 +25,7 @@ import { generalApiLimiter, adminLimiter } from "../middlewares/rate-limit.js";
 import { logger } from "../lib/logger.js";
 import { sendPushToUser } from "./push.js";
 import { resolveDisputeCounterparty } from "../lib/dispute-parties.js";
+import { toParticipantDispute } from "../lib/dispute-public.js";
 import { z } from "zod";
 
 const router = Router();
@@ -94,7 +95,7 @@ router.post(
         .returning();
 
       logger.info({ dispute_id: dispute?.id, request_id: requestId, opened_by: userId }, "dispute: filed");
-      return res.status(201).json({ dispute });
+      return res.status(201).json({ dispute: dispute ? toParticipantDispute(dispute) : dispute });
     } catch (err: unknown) {
       // Unique constraint violation — duplicate active dispute
       if (typeof err === "object" && err !== null && "code" in err && (err as { code: string }).code === "23505") {
@@ -125,7 +126,7 @@ router.get(
       .limit(1);
 
     if (!dispute) return res.status(404).json({ error: "No dispute found" });
-    return res.json({ dispute });
+    return res.json({ dispute: toParticipantDispute(dispute) });
   }
 );
 
