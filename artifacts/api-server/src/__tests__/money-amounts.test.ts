@@ -1,4 +1,4 @@
-import { TipWalletBody, isExactCentAmount } from "../lib/money-amounts";
+import { TipWalletBody, isExactCentAmount, isNonNegativeExactCentAmount } from "../lib/money-amounts";
 
 describe("TipWalletBody", () => {
   it("accepts whole cents in range", () => {
@@ -29,5 +29,22 @@ describe("isExactCentAmount", () => {
     expect(isExactCentAmount(Number.POSITIVE_INFINITY)).toBe(false);
     expect(isExactCentAmount("5.00")).toBe(false);
     expect(isExactCentAmount(undefined)).toBe(false);
+  });
+});
+
+describe("isNonNegativeExactCentAmount", () => {
+  it("accepts zero and exact cents up to the cap", () => {
+    expect(isNonNegativeExactCentAmount(0, 100_000)).toBe(true);
+    expect(isNonNegativeExactCentAmount(19.99, 100_000)).toBe(true);
+    expect(isNonNegativeExactCentAmount(100_000, 100_000)).toBe(true);
+  });
+
+  it("rejects negative, sub-cent, non-finite, and over-cap amounts", () => {
+    expect(isNonNegativeExactCentAmount(-0.01, 100_000)).toBe(false);
+    expect(isNonNegativeExactCentAmount(1.005, 100_000)).toBe(false);
+    expect(isNonNegativeExactCentAmount(Number.NaN, 100_000)).toBe(false);
+    expect(isNonNegativeExactCentAmount(Number.POSITIVE_INFINITY, 100_000)).toBe(false);
+    expect(isNonNegativeExactCentAmount(100_000.01, 100_000)).toBe(false);
+    expect(isNonNegativeExactCentAmount("19.99", 100_000)).toBe(false);
   });
 });

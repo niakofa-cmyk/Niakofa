@@ -98,6 +98,16 @@ const BLANK_FORM = {
 
 type MainTab = "browse" | "mine" | "post";
 
+// Mirrors the server cap: estimated/final cost becomes the sponsor's NET30
+// invoice, so it must be an exact cent amount within $0-$100,000. Invalid
+// input used to be silently dropped, invoicing the estimate instead of the
+// amount the user typed.
+function parseCivicCost(raw: string): number | null {
+  const v = Number(raw);
+  if (!Number.isFinite(v) || v < 0 || v > 100_000) return null;
+  return Math.abs(v * 100 - Math.round(v * 100)) < 1e-6 ? v : null;
+}
+
 export default function CivicNeedsPage() {
   const [, setLocation] = useLocation();
   const { currentUser } = useAppContext();
@@ -235,8 +245,13 @@ export default function CivicNeedsPage() {
     try {
       const body: Record<string, number> = {};
       if (finalCost.trim()) {
-        const v = Number(finalCost);
-        if (!isNaN(v) && v >= 0) body.final_cost = v;
+        const v = parseCivicCost(finalCost);
+        if (v === null) {
+          toast({ title: "Invalid final cost", description: "Enter an exact cent amount between $0 and $100,000.", variant: "destructive" });
+          setSubmitting(false);
+          return;
+        }
+        body.final_cost = v;
       }
       // The backend completion mutation is replay-safe, so one transient 5xx
       // retry can recover when the server committed before the response was lost.
@@ -326,8 +341,13 @@ export default function CivicNeedsPage() {
         category: form.category,
       };
       if (form.estimated_cost.trim()) {
-        const v = Number(form.estimated_cost);
-        if (!isNaN(v) && v >= 0) payload.estimated_cost = v;
+        const v = parseCivicCost(form.estimated_cost);
+        if (v === null) {
+          toast({ title: "Invalid estimated cost", description: "Enter an exact cent amount between $0 and $100,000.", variant: "destructive" });
+          setSubmitting(false);
+          return;
+        }
+        payload.estimated_cost = v;
       }
       if (form.due_date) payload.due_date = form.due_date;
 
@@ -608,6 +628,8 @@ export default function CivicNeedsPage() {
                     <Input
                       type="number"
                       min="0"
+                      max="100000"
+                      step="0.01"
                       value={form.estimated_cost}
                       onChange={e => setForm(f => ({ ...f, estimated_cost: e.target.value }))}
                       placeholder="150"
@@ -646,6 +668,8 @@ export default function CivicNeedsPage() {
             <Input
               type="number"
               min="0"
+              max="100000"
+              step="0.01"
               value={finalCost}
               onChange={e => setFinalCost(e.target.value)}
               placeholder={completing.estimated_cost ?? "0.00"}

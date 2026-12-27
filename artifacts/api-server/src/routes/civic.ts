@@ -11,6 +11,12 @@ import { distanceMiles } from "../lib/geo.js";
 import { normalizeMapboxStateCode } from "../lib/civic-geo.js";
 import { getMapboxToken } from "../lib/mapbox-config.js";
 import { GetCivicResourcesNearbyQueryParams, GetCivicNeedsNearbyQueryParams } from "@workspace/api-zod";
+import { isNonNegativeExactCentAmount } from "../lib/money-amounts";
+
+// Matches the per-receipt cap in civic-funding: a civic need's estimated /
+// final cost becomes a NET30 invoice to the sponsor, so it is bounded like
+// other money the sponsor can be charged.
+const MAX_CIVIC_NEED_COST = 100_000;
 
 const VALID_CIVIC_NEED_CATEGORIES = [
   "infrastructure", "cleanup", "elder_care", "food_security",
@@ -953,8 +959,8 @@ router.post("/civic/needs", requireAuth, generalApiLimiter, async (req, res) => 
   if (!VALID_CIVIC_NEED_CATEGORIES.includes(normalizedCategory)) {
     return res.status(400).json({ error: `category must be one of: ${VALID_CIVIC_NEED_CATEGORIES.join(", ")}` });
   }
-  if (estimated_cost !== undefined && (typeof estimated_cost !== "number" || estimated_cost < 0)) {
-    return res.status(400).json({ error: "estimated_cost must be a non-negative number." });
+  if (estimated_cost !== undefined && !isNonNegativeExactCentAmount(estimated_cost, MAX_CIVIC_NEED_COST)) {
+    return res.status(400).json({ error: "estimated_cost must be an exact cent amount between $0 and $100,000." });
   }
   let dueDateValue: string | null = null;
   if (due_date !== undefined) {
@@ -1228,8 +1234,8 @@ router.patch("/civic/needs/:id/complete", requireAuth, generalApiLimiter, async 
   if (isNaN(id)) return res.status(400).json({ error: "Invalid id" });
 
   const { final_cost } = req.body as { final_cost?: number };
-  if (final_cost !== undefined && (typeof final_cost !== "number" || final_cost < 0)) {
-    return res.status(400).json({ error: "final_cost must be a non-negative number." });
+  if (final_cost !== undefined && !isNonNegativeExactCentAmount(final_cost, MAX_CIVIC_NEED_COST)) {
+    return res.status(400).json({ error: "final_cost must be an exact cent amount between $0 and $100,000." });
   }
 
   const result = await db.transaction(async (tx) => {

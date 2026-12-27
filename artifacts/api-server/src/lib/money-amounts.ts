@@ -16,3 +16,12 @@ export function isExactCentAmount(amount: unknown): amount is number {
   const cents = amount * 100;
   return Math.abs(cents - Math.round(cents)) < 1e-6;
 }
+
+// True for a zero-or-more exact-cent amount within a caller-set cap. Civic
+// need costs use this: estimated_cost becomes the fallback NET30 invoice
+// amount and final_cost becomes the invoice itself, so sub-cent, non-finite
+// (NaN/Infinity passed the old `typeof number && >= 0` checks), or unbounded
+// values must never reach the invoice.
+export function isNonNegativeExactCentAmount(amount: unknown, maxAmount: number): amount is number {
+  return isExactCentAmount(amount) && amount >= 0 && amount <= maxAmount;
+}
