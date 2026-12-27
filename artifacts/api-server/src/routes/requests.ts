@@ -28,7 +28,7 @@ import { sendPushToNearbyHelpers, sendPushToAllHelpers, sendPushToUser, type Pus
 import { payHelperFromPool, payHelpersFromPool, getGuaranteedMinimum, getUnrestrictedPoolBalance, isPoolEnabled, queuePendingMinimum, maybeAlertLowBalance, getHourlyMinimumRate, roundMoney, resolveHelperClaimScope } from "../lib/community-pool";
 import { checkPifReserve } from "../lib/pool-reserve";
 import { broadcastLeaderboardUpdate } from "./leaderboard";
-import { getTrustTier, meetsQualityGate, TIER_RANK, tierAtLeast, isSensitiveCategory, getHubLeadershipTrustBonus } from "@workspace/trust-tiers";
+import { getTrustTier, meetsQualityGate, TIER_RANK, isSensitiveCategory, evaluateSensitiveHelperGate, getHubLeadershipTrustBonus } from "@workspace/trust-tiers";
 import type { TrustTier } from "@workspace/trust-tiers";
 import { stripTags } from "../lib/sanitize";
 import { logger } from "../lib/logger";
@@ -1063,21 +1063,17 @@ router.post("/requests/:id/claim", requireAuth, requireApproved, requestClaimLim
       .limit(1);
     if (!helperTrust) return res.status(404).json({ error: "Helper not found" });
 
-    const tier = getTrustTier(helperTrust.trust_score ?? 0, helperTrust.help_count ?? 0);
-    const idCleared = helperTrust.identity_verified === true || helperTrust.background_check_status === "passed";
-    if (!tierAtLeast(tier, "verified") || !idCleared) {
-      const missing: string[] = [];
-      if (!tierAtLeast(tier, "verified")) missing.push("reach Verified Helper tier (5 completed helps with good ratings)");
-      if (!idCleared) missing.push("complete identity verification in your Profile");
+    const gate = evaluateSensitiveHelperGate(helperTrust);
+    if (!gate.allowed) {
       return res.status(403).json({
         error:
           "This request involves care for a vulnerable person (childcare, senior care, or medical), " +
-          "so it needs extra trust safeguards. To claim it, you still need to: " + missing.join(", and ") + ". " +
+          "so it needs extra trust safeguards. To claim it, you still need to: " + gate.missing.join(", and ") + ". " +
           "Thank you for keeping our most vulnerable neighbors safe.",
         sensitive_category: existingFull.category,
         required_tier: "verified",
-        current_tier: tier,
-        identity_cleared: idCleared,
+        current_tier: gate.tier,
+        identity_cleared: gate.identity_cleared,
       });
     }
   }
@@ -2138,6 +2134,39 @@ router.post("/requests/:id/helpers/join", requireAuth, requireApproved, async (r
   }
   if (request.requester_id === helperId) return res.status(409).json({ error: "Requester cannot join the help chain" });
   if (request.helper_id === helperId) return res.status(409).json({ error: "Primary helper is already on this request" });
+
+  // Sensitive categories: joining the help chain puts this helper on the
+  // request alongside the primary — same vulnerable-person exposure as
+  // claiming, so the same Verified-tier + identity/background gate applies.
+  // (Previously join checked only approval, bypassing the claim gate.)
+  if (isSensitiveCategory(request.category)) {
+    const [helperTrust] = await db
+      .select({
+        trust_score: usersTable.trust_score,
+        help_count: usersTable.help_count,
+        identity_verified: usersTable.identity_verified,
+        background_check_status: usersTable.background_check_status,
+      })
+      .from(usersTable)
+      .where(eq(usersTable.id, helperId))
+      .limit(1);
+    if (!helperTrust) return res.status(404).json({ error: "Helper not found" });
+
+    const gate = evaluateSensitiveHelperGate(helperTrust);
+    if (!gate.allowed) {
+      return res.status(403).json({
+        error:
+          "This request involves care for a vulnerable person (childcare, senior care, or medical), " +
+          "so joining its help chain needs the same trust safeguards as claiming it. You still need to: " +
+          gate.missing.join(", and ") + ". " +
+          "Thank you for keeping our most vulnerable neighbors safe.",
+        sensitive_category: request.category,
+        required_tier: "verified",
+        current_tier: gate.tier,
+        identity_cleared: gate.identity_cleared,
+      });
+    }
+  }
 
   // Upsert — if already in chain, return 200 silently
   const existing = await db.select().from(requestHelpersTable)

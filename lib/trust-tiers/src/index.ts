@@ -112,6 +112,40 @@ export function isSensitiveCategory(category: string | null | undefined): catego
   return category != null && (SENSITIVE_CATEGORIES as readonly string[]).includes(category);
 }
 
+export interface SensitiveHelperGateResult {
+  allowed: boolean;
+  tier: TrustTier;
+  identity_cleared: boolean;
+  /** Human-readable requirements still missing (empty when allowed). */
+  missing: string[];
+}
+
+/**
+ * The sensitive-category helper gate, as one shared decision: at least
+ * "verified" trust tier AND identity-verified (or a passed background
+ * check). Every path that puts a helper on a sensitive request — primary
+ * claim AND co-helper help-chain join — must go through this, so a second
+ * entry point can never quietly bypass the bar the claim endpoint enforces.
+ */
+export function evaluateSensitiveHelperGate(helper: {
+  trust_score?: number | null;
+  help_count?: number | null;
+  identity_verified?: boolean | null;
+  background_check_status?: string | null;
+}): SensitiveHelperGateResult {
+  const tier = getTrustTier(helper.trust_score ?? 0, helper.help_count ?? 0);
+  const identity_cleared =
+    helper.identity_verified === true || helper.background_check_status === "passed";
+  const missing: string[] = [];
+  if (!tierAtLeast(tier, "verified")) {
+    missing.push("reach Verified Helper tier (5 completed helps with good ratings, or a trust score of 85+)");
+  }
+  if (!identity_cleared) {
+    missing.push("complete identity verification in your Profile (or pass a background check)");
+  }
+  return { allowed: missing.length === 0, tier, identity_cleared, missing };
+}
+
 /** Numeric rank for tier comparisons (member=0 … anchor=4). */
 export const TIER_RANK: Record<TrustTier, number> = {
   member: 0,
