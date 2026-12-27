@@ -638,7 +638,27 @@ router.post("/users/:id/scheduled-payments/:spId/pay-from-wallet", requireAuth, 
     });
   }
 
+  // Cap the installment at the pledge's outstanding balance, same boundary
+  // as POST /users/:id/pledge: scheduling never capped the amount, and the
+  // balance may have shrunk since (direct pledge), so paying here could
+  // inflate pledge_paid past pledge_amount. The UPDATE in the transaction
+  // re-checks atomically; this read gives the clean 409 first.
+  if (sp.request_id) {
+    const [pledge] = await db
+      .select({ pledge_amount: requestsTable.pledge_amount, pledge_paid: requestsTable.pledge_paid })
+      .from(requestsTable)
+      .where(eq(requestsTable.id, sp.request_id))
+      .limit(1);
+    if (!pledge || !isValidPledgePaymentAmount(sp.amount, pledge.pledge_amount, pledge.pledge_paid)) {
+      return res.status(409).json({
+        error: "This installment is more than the pledge balance still owed. Cancel it and schedule one for the remaining balance.",
+        code: "pledge_balance_exceeded",
+      });
+    }
+  }
+
   // Atomic transaction: deduct wallet → mark paid → credit pledge_paid
+  try {
   await db.transaction(async (tx) => {
     const [debited] = await tx
       .update(usersTable)
@@ -655,12 +675,32 @@ router.post("/users/:id/scheduled-payments/:spId/pay-from-wallet", requireAuth, 
     if (!paid) throw new Error("This payment was already processed; retry the read.");
 
     if (sp.request_id) {
-      await tx
+      const [credited] = await tx
         .update(requestsTable)
         .set({ pledge_paid: sql`COALESCE(${requestsTable.pledge_paid}, 0) + ${sp.amount}` })
-        .where(eq(requestsTable.id, sp.request_id));
+        .where(and(
+          eq(requestsTable.id, sp.request_id),
+          // Whole-cent cap, mirroring POST /users/:id/pledge: a concurrent
+          // pledge payment must not push pledge_paid past pledge_amount.
+          sql`ROUND((COALESCE(${requestsTable.pledge_paid}, 0) + ${sp.amount}) * 100) <= ROUND(${requestsTable.pledge_amount} * 100)`,
+        ))
+        .returning({ id: requestsTable.id });
+      if (!credited) throw new Error("Pledge balance changed; this installment exceeds the balance still owed.");
     }
   });
+  } catch (err) {
+    // Transaction rolled back (wallet debit included) — surface the
+    // race outcomes as 409s instead of an unhandled 500.
+    const message = err instanceof Error ? err.message : "";
+    if (
+      message.startsWith("Wallet balance changed") ||
+      message.startsWith("This payment was already processed") ||
+      message.startsWith("Pledge balance changed")
+    ) {
+      return res.status(409).json({ error: message, code: "payment_conflict" });
+    }
+    throw err;
+  }
 
   // Best-effort audit ledger entry — never blocks the success response
   db.insert(transactionsTable).values({
