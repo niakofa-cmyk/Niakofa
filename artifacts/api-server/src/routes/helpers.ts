@@ -1,3 +1,4 @@
+import { isFeatureEnabled } from "../lib/launch-flags";
 import { Router } from "express";
 import { distanceMiles, estimateEtaMinutes } from "../lib/geo.js";
 import { db, usersTable, requestsTable, userSettingsTable, helperAvailabilityTable } from "@workspace/db";
@@ -125,7 +126,7 @@ router.get("/helpers/online", requireAuth, async (req, res) => {
         lat: fLat,
         lng: fLng,
         heading: h.heading,
-        trust_score: h.trust_score,
+        trust_score: isFeatureEnabled("REWARDS") ? h.trust_score : null,
         help_count: h.help_count,
         is_online: true,
         active_request_id: null,
@@ -139,7 +140,7 @@ router.get("/helpers/online", requireAuth, async (req, res) => {
     .sort((a, b) => {
       const distDiff = (a.distance_miles ?? 999) - (b.distance_miles ?? 999);
       if (Math.abs(distDiff) > 0.1) return distDiff;
-      return (b.trust_score ?? 0) - (a.trust_score ?? 0);
+      return (b.trust_score ?? 0) - (a.trust_score ?? 0); // null (no effect) while rewards are off
     });
 
   return res.json(result);
@@ -190,7 +191,7 @@ router.get("/helpers/:id", requireAuth, async (req, res) => {
     avatar_url: helper.avatar_url,
     helper_bio: helper.helper_bio ?? null,
     helper_skills: helper.helper_skills ?? [],
-    trust_score: helper.trust_score ?? 0,
+    trust_score: isFeatureEnabled("REWARDS") || req.authenticatedUserId === helper.id ? helper.trust_score ?? 0 : null,
     help_count: helper.help_count ?? 0,
     is_online: helper.helper_mode_active,
   });

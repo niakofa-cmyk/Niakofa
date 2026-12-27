@@ -3320,7 +3320,7 @@ router.get("/requests/:id/helpers", requireAuth, async (req, res) => {
     .where(eq(requestHelpersTable.request_id, requestId))
     .orderBy(requestHelpersTable.joined_at);
 
-  return res.json(members);
+  return res.json(isFeatureEnabled("REWARDS") ? members : members.map((m) => ({ ...m, trust_score: null })));
 });
 
 // ── Chat Messages ─────────────────────────────────────────────────────────────

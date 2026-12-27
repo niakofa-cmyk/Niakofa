@@ -4,6 +4,7 @@
  * Lets users schedule repeating help requests (e.g. "grocery pickup every Tuesday").
  * The scheduler worker fires these at the right time and posts them to the open pool.
  */
+import { isFeatureEnabled } from "../lib/launch-flags";
 import { Router } from "express";
 import { isHelperAvailableNow } from "../lib/matching";
 import { requireAuth, requireApproved } from "../middlewares/auth";
@@ -388,7 +389,7 @@ router.get("/recurring/matched-helpers", requireAuth, async (req, res) => {
     }
     const availabilityWindows = windowsByHelper.get(h.id) ?? [];
     const isAvailableNow = isHelperAvailableNow(availabilityWindows, new Date(), timezoneByHelper.get(h.id));
-    return { ...h, distance_miles: distanceMiles ? Math.round(distanceMiles * 10) / 10 : null, is_available_now: isAvailableNow, availability_windows: availabilityWindows };
+    return { ...h, trust_score: isFeatureEnabled("REWARDS") ? h.trust_score : null, distance_miles: distanceMiles ? Math.round(distanceMiles * 10) / 10 : null, is_available_now: isAvailableNow, availability_windows: availabilityWindows };
   }).sort((a: { is_available_now: boolean; distance_miles: number | null; trust_score?: number | null }, b: { is_available_now: boolean; distance_miles: number | null; trust_score?: number | null }) => {
     // Available now first
     if (a.is_available_now !== b.is_available_now) return a.is_available_now ? -1 : 1;

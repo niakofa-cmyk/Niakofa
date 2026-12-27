@@ -658,7 +658,7 @@ export default function WalletScreen() {
             <div className="text-4xl font-black text-primary">${wallet.toFixed(2)}</div>
             <div className="text-xs text-muted-foreground mt-0.5">Donations, goodwill &amp; community support</div>
           </div>
-          <div className="grid grid-cols-3 gap-3 w-full">
+          <div className={`grid gap-3 w-full ${isLaunchFeatureEnabled("rewards") ? "grid-cols-3" : "grid-cols-2"}`}>
             <div className="bg-background/40 rounded-xl p-3 text-center">
               <div className="text-xl font-black text-green-400">${totalEarned.toFixed(0)}</div>
               <div className="text-[10px] text-muted-foreground uppercase tracking-wider mt-0.5">Earned</div>
@@ -667,10 +667,10 @@ export default function WalletScreen() {
               <div className="text-xl font-black text-primary">${totalReceived.toFixed(0)}</div>
               <div className="text-[10px] text-muted-foreground uppercase tracking-wider mt-0.5">Received</div>
             </div>
-            <div className="bg-background/40 rounded-xl p-3 text-center">
+            {isLaunchFeatureEnabled("rewards") && <div className="bg-background/40 rounded-xl p-3 text-center">
               <div className="text-xl font-black text-purple-400">{goodwill}</div>
               <div className="text-[10px] text-muted-foreground uppercase tracking-wider mt-0.5">Goodwill</div>
-            </div>
+            </div>}
           </div>
 
           {/* Cash Out button — only shown when helper has payouts_enabled */}
@@ -1161,14 +1161,14 @@ export default function WalletScreen() {
               from {transactions.filter(t => t.type === "earned").length} immediate-pay jobs
             </div>
           </div>
-          <div className="bg-card border border-border rounded-2xl p-4">
+          {isLaunchFeatureEnabled("rewards") && <div className="bg-card border border-border rounded-2xl p-4">
             <div className="flex items-center gap-2 mb-2">
               <Gift className="w-4 h-4 text-purple-400" />
               <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Goodwill Acts</span>
             </div>
             <div className="text-2xl font-black text-purple-400">{goodwill}</div>
             <div className="text-xs text-muted-foreground">volunteer missions</div>
-          </div>
+          </div>}
         </div>
 
         {/* Activity History — hidden on Earnings tab for helpers */}

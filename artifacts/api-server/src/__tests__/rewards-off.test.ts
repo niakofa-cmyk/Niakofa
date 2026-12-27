@@ -30,6 +30,13 @@ describe("no leaderboard or rewards", () => {
     expect(source("../lib/community-pool.ts")).toContain('isFeatureEnabled("REWARDS") ? getTierWageMultiplier(tier) : 1');
   });
 
+  it("nulls trust scores in helper lists and help-chain responses", () => {
+    for (const path of ["../routes/helpers.ts", "../routes/requests.ts", "../routes/recurring.ts"]) {
+      expect(source(path)).toContain('isFeatureEnabled("REWARDS")');
+    }
+    expect(source("../routes/helpers.ts")).toContain('trust_score: isFeatureEnabled("REWARDS") ? h.trust_score : null');
+  });
+
   it("never deletes or rewrites tier history", () => {
     for (const path of ["../lib/leader-tier.ts", "../middlewares/launch-gate.ts"]) {
       expect(source(path)).not.toMatch(/\.(delete|update|insert)\(/);
