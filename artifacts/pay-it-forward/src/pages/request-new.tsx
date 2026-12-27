@@ -80,8 +80,8 @@ const formSchema = z.object({
     "other",
   ] as [string, ...string[]]),
   urgency: z.enum(["low", "medium", "high", "emergency"]),
-  pay_it_forward_amount: z.number().optional(),
-  pledge_amount: z.number().optional(),
+  pay_it_forward_amount: z.number().positive("Amount must be greater than $0").max(10000, "Amount must be $10,000 or less").optional(),
+  pledge_amount: z.number().positive("Pledge must be greater than $0").max(10000, "Pledge must be $10,000 or less").optional(),
   // Optional task duration estimate used by the Community Pool's payout calculation.
   estimated_hours: z.number().min(0.5, "At least 0.5 hours").max(24, "Max 24 hours").optional(),
 });
@@ -1268,6 +1268,7 @@ export default function NewRequestScreen() {
                         <Input
                           type="number"
                           placeholder="e.g. 15.00"
+                          min="0.01" max="10000" step="0.01" inputMode="decimal"
                           className="bg-card border-border"
                           {...field}
                           onChange={e => field.onChange(e.target.value ? parseFloat(e.target.value) : undefined)}
@@ -1295,6 +1296,7 @@ export default function NewRequestScreen() {
                         <Input
                           type="number"
                           placeholder="Optional amount — leave blank for no pledge"
+                          min="0.01" max="10000" step="0.01" inputMode="decimal"
                           className="bg-card border-border"
                           {...field}
                           onChange={e => field.onChange(e.target.value ? parseFloat(e.target.value) : undefined)}

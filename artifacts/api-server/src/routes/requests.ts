@@ -38,6 +38,7 @@ import { refundImmediatePaymentForRequest } from "../lib/request-refund";
 import { isCompletedActivityHidden } from "../lib/activity-sharing";
 import { sendReceipt } from "../lib/mailer";
 import { moderateRequestText } from "../lib/post-moderation";
+import { validateRequestCreateFields } from "../lib/request-create-validation";
 import Stripe from "stripe";
 import type { repaymentPlansTable as RepaymentPlansTable } from "@workspace/db";
 import { deleteAsset, putAsset, streamOrRedirectAsset } from "../lib/storage";
@@ -468,6 +469,11 @@ router.get("/requests", requireAuth, async (req, res) => {
 router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, async (req, res) => {
   const parsed = CreateRequestBody.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.message });
+  // The generated schema checks types only; enforce value bounds (title
+  // length, real coordinates, positive capped amounts) before any side
+  // effects so invalid values never reach caps/pool/pay math.
+  const fieldError = validateRequestCreateFields(parsed.data);
+  if (fieldError) return res.status(400).json({ error: fieldError, code: "invalid_request_fields" });
   const clientRequestId = String(req.header("Idempotency-Key") ?? "").trim();
   if (clientRequestId.length > 128) {
     return res.status(400).json({ error: "Idempotency-Key must be 128 characters or fewer." });

@@ -1,0 +1,37 @@
+import { validateRequestCreateFields } from "../request-create-validation";
+
+const valid = { title: "Groceries for my neighbor", lat: 32.75, lng: -97.33 };
+
+describe("validateRequestCreateFields", () => {
+  it("accepts a normal request, with and without amounts", () => {
+    expect(validateRequestCreateFields(valid)).toBeNull();
+    expect(validateRequestCreateFields({ ...valid, pay_it_forward_amount: 25.5 })).toBeNull();
+    expect(validateRequestCreateFields({ ...valid, pledge_amount: 10_000 })).toBeNull();
+    expect(validateRequestCreateFields({ ...valid, pay_it_forward_amount: null })).toBeNull();
+  });
+
+  it("rejects empty, whitespace-only, and overlong titles", () => {
+    expect(validateRequestCreateFields({ ...valid, title: "" })).toMatch(/too short/);
+    expect(validateRequestCreateFields({ ...valid, title: "   " })).toMatch(/too short/);
+    expect(validateRequestCreateFields({ ...valid, title: "x".repeat(81) })).toMatch(/too long/);
+  });
+
+  it("rejects coordinates off the planet", () => {
+    expect(validateRequestCreateFields({ ...valid, lat: 91 })).toMatch(/pickup location/);
+    expect(validateRequestCreateFields({ ...valid, lat: Number.NaN })).toMatch(/pickup location/);
+    expect(validateRequestCreateFields({ ...valid, lng: -181 })).toMatch(/pickup location/);
+    expect(validateRequestCreateFields({ ...valid, lng: Number.POSITIVE_INFINITY })).toMatch(/pickup location/);
+  });
+
+  it("rejects negative, zero, and huge amounts", () => {
+    expect(validateRequestCreateFields({ ...valid, pay_it_forward_amount: -50 })).toMatch(/greater than \$0/);
+    expect(validateRequestCreateFields({ ...valid, pay_it_forward_amount: 0 })).toMatch(/greater than \$0/);
+    expect(validateRequestCreateFields({ ...valid, pledge_amount: -1 })).toMatch(/Pledge amount/);
+    expect(validateRequestCreateFields({ ...valid, pay_it_forward_amount: 1_000_000 })).toMatch(/\$10,000 or less/);
+  });
+
+  it("rejects overlong description and neighborhood", () => {
+    expect(validateRequestCreateFields({ ...valid, description: "x".repeat(5_001) })).toMatch(/Description/);
+    expect(validateRequestCreateFields({ ...valid, neighborhood: "x".repeat(121) })).toMatch(/Neighborhood/);
+  });
+});
