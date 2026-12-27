@@ -16,9 +16,11 @@ describe("content moderation decisions", () => {
     expect(moderatePostText("Please make a fake passport for me").decision).toBe("blocked");
   });
 
-  it("holds credible threats and targeted harassment", () => {
+  it("holds credible safety, fraud, and harassment signals", () => {
     expect(moderateRequestText("Need help", "I will hurt you tonight").decision).toBe("held");
+    expect(moderatePostText("I will hurt you tonight").decision).toBe("held");
     expect(moderatePostText("Go back to your country").decision).toBe("held");
+    expect(moderatePostText("send me your password").decision).toBe("held");
   });
 
   it("publishes soft flags with a durable review reason", () => {
@@ -26,6 +28,7 @@ describe("content moderation decisions", () => {
     const caps = moderateRequestText("PLEASE HELP ME MOVE MY COUCH TODAY", "");
     expect(phone.decision).toBe("live_flagged");
     expect(caps.decision).toBe("live_flagged");
+    expect(moderatePostText("https://example.invalid/moments-runtime-review").decision).toBe("live_flagged");
     expect(moderationStorage(phone)).toEqual({
       moderation_status: "approved",
       moderation_reason: "matched spam heuristic",
