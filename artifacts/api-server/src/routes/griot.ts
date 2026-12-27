@@ -29,6 +29,7 @@ import { getStripeSecretKey } from "../lib/stripe-config";
 import { recordPoolContribution, processPendingMinimums, getHubReservedBalance } from "../lib/community-pool";
 import { buildPresenceSnapshot, LIVE_PRESENCE_WINDOW_MS } from "../lib/diasporaPresence";
 import { ProposeHubSchema } from "../lib/diasporaHubProposalSchema";
+import { HubPledgeBody } from "../lib/money-amounts";
 
 // Same graceful-degradation pattern as pool.ts / wallet.ts / stripe.ts —
 // pledges work in dev mode without a Stripe key, but real charges require it.
@@ -891,14 +892,10 @@ const CrisisSchema = z.object({
 // $100,000 with no per-user velocity limit was free to submit repeatedly —
 // capped lower and paired with a rolling 24h per-user total below, until this
 // is backed by something sturdier than a single card charge per pledge.
-const PLEDGE_MAX_AMOUNT = 5000;
 const PLEDGE_DAILY_USER_CAP = 10000;
 
-const PledgeSchema = z.object({
-  from_hub_id: z.number(),
-  amount: z.number().positive().max(PLEDGE_MAX_AMOUNT),
-  message: z.string().max(500).optional(),
-});
+// Exact-cent amount + whole hub id; see HubPledgeBody in lib/money-amounts.
+const PledgeSchema = HubPledgeBody;
 
 // POST /griot/hubs/:id/crisis — flag a hub as in crisis (leader/admin only).
 // Broadcasts on the existing "crisis_update" ws event so the whole globe
@@ -1038,7 +1035,7 @@ router.delete("/griot/hubs/:id/crisis", requireAuth, generalApiLimiter, async (r
 router.post("/griot/hubs/:id/pledges", requireAuth, paymentLimiter, async (req, res) => {
   const userId = req.authenticatedUserId!;
   const toHubId = Number(req.params.id);
-  if (!Number.isFinite(toHubId)) { res.status(400).json({ error: "Invalid hub id" }); return; }
+  if (!Number.isInteger(toHubId) || toHubId <= 0) { res.status(400).json({ error: "Invalid hub id" }); return; }
 
   const parsed = PledgeSchema.safeParse(req.body);
   if (!parsed.success) {

@@ -9,6 +9,20 @@ export const TipWalletBody = z.object({
   tip_amount_cents: z.number().int().min(50).max(10_000),
 });
 
+// Cross-hub crisis pledge (POST /griot/hubs/:id/pledges). The amount is
+// charged via Stripe as Math.round(amount * 100) but stored/credited at
+// face value, so a sub-cent amount (10.005) charged $10.01 while the
+// ledger recorded $10.005, and a sub-50-cent amount rounded to a Stripe
+// charge below its minimum and surfaced as a 502. from_hub_id must be a
+// whole hub id, not a fraction that can never match a hub.
+export const HUB_PLEDGE_MAX_AMOUNT = 5000;
+export const HubPledgeBody = z.object({
+  from_hub_id: z.number().int().positive(),
+  amount: z.number().finite().min(0.5).max(HUB_PLEDGE_MAX_AMOUNT)
+    .refine(isExactCentAmount, "amount must be a whole number of cents"),
+  message: z.string().max(500).optional(),
+});
+
 // True when a dollar amount is a finite number expressible in whole cents
 // (within float representation error, e.g. 19.99 * 100 = 1998.999...).
 export function isExactCentAmount(amount: unknown): amount is number {

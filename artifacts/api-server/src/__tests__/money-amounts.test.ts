@@ -1,4 +1,4 @@
-import { TipWalletBody, isExactCentAmount, isNonNegativeExactCentAmount } from "../lib/money-amounts";
+import { HubPledgeBody, TipWalletBody, isExactCentAmount, isNonNegativeExactCentAmount } from "../lib/money-amounts";
 
 describe("TipWalletBody", () => {
   it("accepts whole cents in range", () => {
@@ -46,5 +46,22 @@ describe("isNonNegativeExactCentAmount", () => {
     expect(isNonNegativeExactCentAmount(Number.POSITIVE_INFINITY, 100_000)).toBe(false);
     expect(isNonNegativeExactCentAmount(100_000.01, 100_000)).toBe(false);
     expect(isNonNegativeExactCentAmount("19.99", 100_000)).toBe(false);
+  });
+});
+
+describe("HubPledgeBody", () => {
+  it("accepts a whole hub id and exact-cent amount in range", () => {
+    expect(HubPledgeBody.safeParse({ from_hub_id: 3, amount: 0.5 }).success).toBe(true);
+    expect(HubPledgeBody.safeParse({ from_hub_id: 3, amount: 19.99, message: "help" }).success).toBe(true);
+    expect(HubPledgeBody.safeParse({ from_hub_id: 3, amount: 5000 }).success).toBe(true);
+  });
+
+  it("rejects sub-cent/below-minimum amounts and fractional hub ids", () => {
+    expect(HubPledgeBody.safeParse({ from_hub_id: 3, amount: 10.005 }).success).toBe(false);
+    expect(HubPledgeBody.safeParse({ from_hub_id: 3, amount: 0.01 }).success).toBe(false);
+    expect(HubPledgeBody.safeParse({ from_hub_id: 3, amount: 5000.01 }).success).toBe(false);
+    expect(HubPledgeBody.safeParse({ from_hub_id: 1.5, amount: 10 }).success).toBe(false);
+    expect(HubPledgeBody.safeParse({ from_hub_id: 0, amount: 10 }).success).toBe(false);
+    expect(HubPledgeBody.safeParse({ from_hub_id: "3", amount: 10 }).success).toBe(false);
   });
 });
