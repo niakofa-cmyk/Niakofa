@@ -7,6 +7,7 @@ import { reportClientSideEffectFailure } from "@/lib/client-error-reporting";
 import { useTranslation } from "react-i18next";
 import { clearSessionLanguage } from "@/i18n";
 import { motion } from "framer-motion";
+import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 
 /**
  * Shown instead of the normal app when a user's account is "pending" or
@@ -162,7 +163,8 @@ export default function PendingApprovalScreen() {
           </div>
         )}
 
-        {/* Nia quick prompts */}
+        {/* Nia quick prompts (hidden while Nia is deferred for launch) */}
+        {isLaunchFeatureEnabled("nia") && (
         <div className="bg-card border border-border rounded-2xl p-4 space-y-3">
           <div className="flex items-center gap-2">
             <MessageCircle className="w-3.5 h-3.5 text-primary" />
@@ -185,6 +187,7 @@ export default function PendingApprovalScreen() {
             </p>
           )}
         </div>
+        )}
 
         {/* Action buttons */}
         <div className="flex flex-col gap-3">

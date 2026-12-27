@@ -6,6 +6,7 @@ import { MessengerAskNia } from "./MessengerAskNia";
 import { formatMessageTimestamp } from "@/lib/messageTimestamp";
 import type { UnifiedConversation } from "@/lib/unifiedConversation";
 import { MessageAvatar } from "./MessageAvatar";
+import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 
 type Person = { id: number; name: string; avatar_url: string | null };
 
@@ -98,14 +99,14 @@ export function MessengerMobileHome({
           <input
             value={search}
             onChange={(event) => onSearchChange(event.target.value)}
-            placeholder="Ask Nia or search"
-            aria-label="Ask Nia or search messages"
+            placeholder={isLaunchFeatureEnabled("nia") ? "Ask Nia or search" : "Search messages"}
+            aria-label={isLaunchFeatureEnabled("nia") ? "Ask Nia or search messages" : "Search messages"}
             className="min-h-12 w-full rounded-full border-0 bg-muted px-12 text-base outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/30"
           />
         </label>
       </header>
 
-      {search.trim().length >= 2 && (
+      {isLaunchFeatureEnabled("nia") && search.trim().length >= 2 && (
         <MessengerAskNia query={search} onClose={() => onSearchChange("")} />
       )}
 

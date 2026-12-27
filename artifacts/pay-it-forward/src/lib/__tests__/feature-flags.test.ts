@@ -90,6 +90,21 @@ describe("launch deferral flags", () => {
     assert.match(panel, /hubWritesEnabled && feed\.permissions\.can_comment/);
   });
 
+  test("Ask Nia surfaces hide while Nia is deferred", () => {
+    for (const surface of [
+      "../../components/messages/MessengerMobileHome.tsx",
+      "../../components/messages/ConversationList.tsx",
+      "../../pages/pending-approval.tsx",
+    ]) {
+      assert.match(source(surface), /isLaunchFeatureEnabled\("nia"\)/, surface);
+    }
+    // Mobile search must not promise Nia while the flag is off.
+    assert.match(
+      source("../../components/messages/MessengerMobileHome.tsx"),
+      /isLaunchFeatureEnabled\("nia"\) \? "Ask Nia or search" : "Search messages"/,
+    );
+  });
+
   test("core Messages hides Hub surfaces while Diaspora is deferred", () => {
     for (const surface of [
       "../../components/messages/MessageTypeTabs.tsx",

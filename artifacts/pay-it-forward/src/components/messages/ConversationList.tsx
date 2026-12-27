@@ -5,6 +5,7 @@ import { MessageAvatar } from "./MessageAvatar";
 import { MessageTypeTabs } from "./MessageTypeTabs";
 import { MessengerAskNia } from "./MessengerAskNia";
 import type { MessageMode } from "@/lib/messageRoutes";
+import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 
 type Person = { id: number; name: string; avatar_url: string | null };
 type MessageSearchResult = { conversation_id: number; message_id: number; sender_id: number; sender_name: string; sender_avatar: string | null; body: string; created_at: string | null; peer?: Person };
@@ -59,7 +60,7 @@ export function ConversationList({
           <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
           <input data-testid="input-message-search" value={search} onChange={(event) => onSearchChange(event.target.value)} placeholder="Search conversations…" aria-label="Search messages or people" className="min-h-11 w-full rounded-2xl border border-border bg-background pl-9 pr-3 text-sm outline-none focus:border-primary" />
         </label>
-        {search.trim().length >= 2 && (
+        {isLaunchFeatureEnabled("nia") && search.trim().length >= 2 && (
           <div className="mt-2">
             <MessengerAskNia query={search} onClose={() => onSearchChange("")} />
           </div>
