@@ -1,6 +1,6 @@
 import { Router } from "express";
-import { db, gratitudePostsTable, gratitudeLikesTable, usersTable, diasporaHubsTable, griotStoriesTable, griotTranscriptionJobsTable } from "@workspace/db";
-import { desc, eq, sql, and, gte, isNull } from "drizzle-orm";
+import { db, gratitudePostsTable, gratitudeLikesTable, usersTable, userSettingsTable, diasporaHubsTable, griotStoriesTable, griotTranscriptionJobsTable } from "@workspace/db";
+import { desc, eq, ne, sql, and, gte, isNull } from "drizzle-orm";
 import { broadcast } from "../lib/ws-hub";
 import { z } from "zod";
 import { requireAuth } from "../middlewares/auth";
@@ -8,8 +8,58 @@ import { requireAdmin } from "../middlewares/authz";
 import { communityPostLimiter, communityLikeLimiter, adminLimiter } from "../middlewares/rate-limit";
 import { moderatePostText } from "../lib/post-moderation";
 import { maskAnonymousHelpers } from "../lib/anonymous-giving";
+import { selectCommunityActivityRecipients, communityActivityBody } from "../lib/community-activity";
+import { sendPushToUser } from "./push";
+import { logger } from "../lib/logger";
 
 const router = Router();
+
+/**
+ * "Community activity feed" alert for a newly approved gratitude post.
+ * Recipients opted in via notif_community_activity; the push gate
+ * re-checks the opt-in and optional-notification pause. The post passed
+ * in must already be anonymous-masked so an opted-out helper is never
+ * named in the alert.
+ */
+async function notifyCommunityActivity(post: {
+  author_id: number;
+  author_name: string;
+  message: string;
+}): Promise<void> {
+  const candidates = await db.select({ id: usersTable.id }).from(usersTable)
+    .innerJoin(userSettingsTable, eq(userSettingsTable.user_id, usersTable.id))
+    .where(and(
+      eq(userSettingsTable.notif_community_activity, true),
+      eq(userSettingsTable.notif_optional_paused, false),
+      eq(usersTable.is_suspended, false),
+      eq(usersTable.deletion_status, "active"),
+      ne(usersTable.id, post.author_id),
+    ))
+    .limit(500);
+  const recipientIds = selectCommunityActivityRecipients(
+    candidates.map((candidate) => candidate.id),
+    post.author_id,
+  );
+  await Promise.allSettled(recipientIds.map((userId) => sendPushToUser(userId, {
+    title: "New community activity",
+    body: communityActivityBody(post.author_name, post.message),
+    notifType: "community",
+    url: "/community",
+  })));
+}
+
+function fireCommunityActivity(post: {
+  author_id: number;
+  author_name: string;
+  message: string;
+}): void {
+  void notifyCommunityActivity(post).catch((error) => {
+    logger.warn(
+      { errorName: error instanceof Error ? error.name : typeof error },
+      "gratitude: community activity notification failed",
+    );
+  });
+}
 
 // ── Validation ────────────────────────────────────────────────────────────────
 // NOTE: author_id/author_name/author_avatar are intentionally NOT accepted
@@ -141,6 +191,7 @@ router.post("/admin/moderation-queue/:id/decide", requireAuth, requireAdmin(), a
   // (helper masked if they opted into anonymous giving).
   const [broadcastPost] = await maskAnonymousHelpers([publicPost]);
   broadcast({ type: "new_gratitude", payload: broadcastPost });
+  if (broadcastPost) fireCommunityActivity(broadcastPost);
   return res.json({ ok: true, id, decision: "approve", post: publicPost });
 });
 
@@ -223,6 +274,7 @@ router.post("/gratitude", requireAuth, communityPostLimiter, async (req, res) =>
   }]);
   if (post.moderation_status === "approved") {
     broadcast({ type: "new_gratitude", payload: publicPost });
+    if (publicPost) fireCommunityActivity(publicPost);
   }
 
   return res.status(201).json(publicPost);
