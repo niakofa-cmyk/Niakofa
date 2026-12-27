@@ -11,6 +11,7 @@ import { toast } from "@/hooks/use-toast";
 import { useCachedList } from "@/hooks/useCachedList";
 import { acquireCircleDevice } from "@/lib/circleMediaReadiness";
 import { SPIRALS_PATHS } from "@/lib/spirals";
+import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { SpiralMark } from "@/components/SpiralMark";
 
 interface LiveSessionSummary {
@@ -543,7 +544,7 @@ export default function AudioCirclesScreen() {
     <div className="min-h-screen bg-background pb-24">
       {/* Header */}
       <div className="sticky top-0 z-10 bg-background/95 backdrop-blur border-b border-border px-4 py-3 flex items-center gap-3">
-        <button onClick={() => setLocation("/community")} className="p-2 -ml-2 rounded-full hover:bg-muted">
+        <button onClick={() => setLocation("/community")} aria-label="Back to Community" className="min-w-11 min-h-11 flex items-center justify-center -ml-2 rounded-full hover:bg-muted">
           <ArrowLeft className="w-5 h-5" />
         </button>
         <div className="flex-1 min-w-0">
@@ -571,8 +572,10 @@ export default function AudioCirclesScreen() {
 
          {/* GPS / Map Locator checkpoint removed — curated location-independent Spirals */}
 
-        {/* Community Stats — reputation, trust score, achievements */}
-        {communityStats && (
+        {/* Community Stats — reputation, trust score, achievements.
+            Public scores/badges are deferred for the pilot (rewards flag);
+            factual verification status carries trust until it flips. */}
+        {communityStats && isLaunchFeatureEnabled("rewards") && (
           <button
             onClick={() => setShowStatsModal(true)}
             className="w-full bg-card border border-border rounded-2xl p-4 flex items-center gap-4 hover:border-primary/40 transition-colors text-left"
@@ -616,13 +619,13 @@ export default function AudioCirclesScreen() {
         <div className="flex items-center border-b border-border -mb-1">
           <button
             onClick={() => setActiveSection("discover")}
-            className={`pb-2 px-1 mr-4 text-sm font-bold border-b-2 transition-colors ${activeSection === "discover" ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`}
+            className={`min-h-11 flex items-center px-1 mr-4 text-sm font-bold border-b-2 transition-colors ${activeSection === "discover" ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`}
           >
             Discover
           </button>
           <button
             onClick={() => setActiveSection("following")}
-            className={`pb-2 px-1 text-sm font-bold border-b-2 transition-colors flex items-center gap-1.5 ${activeSection === "following" ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`}
+            className={`min-h-11 px-1 text-sm font-bold border-b-2 transition-colors flex items-center gap-1.5 ${activeSection === "following" ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`}
           >
             Following
             {followedCircles.length > 0 && (

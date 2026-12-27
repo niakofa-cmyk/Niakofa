@@ -121,6 +121,16 @@ describe("launch deferral flags", () => {
     );
   });
 
+  test("Spirals community stats card stays hidden while rewards are deferred", () => {
+    const circles = source("../../pages/audio-circles.tsx");
+    // Trust score / reputation / achievements must not surface in the
+    // no-rewards pilot, even if the stats fetch is wired back up.
+    assert.match(
+      circles,
+      /\{communityStats && isLaunchFeatureEnabled\("rewards"\) && \(/,
+    );
+  });
+
   test("core Messages hides Hub surfaces while Diaspora is deferred", () => {
     for (const surface of [
       "../../components/messages/MessageTypeTabs.tsx",
