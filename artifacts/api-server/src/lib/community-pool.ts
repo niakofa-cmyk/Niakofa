@@ -1090,7 +1090,10 @@ export async function maybeAlertLowBalance(): Promise<void> {
       sendPushToUser(admin.id, {
         title: "⚠️ Community Pool low balance",
         body: `Pool balance is $${balance.toFixed(2)} (threshold $${threshold.toFixed(2)}). Guaranteed minimums may be queued until the pool is replenished.`,
-        notifType: "wallet" as const,
+        // Operational alert to admins, not a personal wallet update: an
+        // admin who turned wallet updates off must still learn the pool
+        // can no longer cover guaranteed minimums.
+        notifType: "admin_alerts" as const,
       }).catch(err => logger.warn({ err, admin_id: admin.id }, "sendPushToUser (admin low-balance): non-critical side effect failed — continuing"));
     }
   } catch (err) {

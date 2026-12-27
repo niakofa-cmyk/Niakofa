@@ -164,7 +164,7 @@ describe("Community Pool low-balance alert", () => {
     expect(sendPushToUserMock).toHaveBeenCalledTimes(2);
     expect(sendPushToUserMock).toHaveBeenCalledWith(
       7,
-      expect.objectContaining({ title: "⚠️ Community Pool low balance" }),
+      expect.objectContaining({ title: "⚠️ Community Pool low balance", notifType: "admin_alerts" }),
     );
   });
 

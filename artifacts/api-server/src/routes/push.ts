@@ -88,6 +88,7 @@ export type PushPayload = {
   //   "exchange_digest"    → notif_exchange_digest
   //   "emergency"          → notif_emergency (emergencies always bypass gate)
   //   "nia_checkin" → not gated (always send)
+  //   "admin_alerts" → operational alerts to admins, not gated
   //   "messages" → direct/hub messages + incoming calls, not gated
   //     (no settings toggle exists; like task coordination, a member
   //     must be reachable when the app is closed)
@@ -247,7 +248,7 @@ async function userAllowsNotif(
     return false;
   }
   // These types are never gated
-  if (notifType === "emergency" || notifType === "task_accepted" || notifType === "nia_checkin" || notifType === "messages") return true;
+  if (notifType === "emergency" || notifType === "task_accepted" || notifType === "nia_checkin" || notifType === "messages" || notifType === "admin_alerts") return true;
 
   const rows = await db
     .select({

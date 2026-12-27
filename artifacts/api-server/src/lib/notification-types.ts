@@ -8,4 +8,5 @@ export type NotificationType =
   | "exchange_digest"
   | "emergency"
   | "nia_checkin"
-  | "messages";
+  | "messages"
+  | "admin_alerts";
