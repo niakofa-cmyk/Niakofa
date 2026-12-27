@@ -1,6 +1,6 @@
 import { Router } from "express";
-import { db, usersTable, requestsTable, gratitudePostsTable } from "@workspace/db";
-import { eq, sql, and, gte } from "drizzle-orm";
+import { db, usersTable, requestsTable, gratitudePostsTable, userSettingsTable } from "@workspace/db";
+import { eq, sql, and, gte, inArray } from "drizzle-orm";
 import { broadcastToAuthenticated } from "../lib/ws-hub";
 import { cacheGet, cacheSet, cacheDel } from "../lib/cache";
 import { requireAuth } from "../middlewares/auth";
@@ -73,19 +73,43 @@ async function fetchLeaderboard(city?: string) {
       )
     : helpers;
 
-  const entries = filtered.slice(0, 25).map((u, i) => ({
+  // Enforce the "Anonymous giving" privacy toggle: it saved to user_settings
+  // but nothing read it, so contributions still appeared under the helper's
+  // real name/avatar/neighborhood. Anonymous entries keep rank + stats but
+  // carry no identifying fields (the client also disables profile click-
+  // through for them via the anonymous flag).
+  const top = filtered.slice(0, 25);
+  const anonymousIds = new Set<number>();
+  if (top.length > 0) {
+    const settingsRows = await db
+      .select({ user_id: userSettingsTable.user_id })
+      .from(userSettingsTable)
+      .where(
+        and(
+          inArray(userSettingsTable.user_id, top.map((u) => u.id)),
+          eq(userSettingsTable.privacy_anonymous_giving, true)
+        )
+      );
+    for (const row of settingsRows) anonymousIds.add(row.user_id);
+  }
+
+  const entries = top.map((u, i) => {
+    const anonymous = anonymousIds.has(u.id);
+    return {
     id: u.id,
-    name: u.name,
-    neighborhood: u.neighborhood ?? null,
-    city: u.city ?? null,
+    name: anonymous ? "Anonymous" : u.name,
+    anonymous,
+    neighborhood: anonymous ? null : u.neighborhood ?? null,
+    city: anonymous ? null : u.city ?? null,
     help_count: u.help_count ?? 0,
     trust_score: u.trust_score ?? 0,
     goodwill_score: u.goodwill_score ?? 0,
-    avatar_url: u.avatar_url ?? null,
+    avatar_url: anonymous ? null : u.avatar_url ?? null,
     tier: getTierName(u.trust_score ?? 0, u.help_count ?? 0),
     rank: i + 1,
     monthly_contributions: monthlyMap.get(u.id) ?? 0,
-  }));
+    };
+  });
 
   // Determine city-level rankings (neighborhood #1 badge)
   // Group by neighborhood and find top helper per neighborhood
@@ -119,9 +143,14 @@ export async function broadcastLeaderboardUpdate(
   prevHelpCount: number,
   prevTrustScore: number
 ): Promise<void> {
-  const [[updatedUser], entries] = await Promise.all([
+  const [[updatedUser], entries, [changedSettings]] = await Promise.all([
     db.select().from(usersTable).where(eq(usersTable.id, changedUserId)).limit(1),
     fetchLeaderboard(),
+    db
+      .select({ privacy_anonymous_giving: userSettingsTable.privacy_anonymous_giving })
+      .from(userSettingsTable)
+      .where(eq(userSettingsTable.user_id, changedUserId))
+      .limit(1),
   ]);
 
   const newTier = updatedUser
@@ -138,7 +167,15 @@ export async function broadcastLeaderboardUpdate(
       changed_user_id: changedUserId,
       tier_change:
         newTier && newTier !== oldTier && updatedUser
-          ? { user_id: changedUserId, name: updatedUser.name, from_tier: oldTier, to_tier: newTier }
+          ? {
+              user_id: changedUserId,
+              // Respect anonymous giving in the tier-up banner too.
+              name: changedSettings?.privacy_anonymous_giving
+                ? "Anonymous"
+                : updatedUser.name,
+              from_tier: oldTier,
+              to_tier: newTier,
+            }
           : null,
     },
   });
