@@ -934,6 +934,36 @@ describe("POST /api/stripe/webhook", () => {
     }));
   });
 
+  it("applies a redelivered partial cancellation refund only once", async () => {
+    stripeConstructEvent.mockReturnValue({
+      id: "evt_cancel_refund",
+      livemode: true,
+      type: "charge.refunded",
+      data: { object: { id: "ch_cancel", payment_intent: "pi_cancel", amount: 4000, amount_refunded: 3000 } },
+    });
+    const existing = {
+      id: 12, request_id: 55, requester_id: 10, helper_id: 20,
+      payment_type: "immediate", amount: 40, amount_refunded: 0,
+    };
+    const deliver = () => request(app)
+      .post("/api/stripe/webhook")
+      .set("stripe-signature", "offline-signature")
+      .set("content-type", "application/json")
+      .send(JSON.stringify({ id: "evt_cancel_refund", type: "charge.refunded" }));
+
+    db.limit.mockResolvedValueOnce([]).mockResolvedValueOnce([existing]).mockResolvedValueOnce([{ status: "cancelled" }]);
+    db.returning.mockResolvedValueOnce([{ ...existing, amount_refunded: 30, state: "disputed" }]);
+    expect((await deliver()).status).toBe(200);
+    expect(db.set).toHaveBeenCalledWith(expect.objectContaining({ amount_refunded: 30, state: "disputed" }));
+
+    db.set.mockClear();
+    db.insert.mockClear();
+    db.limit.mockResolvedValueOnce([]).mockResolvedValueOnce([{ ...existing, amount_refunded: 30, state: "disputed" }]);
+    expect((await deliver()).status).toBe(200);
+    expect(db.set).not.toHaveBeenCalled();
+    expect(db.insert).not.toHaveBeenCalled();
+  });
+
   it("keeps invalid signatures as 400 and does not record an unverified event", async () => {
     stripeConstructEvent.mockImplementationOnce(() => {
       throw new Error("signature mismatch");
