@@ -23,6 +23,7 @@ import type {
   AdminReviewInput,
   AdminSetBackgroundCheckStatus200,
   AdminSetBackgroundCheckStatusInput,
+  AppealCancellationDecisionBody,
   AvailabilityWindow,
   BackgroundCheckWebhook200,
   BootstrapAdmin200,
@@ -35,10 +36,12 @@ import type {
   BusinessPendingRequest,
   BusinessRequest,
   BusinessRequestApproveAction,
+  CancellationSettlement,
   ChangePassword200,
   ChangePasswordInput,
   ChatMessageResponse,
   ChatMessagesResponse,
+  ChooseAfterHelperCancellationBody,
   CivicNeedNearby,
   CivicResourceNearby,
   CivicResourcesResponse,
@@ -59,6 +62,10 @@ import type {
   CommunityStoryWatchInput,
   CommunityStoryWatchResponse,
   CompleteInput,
+  ConfirmCancellationAuthorization200,
+  ConfirmCancellationAuthorizationBody,
+  CreateCancellationAuthorizationIntent200,
+  CreateCancellationAuthorizationIntentBody,
   CreateCommunityInput,
   CreatePaymentIntent200,
   CreatePaymentIntentInput,
@@ -68,6 +75,7 @@ import type {
   DeleteUser200,
   DirectMessageBlockResponse,
   DirectMessageBlockedUsers,
+  DisputeCancellationDecisionBody,
   ExchangeHistoryRemoval,
   FamilyStoryInput,
   FamilyStoryKeepResponse,
@@ -137,6 +145,8 @@ import type {
   RequestPasswordReset200,
   RequestPasswordResetInput,
   RequestStats,
+  ResolveCancellationDisputeBody,
+  ResolveCancellationSettlementBody,
   RouteData,
   SafetyCheckin200,
   ScheduledPayment,
@@ -151,6 +161,7 @@ import type {
   StartStripeConnectOnboarding200,
   StartStripeConnectOnboardingInput,
   StripeWebhook200,
+  SubmitCancellationEvidenceBody,
   SuspendUser200,
   SuspendUserInput,
   ToggleNia200,
@@ -3459,6 +3470,646 @@ export function useGetNearbyRequests<TData = Awaited<ReturnType<typeof getNearby
 
 
 
+
+export const getChooseAfterHelperCancellationUrl = (id: number,) => {
+
+
+
+
+  return `/api/requests/${id}/cancel-choice`
+}
+
+/**
+ * @summary Choose rematching or a full refund after a helper cancels before work
+ */
+export const chooseAfterHelperCancellation = async (id: number,
+    chooseAfterHelperCancellationBody: ChooseAfterHelperCancellationBody, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return customFetch<void>(getChooseAfterHelperCancellationUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(chooseAfterHelperCancellationBody)
+  }
+);}
+
+
+
+
+
+export const getChooseAfterHelperCancellationMutationKey = () => ['chooseAfterHelperCancellation'] as const;
+
+export const getChooseAfterHelperCancellationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof chooseAfterHelperCancellation>>, TError,ChooseAfterHelperCancellationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof chooseAfterHelperCancellation>>, TError,ChooseAfterHelperCancellationMutationVariables, TContext> => {
+
+const mutationKey = getChooseAfterHelperCancellationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof chooseAfterHelperCancellation>>, ChooseAfterHelperCancellationMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  chooseAfterHelperCancellation(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChooseAfterHelperCancellationMutationResult = NonNullable<Awaited<ReturnType<typeof chooseAfterHelperCancellation>>>
+    export type ChooseAfterHelperCancellationMutationBody = BodyType<ChooseAfterHelperCancellationBody>
+    export type ChooseAfterHelperCancellationMutationError = ErrorType<void>
+    export type ChooseAfterHelperCancellationMutationVariables = {id: number;data: BodyType<ChooseAfterHelperCancellationBody>}
+
+    /**
+ * @summary Choose rematching or a full refund after a helper cancels before work
+ */
+export const useChooseAfterHelperCancellation = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof chooseAfterHelperCancellation>>, TError,ChooseAfterHelperCancellationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof chooseAfterHelperCancellation>>,
+        TError,
+        ChooseAfterHelperCancellationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChooseAfterHelperCancellationMutationOptions(options));
+    }
+
+export const getGetCancellationSettlementUrl = (id: number,) => {
+
+
+
+
+  return `/api/requests/${id}/cancellation-settlement`
+}
+
+/**
+ * @summary View the cancellation review as a request participant
+ */
+export const getCancellationSettlement = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<CancellationSettlement> => {
+
+  return customFetch<CancellationSettlement>(getGetCancellationSettlementUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCancellationSettlementQueryKey = (id: number,) => {
+    return [
+    `/api/requests/${id}/cancellation-settlement`
+    ] as const;
+    }
+
+
+export const getGetCancellationSettlementQueryOptions = <TData = Awaited<ReturnType<typeof getCancellationSettlement>>, TError = ErrorType<void>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCancellationSettlement>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCancellationSettlementQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCancellationSettlement>>> = ({ signal }) => getCancellationSettlement(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCancellationSettlement>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCancellationSettlementQueryResult = NonNullable<Awaited<ReturnType<typeof getCancellationSettlement>>>
+export type GetCancellationSettlementQueryError = ErrorType<void>
+
+
+/**
+ * @summary View the cancellation review as a request participant
+ */
+
+export function useGetCancellationSettlement<TData = Awaited<ReturnType<typeof getCancellationSettlement>>, TError = ErrorType<void>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCancellationSettlement>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCancellationSettlementQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSubmitCancellationEvidenceUrl = (id: number,) => {
+
+
+
+
+  return `/api/requests/${id}/cancellation-evidence`
+}
+
+/**
+ * @summary Submit completed-work evidence during the 48-hour review window
+ */
+export const submitCancellationEvidence = async (id: number,
+    submitCancellationEvidenceBody: SubmitCancellationEvidenceBody, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return customFetch<void>(getSubmitCancellationEvidenceUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(submitCancellationEvidenceBody)
+  }
+);}
+
+
+
+
+
+export const getSubmitCancellationEvidenceMutationKey = () => ['submitCancellationEvidence'] as const;
+
+export const getSubmitCancellationEvidenceMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitCancellationEvidence>>, TError,SubmitCancellationEvidenceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof submitCancellationEvidence>>, TError,SubmitCancellationEvidenceMutationVariables, TContext> => {
+
+const mutationKey = getSubmitCancellationEvidenceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof submitCancellationEvidence>>, SubmitCancellationEvidenceMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  submitCancellationEvidence(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SubmitCancellationEvidenceMutationResult = NonNullable<Awaited<ReturnType<typeof submitCancellationEvidence>>>
+    export type SubmitCancellationEvidenceMutationBody = BodyType<SubmitCancellationEvidenceBody>
+    export type SubmitCancellationEvidenceMutationError = ErrorType<void>
+    export type SubmitCancellationEvidenceMutationVariables = {id: number;data: BodyType<SubmitCancellationEvidenceBody>}
+
+    /**
+ * @summary Submit completed-work evidence during the 48-hour review window
+ */
+export const useSubmitCancellationEvidence = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitCancellationEvidence>>, TError,SubmitCancellationEvidenceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof submitCancellationEvidence>>,
+        TError,
+        SubmitCancellationEvidenceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSubmitCancellationEvidenceMutationOptions(options));
+    }
+
+export const getDisputeCancellationDecisionUrl = (id: number,) => {
+
+
+
+
+  return `/api/requests/${id}/cancellation-dispute`
+}
+
+/**
+ * @summary Dispute an amount during the evidence or seven-day decision window
+ */
+export const disputeCancellationDecision = async (id: number,
+    disputeCancellationDecisionBody: DisputeCancellationDecisionBody, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return customFetch<void>(getDisputeCancellationDecisionUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(disputeCancellationDecisionBody)
+  }
+);}
+
+
+
+
+
+export const getDisputeCancellationDecisionMutationKey = () => ['disputeCancellationDecision'] as const;
+
+export const getDisputeCancellationDecisionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof disputeCancellationDecision>>, TError,DisputeCancellationDecisionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof disputeCancellationDecision>>, TError,DisputeCancellationDecisionMutationVariables, TContext> => {
+
+const mutationKey = getDisputeCancellationDecisionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof disputeCancellationDecision>>, DisputeCancellationDecisionMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  disputeCancellationDecision(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DisputeCancellationDecisionMutationResult = NonNullable<Awaited<ReturnType<typeof disputeCancellationDecision>>>
+    export type DisputeCancellationDecisionMutationBody = BodyType<DisputeCancellationDecisionBody>
+    export type DisputeCancellationDecisionMutationError = ErrorType<void>
+    export type DisputeCancellationDecisionMutationVariables = {id: number;data: BodyType<DisputeCancellationDecisionBody>}
+
+    /**
+ * @summary Dispute an amount during the evidence or seven-day decision window
+ */
+export const useDisputeCancellationDecision = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof disputeCancellationDecision>>, TError,DisputeCancellationDecisionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof disputeCancellationDecision>>,
+        TError,
+        DisputeCancellationDecisionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDisputeCancellationDecisionMutationOptions(options));
+    }
+
+export const getAppealCancellationDecisionUrl = (id: number,) => {
+
+
+
+
+  return `/api/requests/${id}/cancellation-appeal`
+}
+
+/**
+ * @summary Submit the single appeal within seven calendar days
+ */
+export const appealCancellationDecision = async (id: number,
+    appealCancellationDecisionBody: AppealCancellationDecisionBody, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return customFetch<void>(getAppealCancellationDecisionUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(appealCancellationDecisionBody)
+  }
+);}
+
+
+
+
+
+export const getAppealCancellationDecisionMutationKey = () => ['appealCancellationDecision'] as const;
+
+export const getAppealCancellationDecisionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof appealCancellationDecision>>, TError,AppealCancellationDecisionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof appealCancellationDecision>>, TError,AppealCancellationDecisionMutationVariables, TContext> => {
+
+const mutationKey = getAppealCancellationDecisionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof appealCancellationDecision>>, AppealCancellationDecisionMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  appealCancellationDecision(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AppealCancellationDecisionMutationResult = NonNullable<Awaited<ReturnType<typeof appealCancellationDecision>>>
+    export type AppealCancellationDecisionMutationBody = BodyType<AppealCancellationDecisionBody>
+    export type AppealCancellationDecisionMutationError = ErrorType<void>
+    export type AppealCancellationDecisionMutationVariables = {id: number;data: BodyType<AppealCancellationDecisionBody>}
+
+    /**
+ * @summary Submit the single appeal within seven calendar days
+ */
+export const useAppealCancellationDecision = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof appealCancellationDecision>>, TError,AppealCancellationDecisionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof appealCancellationDecision>>,
+        TError,
+        AppealCancellationDecisionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAppealCancellationDecisionMutationOptions(options));
+    }
+
+export const getListCancellationSettlementsUrl = () => {
+
+
+
+
+  return `/api/admin/cancellation-settlements`
+}
+
+/**
+ * @summary List cancellation reviews and disputed amounts
+ */
+export const listCancellationSettlements = async ( options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getListCancellationSettlementsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCancellationSettlementsQueryKey = () => {
+    return [
+    `/api/admin/cancellation-settlements`
+    ] as const;
+    }
+
+
+export const getListCancellationSettlementsQueryOptions = <TData = Awaited<ReturnType<typeof listCancellationSettlements>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCancellationSettlements>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCancellationSettlementsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCancellationSettlements>>> = ({ signal }) => listCancellationSettlements({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCancellationSettlements>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListCancellationSettlementsQueryResult = NonNullable<Awaited<ReturnType<typeof listCancellationSettlements>>>
+export type ListCancellationSettlementsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List cancellation reviews and disputed amounts
+ */
+
+export function useListCancellationSettlements<TData = Awaited<ReturnType<typeof listCancellationSettlements>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCancellationSettlements>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListCancellationSettlementsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getResolveCancellationSettlementUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/cancellation-settlements/${id}/resolve`
+}
+
+/**
+ * @summary Decide verified completed work or arrival evidence
+ */
+export const resolveCancellationSettlement = async (id: number,
+    resolveCancellationSettlementBody: ResolveCancellationSettlementBody, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return customFetch<void>(getResolveCancellationSettlementUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(resolveCancellationSettlementBody)
+  }
+);}
+
+
+
+
+
+export const getResolveCancellationSettlementMutationKey = () => ['resolveCancellationSettlement'] as const;
+
+export const getResolveCancellationSettlementMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resolveCancellationSettlement>>, TError,ResolveCancellationSettlementMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resolveCancellationSettlement>>, TError,ResolveCancellationSettlementMutationVariables, TContext> => {
+
+const mutationKey = getResolveCancellationSettlementMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resolveCancellationSettlement>>, ResolveCancellationSettlementMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  resolveCancellationSettlement(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResolveCancellationSettlementMutationResult = NonNullable<Awaited<ReturnType<typeof resolveCancellationSettlement>>>
+    export type ResolveCancellationSettlementMutationBody = BodyType<ResolveCancellationSettlementBody>
+    export type ResolveCancellationSettlementMutationError = ErrorType<void>
+    export type ResolveCancellationSettlementMutationVariables = {id: number;data: BodyType<ResolveCancellationSettlementBody>}
+
+    /**
+ * @summary Decide verified completed work or arrival evidence
+ */
+export const useResolveCancellationSettlement = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resolveCancellationSettlement>>, TError,ResolveCancellationSettlementMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof resolveCancellationSettlement>>,
+        TError,
+        ResolveCancellationSettlementMutationVariables,
+        TContext
+      > => {
+      return useMutation(getResolveCancellationSettlementMutationOptions(options));
+    }
+
+export const getResolveCancellationDisputeUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/cancellation-settlements/${id}/resolve-dispute`
+}
+
+/**
+ * @summary Decide a disputed amount or appeal and apply any required reversal
+ */
+export const resolveCancellationDispute = async (id: number,
+    resolveCancellationDisputeBody: ResolveCancellationDisputeBody, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return customFetch<void>(getResolveCancellationDisputeUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(resolveCancellationDisputeBody)
+  }
+);}
+
+
+
+
+
+export const getResolveCancellationDisputeMutationKey = () => ['resolveCancellationDispute'] as const;
+
+export const getResolveCancellationDisputeMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resolveCancellationDispute>>, TError,ResolveCancellationDisputeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resolveCancellationDispute>>, TError,ResolveCancellationDisputeMutationVariables, TContext> => {
+
+const mutationKey = getResolveCancellationDisputeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resolveCancellationDispute>>, ResolveCancellationDisputeMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  resolveCancellationDispute(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResolveCancellationDisputeMutationResult = NonNullable<Awaited<ReturnType<typeof resolveCancellationDispute>>>
+    export type ResolveCancellationDisputeMutationBody = BodyType<ResolveCancellationDisputeBody>
+    export type ResolveCancellationDisputeMutationError = ErrorType<void>
+    export type ResolveCancellationDisputeMutationVariables = {id: number;data: BodyType<ResolveCancellationDisputeBody>}
+
+    /**
+ * @summary Decide a disputed amount or appeal and apply any required reversal
+ */
+export const useResolveCancellationDispute = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resolveCancellationDispute>>, TError,ResolveCancellationDisputeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof resolveCancellationDispute>>,
+        TError,
+        ResolveCancellationDisputeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getResolveCancellationDisputeMutationOptions(options));
+    }
 
 export const getGetRequestStatsUrl = () => {
 
@@ -7698,6 +8349,166 @@ export const useCreatePaymentIntent = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getCreatePaymentIntentMutationOptions(options));
+    }
+
+export const getCreateCancellationAuthorizationIntentUrl = () => {
+
+
+
+
+  return `/api/stripe/cancellation-authorization-intent`
+}
+
+/**
+ * @summary Create a separate manual card authorization for a capped cancellation expense
+ */
+export const createCancellationAuthorizationIntent = async (createCancellationAuthorizationIntentBody: CreateCancellationAuthorizationIntentBody, options?: Parameters<typeof customFetch>[1]): Promise<CreateCancellationAuthorizationIntent200> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return customFetch<CreateCancellationAuthorizationIntent200>(getCreateCancellationAuthorizationIntentUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createCancellationAuthorizationIntentBody)
+  }
+);}
+
+
+
+
+
+export const getCreateCancellationAuthorizationIntentMutationKey = () => ['createCancellationAuthorizationIntent'] as const;
+
+export const getCreateCancellationAuthorizationIntentMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCancellationAuthorizationIntent>>, TError,CreateCancellationAuthorizationIntentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCancellationAuthorizationIntent>>, TError,CreateCancellationAuthorizationIntentMutationVariables, TContext> => {
+
+const mutationKey = getCreateCancellationAuthorizationIntentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCancellationAuthorizationIntent>>, CreateCancellationAuthorizationIntentMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createCancellationAuthorizationIntent(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCancellationAuthorizationIntentMutationResult = NonNullable<Awaited<ReturnType<typeof createCancellationAuthorizationIntent>>>
+    export type CreateCancellationAuthorizationIntentMutationBody = BodyType<CreateCancellationAuthorizationIntentBody>
+    export type CreateCancellationAuthorizationIntentMutationError = ErrorType<unknown>
+    export type CreateCancellationAuthorizationIntentMutationVariables = {data: BodyType<CreateCancellationAuthorizationIntentBody>}
+
+    /**
+ * @summary Create a separate manual card authorization for a capped cancellation expense
+ */
+export const useCreateCancellationAuthorizationIntent = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCancellationAuthorizationIntent>>, TError,CreateCancellationAuthorizationIntentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createCancellationAuthorizationIntent>>,
+        TError,
+        CreateCancellationAuthorizationIntentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateCancellationAuthorizationIntentMutationOptions(options));
+    }
+
+export const getConfirmCancellationAuthorizationUrl = () => {
+
+
+
+
+  return `/api/stripe/cancellation-authorization-confirm`
+}
+
+/**
+ * @summary Verify a separate cancellation authorization and release the request when payment is confirmed
+ */
+export const confirmCancellationAuthorization = async (confirmCancellationAuthorizationBody: ConfirmCancellationAuthorizationBody, options?: Parameters<typeof customFetch>[1]): Promise<ConfirmCancellationAuthorization200> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return customFetch<ConfirmCancellationAuthorization200>(getConfirmCancellationAuthorizationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(confirmCancellationAuthorizationBody)
+  }
+);}
+
+
+
+
+
+export const getConfirmCancellationAuthorizationMutationKey = () => ['confirmCancellationAuthorization'] as const;
+
+export const getConfirmCancellationAuthorizationMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmCancellationAuthorization>>, TError,ConfirmCancellationAuthorizationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmCancellationAuthorization>>, TError,ConfirmCancellationAuthorizationMutationVariables, TContext> => {
+
+const mutationKey = getConfirmCancellationAuthorizationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmCancellationAuthorization>>, ConfirmCancellationAuthorizationMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  confirmCancellationAuthorization(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmCancellationAuthorizationMutationResult = NonNullable<Awaited<ReturnType<typeof confirmCancellationAuthorization>>>
+    export type ConfirmCancellationAuthorizationMutationBody = BodyType<ConfirmCancellationAuthorizationBody>
+    export type ConfirmCancellationAuthorizationMutationError = ErrorType<unknown>
+    export type ConfirmCancellationAuthorizationMutationVariables = {data: BodyType<ConfirmCancellationAuthorizationBody>}
+
+    /**
+ * @summary Verify a separate cancellation authorization and release the request when payment is confirmed
+ */
+export const useConfirmCancellationAuthorization = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmCancellationAuthorization>>, TError,ConfirmCancellationAuthorizationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof confirmCancellationAuthorization>>,
+        TError,
+        ConfirmCancellationAuthorizationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConfirmCancellationAuthorizationMutationOptions(options));
     }
 
 export const getStartStripeConnectOnboardingUrl = () => {

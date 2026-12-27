@@ -16,7 +16,7 @@ import {
   diasporaHubsTable,
   diasporaHubPledgesTable,
 } from "@workspace/db";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, or, sql } from "drizzle-orm";
 import { broadcast, broadcastRequestEvent } from "../lib/ws-hub";
 import { sendPushToUser, sendPushToNearbyHelpers, nearbyRequestAlert } from "./push";
 import { wasRequestFronted, recordPoolContributionSettlement, getPoolBalance, processPendingMinimums, syncHubReservedBalance } from "../lib/community-pool";
@@ -34,6 +34,10 @@ import { releaseHeldPayout } from "../lib/held-payout";
 import { refundImmediatePaymentForRequest } from "../lib/request-refund";
 import { logHandledFailure } from "../lib/handled-failure";
 import { isExactCentAmount } from "../lib/money-amounts";
+import {
+  CANCELLATION_POLICY_VERSION,
+  maximumCancellationAuthorizationCents,
+} from "../lib/cancellation-policy";
 import {
   recordGovernmentConnectedPayout,
   recordGovernmentFundingTransfer,
@@ -60,6 +64,70 @@ function stripeRequired(res: Parameters<Parameters<typeof router.post>[1]>[1]): 
     return false;
   }
   return true;
+}
+
+async function releasePaidRequestIfReady(requestId: number): Promise<boolean> {
+  const [request] = await db.select().from(requestsTable).where(eq(requestsTable.id, requestId)).limit(1);
+  if (!request || request.status !== "pending_payment") return false;
+  if (request.travel_authorization_required && request.travel_authorization_status !== "authorized") return false;
+  const [payment] = await db.select({ state: paymentTransactionsTable.state })
+    .from(paymentTransactionsTable)
+    .where(and(
+      eq(paymentTransactionsTable.request_id, requestId),
+      eq(paymentTransactionsTable.payment_type, "immediate"),
+    ))
+    .limit(1);
+  if (payment?.state !== "completed") return false;
+  const [released] = await db.update(requestsTable)
+    .set({ status: "open", updated_at: new Date(), expiry_nudge_sent_at: null })
+    .where(and(
+      eq(requestsTable.id, requestId),
+      eq(requestsTable.status, "pending_payment"),
+      or(
+        eq(requestsTable.travel_authorization_required, false),
+        eq(requestsTable.travel_authorization_status, "authorized"),
+      ),
+    ))
+    .returning();
+  if (!released) return false;
+  broadcastRequestEvent("REQUEST_CREATED", "new_request", {
+    ...released,
+    requester_name: null,
+    requester_avatar: null,
+    helper_name: null,
+    distance_miles: null,
+    estimated_duration_min: null,
+  });
+  const alert = nearbyRequestAlert(released);
+  sendPushToNearbyHelpers(released.lat, released.lng, alert.radiusMiles, alert.payload)
+    .catch((err) => logger.warn({ err, requestId }, "push: nearby delivery failed after payment and authorization"));
+  return true;
+}
+
+async function failAndRefundUnauthorizedRequest(requestId: number, reason: string): Promise<void> {
+  const [cancelled] = await db.update(requestsTable)
+    .set({
+      status: "cancelled",
+      cancelled_at: new Date(),
+      updated_at: new Date(),
+      travel_authorization_status: "failed",
+    })
+    .where(and(
+      eq(requestsTable.id, requestId),
+      eq(requestsTable.status, "pending_payment"),
+      eq(requestsTable.travel_authorization_required, true),
+    ))
+    .returning({ requester_id: requestsTable.requester_id });
+  if (!cancelled) return;
+  const refund = await refundImmediatePaymentForRequest(requestId, reason, stripe ?? undefined);
+  sendPushToUser(cancelled.requester_id, {
+    title: "Request not dispatched",
+    body: refund.failed
+      ? "The card authorization could not cover the request window. Your request was stopped; support will help complete the service-payment refund."
+      : "The card authorization could not cover the request window. Your request was stopped and the service payment was refunded.",
+    requestId,
+    notifType: "wallet" as const,
+  }).catch((err) => logger.warn({ err, requestId }, "push: authorization refund notice failed"));
 }
 
 // ── WEBHOOK ────────────────────────────────────────────────────────────────
@@ -599,35 +667,12 @@ router.post("/stripe/webhook", async (req, res) => {
             .returning({ id: paymentTransactionsTable.id });
           if (!claimed) break;
 
-          // Pay Now hold release: payment confirmed, so a held request goes
-          // live now — flip pending_payment -> open (guarded, idempotent),
-          // then broadcast + push exactly as creation would have.
+          // A Pay Now request stays hidden until every required authorization
+          // is confirmed, not merely until the service charge succeeds.
           if (txRow.payment_type === "immediate" && txRow.request_id) {
-            const [released] = await db
-              .update(requestsTable)
-              .set({ status: "open", updated_at: new Date(), expiry_nudge_sent_at: null }) // go-live starts the open expiry window, not the checkout start
-              .where(and(
-                eq(requestsTable.id, txRow.request_id),
-                eq(requestsTable.status, "pending_payment"),
-              ))
-              .returning();
+            const released = await releasePaidRequestIfReady(txRow.request_id);
             if (released) {
-              broadcastRequestEvent("REQUEST_CREATED", "new_request", {
-                ...released,
-                requester_name: null,
-                requester_avatar: null,
-                helper_name: null,
-                distance_miles: null,
-                estimated_duration_min: null,
-              });
-              // Same radius/class as creation: an emergency/high request
-              // held for payment must not downgrade to a 5-mile gated
-              // alert when it finally goes live.
-              const alert = nearbyRequestAlert(released);
-              sendPushToNearbyHelpers(released.lat, released.lng, alert.radiusMiles, alert.payload).catch((err) => {
-                logger.warn({ err, requestId: released.id }, "push: nearby delivery failed after payment release — request is live");
-              });
-              logger.info({ request_id: released.id }, "Pay Now payment confirmed — held request released to open");
+              logger.info({ request_id: txRow.request_id }, "Pay Now payment and required authorization confirmed — request released");
             } else {
               // Payment landed after the request was cancelled/expired
               // (checkout raced the cancel) — refund it; there is no work
@@ -653,6 +698,45 @@ router.post("/stripe/webhook", async (req, res) => {
             payload: { paymentIntentId: pi.id, amount: pi.amount / 100 },
           });
         }
+        break;
+      }
+
+      case "payment_intent.amount_capturable_updated": {
+        const pi = event.data.object as Stripe.PaymentIntent;
+        const [request] = await db.select()
+          .from(requestsTable)
+          .where(eq(requestsTable.travel_authorization_intent_id, pi.id))
+          .limit(1);
+        if (!request || !request.travel_authorization_required) break;
+        if (
+          pi.status !== "requires_capture" ||
+          pi.amount_capturable < request.travel_authorization_max_cents
+        ) {
+          await failAndRefundUnauthorizedRequest(request.id, "cancellation_authorization_incomplete");
+          break;
+        }
+        const expanded = await stripe!.paymentIntents.retrieve(pi.id, { expand: ["latest_charge"] });
+        const charge = typeof expanded.latest_charge === "object" && expanded.latest_charge
+          ? expanded.latest_charge
+          : null;
+        const captureBefore = charge?.payment_method_details?.card?.capture_before;
+        if (!captureBefore || captureBefore <= Math.floor(Date.now() / 1000)) {
+          await stripe!.paymentIntents.cancel(pi.id, {}, { idempotencyKey: `cancel-expired-cancellation-authorization:${request.id}` });
+          await failAndRefundUnauthorizedRequest(request.id, "cancellation_authorization_window_unavailable");
+          break;
+        }
+        await db.update(requestsTable)
+          .set({
+            travel_authorization_status: "authorized",
+            travel_authorization_expires_at: new Date(captureBefore * 1000),
+            updated_at: new Date(),
+          })
+          .where(and(
+            eq(requestsTable.id, request.id),
+            eq(requestsTable.travel_authorization_intent_id, pi.id),
+            eq(requestsTable.status, "pending_payment"),
+          ));
+        await releasePaidRequestIfReady(request.id);
         break;
       }
 
@@ -1361,6 +1445,150 @@ router.post("/stripe/payment-intent", requireAuth, requireApproved, requireOwner
   });
 });
 
+router.post("/stripe/cancellation-authorization-intent", requireAuth, requireApproved, paymentLimiter, async (req, res) => {
+  if (!stripeRequired(res)) return;
+  const body = z.object({ requestId: z.number().int().positive() }).safeParse(req.body);
+  if (!body.success) return res.status(400).json({ error: "requestId is required." });
+  const [request] = await db.select().from(requestsTable).where(eq(requestsTable.id, body.data.requestId)).limit(1);
+  if (!request) return res.status(404).json({ error: "Request not found." });
+  if (request.requester_id !== req.authenticatedUserId) return res.status(403).json({ error: "Only the requester can authorize cancellation expenses." });
+  if (
+    request.cancellation_policy_version !== CANCELLATION_POLICY_VERSION ||
+    !request.travel_authorization_required ||
+    request.payment_type !== "immediate" ||
+    request.status !== "pending_payment" ||
+    request.urgency === "emergency"
+  ) {
+    return res.status(409).json({ error: "This request is not eligible for a separate cancellation authorization." });
+  }
+  const grossCents = Math.round((request.pay_it_forward_amount ?? 0) * 100);
+  const maxCents = maximumCancellationAuthorizationCents(grossCents);
+  if (maxCents <= 0) return res.status(400).json({ error: "Enter a Pay Now amount before authorizing an expense." });
+
+  if (request.travel_authorization_intent_id) {
+    const existing = await stripe!.paymentIntents.retrieve(request.travel_authorization_intent_id);
+    if (existing.status === "requires_payment_method" || existing.status === "requires_confirmation" || existing.status === "requires_action" || existing.status === "requires_capture") {
+      return res.json({ clientSecret: existing.client_secret, amountCents: maxCents, paymentIntentId: existing.id });
+    }
+    return res.status(409).json({ error: "The cancellation authorization is no longer available. Cancel this request for a full service refund." });
+  }
+
+  const [servicePayment] = await db.select()
+    .from(paymentTransactionsTable)
+    .where(and(
+      eq(paymentTransactionsTable.request_id, request.id),
+      eq(paymentTransactionsTable.payment_type, "immediate"),
+    ))
+    .limit(1);
+  if (!servicePayment?.stripe_payment_intent_id) {
+    return res.status(409).json({ error: "Complete the service payment before authorizing the separate cancellation amount." });
+  }
+  const serviceIntent = await stripe!.paymentIntents.retrieve(servicePayment.stripe_payment_intent_id);
+  if (serviceIntent.status !== "succeeded") {
+    return res.status(409).json({ error: "The service payment is not confirmed yet." });
+  }
+
+  const authorization = await stripe!.paymentIntents.create(
+    {
+      amount: maxCents,
+      currency: "usd",
+      capture_method: "manual",
+      payment_method_types: ["card"],
+      metadata: {
+        cancellationRequestId: String(request.id),
+        requesterId: String(request.requester_id),
+        policyVersion: CANCELLATION_POLICY_VERSION,
+        purpose: "separate_cancellation_allowance",
+      },
+      description: `Separate cancellation allowance authorization for request ${request.id}`,
+    },
+    { idempotencyKey: `cancellation-authorization:${request.id}:${CANCELLATION_POLICY_VERSION}` },
+  );
+  const [saved] = await db.update(requestsTable).set({
+    travel_authorization_intent_id: authorization.id,
+    travel_authorization_status: "pending",
+    travel_authorization_max_cents: maxCents,
+    updated_at: new Date(),
+  }).where(and(
+    eq(requestsTable.id, request.id),
+    eq(requestsTable.status, "pending_payment"),
+    isNull(requestsTable.travel_authorization_intent_id),
+  )).returning({ id: requestsTable.id });
+  if (!saved) {
+    await stripe!.paymentIntents.cancel(authorization.id, {}, { idempotencyKey: `cancel-unlinked-cancellation-authorization:${request.id}` });
+    return res.status(409).json({ error: "The request changed while the authorization was being created." });
+  }
+  return res.json({
+    clientSecret: authorization.client_secret,
+    amountCents: maxCents,
+    paymentIntentId: authorization.id,
+  });
+});
+
+router.post("/stripe/cancellation-authorization-confirm", requireAuth, requireApproved, paymentLimiter, async (req, res) => {
+  if (!stripeRequired(res)) return;
+  const body = z.object({ requestId: z.number().int().positive() }).safeParse(req.body);
+  if (!body.success) return res.status(400).json({ error: "requestId is required." });
+  const [request] = await db.select().from(requestsTable).where(eq(requestsTable.id, body.data.requestId)).limit(1);
+  if (!request) return res.status(404).json({ error: "Request not found." });
+  if (request.requester_id !== req.authenticatedUserId) return res.status(403).json({ error: "Only the requester can confirm this authorization." });
+  if (request.travel_authorization_status === "authorized" && request.status !== "cancelled") {
+    return res.json({ authorized: true, dispatched: request.status !== "pending_payment" });
+  }
+  if (!request.travel_authorization_intent_id || request.status !== "pending_payment") {
+    return res.status(409).json({ error: "A pending cancellation authorization was not found." });
+  }
+  const authorization = await stripe!.paymentIntents.retrieve(request.travel_authorization_intent_id, { expand: ["latest_charge"] });
+  if (authorization.status !== "requires_capture" || authorization.amount_capturable < request.travel_authorization_max_cents) {
+    return res.status(409).json({ error: "The separate card authorization was not confirmed. The request remains hidden until it is authorized." });
+  }
+  const charge = typeof authorization.latest_charge === "object" && authorization.latest_charge
+    ? authorization.latest_charge
+    : null;
+  const captureBefore = charge?.payment_method_details?.card?.capture_before;
+  if (!captureBefore || captureBefore <= Math.floor(Date.now() / 1000)) {
+    await stripe!.paymentIntents.cancel(authorization.id, {}, { idempotencyKey: `expired-cancellation-authorization:${request.id}` });
+    return res.status(409).json({ error: "The card authorization does not cover the request window. The service payment will be refunded." });
+  }
+  const expiresAt = new Date(captureBefore * 1000);
+  await db.update(requestsTable).set({
+    travel_authorization_status: "authorized",
+    travel_authorization_expires_at: expiresAt,
+    updated_at: new Date(),
+  }).where(and(
+    eq(requestsTable.id, request.id),
+    eq(requestsTable.travel_authorization_intent_id, authorization.id),
+    eq(requestsTable.status, "pending_payment"),
+  ));
+
+  const [mainPayment] = await db.select({ state: paymentTransactionsTable.state })
+    .from(paymentTransactionsTable)
+    .where(and(
+      eq(paymentTransactionsTable.request_id, request.id),
+      eq(paymentTransactionsTable.payment_type, "immediate"),
+    ))
+    .limit(1);
+  let dispatched = false;
+  if (mainPayment?.state === "completed") {
+    const [released] = await db.update(requestsTable)
+      .set({ status: "open", updated_at: new Date(), expiry_nudge_sent_at: null })
+      .where(and(
+        eq(requestsTable.id, request.id),
+        eq(requestsTable.status, "pending_payment"),
+        eq(requestsTable.travel_authorization_status, "authorized"),
+      ))
+      .returning();
+    if (released) {
+      dispatched = true;
+      broadcastRequestEvent("REQUEST_CREATED", "new_request", released);
+      const alert = nearbyRequestAlert(released);
+      sendPushToNearbyHelpers(released.lat, released.lng, alert.radiusMiles, alert.payload)
+        .catch((err) => logger.warn({ err, requestId: released.id }, "push: nearby delivery failed after cancellation authorization"));
+    }
+  }
+  return res.json({ authorized: true, dispatched });
+});
+
 // ── STRIPE CONNECT ONBOARDING ───────────────────────────────────────────────
 // BUG FIX (same audit finding as requests.ts's claim/complete gap): a
 // suspended or banned user could previously still start Stripe Connect
@@ -1543,8 +1771,8 @@ router.get("/stripe/payment-transactions/:userId", requireAuth, requireOwnership
 // ── PAYOUT TO HELPER (called after request completion) ─────────────────────
 // BUG FIX: same gap as connect/onboard above — added requireApproved.
 // SECURITY FIX: never trust the client-sent amount. When a requestId is provided,
-// the payout amount must match the authoritative request record (95% of the
-// request's full accepted pay_it_forward_amount; no helper deduction). Mismatches are
+// the payout amount must match the authoritative request record (100% of the
+// accepted compensation; no helper deduction). Mismatches are
 // rejected with a clear error. requestId is required so every payout has a
 // verifiable source of truth in the DB.
 router.post("/stripe/payout", requireAuth, requireApproved, requireOwnership("helperId"), paymentLimiter, async (req, res) => {

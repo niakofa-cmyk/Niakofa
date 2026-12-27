@@ -1,10 +1,16 @@
-import { TRAVEL_EXPENSE_CAP_CENTS, TRAVEL_EXPENSE_RATE } from "./cancellation-policy";
+import {
+  ARRIVAL_FEE_CAP_CENTS,
+  ARRIVAL_FEE_RATE,
+  TRAVEL_EXPENSE_CAP_CENTS,
+  TRAVEL_EXPENSE_RATE,
+} from "./cancellation-policy";
 
 /**
  * Pay It Forward funded-reserve check: a PIF request is only broadcast as
  * funded when the Community Pool's unrestricted balance, minus amounts already
  * reserved for in-flight PIF requests, covers both the helper's full accepted
- * compensation and the pre-arrival cancellation allowance (lesser of 10% / $10).
+ * compensation and the maximum applicable cancellation allowance (greater of
+ * capped travel or verified-arrival allowance; the two never stack).
  */
 export interface PifReserveCheck {
   funded: boolean;
@@ -18,7 +24,9 @@ const toCents = (dollars: number) => Math.round(dollars * 100);
 
 export function pifCancellationAllowanceCents(pledgeCents: number): number {
   if (pledgeCents <= 0) return 0;
-  return Math.min(Math.round(pledgeCents * TRAVEL_EXPENSE_RATE), TRAVEL_EXPENSE_CAP_CENTS);
+  const travel = Math.min(Math.round(pledgeCents * TRAVEL_EXPENSE_RATE), TRAVEL_EXPENSE_CAP_CENTS);
+  const arrival = Math.min(Math.round(pledgeCents * ARRIVAL_FEE_RATE), ARRIVAL_FEE_CAP_CENTS);
+  return Math.max(travel, arrival);
 }
 
 export function pifRequiredReserveCents(pledgeCents: number): number {

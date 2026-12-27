@@ -40,6 +40,8 @@ jest.unstable_mockModule("@workspace/db", () => {
     communityPoolFinancialEventsTable: {},
     poolPendingMinimumsTable: { id: "id" },
     transactionsTable: { id: "id" },
+    requestsTable: { id: "id", status: "status", payment_type: "payment_type", hub_id: "hub_id", requester_id: "requester_id" },
+    requestCancellationSettlementsTable: { id: "id", request_id: "request_id", status: "status" },
     diasporaHubsTable: { id: "id" },
   };
 });
@@ -50,6 +52,8 @@ jest.unstable_mockModule("drizzle-orm", () => ({
   or: jest.fn(),
   sql: jest.fn((strings: TemplateStringsArray, ...vals: unknown[]) => ({ strings, vals })),
   asc: jest.fn(),
+  inArray: jest.fn(),
+  ne: jest.fn(),
 }));
 
 jest.unstable_mockModule("../src/lib/ws-hub.js", () => ({

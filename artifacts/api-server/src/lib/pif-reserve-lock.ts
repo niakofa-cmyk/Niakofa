@@ -1,8 +1,9 @@
 import { db } from "@workspace/db";
 import { sql } from "drizzle-orm";
 
-/** Distinct from the pool ledger (727502) and hub pledge (727503) lock keys. */
+/** Pool debit lock, then request-reservation lock (727504), both distinct from hub pledges (727503). */
 const PIF_RESERVE_LOCK_KEY = 727504;
+const POOL_DEBIT_LOCK_KEY = 727502;
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -18,6 +19,7 @@ let queue: Promise<unknown> = Promise.resolve();
 export function withPifReserveLock<T>(fn: (tx: Transaction) => Promise<T>): Promise<T> {
   const run = queue.then(() =>
     db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(${POOL_DEBIT_LOCK_KEY})`);
       await tx.execute(sql`SELECT pg_advisory_xact_lock(${PIF_RESERVE_LOCK_KEY})`);
       return fn(tx);
     }),

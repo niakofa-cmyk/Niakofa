@@ -98,14 +98,14 @@ beforeEach(() => {
   insertedBankLinks.length = 0;
   transferLinks = [];
   priorPayoutMappings = [];
-  allocations = [{ id: 7, amount: "95.00" }];
+  allocations = [{ id: 7, amount: "100.00" }];
   operation = {
     id: 8,
     operation_key: "payout-17-22",
     request_id: 17,
     helper_id: 22,
     amount_cents: 10000,
-    platform_fee_cents: 500,
+    platform_fee_cents: 0,
     stripe_account_id: "acct_helper",
     stripe_transfer_id: "tr_exact",
   };
@@ -115,7 +115,7 @@ describe("government funding transfer and bank payout reconciliation", () => {
   it("links an existing transfer only when it matches its durable payout operation", async () => {
     await recordGovernmentFundingTransfer({
       id: "tr_exact",
-      amount: 9500,
+      amount: 10000,
       currency: "usd",
       destination: "acct_helper",
       destination_payment: "py_exact",
@@ -127,13 +127,13 @@ describe("government funding transfer and bank payout reconciliation", () => {
       payout_operation_id: 8,
       stripe_transfer_id: "tr_exact",
       stripe_destination_payment_id: "py_exact",
-      linked_amount_cents: 9500,
+      linked_amount_cents: 10000,
     })]);
 
     insertedLinks.length = 0;
     await recordGovernmentFundingTransfer({
       id: "tr_wrong_amount",
-      amount: 9400,
+      amount: 9800,
       currency: "usd",
       destination: "acct_helper",
       destination_payment: "py_wrong",
@@ -149,13 +149,13 @@ describe("government funding transfer and bank payout reconciliation", () => {
       stripe_account_id: "acct_helper",
       stripe_transfer_id: "tr_exact",
       stripe_destination_payment_id: "py_exact",
-      linked_amount_cents: 9500,
+      linked_amount_cents: 10000,
       reversed_amount_cents: 0,
     }];
     stripeBalanceTransactionList.mockResolvedValue({
       data: [
-        { id: "txn_exact", amount: 9500, source: "py_exact" },
-        { id: "txn_ambiguous", amount: 9500, source: "ch_unrelated" },
+        { id: "txn_exact", amount: 10000, source: "py_exact" },
+        { id: "txn_ambiguous", amount: 10000, source: "ch_unrelated" },
       ],
       has_more: false,
     });
@@ -170,7 +170,7 @@ describe("government funding transfer and bank payout reconciliation", () => {
       "acct_helper",
       {
         id: "po_helper",
-        amount: 9500,
+        amount: 10000,
         currency: "usd",
         status: "paid",
         arrival_date: 1_800_000_000,
@@ -185,7 +185,7 @@ describe("government funding transfer and bank payout reconciliation", () => {
       transfer_link_id: 12,
       connected_payout_id: 41,
       stripe_balance_transaction_id: "txn_exact",
-      linked_amount_cents: 9500,
+      linked_amount_cents: 10000,
     })]);
   });
 
@@ -195,7 +195,7 @@ describe("government funding transfer and bank payout reconciliation", () => {
       stripe_account_id: "acct_helper",
       stripe_transfer_id: "tr_exact",
       stripe_destination_payment_id: "py_exact",
-      linked_amount_cents: 9500,
+      linked_amount_cents: 10000,
       reversed_amount_cents: 0,
     }];
     priorPayoutMappings = [{
@@ -205,7 +205,7 @@ describe("government funding transfer and bank payout reconciliation", () => {
       status: "paid",
     }];
     stripeBalanceTransactionList.mockResolvedValue({
-      data: [{ id: "txn_exact", amount: 9500, source: "tr_exact" }],
+      data: [{ id: "txn_exact", amount: 10000, source: "tr_exact" }],
       has_more: false,
     });
 
@@ -216,7 +216,7 @@ describe("government funding transfer and bank payout reconciliation", () => {
       "acct_helper",
       {
         id: "po_second",
-        amount: 9500,
+        amount: 10000,
         currency: "usd",
         status: "paid",
         arrival_date: 1_800_000_000,
@@ -226,7 +226,7 @@ describe("government funding transfer and bank payout reconciliation", () => {
     expect(insertedBankLinks).toEqual([expect.objectContaining({
       transfer_link_id: 12,
       connected_payout_id: 41,
-      linked_amount_cents: 5500,
+      linked_amount_cents: 6000,
     })]);
   });
 });

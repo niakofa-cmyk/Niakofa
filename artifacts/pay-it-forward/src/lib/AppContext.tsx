@@ -340,6 +340,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   "/admin",
   "/admin/analytics",
   "/status",
+  "/cancellation-terms",
   "/bird-test",
   "/impact",
       ];

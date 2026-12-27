@@ -18,5 +18,6 @@ export const HelpRequestStatus = {
   pay_it_forward_pending: 'pay_it_forward_pending',
   pending_owner_approval: 'pending_owner_approval',
   pending_payment: 'pending_payment',
+  helper_cancelled_pending_choice: 'helper_cancelled_pending_choice',
   cancelled: 'cancelled',
 } as const;

@@ -38,9 +38,10 @@ export async function recordGovernmentFundingTransfer(transfer: Stripe.Transfer)
     if (!operation) return;
 
     const destination = objectId(transfer.destination);
-    const expectedTransferCents = operation.amount_cents - operation.platform_fee_cents;
+    const expectedTransferCents = operation.amount_cents;
     if (
       transfer.id === "" ||
+      operation.platform_fee_cents !== 0 ||
       (operation.stripe_transfer_id != null && operation.stripe_transfer_id !== transfer.id) ||
       transfer.amount !== expectedTransferCents ||
       transfer.currency !== "usd" ||

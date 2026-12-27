@@ -1285,7 +1285,7 @@ export const MakePledgePaymentResponse = zod.object({
   "description": zod.string().nullish(),
   "category": zod.enum(['groceries', 'transportation', 'errands', 'home_repair', 'medical', 'emergency', 'other', 'stock_shelves', 'event_setup', 'delivery_run', 'tech_support', 'local_farm', 'food_pantry', 'moving_labor', 'pet_care', 'childcare', 'senior_care', 'yard_work', 'tutoring', 'cleaning', 'meal_prep', 'paperwork', 'business_services', 'legal_aid', 'financial_coaching', 'job_assistance', 'language_help', 'mental_health_peer', 'technology_help']),
   "urgency": zod.enum(['low', 'medium', 'high', 'emergency']).optional(),
-  "status": zod.enum(['open', 'claimed', 'en_route', 'arrived', 'completed', 'pay_it_forward_pending', 'pending_owner_approval', 'pending_payment', 'cancelled']),
+  "status": zod.enum(['open', 'claimed', 'en_route', 'arrived', 'completed', 'pay_it_forward_pending', 'pending_owner_approval', 'pending_payment', 'helper_cancelled_pending_choice', 'cancelled']),
   "payment_type": zod.enum(['immediate', 'pay_it_forward', 'goodwill']).describe('immediate=pay now, pay_it_forward=pay when able, goodwill=volunteer'),
   "requester_id": zod.number().int(),
   "requester_name": zod.string().nullish(),
@@ -1304,7 +1304,14 @@ export const MakePledgePaymentResponse = zod.object({
   "claimed_at": zod.string().nullish(),
   "en_route_at": zod.string().nullish(),
   "arrived_at": zod.string().nullish(),
-  "completed_at": zod.string().nullish()
+  "completed_at": zod.string().nullish(),
+  "cancellation_policy_version": zod.string().nullish(),
+  "travel_authorization_required": zod.boolean().optional(),
+  "travel_authorization_status": zod.string().optional(),
+  "travel_authorization_expires_at": zod.string().nullish(),
+  "helper_cancelled_at": zod.string().nullish(),
+  "cancel_choice_deadline": zod.string().nullish(),
+  "rematch_deadline": zod.string().nullish()
 })
 
 
@@ -1432,7 +1439,7 @@ export const GetRequestsResponseItem = zod.object({
   "description": zod.string().nullish(),
   "category": zod.enum(['groceries', 'transportation', 'errands', 'home_repair', 'medical', 'emergency', 'other', 'stock_shelves', 'event_setup', 'delivery_run', 'tech_support', 'local_farm', 'food_pantry', 'moving_labor', 'pet_care', 'childcare', 'senior_care', 'yard_work', 'tutoring', 'cleaning', 'meal_prep', 'paperwork', 'business_services', 'legal_aid', 'financial_coaching', 'job_assistance', 'language_help', 'mental_health_peer', 'technology_help']),
   "urgency": zod.enum(['low', 'medium', 'high', 'emergency']).optional(),
-  "status": zod.enum(['open', 'claimed', 'en_route', 'arrived', 'completed', 'pay_it_forward_pending', 'pending_owner_approval', 'pending_payment', 'cancelled']),
+  "status": zod.enum(['open', 'claimed', 'en_route', 'arrived', 'completed', 'pay_it_forward_pending', 'pending_owner_approval', 'pending_payment', 'helper_cancelled_pending_choice', 'cancelled']),
   "payment_type": zod.enum(['immediate', 'pay_it_forward', 'goodwill']).describe('immediate=pay now, pay_it_forward=pay when able, goodwill=volunteer'),
   "requester_id": zod.number().int(),
   "requester_name": zod.string().nullish(),
@@ -1451,7 +1458,14 @@ export const GetRequestsResponseItem = zod.object({
   "claimed_at": zod.string().nullish(),
   "en_route_at": zod.string().nullish(),
   "arrived_at": zod.string().nullish(),
-  "completed_at": zod.string().nullish()
+  "completed_at": zod.string().nullish(),
+  "cancellation_policy_version": zod.string().nullish(),
+  "travel_authorization_required": zod.boolean().optional(),
+  "travel_authorization_status": zod.string().optional(),
+  "travel_authorization_expires_at": zod.string().nullish(),
+  "helper_cancelled_at": zod.string().nullish(),
+  "cancel_choice_deadline": zod.string().nullish(),
+  "rematch_deadline": zod.string().nullish()
 })
 export const GetRequestsResponse = zod.array(GetRequestsResponseItem)
 
@@ -1472,6 +1486,8 @@ export const CreateRequestBody = zod.object({
   "pay_it_forward_amount": zod.number().optional(),
   "pledge_amount": zod.number().optional(),
   "sensitive_acknowledged": zod.boolean().optional().describe('Required (must be true) for childcare, senior_care, and medical categories — requester acknowledges Niakofa is not a licensed childcare, homecare, or medical provider.'),
+  "cancellation_policy_version": zod.string().describe('Version of the cancellation and refund policy explicitly accepted before request submission.'),
+  "travel_authorization_required": zod.boolean().optional().describe('Whether the requester explicitly opts into a separate, capped cancellation authorization before dispatch.'),
   "business_id": zod.number().int().nullish().describe('Optional. When set, the request is posted on behalf of this business. Server validates membership and blocks pay_it_forward.')
 })
 
@@ -1483,7 +1499,7 @@ export const CreateRequestResponse = zod.object({
   "description": zod.string().nullish(),
   "category": zod.enum(['groceries', 'transportation', 'errands', 'home_repair', 'medical', 'emergency', 'other', 'stock_shelves', 'event_setup', 'delivery_run', 'tech_support', 'local_farm', 'food_pantry', 'moving_labor', 'pet_care', 'childcare', 'senior_care', 'yard_work', 'tutoring', 'cleaning', 'meal_prep', 'paperwork', 'business_services', 'legal_aid', 'financial_coaching', 'job_assistance', 'language_help', 'mental_health_peer', 'technology_help']),
   "urgency": zod.enum(['low', 'medium', 'high', 'emergency']).optional(),
-  "status": zod.enum(['open', 'claimed', 'en_route', 'arrived', 'completed', 'pay_it_forward_pending', 'pending_owner_approval', 'pending_payment', 'cancelled']),
+  "status": zod.enum(['open', 'claimed', 'en_route', 'arrived', 'completed', 'pay_it_forward_pending', 'pending_owner_approval', 'pending_payment', 'helper_cancelled_pending_choice', 'cancelled']),
   "payment_type": zod.enum(['immediate', 'pay_it_forward', 'goodwill']).describe('immediate=pay now, pay_it_forward=pay when able, goodwill=volunteer'),
   "requester_id": zod.number().int(),
   "requester_name": zod.string().nullish(),
@@ -1502,7 +1518,14 @@ export const CreateRequestResponse = zod.object({
   "claimed_at": zod.string().nullish(),
   "en_route_at": zod.string().nullish(),
   "arrived_at": zod.string().nullish(),
-  "completed_at": zod.string().nullish()
+  "completed_at": zod.string().nullish(),
+  "cancellation_policy_version": zod.string().nullish(),
+  "travel_authorization_required": zod.boolean().optional(),
+  "travel_authorization_status": zod.string().optional(),
+  "travel_authorization_expires_at": zod.string().nullish(),
+  "helper_cancelled_at": zod.string().nullish(),
+  "cancel_choice_deadline": zod.string().nullish(),
+  "rematch_deadline": zod.string().nullish()
 })
 
 
@@ -1525,7 +1548,7 @@ export const GetNearbyRequestsResponseItem = zod.object({
   "description": zod.string().nullish(),
   "category": zod.enum(['groceries', 'transportation', 'errands', 'home_repair', 'medical', 'emergency', 'other', 'stock_shelves', 'event_setup', 'delivery_run', 'tech_support', 'local_farm', 'food_pantry', 'moving_labor', 'pet_care', 'childcare', 'senior_care', 'yard_work', 'tutoring', 'cleaning', 'meal_prep', 'paperwork', 'business_services', 'legal_aid', 'financial_coaching', 'job_assistance', 'language_help', 'mental_health_peer', 'technology_help']),
   "urgency": zod.enum(['low', 'medium', 'high', 'emergency']).optional(),
-  "status": zod.enum(['open', 'claimed', 'en_route', 'arrived', 'completed', 'pay_it_forward_pending', 'pending_owner_approval', 'pending_payment', 'cancelled']),
+  "status": zod.enum(['open', 'claimed', 'en_route', 'arrived', 'completed', 'pay_it_forward_pending', 'pending_owner_approval', 'pending_payment', 'helper_cancelled_pending_choice', 'cancelled']),
   "payment_type": zod.enum(['immediate', 'pay_it_forward', 'goodwill']).describe('immediate=pay now, pay_it_forward=pay when able, goodwill=volunteer'),
   "requester_id": zod.number().int(),
   "requester_name": zod.string().nullish(),
@@ -1544,9 +1567,195 @@ export const GetNearbyRequestsResponseItem = zod.object({
   "claimed_at": zod.string().nullish(),
   "en_route_at": zod.string().nullish(),
   "arrived_at": zod.string().nullish(),
-  "completed_at": zod.string().nullish()
+  "completed_at": zod.string().nullish(),
+  "cancellation_policy_version": zod.string().nullish(),
+  "travel_authorization_required": zod.boolean().optional(),
+  "travel_authorization_status": zod.string().optional(),
+  "travel_authorization_expires_at": zod.string().nullish(),
+  "helper_cancelled_at": zod.string().nullish(),
+  "cancel_choice_deadline": zod.string().nullish(),
+  "rematch_deadline": zod.string().nullish()
 })
 export const GetNearbyRequestsResponse = zod.array(GetNearbyRequestsResponseItem)
+
+
+/**
+ * @summary Choose rematching or a full refund after a helper cancels before work
+ */
+
+
+
+export const ChooseAfterHelperCancellationParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const ChooseAfterHelperCancellationBody = zod.object({
+  "choice": zod.enum(['rematch', 'cancel'])
+})
+
+export const ChooseAfterHelperCancellationResponse = zod.unknown()
+
+
+/**
+ * @summary View the cancellation review as a request participant
+ */
+
+
+
+export const GetCancellationSettlementParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const GetCancellationSettlementResponse = zod.object({
+  "id": zod.number().int(),
+  "request_id": zod.number().int(),
+  "status": zod.enum(['needs_review', 'dispute_pending', 'disputed', 'appeal_pending', 'processing', 'payout_pending', 'settled', 'failed', 'fees_disabled']),
+  "stage": zod.enum(['before_claim', 'after_claim_before_arrival', 'after_arrival_before_work', 'after_work_started', 'no_show']),
+  "gross_cents": zod.number().int(),
+  "helper_payout_cents": zod.number().int().optional(),
+  "requester_refund_cents": zod.number().int().optional(),
+  "travel_stripe_transfer_id": zod.string().nullish(),
+  "travel_reimbursement_cents": zod.number().int().optional(),
+  "disputed_cents": zod.number().int(),
+  "disputed_service_cents": zod.number().int().optional(),
+  "disputed_travel_cents": zod.number().int().optional(),
+  "dispute_note": zod.string().nullish(),
+  "dispute_submitted_at": zod.coerce.date().nullish(),
+  "dispute_awarded_to": zod.union([zod.literal('helper'),zod.literal('requester'),zod.literal(null)]).nullish(),
+  "dispute_reversed_from_helper": zod.boolean().optional(),
+  "dispute_finalized_at": zod.coerce.date().nullish(),
+  "appeal_submitted_at": zod.coerce.date().nullish(),
+  "appeal_decided_at": zod.coerce.date().nullish(),
+  "evidence": zod.record(zod.string(), zod.unknown()).optional(),
+  "evidence_due_at": zod.coerce.date().nullish(),
+  "decision_due_at": zod.coerce.date().nullish(),
+  "dispute_decision_due_at": zod.coerce.date().nullish(),
+  "dispute_deadline_at": zod.coerce.date().nullish(),
+  "appeal_decision_due_at": zod.coerce.date().nullish()
+})
+
+
+/**
+ * @summary Submit completed-work evidence during the 48-hour review window
+ */
+
+
+
+export const SubmitCancellationEvidenceParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const submitCancellationEvidenceBodyCompletedShareMin = 0;
+export const submitCancellationEvidenceBodyCompletedShareMax = 1;
+
+export const submitCancellationEvidenceBodyNoteMax = 2000;
+
+
+
+export const SubmitCancellationEvidenceBody = zod.object({
+  "completed_share": zod.number().min(submitCancellationEvidenceBodyCompletedShareMin).max(submitCancellationEvidenceBodyCompletedShareMax),
+  "note": zod.string().min(1).max(submitCancellationEvidenceBodyNoteMax)
+})
+
+export const SubmitCancellationEvidenceResponse = zod.unknown()
+
+
+/**
+ * @summary Dispute an amount during the evidence or seven-day decision window
+ */
+
+
+
+export const DisputeCancellationDecisionParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+
+export const disputeCancellationDecisionBodyNoteMax = 2000;
+
+
+
+export const DisputeCancellationDecisionBody = zod.object({
+  "disputed_cents": zod.number().int().min(1),
+  "note": zod.string().min(1).max(disputeCancellationDecisionBodyNoteMax)
+})
+
+export const DisputeCancellationDecisionResponse = zod.unknown()
+
+
+/**
+ * @summary Submit the single appeal within seven calendar days
+ */
+
+
+
+export const AppealCancellationDecisionParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const appealCancellationDecisionBodyNoteMax = 2000;
+
+
+
+export const AppealCancellationDecisionBody = zod.object({
+  "note": zod.string().min(1).max(appealCancellationDecisionBodyNoteMax)
+})
+
+export const AppealCancellationDecisionResponse = zod.unknown()
+
+
+/**
+ * @summary List cancellation reviews and disputed amounts
+ */
+export const ListCancellationSettlementsResponse = zod.unknown()
+
+
+/**
+ * @summary Decide verified completed work or arrival evidence
+ */
+
+
+
+export const ResolveCancellationSettlementParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const resolveCancellationSettlementBodyCompletedShareMin = 0;
+export const resolveCancellationSettlementBodyCompletedShareMax = 1;
+
+export const resolveCancellationSettlementBodyNoteMax = 500;
+
+
+
+export const ResolveCancellationSettlementBody = zod.object({
+  "completed_share": zod.number().min(resolveCancellationSettlementBodyCompletedShareMin).max(resolveCancellationSettlementBodyCompletedShareMax).optional(),
+  "arrival_confirmed": zod.boolean().optional(),
+  "note": zod.string().max(resolveCancellationSettlementBodyNoteMax).optional()
+})
+
+export const ResolveCancellationSettlementResponse = zod.unknown()
+
+
+/**
+ * @summary Decide a disputed amount or appeal and apply any required reversal
+ */
+
+
+
+export const ResolveCancellationDisputeParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const resolveCancellationDisputeBodyNoteMax = 500;
+
+
+
+export const ResolveCancellationDisputeBody = zod.object({
+  "award_to": zod.enum(['helper', 'requester']),
+  "note": zod.string().max(resolveCancellationDisputeBodyNoteMax).optional()
+})
+
+export const ResolveCancellationDisputeResponse = zod.unknown()
 
 
 /**
@@ -1580,7 +1789,7 @@ export const GetRequestResponse = zod.object({
   "description": zod.string().nullish(),
   "category": zod.enum(['groceries', 'transportation', 'errands', 'home_repair', 'medical', 'emergency', 'other', 'stock_shelves', 'event_setup', 'delivery_run', 'tech_support', 'local_farm', 'food_pantry', 'moving_labor', 'pet_care', 'childcare', 'senior_care', 'yard_work', 'tutoring', 'cleaning', 'meal_prep', 'paperwork', 'business_services', 'legal_aid', 'financial_coaching', 'job_assistance', 'language_help', 'mental_health_peer', 'technology_help']),
   "urgency": zod.enum(['low', 'medium', 'high', 'emergency']).optional(),
-  "status": zod.enum(['open', 'claimed', 'en_route', 'arrived', 'completed', 'pay_it_forward_pending', 'pending_owner_approval', 'pending_payment', 'cancelled']),
+  "status": zod.enum(['open', 'claimed', 'en_route', 'arrived', 'completed', 'pay_it_forward_pending', 'pending_owner_approval', 'pending_payment', 'helper_cancelled_pending_choice', 'cancelled']),
   "payment_type": zod.enum(['immediate', 'pay_it_forward', 'goodwill']).describe('immediate=pay now, pay_it_forward=pay when able, goodwill=volunteer'),
   "requester_id": zod.number().int(),
   "requester_name": zod.string().nullish(),
@@ -1599,7 +1808,14 @@ export const GetRequestResponse = zod.object({
   "claimed_at": zod.string().nullish(),
   "en_route_at": zod.string().nullish(),
   "arrived_at": zod.string().nullish(),
-  "completed_at": zod.string().nullish()
+  "completed_at": zod.string().nullish(),
+  "cancellation_policy_version": zod.string().nullish(),
+  "travel_authorization_required": zod.boolean().optional(),
+  "travel_authorization_status": zod.string().optional(),
+  "travel_authorization_expires_at": zod.string().nullish(),
+  "helper_cancelled_at": zod.string().nullish(),
+  "cancel_choice_deadline": zod.string().nullish(),
+  "rematch_deadline": zod.string().nullish()
 })
 
 
@@ -1624,7 +1840,7 @@ export const UpdateRequestResponse = zod.object({
   "description": zod.string().nullish(),
   "category": zod.enum(['groceries', 'transportation', 'errands', 'home_repair', 'medical', 'emergency', 'other', 'stock_shelves', 'event_setup', 'delivery_run', 'tech_support', 'local_farm', 'food_pantry', 'moving_labor', 'pet_care', 'childcare', 'senior_care', 'yard_work', 'tutoring', 'cleaning', 'meal_prep', 'paperwork', 'business_services', 'legal_aid', 'financial_coaching', 'job_assistance', 'language_help', 'mental_health_peer', 'technology_help']),
   "urgency": zod.enum(['low', 'medium', 'high', 'emergency']).optional(),
-  "status": zod.enum(['open', 'claimed', 'en_route', 'arrived', 'completed', 'pay_it_forward_pending', 'pending_owner_approval', 'pending_payment', 'cancelled']),
+  "status": zod.enum(['open', 'claimed', 'en_route', 'arrived', 'completed', 'pay_it_forward_pending', 'pending_owner_approval', 'pending_payment', 'helper_cancelled_pending_choice', 'cancelled']),
   "payment_type": zod.enum(['immediate', 'pay_it_forward', 'goodwill']).describe('immediate=pay now, pay_it_forward=pay when able, goodwill=volunteer'),
   "requester_id": zod.number().int(),
   "requester_name": zod.string().nullish(),
@@ -1643,7 +1859,14 @@ export const UpdateRequestResponse = zod.object({
   "claimed_at": zod.string().nullish(),
   "en_route_at": zod.string().nullish(),
   "arrived_at": zod.string().nullish(),
-  "completed_at": zod.string().nullish()
+  "completed_at": zod.string().nullish(),
+  "cancellation_policy_version": zod.string().nullish(),
+  "travel_authorization_required": zod.boolean().optional(),
+  "travel_authorization_status": zod.string().optional(),
+  "travel_authorization_expires_at": zod.string().nullish(),
+  "helper_cancelled_at": zod.string().nullish(),
+  "cancel_choice_deadline": zod.string().nullish(),
+  "rematch_deadline": zod.string().nullish()
 })
 
 
@@ -1666,7 +1889,7 @@ export const ClaimRequestResponse = zod.object({
   "description": zod.string().nullish(),
   "category": zod.enum(['groceries', 'transportation', 'errands', 'home_repair', 'medical', 'emergency', 'other', 'stock_shelves', 'event_setup', 'delivery_run', 'tech_support', 'local_farm', 'food_pantry', 'moving_labor', 'pet_care', 'childcare', 'senior_care', 'yard_work', 'tutoring', 'cleaning', 'meal_prep', 'paperwork', 'business_services', 'legal_aid', 'financial_coaching', 'job_assistance', 'language_help', 'mental_health_peer', 'technology_help']),
   "urgency": zod.enum(['low', 'medium', 'high', 'emergency']).optional(),
-  "status": zod.enum(['open', 'claimed', 'en_route', 'arrived', 'completed', 'pay_it_forward_pending', 'pending_owner_approval', 'pending_payment', 'cancelled']),
+  "status": zod.enum(['open', 'claimed', 'en_route', 'arrived', 'completed', 'pay_it_forward_pending', 'pending_owner_approval', 'pending_payment', 'helper_cancelled_pending_choice', 'cancelled']),
   "payment_type": zod.enum(['immediate', 'pay_it_forward', 'goodwill']).describe('immediate=pay now, pay_it_forward=pay when able, goodwill=volunteer'),
   "requester_id": zod.number().int(),
   "requester_name": zod.string().nullish(),
@@ -1685,7 +1908,14 @@ export const ClaimRequestResponse = zod.object({
   "claimed_at": zod.string().nullish(),
   "en_route_at": zod.string().nullish(),
   "arrived_at": zod.string().nullish(),
-  "completed_at": zod.string().nullish()
+  "completed_at": zod.string().nullish(),
+  "cancellation_policy_version": zod.string().nullish(),
+  "travel_authorization_required": zod.boolean().optional(),
+  "travel_authorization_status": zod.string().optional(),
+  "travel_authorization_expires_at": zod.string().nullish(),
+  "helper_cancelled_at": zod.string().nullish(),
+  "cancel_choice_deadline": zod.string().nullish(),
+  "rematch_deadline": zod.string().nullish()
 })
 
 
@@ -1708,7 +1938,7 @@ export const MarkEnRouteResponse = zod.object({
   "description": zod.string().nullish(),
   "category": zod.enum(['groceries', 'transportation', 'errands', 'home_repair', 'medical', 'emergency', 'other', 'stock_shelves', 'event_setup', 'delivery_run', 'tech_support', 'local_farm', 'food_pantry', 'moving_labor', 'pet_care', 'childcare', 'senior_care', 'yard_work', 'tutoring', 'cleaning', 'meal_prep', 'paperwork', 'business_services', 'legal_aid', 'financial_coaching', 'job_assistance', 'language_help', 'mental_health_peer', 'technology_help']),
   "urgency": zod.enum(['low', 'medium', 'high', 'emergency']).optional(),
-  "status": zod.enum(['open', 'claimed', 'en_route', 'arrived', 'completed', 'pay_it_forward_pending', 'pending_owner_approval', 'pending_payment', 'cancelled']),
+  "status": zod.enum(['open', 'claimed', 'en_route', 'arrived', 'completed', 'pay_it_forward_pending', 'pending_owner_approval', 'pending_payment', 'helper_cancelled_pending_choice', 'cancelled']),
   "payment_type": zod.enum(['immediate', 'pay_it_forward', 'goodwill']).describe('immediate=pay now, pay_it_forward=pay when able, goodwill=volunteer'),
   "requester_id": zod.number().int(),
   "requester_name": zod.string().nullish(),
@@ -1727,7 +1957,14 @@ export const MarkEnRouteResponse = zod.object({
   "claimed_at": zod.string().nullish(),
   "en_route_at": zod.string().nullish(),
   "arrived_at": zod.string().nullish(),
-  "completed_at": zod.string().nullish()
+  "completed_at": zod.string().nullish(),
+  "cancellation_policy_version": zod.string().nullish(),
+  "travel_authorization_required": zod.boolean().optional(),
+  "travel_authorization_status": zod.string().optional(),
+  "travel_authorization_expires_at": zod.string().nullish(),
+  "helper_cancelled_at": zod.string().nullish(),
+  "cancel_choice_deadline": zod.string().nullish(),
+  "rematch_deadline": zod.string().nullish()
 })
 
 
@@ -1750,7 +1987,7 @@ export const MarkArrivedResponse = zod.object({
   "description": zod.string().nullish(),
   "category": zod.enum(['groceries', 'transportation', 'errands', 'home_repair', 'medical', 'emergency', 'other', 'stock_shelves', 'event_setup', 'delivery_run', 'tech_support', 'local_farm', 'food_pantry', 'moving_labor', 'pet_care', 'childcare', 'senior_care', 'yard_work', 'tutoring', 'cleaning', 'meal_prep', 'paperwork', 'business_services', 'legal_aid', 'financial_coaching', 'job_assistance', 'language_help', 'mental_health_peer', 'technology_help']),
   "urgency": zod.enum(['low', 'medium', 'high', 'emergency']).optional(),
-  "status": zod.enum(['open', 'claimed', 'en_route', 'arrived', 'completed', 'pay_it_forward_pending', 'pending_owner_approval', 'pending_payment', 'cancelled']),
+  "status": zod.enum(['open', 'claimed', 'en_route', 'arrived', 'completed', 'pay_it_forward_pending', 'pending_owner_approval', 'pending_payment', 'helper_cancelled_pending_choice', 'cancelled']),
   "payment_type": zod.enum(['immediate', 'pay_it_forward', 'goodwill']).describe('immediate=pay now, pay_it_forward=pay when able, goodwill=volunteer'),
   "requester_id": zod.number().int(),
   "requester_name": zod.string().nullish(),
@@ -1769,7 +2006,14 @@ export const MarkArrivedResponse = zod.object({
   "claimed_at": zod.string().nullish(),
   "en_route_at": zod.string().nullish(),
   "arrived_at": zod.string().nullish(),
-  "completed_at": zod.string().nullish()
+  "completed_at": zod.string().nullish(),
+  "cancellation_policy_version": zod.string().nullish(),
+  "travel_authorization_required": zod.boolean().optional(),
+  "travel_authorization_status": zod.string().optional(),
+  "travel_authorization_expires_at": zod.string().nullish(),
+  "helper_cancelled_at": zod.string().nullish(),
+  "cancel_choice_deadline": zod.string().nullish(),
+  "rematch_deadline": zod.string().nullish()
 })
 
 
@@ -1793,7 +2037,7 @@ export const CompleteRequestResponse = zod.object({
   "description": zod.string().nullish(),
   "category": zod.enum(['groceries', 'transportation', 'errands', 'home_repair', 'medical', 'emergency', 'other', 'stock_shelves', 'event_setup', 'delivery_run', 'tech_support', 'local_farm', 'food_pantry', 'moving_labor', 'pet_care', 'childcare', 'senior_care', 'yard_work', 'tutoring', 'cleaning', 'meal_prep', 'paperwork', 'business_services', 'legal_aid', 'financial_coaching', 'job_assistance', 'language_help', 'mental_health_peer', 'technology_help']),
   "urgency": zod.enum(['low', 'medium', 'high', 'emergency']).optional(),
-  "status": zod.enum(['open', 'claimed', 'en_route', 'arrived', 'completed', 'pay_it_forward_pending', 'pending_owner_approval', 'pending_payment', 'cancelled']),
+  "status": zod.enum(['open', 'claimed', 'en_route', 'arrived', 'completed', 'pay_it_forward_pending', 'pending_owner_approval', 'pending_payment', 'helper_cancelled_pending_choice', 'cancelled']),
   "payment_type": zod.enum(['immediate', 'pay_it_forward', 'goodwill']).describe('immediate=pay now, pay_it_forward=pay when able, goodwill=volunteer'),
   "requester_id": zod.number().int(),
   "requester_name": zod.string().nullish(),
@@ -1812,7 +2056,14 @@ export const CompleteRequestResponse = zod.object({
   "claimed_at": zod.string().nullish(),
   "en_route_at": zod.string().nullish(),
   "arrived_at": zod.string().nullish(),
-  "completed_at": zod.string().nullish()
+  "completed_at": zod.string().nullish(),
+  "cancellation_policy_version": zod.string().nullish(),
+  "travel_authorization_required": zod.boolean().optional(),
+  "travel_authorization_status": zod.string().optional(),
+  "travel_authorization_expires_at": zod.string().nullish(),
+  "helper_cancelled_at": zod.string().nullish(),
+  "cancel_choice_deadline": zod.string().nullish(),
+  "rematch_deadline": zod.string().nullish()
 })
 
 
@@ -1899,7 +2150,7 @@ export const GetUserOutstandingPledgesResponseItem = zod.object({
   "description": zod.string().nullish(),
   "category": zod.enum(['groceries', 'transportation', 'errands', 'home_repair', 'medical', 'emergency', 'other', 'stock_shelves', 'event_setup', 'delivery_run', 'tech_support', 'local_farm', 'food_pantry', 'moving_labor', 'pet_care', 'childcare', 'senior_care', 'yard_work', 'tutoring', 'cleaning', 'meal_prep', 'paperwork', 'business_services', 'legal_aid', 'financial_coaching', 'job_assistance', 'language_help', 'mental_health_peer', 'technology_help']),
   "urgency": zod.enum(['low', 'medium', 'high', 'emergency']).optional(),
-  "status": zod.enum(['open', 'claimed', 'en_route', 'arrived', 'completed', 'pay_it_forward_pending', 'pending_owner_approval', 'pending_payment', 'cancelled']),
+  "status": zod.enum(['open', 'claimed', 'en_route', 'arrived', 'completed', 'pay_it_forward_pending', 'pending_owner_approval', 'pending_payment', 'helper_cancelled_pending_choice', 'cancelled']),
   "payment_type": zod.enum(['immediate', 'pay_it_forward', 'goodwill']).describe('immediate=pay now, pay_it_forward=pay when able, goodwill=volunteer'),
   "requester_id": zod.number().int(),
   "requester_name": zod.string().nullish(),
@@ -1918,7 +2169,14 @@ export const GetUserOutstandingPledgesResponseItem = zod.object({
   "claimed_at": zod.string().nullish(),
   "en_route_at": zod.string().nullish(),
   "arrived_at": zod.string().nullish(),
-  "completed_at": zod.string().nullish()
+  "completed_at": zod.string().nullish(),
+  "cancellation_policy_version": zod.string().nullish(),
+  "travel_authorization_required": zod.boolean().optional(),
+  "travel_authorization_status": zod.string().optional(),
+  "travel_authorization_expires_at": zod.string().nullish(),
+  "helper_cancelled_at": zod.string().nullish(),
+  "cancel_choice_deadline": zod.string().nullish(),
+  "rematch_deadline": zod.string().nullish()
 })
 export const GetUserOutstandingPledgesResponse = zod.array(GetUserOutstandingPledgesResponseItem)
 
@@ -3126,6 +3384,39 @@ export const CreatePaymentIntentResponse = zod.object({
   "clientSecret": zod.string().optional(),
   "paymentIntentId": zod.string().optional(),
   "transactionId": zod.number().int().optional()
+})
+
+
+/**
+ * @summary Create a separate manual card authorization for a capped cancellation expense
+ */
+
+
+
+export const CreateCancellationAuthorizationIntentBody = zod.object({
+  "requestId": zod.number().int().min(1)
+})
+
+export const CreateCancellationAuthorizationIntentResponse = zod.object({
+  "clientSecret": zod.string(),
+  "amountCents": zod.number().int(),
+  "paymentIntentId": zod.string()
+})
+
+
+/**
+ * @summary Verify a separate cancellation authorization and release the request when payment is confirmed
+ */
+
+
+
+export const ConfirmCancellationAuthorizationBody = zod.object({
+  "requestId": zod.number().int().min(1)
+})
+
+export const ConfirmCancellationAuthorizationResponse = zod.object({
+  "authorized": zod.boolean(),
+  "dispatched": zod.boolean()
 })
 
 

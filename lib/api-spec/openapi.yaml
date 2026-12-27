@@ -1176,6 +1176,234 @@ paths:
                 items:
                   $ref: "#/components/schemas/HelpRequest"
 
+  /requests/{id}/cancel-choice:
+    post:
+      operationId: chooseAfterHelperCancellation
+      tags: [requests]
+      summary: Choose rematching or a full refund after a helper cancels before work
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [choice]
+              additionalProperties: false
+              properties:
+                choice:
+                  type: string
+                  enum: [rematch, cancel]
+      responses:
+        "200":
+          description: Requester choice recorded idempotently
+        "403":
+          description: Requester ownership required
+        "409":
+          description: The five-minute choice window ended
+
+  /requests/{id}/cancellation-settlement:
+    get:
+      operationId: getCancellationSettlement
+      tags: [requests]
+      summary: View the cancellation review as a request participant
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Cancellation review, evidence, and deadline details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CancellationSettlement"
+        "403":
+          description: Request participant required
+        "404":
+          description: No cancellation review exists
+
+  /requests/{id}/cancellation-evidence:
+    post:
+      operationId: submitCancellationEvidence
+      tags: [requests]
+      summary: Submit completed-work evidence during the 48-hour review window
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [completed_share, note]
+              properties:
+                completed_share:
+                  type: number
+                  minimum: 0
+                  maximum: 1
+                note:
+                  type: string
+                  minLength: 1
+                  maxLength: 2000
+      responses:
+        "200":
+          description: Evidence recorded
+        "409":
+          description: Evidence window closed
+
+  /requests/{id}/cancellation-dispute:
+    post:
+      operationId: disputeCancellationDecision
+      tags: [requests]
+      summary: Dispute an amount during the evidence or seven-day decision window
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [disputed_cents, note]
+              properties:
+                disputed_cents:
+                  type: integer
+                  minimum: 1
+                note:
+                  type: string
+                  minLength: 1
+                  maxLength: 2000
+      responses:
+        "200":
+          description: Disputed amount recorded
+        "409":
+          description: Dispute window closed or a dispute already exists
+
+  /requests/{id}/cancellation-appeal:
+    post:
+      operationId: appealCancellationDecision
+      tags: [requests]
+      summary: Submit the single appeal within seven calendar days
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [note]
+              properties:
+                note:
+                  type: string
+                  minLength: 1
+                  maxLength: 2000
+      responses:
+        "200":
+          description: Appeal recorded with a five-business-day decision deadline
+        "409":
+          description: Appeal window closed or a prior appeal exists
+
+  /admin/cancellation-settlements:
+    get:
+      operationId: listCancellationSettlements
+      tags: [admin]
+      summary: List cancellation reviews and disputed amounts
+      responses:
+        "200":
+          description: Cancellation review queue
+
+  /admin/cancellation-settlements/{id}/resolve:
+    post:
+      operationId: resolveCancellationSettlement
+      tags: [admin]
+      summary: Decide verified completed work or arrival evidence
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                completed_share:
+                  type: number
+                  minimum: 0
+                  maximum: 1
+                arrival_confirmed:
+                  type: boolean
+                note:
+                  type: string
+                  maxLength: 500
+      responses:
+        "200":
+          description: Settlement decision applied
+        "409":
+          description: Settlement is no longer awaiting review
+
+  /admin/cancellation-settlements/{id}/resolve-dispute:
+    post:
+      operationId: resolveCancellationDispute
+      tags: [admin]
+      summary: Decide a disputed amount or appeal and apply any required reversal
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [award_to]
+              properties:
+                award_to:
+                  type: string
+                  enum: [helper, requester]
+                note:
+                  type: string
+                  maxLength: 500
+      responses:
+        "200":
+          description: Disputed amount decision applied
+        "409":
+          description: No disputed amount is awaiting a decision
+
   /requests/stats:
     get:
       operationId: getRequestStats
@@ -2490,6 +2718,70 @@ paths:
                     type: string
                   transactionId:
                     type: integer
+
+  /stripe/cancellation-authorization-intent:
+    post:
+      operationId: createCancellationAuthorizationIntent
+      tags: [payments]
+      summary: Create a separate manual card authorization for a capped cancellation expense
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requestId]
+              additionalProperties: false
+              properties:
+                requestId:
+                  type: integer
+                  minimum: 1
+      responses:
+        "200":
+          description: Separate card authorization intent
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [clientSecret, amountCents, paymentIntentId]
+                properties:
+                  clientSecret:
+                    type: string
+                  amountCents:
+                    type: integer
+                  paymentIntentId:
+                    type: string
+
+  /stripe/cancellation-authorization-confirm:
+    post:
+      operationId: confirmCancellationAuthorization
+      tags: [payments]
+      summary: Verify a separate cancellation authorization and release the request when payment is confirmed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requestId]
+              additionalProperties: false
+              properties:
+                requestId:
+                  type: integer
+                  minimum: 1
+      responses:
+        "200":
+          description: Authorization verified
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [authorized, dispatched]
+                properties:
+                  authorized:
+                    type: boolean
+                  dispatched:
+                    type: boolean
 
   /stripe/connect/onboard:
     post:
@@ -5021,6 +5313,75 @@ components:
           minimum: 0.01
           description: Contribution amount in USD, must be greater than 0
 
+    CancellationSettlement:
+      type: object
+      additionalProperties: true
+      required: [id, request_id, status, stage, gross_cents, disputed_cents]
+      properties:
+        id:
+          type: integer
+        request_id:
+          type: integer
+        status:
+          type: string
+          enum: [needs_review, dispute_pending, disputed, appeal_pending, processing, payout_pending, settled, failed, fees_disabled]
+        stage:
+          type: string
+          enum: [before_claim, after_claim_before_arrival, after_arrival_before_work, after_work_started, no_show]
+        gross_cents:
+          type: integer
+        helper_payout_cents:
+          type: integer
+        requester_refund_cents:
+          type: integer
+        travel_stripe_transfer_id:
+          type: ["string", "null"]
+        travel_reimbursement_cents:
+          type: integer
+        disputed_cents:
+          type: integer
+        disputed_service_cents:
+          type: integer
+        disputed_travel_cents:
+          type: integer
+        dispute_note:
+          type: ["string", "null"]
+        dispute_submitted_at:
+          type: ["string", "null"]
+          format: date-time
+        dispute_awarded_to:
+          type: ["string", "null"]
+          enum: [helper, requester, null]
+        dispute_reversed_from_helper:
+          type: boolean
+        dispute_finalized_at:
+          type: ["string", "null"]
+          format: date-time
+        appeal_submitted_at:
+          type: ["string", "null"]
+          format: date-time
+        appeal_decided_at:
+          type: ["string", "null"]
+          format: date-time
+        evidence:
+          type: object
+          additionalProperties: true
+        evidence_due_at:
+          type: ["string", "null"]
+          format: date-time
+        decision_due_at:
+          type: ["string", "null"]
+          format: date-time
+        dispute_decision_due_at:
+          type: ["string", "null"]
+          format: date-time
+        dispute_deadline_at:
+          type: ["string", "null"]
+          format: date-time
+        appeal_decision_due_at:
+          type: ["string", "null"]
+          format: date-time
+
     HelpRequest:
       type: object
       required: [id, title, category, status, payment_type, requester_id, lat, lng, created_at, pledge_paid]
@@ -5039,7 +5400,7 @@ components:
           enum: [low, medium, high, emergency]
         status:
           type: string
-          enum: [open, claimed, en_route, arrived, completed, pay_it_forward_pending, pending_owner_approval, pending_payment, cancelled]
+          enum: [open, claimed, en_route, arrived, completed, pay_it_forward_pending, pending_owner_approval, pending_payment, helper_cancelled_pending_choice, cancelled]
         payment_type:
           type: string
           enum: [immediate, pay_it_forward, goodwill]
@@ -5081,6 +5442,20 @@ components:
           type: ["string", "null"]
         completed_at:
           type: ["string", "null"]
+        cancellation_policy_version:
+          type: ["string", "null"]
+        travel_authorization_required:
+          type: boolean
+        travel_authorization_status:
+          type: string
+        travel_authorization_expires_at:
+          type: ["string", "null"]
+        helper_cancelled_at:
+          type: ["string", "null"]
+        cancel_choice_deadline:
+          type: ["string", "null"]
+        rematch_deadline:
+          type: ["string", "null"]
 
     HelpRequestInput:
       type: object
@@ -5088,7 +5463,7 @@ components:
       # derives it from the auth token (req.authenticatedUserId). Clients that
       # send it will have it silently ignored; clients that omit it (the
       # standard case) work without change.
-      required: [title, category, lat, lng]
+      required: [title, category, lat, lng, cancellation_policy_version]
       properties:
         title:
           type: string
@@ -5118,6 +5493,12 @@ components:
         sensitive_acknowledged:
           type: boolean
           description: Required (must be true) for childcare, senior_care, and medical categories — requester acknowledges Niakofa is not a licensed childcare, homecare, or medical provider.
+        cancellation_policy_version:
+          type: string
+          description: Version of the cancellation and refund policy explicitly accepted before request submission.
+        travel_authorization_required:
+          type: boolean
+          description: Whether the requester explicitly opts into a separate, capped cancellation authorization before dispatch.
         business_id:
           type: integer
           nullable: true

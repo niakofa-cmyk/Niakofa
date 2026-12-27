@@ -87,6 +87,7 @@ const db = {
 jest.unstable_mockModule("@workspace/db", () => ({
   db,
   payoutOperationsTable,
+  requestCancellationSettlementsTable: {},
   transactionsTable,
   governmentRequestFundingTable: { request_id: "request_id", status: "status", amount: "amount" },
   paymentTransactionsTable: { request_id: "request_id", state: "state", amount: "amount", requester_id: "requester_id", payment_type: "payment_type" },
@@ -150,7 +151,7 @@ beforeEach(() => {
     helper_id: 20,
     requester_id: 30,
     amount_cents: 10000,
-    platform_fee_cents: 500,
+    platform_fee_cents: 0,
     stripe_account_id: "acct_test",
     stripe_transfer_id: null,
   }];
@@ -167,7 +168,7 @@ const job = {
     helper_id: 20,
     requester_id: 30,
     amount_cents: 10000,
-    platform_fee_cents: 500,
+    platform_fee_cents: 0,
     stripe_account_id: "acct_test",
     request_title: "Restart-safe help",
   },
@@ -176,6 +177,14 @@ const job = {
 };
 
 describe("payout worker restart idempotency", () => {
+  it("rejects any helper deduction instead of transferring a reduced amount", async () => {
+    await expect(processPayout({
+      ...job,
+      data: { ...job.data, platform_fee_cents: 1 },
+    })).rejects.toThrow("Nonzero helper payout deductions are disabled.");
+    expect(stripeTransferCreate).not.toHaveBeenCalled();
+  });
+
   it("records the Stripe transfer and helper history with a stable operation key", async () => {
     await processPayout(job);
 
@@ -184,7 +193,7 @@ describe("payout worker restart idempotency", () => {
     expect(earningValues).toEqual([
       expect.objectContaining({
         idempotency_key: "payout-10-20",
-        amount: 95,
+        amount: 100,
       }),
     ]);
   });
@@ -212,7 +221,7 @@ describe("payout worker restart idempotency", () => {
       helper_id: 20,
       requester_id: 30,
       amount_cents: 10000,
-      platform_fee_cents: 500,
+      platform_fee_cents: 0,
       stripe_account_id: "acct_test",
       stripe_transfer_id: "tr_restart_safe",
     }];
@@ -235,7 +244,7 @@ describe("payout worker restart idempotency", () => {
       helper_id: 20,
       requester_id: 30,
       amount_cents: 10000,
-      platform_fee_cents: 500,
+      platform_fee_cents: 0,
       stripe_account_id: "acct_test",
       stripe_transfer_id: null,
     }];
@@ -243,13 +252,13 @@ describe("payout worker restart idempotency", () => {
       data: [{
         id: "tr_restart_safe",
         destination: "acct_test",
-        amount: 9500,
+        amount: 10000,
         currency: "usd",
         metadata: {
           request_id: "10",
           helper_id: "20",
           operation_key: "payout-10-20",
-          platform_fee_cents: "500",
+          platform_fee_cents: "0",
         },
       }],
     });
@@ -269,7 +278,7 @@ describe("payout worker restart idempotency", () => {
       helper_id: 99,
       requester_id: 30,
       amount_cents: 10000,
-      platform_fee_cents: 500,
+      platform_fee_cents: 0,
       stripe_account_id: "acct_test",
       stripe_transfer_id: null,
     }];

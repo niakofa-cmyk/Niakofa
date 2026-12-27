@@ -8,8 +8,10 @@ import {
   transactionsTable,
   communitiesTable,
   diasporaHubsTable,
+  requestsTable,
+  requestCancellationSettlementsTable,
 } from "@workspace/db";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { logger } from "./logger";
 import { logHandledFailure } from "./handled-failure";
 import { broadcast } from "./ws-hub";
@@ -523,7 +525,7 @@ export async function getUnrestrictedPoolBalance(): Promise<number> {
 }
 
 interface PoolDebitParams {
-  entryType: "helper_front" | "guaranteed_minimum";
+  entryType: "helper_front" | "guaranteed_minimum" | "cancellation_adjustment" | "cancellation_reversal";
   amount: number; // positive dollars to pay OUT of the pool
   requestId: number;
   helperId: number;
@@ -601,6 +603,37 @@ export async function payHelperFromPool(params: PoolDebitParams): Promise<PoolPa
       let spendableCeiling = balance;
       if (hubId != null) {
         spendableCeiling = await getHubReservedBalance(hubId, tx);
+        const [activeCommitments] = await tx.select({
+          amount: sql<number>`COALESCE(SUM(
+            COALESCE(${requestsTable.pay_it_forward_amount}, 0) +
+            GREATEST(
+              LEAST(COALESCE(${requestsTable.pay_it_forward_amount}, 0) * 0.1, 10),
+              LEAST(COALESCE(${requestsTable.pay_it_forward_amount}, 0) * 0.25, 15)
+            )
+          ), 0)::float8`,
+        }).from(requestsTable).where(and(
+          eq(requestsTable.payment_type, "pay_it_forward"),
+          eq(requestsTable.hub_id, hubId),
+          ne(requestsTable.id, requestId),
+          inArray(requestsTable.status, ["open", "claimed", "en_route", "arrived"]),
+        ));
+        const [reviewCommitments] = await tx.select({
+          amount: sql<number>`COALESCE(SUM(
+            ${requestCancellationSettlementsTable.gross_cents} / 100.0 +
+            GREATEST(
+              LEAST(${requestCancellationSettlementsTable.gross_cents} * 0.001, 10),
+              LEAST(${requestCancellationSettlementsTable.gross_cents} * 0.0025, 15)
+            )
+          ), 0)::float8`,
+        }).from(requestCancellationSettlementsTable)
+          .innerJoin(requestsTable, eq(requestsTable.id, requestCancellationSettlementsTable.request_id))
+          .where(and(
+            eq(requestsTable.payment_type, "pay_it_forward"),
+            eq(requestsTable.hub_id, hubId),
+            ne(requestCancellationSettlementsTable.request_id, requestId),
+            inArray(requestCancellationSettlementsTable.status, ["needs_review", "dispute_pending", "disputed", "appeal_pending", "processing", "payout_pending", "failed"]),
+          ));
+        spendableCeiling -= (activeCommitments?.amount ?? 0) + (reviewCommitments?.amount ?? 0);
         if (toCents(spendableCeiling) < toCents(amount)) {
           logger.warn(
             { request_id: requestId, helper_id: helperId, hub_id: hubId, hub_balance: spendableCeiling, needed: amount, entry_type: entryType },
@@ -611,10 +644,42 @@ export async function payHelperFromPool(params: PoolDebitParams): Promise<PoolPa
       } else {
         const totalReserved = await getTotalHubReservedBalance(tx, communityId);
         const governmentReserved = await getTotalGovernmentReservedBalance(tx, communityId);
-        const unrestricted = balance - totalReserved - governmentReserved;
+        const [activeCommitments] = await tx.select({
+          amount: sql<number>`COALESCE(SUM(
+            COALESCE(${requestsTable.pay_it_forward_amount}, 0) +
+            GREATEST(
+              LEAST(COALESCE(${requestsTable.pay_it_forward_amount}, 0) * 0.1, 10),
+              LEAST(COALESCE(${requestsTable.pay_it_forward_amount}, 0) * 0.25, 15)
+            )
+          ), 0)::float8`,
+        }).from(requestsTable).innerJoin(usersTable, eq(usersTable.id, requestsTable.requester_id)).where(and(
+          eq(requestsTable.payment_type, "pay_it_forward"),
+          eq(usersTable.community_id, communityId!),
+          ne(requestsTable.id, requestId),
+          inArray(requestsTable.status, ["open", "claimed", "en_route", "arrived"]),
+        ));
+        const [reviewCommitments] = await tx.select({
+          amount: sql<number>`COALESCE(SUM(
+            ${requestCancellationSettlementsTable.gross_cents} / 100.0 +
+            GREATEST(
+              LEAST(${requestCancellationSettlementsTable.gross_cents} * 0.001, 10),
+              LEAST(${requestCancellationSettlementsTable.gross_cents} * 0.0025, 15)
+            )
+          ), 0)::float8`,
+        }).from(requestCancellationSettlementsTable)
+          .innerJoin(requestsTable, eq(requestsTable.id, requestCancellationSettlementsTable.request_id))
+          .innerJoin(usersTable, eq(usersTable.id, requestsTable.requester_id))
+          .where(and(
+            eq(requestsTable.payment_type, "pay_it_forward"),
+            eq(usersTable.community_id, communityId!),
+            ne(requestCancellationSettlementsTable.request_id, requestId),
+            inArray(requestCancellationSettlementsTable.status, ["needs_review", "dispute_pending", "disputed", "appeal_pending", "processing", "payout_pending", "failed"]),
+          ));
+        const pifReserved = (activeCommitments?.amount ?? 0) + (reviewCommitments?.amount ?? 0);
+        const unrestricted = balance - totalReserved - governmentReserved - pifReserved;
         if (toCents(unrestricted) < toCents(amount)) {
           logger.warn(
-            { request_id: requestId, helper_id: helperId, balance, total_hub_reserved: totalReserved, total_government_reserved: governmentReserved, unrestricted, needed: amount, entry_type: entryType },
+            { request_id: requestId, helper_id: helperId, balance, total_hub_reserved: totalReserved, total_government_reserved: governmentReserved, total_pif_reserved: pifReserved, unrestricted, needed: amount, entry_type: entryType },
             "Unrestricted pool balance insufficient — hub and government reserves are ring-fenced off"
           );
           return "insufficient";
@@ -638,7 +703,11 @@ export async function payHelperFromPool(params: PoolDebitParams): Promise<PoolPa
         notes:
           entryType === "helper_front"
             ? `Pool fronted helper payment for: ${requestTitle}`
-            : `Guaranteed minimum for completed task: ${requestTitle}`,
+            : entryType === "cancellation_adjustment"
+              ? `Cancellation settlement adjustment for: ${requestTitle}`
+              : entryType === "cancellation_reversal"
+                ? `Cancellation settlement reversal for: ${requestTitle}`
+              : `Guaranteed minimum for completed task: ${requestTitle}`,
       });
 
       if (hubId != null) {
@@ -660,7 +729,11 @@ export async function payHelperFromPool(params: PoolDebitParams): Promise<PoolPa
         description:
           entryType === "helper_front"
             ? `Community Pool paid you now for: ${requestTitle}`
-            : `Community Pool thank-you minimum: ${requestTitle}`,
+            : entryType === "cancellation_adjustment"
+              ? `Community Pool cancellation settlement: ${requestTitle}`
+              : entryType === "cancellation_reversal"
+                ? `Cancellation settlement reversal: ${requestTitle}`
+                : `Community Pool thank-you minimum: ${requestTitle}`,
       });
 
       return "paid";
@@ -677,6 +750,76 @@ export async function payHelperFromPool(params: PoolDebitParams): Promise<PoolPa
       return "duplicate";
     }
     logger.error({ err, request_id: requestId, helper_id: helperId }, "Pool payment failed");
+    return "error";
+  }
+}
+
+export async function reverseCancellationPoolPayout(params: {
+  requestId: number;
+  helperId: number;
+  amount: number;
+  requestTitle: string;
+  hubId?: number | null;
+  operationKey?: string;
+}): Promise<PoolPayOutcome> {
+  const amount = roundMoney(params.amount);
+  if (amount <= 0) return "error";
+  try {
+    return await db.transaction(async (tx): Promise<PoolPayOutcome> => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(${POOL_LOCK_KEY})`);
+      const [existing] = await tx.select({
+        id: communityPoolLedgerTable.id,
+        amount: communityPoolLedgerTable.amount,
+        user_id: communityPoolLedgerTable.user_id,
+      })
+        .from(communityPoolLedgerTable)
+        .where(params.operationKey
+          ? eq(communityPoolLedgerTable.operation_key, params.operationKey)
+          : and(
+              eq(communityPoolLedgerTable.request_id, params.requestId),
+              eq(communityPoolLedgerTable.entry_type, "cancellation_reversal"),
+            ))
+        .limit(1);
+      if (existing) {
+        return roundMoney(existing.amount) === amount && existing.user_id === params.helperId
+          ? "duplicate"
+          : "error";
+      }
+      const [helper] = await tx.select({ community_id: usersTable.community_id })
+        .from(usersTable)
+        .where(eq(usersTable.id, params.helperId))
+        .limit(1);
+      if (!helper) return "error";
+      const [wallet] = await tx.update(usersTable)
+        .set({ benevolence_wallet: sql`${usersTable.benevolence_wallet} - ${amount}` })
+        .where(and(
+          eq(usersTable.id, params.helperId),
+          sql`${usersTable.benevolence_wallet} >= ${amount}`,
+        ))
+        .returning({ id: usersTable.id });
+      if (!wallet) return "insufficient";
+      await tx.insert(communityPoolLedgerTable).values({
+        entry_type: "cancellation_reversal",
+        operation_key: params.operationKey ?? null,
+        amount,
+        request_id: params.requestId,
+        user_id: params.helperId,
+        community_id: helper.community_id ?? null,
+        hub_id: params.hubId ?? null,
+        notes: `Reversed a disputed cancellation payment for: ${params.requestTitle}`,
+      });
+      await tx.insert(transactionsTable).values({
+        user_id: params.helperId,
+        request_id: params.requestId,
+        type: "cancellation_adjustment",
+        amount: -amount,
+        description: `Cancellation settlement reversal: ${params.requestTitle}`,
+      });
+      if (params.hubId != null) await syncHubReservedBalance(params.hubId, tx);
+      return "paid";
+    });
+  } catch (err) {
+    logger.error({ err, request_id: params.requestId, helper_id: params.helperId }, "Cancellation pool payout reversal failed");
     return "error";
   }
 }

@@ -47,6 +47,7 @@ const GovSponsorApplyScreen = lazy(() => import("@/pages/gov-sponsor-apply"));
 const CivicPortalPage      = lazy(() => import("@/pages/civic-portal"));
 const CivicNeedsPage       = lazy(() => import("@/pages/civic-needs"));
 const StatusPage           = lazy(() => import("@/pages/status"));
+const CancellationTermsPage = lazy(() => import("@/pages/cancellation-terms"));
 const RequestsCenterPage   = lazy(() => import("@/components/RequestsCenter").then(({ default: RequestsCenter }) => ({
   default: () => <RequestsCenter />,
 })));
@@ -186,6 +187,7 @@ function AppContent() {
   useEffect(() => { if (typeof window === "undefined" || true || normalizedPathname === pathname) return; const nextUrl = `${normalizedPathname}${window.location.search}${window.location.hash}`; window.history.replaceState(window.history.state, "", nextUrl); window.dispatchEvent(new PopStateEvent("popstate")); }, [normalizedPathname, pathname]);
   if (isBuildRoute) return <Redirect to="/community/moments?composer=1&source=camera" replace />;
   if (normalizedPathname === "/status" || normalizedPathname.endsWith("/status")) return <Suspense fallback={<PageFallback />}><StatusPage /></Suspense>;
+  if (normalizedPathname === "/cancellation-terms") return <Suspense fallback={<PageFallback />}><CancellationTermsPage /></Suspense>;
   if (normalizedPathname === "/impact" || normalizedPathname.startsWith("/impact/")) return <Suspense fallback={<PageFallback />}><CountyImpactPage /></Suspense>;
   return <><FocusRefresh /><AppShell /><NiaGlobal /></>;
 }

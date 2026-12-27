@@ -112,6 +112,8 @@ jest.unstable_mockModule("@workspace/db", () => ({
   systemSettingsTable,
   usersTable,
   transactionsTable: { id: "id" },
+  requestsTable: { id: "id", status: "status", payment_type: "payment_type", hub_id: "hub_id", requester_id: "requester_id" },
+  requestCancellationSettlementsTable: { id: "id", request_id: "request_id", status: "status" },
   diasporaHubsTable: { id: "id" },
 }));
 
@@ -119,6 +121,8 @@ jest.unstable_mockModule("drizzle-orm", () => ({
   and: jest.fn(),
   asc: jest.fn(),
   eq: jest.fn((column: unknown, value: unknown) => ({ column, value })),
+  inArray: jest.fn(),
+  ne: jest.fn(),
   or: jest.fn(),
   sql: jest.fn((strings: TemplateStringsArray, ...values: unknown[]) => ({ strings, values })),
 }));

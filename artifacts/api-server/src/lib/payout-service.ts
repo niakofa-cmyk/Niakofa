@@ -4,9 +4,10 @@ import {
   governmentRequestFundingTable,
   paymentTransactionsTable,
   payoutOperationsTable,
+  requestCancellationSettlementsTable,
   transactionsTable,
 } from "@workspace/db";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { PayoutJobData } from "./queue";
 import { broadcast } from "./ws-hub";
 import { getStripeSecretKey } from "./stripe-config";
@@ -21,13 +22,16 @@ export async function executeHelperPayout(
   const {
     request_id, helper_id, requester_id,
     amount_cents, platform_fee_cents, stripe_account_id,
-    request_title: _request_title,
+    request_title: _request_title, operation_key: requestedOperationKey,
   } = data;
+  if (platform_fee_cents !== 0) {
+    throw new Error("Helper payouts must transfer 100% of accepted compensation; nonzero platform deductions are disabled.");
+  }
   const stripeKey = getStripeSecretKey();
   if (!stripeClient && !stripeKey) throw new Error("STRIPE_SECRET_KEY not configured");
 
   const stripe = stripeClient ?? new Stripe(stripeKey!);
-  const operationKey = `payout-${request_id}-${helper_id}`;
+  const operationKey = requestedOperationKey ?? `payout-${request_id}-${helper_id}`;
 
   const operation = await db.transaction(async (tx) => {
     const [created] = await tx
@@ -88,7 +92,7 @@ export async function executeHelperPayout(
   });
 
   const transferGroup = `niakofa-request-${operation.request_id}`;
-  const operationPayoutCents = operation.amount_cents - operation.platform_fee_cents;
+  const operationPayoutCents = operation.amount_cents;
   // Build exclusively from the durable operation, rather than retry job
   // fields. Stripe associates an idempotency key with the complete request
   // payload; this keeps the key's parameters byte-for-byte logical equals
@@ -199,7 +203,7 @@ export async function executeHelperPayout(
         state: "completed",
         stripe_transfer_id: transfer.id,
         last_attempt: attempt,
-        notes: `Payout reconciled (attempt ${attempt}). Platform fee: $${(operation.platform_fee_cents / 100).toFixed(2)}`,
+        notes: `Payout reconciled (attempt ${attempt}). Helper received 100% of accepted compensation.`,
         updated_at: new Date(),
       })
       .where(and(
@@ -225,6 +229,45 @@ export async function executeHelperPayout(
   });
 
   await recordGovernmentFundingTransfer(transfer);
+
+  const cancellationMatch = operationKey.match(/^cancellation-(\d+)-/);
+  if (cancellationMatch) {
+    const settlementId = Number(cancellationMatch[1]);
+    const isTravelTransfer = operationKey.endsWith(":travel");
+    await db.update(requestCancellationSettlementsTable)
+      .set(isTravelTransfer
+        ? { travel_stripe_transfer_id: transfer.id, updated_at: new Date() }
+        : { stripe_transfer_id: transfer.id, updated_at: new Date() })
+      .where(eq(requestCancellationSettlementsTable.id, settlementId));
+    const [settlement] = await db.select().from(requestCancellationSettlementsTable)
+      .where(eq(requestCancellationSettlementsTable.id, settlementId)).limit(1);
+    if (settlement?.status === "payout_pending") {
+      const operations = await db.select({ state: payoutOperationsTable.state })
+        .from(payoutOperationsTable)
+        .where(and(
+          eq(payoutOperationsTable.request_id, settlement.request_id),
+          sql`${payoutOperationsTable.operation_key} LIKE ${`cancellation-${settlementId}-%`}`,
+        ));
+      if (operations.length > 0 && operations.every((item) => item.state === "completed")) {
+        const helperDecisionPending = settlement.dispute_awarded_to === "helper" && settlement.disputed_cents > 0;
+        await db.update(requestCancellationSettlementsTable).set({
+          status: settlement.dispute_submitted_at && !settlement.dispute_awarded_to
+            ? "dispute_pending"
+            : "settled",
+          ...(helperDecisionPending ? {
+            helper_payout_cents: settlement.helper_payout_cents + settlement.disputed_cents,
+            travel_reimbursement_cents: settlement.travel_reimbursement_cents + settlement.disputed_travel_cents,
+            dispute_reversed_from_helper: false,
+            dispute_finalized_at: settlement.appeal_submitted_at ? new Date() : settlement.dispute_finalized_at,
+          } : {}),
+          updated_at: new Date(),
+        }).where(and(
+          eq(requestCancellationSettlementsTable.id, settlementId),
+          eq(requestCancellationSettlementsTable.status, "payout_pending"),
+        ));
+      }
+    }
+  }
 
   broadcast({
     type: "payout_sent",

@@ -6,7 +6,7 @@ import { requireAdmin } from "../middlewares/authz";
 import { logHandledFailure } from "../lib/handled-failure";
 import { db, requestsTable, usersTable, transactionsTable, stripeAccountsTable, paymentTransactionsTable, requestHelpersTable, userSettingsTable, businessesTable, businessMembersTable, systemSettingsTable, communityPoolLedgerTable, ratingsTable, hubCommunityLeadersTable, chatMessagesTable, reportsTable } from "@workspace/db";
 import { scheduledPaymentsTable, mediaAssetsTable, requestMessageAttachmentsTable } from "@workspace/db/schema";
-import { eq, and, sql, inArray, desc } from "drizzle-orm";
+import { eq, and, isNull, sql, inArray, desc } from "drizzle-orm";
 import {
   GetRequestsQueryParams,
   GetRequestParams,
@@ -24,7 +24,7 @@ import { broadcast, broadcastRequestEvent, sendToUser, sendToRequestParticipants
 import { requestCreationLimiter, requestClaimLimiter, adminLimiter } from "../middlewares/rate-limit";
 import { resolveRequestPaymentType } from "../lib/request-payment-type";
 import { enqueuePayoutRetry } from "../lib/queue";
-import { sendPushToNearbyHelpers, sendPushToAllHelpers, sendPushToUser, type PushPayload } from "./push";
+import { sendPushToNearbyHelpers, sendPushToAllHelpers, sendPushToUser, nearbyRequestAlert, type PushPayload } from "./push";
 import { payHelperFromPool, payHelpersFromPool, getGuaranteedMinimum, getUnrestrictedPoolBalance, isPoolEnabled, queuePendingMinimum, maybeAlertLowBalance, getHourlyMinimumRate, roundMoney, resolveHelperClaimScope } from "../lib/community-pool";
 import { checkPifReserve } from "../lib/pool-reserve";
 import { withPifReserveLock } from "../lib/pif-reserve-lock";
@@ -35,7 +35,7 @@ import { stripTags } from "../lib/sanitize";
 import { logger } from "../lib/logger";
 import { getStripeSecretKey } from "../lib/stripe-config";
 import { cancellationFeesEnabled, settleRequestCancellation } from "../lib/cancellation-settlement";
-import { checkNoShowEvidence } from "../lib/cancellation-policy";
+import { CANCELLATION_POLICY_VERSION, checkNoShowEvidence } from "../lib/cancellation-policy";
 import { isCompletedActivityHidden } from "../lib/activity-sharing";
 import { TipWalletBody, isExactCentAmount } from "../lib/money-amounts";
 import { CURRENT_TOS_VERSION } from "../lib/tos-waiver";
@@ -477,6 +477,25 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
   // effects so invalid values never reach caps/pool/pay math.
   const fieldError = validateRequestCreateFields(parsed.data);
   if (fieldError) return res.status(400).json({ error: fieldError, code: "invalid_request_fields" });
+  if (parsed.data.cancellation_policy_version !== CANCELLATION_POLICY_VERSION) {
+    return res.status(400).json({
+      error: "Review and accept the current cancellation and refund terms before posting.",
+      code: "cancellation_policy_acceptance_required",
+      current_version: CANCELLATION_POLICY_VERSION,
+    });
+  }
+  const travelAuthorizationRequired = parsed.data.travel_authorization_required === true;
+  if (travelAuthorizationRequired && (
+    parsed.data.payment_type !== "immediate" ||
+    (parsed.data.pay_it_forward_amount ?? 0) <= 0 ||
+    parsed.data.urgency === "emergency" ||
+    (req.body as Record<string, unknown>).business_id != null
+  )) {
+    return res.status(400).json({
+      error: "A separate cancellation authorization requires a non-emergency Pay Now request with a positive amount.",
+      code: "invalid_cancellation_authorization",
+    });
+  }
   const clientRequestId = String(req.header("Idempotency-Key") ?? "").trim();
   if (clientRequestId.length > 128) {
     return res.status(400).json({ error: "Idempotency-Key must be 128 characters or fewer." });
@@ -815,6 +834,11 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
     moderation_reason: modReason,
     estimated_hours: estimatedHours,
     client_request_id: clientRequestId || null,
+    cancellation_policy_version: CANCELLATION_POLICY_VERSION,
+    cancellation_policy_accepted_at: new Date(),
+    travel_authorization_required: travelAuthorizationRequired,
+    travel_authorization_status: travelAuthorizationRequired ? "pending" : "not_required",
+    travel_authorization_max_cents: 0,
   }).returning();
 
   // PIF funded reserve: check and insert under one lock so concurrent posts
@@ -825,7 +849,10 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
         const [outstanding] = await db
           .select({
             total: sql<number>`COALESCE(SUM(${requestsTable.pay_it_forward_amount}), 0)::float8`,
-            allowance: sql<number>`COALESCE(SUM(LEAST(COALESCE(${requestsTable.pay_it_forward_amount}, 0) * 0.1, 10)), 0)::float8`,
+            allowance: sql<number>`COALESCE(SUM(GREATEST(
+              LEAST(COALESCE(${requestsTable.pay_it_forward_amount}, 0) * 0.1, 10),
+              LEAST(COALESCE(${requestsTable.pay_it_forward_amount}, 0) * 0.25, 15)
+            )), 0)::float8`,
           })
           .from(requestsTable)
           .where(
@@ -1163,7 +1190,7 @@ router.post("/requests/:id/claim", requireAuth, requireApproved, requestClaimLim
 
   const request = await db.transaction(async (tx) => {
     const [claimed] = await tx.update(requestsTable)
-      .set({ status: "claimed", helper_id: helperId, claimed_at: new Date() })
+      .set({ status: "claimed", helper_id: helperId, claimed_at: new Date(), rematch_deadline: null })
       .where(and(eq(requestsTable.id, pParsed.data.id), eq(requestsTable.status, "open")))
       .returning();
     if (!claimed) return null;
@@ -1336,6 +1363,109 @@ router.post("/requests/:id/no-show", requireAuth, requireApproved, async (req, r
 // task/address/timing out from under the helper — that drop is not the helper's
 // fault, so it is exempt from the no_show_count increment below. The other
 // reasons are genuine drops and count normally.
+router.post("/requests/:id/cancel-choice", requireAuth, requireApproved, async (req, res) => {
+  const requestId = Number(req.params["id"]);
+  const parsed = z.object({ choice: z.enum(["rematch", "cancel"]) }).safeParse(req.body);
+  if (!Number.isInteger(requestId) || requestId <= 0 || !parsed.success) {
+    return res.status(400).json({ error: "Choose rematch or cancel." });
+  }
+  const [current] = await db.select().from(requestsTable).where(eq(requestsTable.id, requestId)).limit(1);
+  if (!current) return res.status(404).json({ error: "Request not found." });
+  if (current.requester_id !== req.authenticatedUserId) return res.status(403).json({ error: "Only the requester can choose what happens next." });
+  if (current.cancellation_policy_version !== CANCELLATION_POLICY_VERSION) {
+    return res.status(409).json({ error: "This request does not use the current cancellation choice flow." });
+  }
+  if (current.status !== "helper_cancelled_pending_choice") {
+    const alreadyApplied = parsed.data.choice === "rematch"
+      ? current.status === "open" && current.rematch_deadline != null
+      : current.status === "cancelled" && current.helper_cancelled_at != null;
+    if (alreadyApplied) return res.json({ ...current, idempotent: true });
+    return res.status(409).json({ error: "The cancellation choice window has ended or another choice was already applied." });
+  }
+  const now = new Date();
+  if (!current.cancel_choice_deadline || current.cancel_choice_deadline.getTime() <= now.getTime()) {
+    return res.status(409).json({ error: "The 5-minute choice window has ended. The request is being refunded." });
+  }
+
+  if (parsed.data.choice === "cancel") {
+    const [cancelled] = await db.update(requestsTable).set({
+      status: "cancelled",
+      cancelled_at: now,
+      cancel_choice_deadline: null,
+      rematch_deadline: null,
+      updated_at: now,
+    }).where(and(
+      eq(requestsTable.id, requestId),
+      eq(requestsTable.requester_id, req.authenticatedUserId!),
+      eq(requestsTable.status, "helper_cancelled_pending_choice"),
+      sql`${requestsTable.cancel_choice_deadline} > ${now}`,
+    )).returning();
+    if (!cancelled) return res.status(409).json({ error: "The choice window ended before the cancellation could be recorded." });
+    const settlement = await settleRequestCancellation({
+      request: { ...cancelled, helper_id: current.last_cancelled_by_helper_id },
+      actor: "helper",
+      reason: "requester_chose_cancel_after_helper_cancel",
+      stripeClient: _stripe ?? undefined,
+    });
+    if (settlement.status === "needs_review") {
+      const recipients = new Set([cancelled.requester_id, current.last_cancelled_by_helper_id].filter((id): id is number => id != null));
+      for (const userId of recipients) {
+        sendPushToUser(userId, {
+          title: "Service payment refunded; travel is under review",
+          body: "The service payment is being refunded. A separate authorized travel expense is not charged unless an administrator verifies it.",
+          requestId,
+          notifType: "task_accepted",
+        }).catch((err) => logger.warn({ err, requestId, userId }, "travel review notice push failed"));
+      }
+    }
+    broadcastRequestEvent("REQUEST_CANCELLED", "request_updated", cancelled);
+    if (current.last_cancelled_by_helper_id) {
+      sendPushToUser(current.last_cancelled_by_helper_id, {
+        title: "Request cancelled",
+        body: "The requester chose a full service refund after your cancellation.",
+        requestId,
+        notifType: "task_accepted",
+      }).catch((err) => logger.warn({ err, requestId }, "push: helper cancellation result failed"));
+    }
+    return res.json({ ...cancelled, settlement: settlement.policy, message: "Request cancelled. The full service payment is being refunded." });
+  }
+
+  const rematchDeadline = new Date(now.getTime() + 15 * 60 * 1000);
+  const [reopened] = await db.update(requestsTable).set({
+    status: "open",
+    helper_id: null,
+    claimed_at: null,
+    en_route_at: null,
+    arrived_at: null,
+    arrival_lat: null,
+    arrival_lng: null,
+    no_show_notified_at: null,
+    work_started_at: null,
+    cancel_choice_deadline: null,
+    rematch_deadline: rematchDeadline,
+    updated_at: now,
+    expiry_nudge_sent_at: null,
+  }).where(and(
+    eq(requestsTable.id, requestId),
+    eq(requestsTable.requester_id, req.authenticatedUserId!),
+    eq(requestsTable.status, "helper_cancelled_pending_choice"),
+    sql`${requestsTable.cancel_choice_deadline} > ${now}`,
+  )).returning();
+  if (!reopened) return res.status(409).json({ error: "The choice window ended before rematching could begin." });
+  const enriched = { ...reopened, requester_name: null, requester_avatar: null, helper_name: null, distance_miles: null, estimated_duration_min: null };
+  broadcastRequestEvent("REQUEST_CREATED", "request_updated", enriched);
+  const alert = nearbyRequestAlert(reopened);
+  sendPushToNearbyHelpers(reopened.lat, reopened.lng, alert.radiusMiles, alert.payload, reopened.last_cancelled_by_helper_id ?? undefined)
+    .catch((err) => logger.warn({ err, requestId }, "push: rematch delivery failed"));
+  sendPushToUser(reopened.requester_id, {
+    title: "Rematching started",
+    body: "A replacement helper has 15 minutes to accept. If no one accepts, the service payment is refunded automatically.",
+    requestId,
+    notifType: "task_accepted",
+  }).catch((err) => logger.warn({ err, requestId }, "push: rematch confirmation failed"));
+  return res.json({ ...enriched, message: "Rematching started for 15 minutes. If no helper accepts, the full service payment is refunded." });
+});
+
 const HelperCancelReasons = ["traffic", "safety", "request_changed", "other"] as const;
 const CancelRequestBody = z.object({
   reason: z.enum(HelperCancelReasons).optional(),
@@ -1366,6 +1496,15 @@ router.post("/requests/:id/cancel", requireAuth, async (req, res) => {
       arrival_lat: requestsTable.arrival_lat,
       arrival_lng: requestsTable.arrival_lng,
       no_show_notified_at: requestsTable.no_show_notified_at,
+      lat: requestsTable.lat,
+      lng: requestsTable.lng,
+      cancellation_policy_version: requestsTable.cancellation_policy_version,
+      travel_authorization_status: requestsTable.travel_authorization_status,
+      travel_authorization_required: requestsTable.travel_authorization_required,
+      travel_authorization_intent_id: requestsTable.travel_authorization_intent_id,
+      travel_authorization_max_cents: requestsTable.travel_authorization_max_cents,
+      travel_authorization_expires_at: requestsTable.travel_authorization_expires_at,
+      helper_cancelled_at: requestsTable.helper_cancelled_at,
     })
     .from(requestsTable)
     .where(eq(requestsTable.id, requestId))
@@ -1401,12 +1540,65 @@ router.post("/requests/:id/cancel", requireAuth, async (req, res) => {
       ))
       .returning();
     if (!closed) return res.status(409).json({ error: "Request could not be released — it may have already changed state." });
-    await settleRequestCancellation({ request: closed, actor: "helper", reason: cancelReason, stripeClient: _stripe ?? undefined });
+    const settlement = await settleRequestCancellation({ request: closed, actor: "helper", reason: cancelReason, stripeClient: _stripe ?? undefined });
+    if (settlement.status === "needs_review") {
+      for (const userId of new Set([closed.requester_id, callerId])) {
+        sendPushToUser(userId, {
+          title: "Cancellation review opened",
+          body: "Submit relevant completed-work records within 48 hours. A reminder arrives after 24 hours; an administrator decides within 5 business days.",
+          requestId,
+          notifType: "task_accepted",
+        }).catch((err) => logger.warn({ err, requestId, userId }, "cancellation review notice push failed"));
+      }
+    }
     broadcastRequestEvent("REQUEST_CANCELLED", "request_updated", closed);
-    return res.json({ ...closed, message: "Work stopped. An administrator will review the completed portion." });
+    return res.json({ ...closed, settlement_status: settlement.status, message: "Work stopped. Submit completed-work evidence within 48 hours." });
   }
 
   if (isHelper) {
+    if (
+      existing.cancellation_policy_version === CANCELLATION_POLICY_VERSION &&
+      !existing.work_started_at
+    ) {
+      const now = new Date();
+      const choiceDeadline = new Date(now.getTime() + 5 * 60 * 1000);
+      const [pendingChoice] = await db.update(requestsTable).set({
+        status: "helper_cancelled_pending_choice",
+        helper_id: null,
+        helper_cancelled_at: now,
+        cancel_choice_deadline: choiceDeadline,
+        rematch_deadline: null,
+        updated_at: now,
+        last_helper_cancel_reason: cancelReason ?? null,
+        last_cancelled_by_helper_id: callerId,
+      }).where(and(
+        eq(requestsTable.id, requestId),
+        eq(requestsTable.helper_id, callerId),
+        sql`${requestsTable.status} NOT IN ('completed', 'cancelled')`,
+        isNull(requestsTable.work_started_at),
+      )).returning();
+      if (!pendingChoice) {
+        return res.status(409).json({ error: "Request changed before the cancellation could be recorded." });
+      }
+      const forgiven = cancelReason === "request_changed";
+      if (!forgiven) {
+        db.update(usersTable)
+          .set({ no_show_count: sql`${usersTable.no_show_count} + 1` })
+          .where(eq(usersTable.id, callerId))
+          .catch((err) => logger.warn({ err, helper_id: callerId }, "no_show_count increment failed"));
+      }
+      broadcast({ type: "request_updated", payload: pendingChoice });
+      sendPushToUser(pendingChoice.requester_id, {
+        title: "Your helper cancelled before work started",
+        body: "Choose rematching within 5 minutes, or cancel for a full service refund. If you do not choose, the request is cancelled and refunded automatically.",
+        requestId,
+        notifType: "task_accepted",
+      }).catch((err) => logger.warn({ err, requestId }, "push: helper cancellation choice notice failed"));
+      return res.json({
+        ...pendingChoice,
+        message: "The requester has 5 minutes to choose rematching or a full refund.",
+      });
+    }
     // Helper releases claim — re-open for a new helper
     [updated] = await db
       .update(requestsTable)
@@ -1519,11 +1711,22 @@ router.post("/requests/:id/cancel", requireAuth, async (req, res) => {
     reason: cancelReason,
     stripeClient: _stripe ?? undefined,
   });
+  if (settlement.status === "needs_review" && updated.helper_id != null) {
+    for (const userId of new Set([updated.requester_id, updated.helper_id])) {
+      sendPushToUser(userId, {
+        title: "Cancellation review opened",
+        body: "Submit relevant completed-work records within 48 hours. A reminder arrives after 24 hours; an administrator decides within 5 business days.",
+        requestId,
+        notifType: "task_accepted",
+      }).catch((err) => logger.warn({ err, requestId, userId }, "cancellation review notice push failed"));
+    }
+  }
   const refund = settlement.refund;
   logger.info({ request_id: requestId, requester_id: callerId, settlement: settlement.policy, refund }, "Requester withdrew request");
   return res.json({
     ...enriched,
     settlement: settlement.policy,
+    settlement_status: settlement.status,
     refund_initiated: refund.refunded > 0,
     message: refund.refunded > 0
       ? `Request withdrawn. Your ${refund.amount.toFixed(2)} refund is being processed.`

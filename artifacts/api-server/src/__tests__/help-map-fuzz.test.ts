@@ -117,6 +117,7 @@ jest.unstable_mockModule("../lib/media-platform.js", () => ({
 }));
 
 jest.unstable_mockModule("../routes/push.js", () => ({
+  nearbyRequestAlert: jest.fn(() => ({ radiusMiles: 15, payload: {} })),
   sendPushToNearbyHelpers: jest.fn().mockResolvedValue(undefined),
   sendPushToAllHelpers: jest.fn().mockResolvedValue(undefined),
   sendPushToUser: jest.fn().mockResolvedValue(undefined),

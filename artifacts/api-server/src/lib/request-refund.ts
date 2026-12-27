@@ -24,6 +24,8 @@ export async function refundImmediatePaymentForRequest(
   stripeClient?: Stripe,
   /** Optional cap in cents for partial refunds; omit for a full refund. */
   maxRefundCents?: number,
+  /** Distinguishes separate, legitimate partial refunds for the same request. */
+  idempotencyScope?: string,
 ): Promise<RequestRefundResult> {
   const result: RequestRefundResult = { refunded: 0, failed: 0, amount: 0 };
   if (maxRefundCents !== undefined && maxRefundCents <= 0) return result;
@@ -83,7 +85,11 @@ export async function refundImmediatePaymentForRequest(
           metadata: { request_id: String(requestId), refund_reason: reason },
         },
         // Full refunds keep the original key so a retry across deploys cannot double-refund.
-        { idempotencyKey: `request-refund:${requestId}:${row.stripe_payment_intent_id}${isPartial ? `:${refundCents}` : ""}` },
+        {
+          idempotencyKey: idempotencyScope
+            ? `request-refund:${requestId}:${row.stripe_payment_intent_id}:${idempotencyScope}${isPartial ? `:${refundCents}` : ""}`
+            : `request-refund:${requestId}:${row.stripe_payment_intent_id}${isPartial ? `:${refundCents}` : ""}`,
+        },
       );
       result.refunded++;
       result.amount += refundCents / 100;

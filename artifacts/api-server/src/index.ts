@@ -36,6 +36,7 @@ import { getStorageReadiness } from "./lib/storageReadiness";
 import { verifyMediaToolchain } from "./lib/mediaCapabilities";
 import { requeueStaleMediaAssets } from "./lib/mediaProcessingQueue";
 import { startPoolSettlementStatusWorker } from "./lib/advance-pool-settlement-status";
+import { startCancellationLifecycleWorker } from "./workers/cancellation-lifecycle";
 import { processRecurringRequests } from "./routes/recurring";
 import { db } from "@workspace/db";
 import { sql } from "drizzle-orm";
@@ -248,6 +249,7 @@ server.listen(port, async () => {
   startCommunityStoryCleanupWorker(); workerStarted("community-story-cleanup", "Community Story Cleanup", false);
   startExchangeMaintenanceWorker(); workerStarted("exchange-maintenance", "Exchange Maintenance", false);
   startScheduledAccountPurgeWorker(); workerStarted("account-purge", "Scheduled Account Purge", false);
+  startCancellationLifecycleWorker(); workerStarted("cancellation-lifecycle", "Cancellation Lifecycle", false);
   // Recurring requests — fire any due recurring requests every hour
   processRecurringRequests().catch((err: unknown) =>
     logger.error({ err }, "recurring-worker: initial run failed — non-fatal")

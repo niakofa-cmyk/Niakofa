@@ -150,6 +150,7 @@ jest.unstable_mockModule("../lib/queue.js", () => ({
 }));
 
 jest.unstable_mockModule("../routes/push.js", () => ({
+  nearbyRequestAlert: jest.fn(() => ({ radiusMiles: 15, payload: {} })),
   sendPushToNearbyHelpers: jest.fn().mockResolvedValue(undefined),
   sendPushToAllHelpers: jest.fn().mockResolvedValue(undefined),
   sendPushToUser: jest.fn().mockResolvedValue(undefined),
@@ -251,6 +252,7 @@ describe("Full Request Lifecycle", () => {
       category: "groceries",
       urgency: "medium",
       payment_type: "pay_it_forward",
+      cancellation_policy_version: "cancellation-2026-12-27-v1",
       status: "open",
       requester_id: requesterId,
       lat: 32.7767,
@@ -275,6 +277,7 @@ describe("Full Request Lifecycle", () => {
         category: "groceries",
         urgency: "medium",
         payment_type: "pay_it_forward",
+        cancellation_policy_version: "cancellation-2026-12-27-v1",
         requester_id: requesterId,
         lat: 32.7767,
         lng: -96.7970,

@@ -22,6 +22,7 @@ import { useAppContext } from "@/lib/AppContext";
 import { BackgroundCheckAdmin } from "@/components/BackgroundCheckAdmin";
 import { detectUnits } from "@/lib/locale-utils";
 import { AdminLiveBanner } from "@/components/AdminLiveBanner";
+import { AdminCancellationSettlements } from "@/components/AdminCancellationSettlements";
 import { wsSubscribe, type WsEventType } from "@/lib/wsClient";
 
 const BASE = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
@@ -7801,7 +7802,7 @@ export default function AdminScreen() {
   }, [currentUser?.is_admin]);
 
   const [, setLocation] = useLocation();
-  const [activeTab, setActiveTab] = useState<"reports" | "helpers" | "users" | "pledges" | "audit" | "nia" | "analytics" | "orgs" | "civic" | "disputes" | "settings" | "system" | "communities" | "griot" | "operations">("reports");
+  const [activeTab, setActiveTab] = useState<"reports" | "helpers" | "users" | "pledges" | "audit" | "nia" | "analytics" | "orgs" | "civic" | "disputes" | "cancellations" | "settings" | "system" | "communities" | "griot" | "operations">("reports");
 
   // Nav-redesign hooks — must be declared here (unconditionally, before the
   // `if (!authed) return` gate below) rather than down near TAB_GROUPS/TABS.
@@ -7974,7 +7975,7 @@ export default function AdminScreen() {
 
   // Groups: 1 = Trust & Safety, 2 = Finance, 3 = Intelligence, 4 = Configure
   const TAB_GROUPS: Record<string, number> = {
-    reports: 1, disputes: 1, users: 1, helpers: 1, griot: 1,
+    reports: 1, disputes: 1, cancellations: 1, users: 1, helpers: 1, griot: 1,
     pledges: 2, orgs: 2, communities: 2, operations: 2,
     nia: 3, analytics: 3, audit: 3,
     civic: 4, settings: 4, system: 4,
@@ -7983,6 +7984,7 @@ export default function AdminScreen() {
   const TABS = [
     { key: "reports",   label: "Reports",   icon: Flag },
     { key: "disputes",  label: "Disputes",  icon: Gavel },
+    { key: "cancellations", label: "Cancellation reviews", icon: Clock },
     { key: "users",     label: "Users",     icon: Users },
     { key: "helpers",   label: "Helpers",   icon: UserIcon },
     { key: "griot",     label: "Griot Globe", icon: BookOpen },
@@ -8158,6 +8160,7 @@ export default function AdminScreen() {
         {activeTab === "reports"   && <ReportsTab authed={authed} refreshTick={refreshTick} />}
         {activeTab === "griot"     && <GriotReportsSection />}
         {activeTab === "disputes"    && <DisputesTab />}
+        {activeTab === "cancellations" && <AdminCancellationSettlements />}
         {activeTab === "communities" && <CommunitiesTab />}
         {activeTab === "operations"  && <OperationsTab />}
         {activeTab === "settings"   && <SettingsTab onNavigate={(tab) => setActiveTab(tab as typeof activeTab)} />}

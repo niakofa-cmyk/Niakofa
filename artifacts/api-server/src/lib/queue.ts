@@ -323,6 +323,7 @@ export function setMediaProcessingQueueForTest(
 
 // ── Convenience: enqueue a payout retry ──────────────────────────────────────
 export interface PayoutJobData {
+  operation_key?:     string;
   request_id:         number;
   helper_id:          number;
   requester_id:       number;
@@ -338,7 +339,9 @@ export async function enqueuePayoutRetry(data: PayoutJobData): Promise<boolean> 
     return false;
   }
   await payoutQueue.add("retry-payout", data, {
-    jobId: `payout-${data.request_id}`,
+    jobId: data.operation_key
+      ? data.operation_key.replace(/[^a-zA-Z0-9_-]/g, "-")
+      : `payout-${data.request_id}`,
   });
   logger.info({ request_id: data.request_id }, "payout retry enqueued");
   return true;

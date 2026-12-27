@@ -1518,6 +1518,86 @@ export interface PledgePayment {
   amount: number;
 }
 
+export type CancellationSettlementStatus = typeof CancellationSettlementStatus[keyof typeof CancellationSettlementStatus];
+
+
+export const CancellationSettlementStatus = {
+  needs_review: 'needs_review',
+  dispute_pending: 'dispute_pending',
+  disputed: 'disputed',
+  appeal_pending: 'appeal_pending',
+  processing: 'processing',
+  payout_pending: 'payout_pending',
+  settled: 'settled',
+  failed: 'failed',
+  fees_disabled: 'fees_disabled',
+} as const;
+
+export type CancellationSettlementStage = typeof CancellationSettlementStage[keyof typeof CancellationSettlementStage];
+
+
+export const CancellationSettlementStage = {
+  before_claim: 'before_claim',
+  after_claim_before_arrival: 'after_claim_before_arrival',
+  after_arrival_before_work: 'after_arrival_before_work',
+  after_work_started: 'after_work_started',
+  no_show: 'no_show',
+} as const;
+
+/**
+ * @nullable
+ */
+export type CancellationSettlementDisputeAwardedTo = typeof CancellationSettlementDisputeAwardedTo[keyof typeof CancellationSettlementDisputeAwardedTo] | null;
+
+
+export const CancellationSettlementDisputeAwardedTo = {
+  helper: 'helper',
+  requester: 'requester',
+} as const;
+
+export type CancellationSettlementEvidence = { [key: string]: unknown };
+
+export interface CancellationSettlement {
+  id: number;
+  request_id: number;
+  status: CancellationSettlementStatus;
+  stage: CancellationSettlementStage;
+  gross_cents: number;
+  helper_payout_cents?: number;
+  requester_refund_cents?: number;
+  /** @nullable */
+  travel_stripe_transfer_id?: string | null;
+  travel_reimbursement_cents?: number;
+  disputed_cents: number;
+  disputed_service_cents?: number;
+  disputed_travel_cents?: number;
+  /** @nullable */
+  dispute_note?: string | null;
+  /** @nullable */
+  dispute_submitted_at?: string | null;
+  /** @nullable */
+  dispute_awarded_to?: CancellationSettlementDisputeAwardedTo;
+  dispute_reversed_from_helper?: boolean;
+  /** @nullable */
+  dispute_finalized_at?: string | null;
+  /** @nullable */
+  appeal_submitted_at?: string | null;
+  /** @nullable */
+  appeal_decided_at?: string | null;
+  evidence?: CancellationSettlementEvidence;
+  /** @nullable */
+  evidence_due_at?: string | null;
+  /** @nullable */
+  decision_due_at?: string | null;
+  /** @nullable */
+  dispute_decision_due_at?: string | null;
+  /** @nullable */
+  dispute_deadline_at?: string | null;
+  /** @nullable */
+  appeal_decision_due_at?: string | null;
+  [key: string]: unknown;
+ }
+
 export type HelpRequestCategory = typeof HelpRequestCategory[keyof typeof HelpRequestCategory];
 
 
@@ -1575,6 +1655,7 @@ export const HelpRequestStatus = {
   pay_it_forward_pending: 'pay_it_forward_pending',
   pending_owner_approval: 'pending_owner_approval',
   pending_payment: 'pending_payment',
+  helper_cancelled_pending_choice: 'helper_cancelled_pending_choice',
   cancelled: 'cancelled',
 } as const;
 
@@ -1631,6 +1712,18 @@ export interface HelpRequest {
   arrived_at?: string | null;
   /** @nullable */
   completed_at?: string | null;
+  /** @nullable */
+  cancellation_policy_version?: string | null;
+  travel_authorization_required?: boolean;
+  travel_authorization_status?: string;
+  /** @nullable */
+  travel_authorization_expires_at?: string | null;
+  /** @nullable */
+  helper_cancelled_at?: string | null;
+  /** @nullable */
+  cancel_choice_deadline?: string | null;
+  /** @nullable */
+  rematch_deadline?: string | null;
 }
 
 export type HelpRequestInputCategory = typeof HelpRequestInputCategory[keyof typeof HelpRequestInputCategory];
@@ -1701,6 +1794,10 @@ export interface HelpRequestInput {
   pledge_amount?: number;
   /** Required (must be true) for childcare, senior_care, and medical categories — requester acknowledges Niakofa is not a licensed childcare, homecare, or medical provider. */
   sensitive_acknowledged?: boolean;
+  /** Version of the cancellation and refund policy explicitly accepted before request submission. */
+  cancellation_policy_version: string;
+  /** Whether the requester explicitly opts into a separate, capped cancellation authorization before dispatch. */
+  travel_authorization_required?: boolean;
   /** Optional. When set, the request is posted on behalf of this business. Server validates membership and blocks pay_it_forward. */
   business_id?: number | null;
 }
@@ -2664,6 +2761,74 @@ lng: number;
 radius_miles?: number;
 };
 
+export type ChooseAfterHelperCancellationBodyChoice = typeof ChooseAfterHelperCancellationBodyChoice[keyof typeof ChooseAfterHelperCancellationBodyChoice];
+
+
+export const ChooseAfterHelperCancellationBodyChoice = {
+  rematch: 'rematch',
+  cancel: 'cancel',
+} as const;
+
+export type ChooseAfterHelperCancellationBody = {
+  choice: ChooseAfterHelperCancellationBodyChoice;
+};
+
+export type SubmitCancellationEvidenceBody = {
+  /**
+     * @minimum 0
+     * @maximum 1
+     */
+  completed_share: number;
+  /**
+     * @minLength 1
+     * @maxLength 2000
+     */
+  note: string;
+};
+
+export type DisputeCancellationDecisionBody = {
+  /** @minimum 1 */
+  disputed_cents: number;
+  /**
+     * @minLength 1
+     * @maxLength 2000
+     */
+  note: string;
+};
+
+export type AppealCancellationDecisionBody = {
+  /**
+     * @minLength 1
+     * @maxLength 2000
+     */
+  note: string;
+};
+
+export type ResolveCancellationSettlementBody = {
+  /**
+     * @minimum 0
+     * @maximum 1
+     */
+  completed_share?: number;
+  arrival_confirmed?: boolean;
+  /** @maxLength 500 */
+  note?: string;
+};
+
+export type ResolveCancellationDisputeBodyAwardTo = typeof ResolveCancellationDisputeBodyAwardTo[keyof typeof ResolveCancellationDisputeBodyAwardTo];
+
+
+export const ResolveCancellationDisputeBodyAwardTo = {
+  helper: 'helper',
+  requester: 'requester',
+} as const;
+
+export type ResolveCancellationDisputeBody = {
+  award_to: ResolveCancellationDisputeBodyAwardTo;
+  /** @maxLength 500 */
+  note?: string;
+};
+
 export type GetOnlineHelpersParams = {
 lat?: number;
 lng?: number;
@@ -2813,6 +2978,27 @@ export type CreatePaymentIntent200 = {
   clientSecret?: string;
   paymentIntentId?: string;
   transactionId?: number;
+};
+
+export type CreateCancellationAuthorizationIntentBody = {
+  /** @minimum 1 */
+  requestId: number;
+};
+
+export type CreateCancellationAuthorizationIntent200 = {
+  clientSecret: string;
+  amountCents: number;
+  paymentIntentId: string;
+};
+
+export type ConfirmCancellationAuthorizationBody = {
+  /** @minimum 1 */
+  requestId: number;
+};
+
+export type ConfirmCancellationAuthorization200 = {
+  authorized: boolean;
+  dispatched: boolean;
 };
 
 export type StartStripeConnectOnboarding200 = {

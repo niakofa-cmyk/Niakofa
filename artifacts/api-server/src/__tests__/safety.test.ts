@@ -127,6 +127,7 @@ jest.unstable_mockModule("../lib/queue.js", () => ({
 }));
 
 jest.unstable_mockModule("../routes/push.js", () => ({
+  nearbyRequestAlert: jest.fn(() => ({ radiusMiles: 15, payload: {} })),
   sendPushToNearbyHelpers: jest.fn().mockResolvedValue(undefined),
   sendPushToAllHelpers: jest.fn().mockResolvedValue(undefined),
   sendPushToUser: jest.fn().mockResolvedValue(undefined),

@@ -53,11 +53,17 @@ jest.unstable_mockModule("@workspace/db", () => ({
   },
   requestsTable: {
     id: "id",
+    requester_id: "requester_id",
     title: "title",
     status: "status",
     helper_id: "helper_id",
     payment_type: "payment_type",
     pay_it_forward_amount: "pay_it_forward_amount",
+    urgency: "urgency",
+    cancellation_policy_version: "cancellation_policy_version",
+    travel_authorization_required: "travel_authorization_required",
+    travel_authorization_intent_id: "travel_authorization_intent_id",
+    travel_authorization_status: "travel_authorization_status",
     pledge_paid: "pledge_paid",
   },
   usersTable: { id: "id", community_id: "community_id", benevolence_wallet: "benevolence_wallet" },
@@ -80,6 +86,7 @@ jest.unstable_mockModule("drizzle-orm", () => ({
   desc: jest.fn(),
   eq: drizzleEq,
   inArray: jest.fn(),
+  or: jest.fn(),
   sql: jest.fn(),
 }));
 
@@ -380,6 +387,48 @@ describe("POST /api/stripe/payment-intent", () => {
   });
 });
 
+describe("POST /api/stripe/cancellation-authorization-intent", () => {
+  it("creates a separate manual authorization at the capped maximum", async () => {
+    const requestRow = {
+      id: 18,
+      requester_id: 42,
+      payment_type: "immediate",
+      pay_it_forward_amount: 100,
+      urgency: "medium",
+      status: "pending_payment",
+      cancellation_policy_version: "cancellation-2026-12-27-v1",
+      travel_authorization_required: true,
+      travel_authorization_intent_id: null,
+    };
+    db.limit
+      .mockResolvedValueOnce([requestRow])
+      .mockResolvedValueOnce([{ stripe_payment_intent_id: "pi_service_18" }]);
+    stripePaymentIntentRetrieve.mockResolvedValueOnce({ id: "pi_service_18", status: "succeeded" });
+    stripePaymentIntentCreate.mockResolvedValueOnce({
+      id: "pi_cancel_auth_18",
+      client_secret: "pi_cancel_auth_18_secret",
+    });
+    db.returning.mockResolvedValueOnce([{ id: requestRow.id }]);
+
+    const response = await request(app)
+      .post("/api/stripe/cancellation-authorization-intent")
+      .send({ requestId: requestRow.id });
+
+    expect(response.status).toBe(200);
+    expect(response.body.amountCents).toBe(1500);
+    expect(stripePaymentIntentCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amount: 1500,
+        currency: "usd",
+        capture_method: "manual",
+        payment_method_types: ["card"],
+        metadata: expect.objectContaining({ purpose: "separate_cancellation_allowance" }),
+      }),
+      { idempotencyKey: "cancellation-authorization:18:cancellation-2026-12-27-v1" },
+    );
+  });
+});
+
 describe("POST /api/stripe/payout", () => {
   it("delegates every payout attempt to the durable payout protocol", async () => {
     const requestRow = {
@@ -566,6 +615,33 @@ describe("POST /api/stripe/webhook", () => {
     expect(db.execute).toHaveBeenCalledTimes(2);
   });
 
+  it("skips a replayed success webhook after its payment transaction is complete", async () => {
+    stripeConstructEvent.mockReturnValue({
+      id: "evt_completed_replay",
+      livemode: true,
+      type: "payment_intent.succeeded",
+      data: { object: { id: "pi_completed_replay", amount: 1000, metadata: { requestId: "12" } } },
+    });
+    db.limit.mockResolvedValueOnce([{
+      id: 7,
+      request_id: 12,
+      requester_id: 42,
+      payment_type: "immediate",
+      state: "completed",
+      amount: 10,
+    }]);
+
+    const response = await request(app)
+      .post("/api/stripe/webhook")
+      .set("stripe-signature", "offline-signature")
+      .set("content-type", "application/json")
+      .send(JSON.stringify({ id: "evt_completed_replay", type: "payment_intent.succeeded" }));
+
+    expect(response.status).toBe(200);
+    expect(executeHelperPayout).not.toHaveBeenCalled();
+    expect(db.returning).not.toHaveBeenCalled();
+  });
+
   it("releases a held payout when payment lands after the work was completed", async () => {
     stripeConstructEvent.mockReturnValue({
       id: "evt_late_payment",
@@ -575,6 +651,7 @@ describe("POST /api/stripe/webhook", () => {
     });
     db.limit
       .mockResolvedValueOnce([{ id: 5, state: "pending", request_id: 12, payment_type: "immediate", amount: 10 }])
+      .mockResolvedValueOnce([{ status: "completed" }])
       .mockResolvedValueOnce([{ status: "completed" }]);
     db.returning
       .mockResolvedValueOnce([{ id: 5 }])
@@ -622,13 +699,21 @@ describe("POST /api/stripe/webhook", () => {
       },
     };
     nearbyRequestAlert.mockReturnValueOnce(alert);
-    db.limit.mockResolvedValueOnce([{
-      id: 5,
-      state: "pending",
-      request_id: released.id,
-      payment_type: "immediate",
-      amount: 10,
-    }]);
+    db.limit
+      .mockResolvedValueOnce([{
+        id: 5,
+        state: "pending",
+        request_id: released.id,
+        payment_type: "immediate",
+        amount: 10,
+      }])
+      .mockResolvedValueOnce([{
+        id: released.id,
+        status: "pending_payment",
+        travel_authorization_required: false,
+        travel_authorization_status: "not_required",
+      }])
+      .mockResolvedValueOnce([{ state: "completed" }]);
     db.returning
       .mockResolvedValueOnce([{ id: 5 }])
       .mockResolvedValueOnce([released]);

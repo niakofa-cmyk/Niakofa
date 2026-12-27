@@ -51,4 +51,16 @@ export interface HelpRequest {
   arrived_at?: string | null;
   /** @nullable */
   completed_at?: string | null;
+  /** @nullable */
+  cancellation_policy_version?: string | null;
+  travel_authorization_required?: boolean;
+  travel_authorization_status?: string;
+  /** @nullable */
+  travel_authorization_expires_at?: string | null;
+  /** @nullable */
+  helper_cancelled_at?: string | null;
+  /** @nullable */
+  cancel_choice_deadline?: string | null;
+  /** @nullable */
+  rematch_deadline?: string | null;
 }

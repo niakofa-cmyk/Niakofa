@@ -22,6 +22,7 @@ import { useAppContext } from "@/lib/AppContext";
 import { useQueryClient } from "@tanstack/react-query";
 import { StripePaymentModal, isStripeConfigured } from "@/components/StripePaymentModal";
 import { WaiverModal, WAIVER_CATEGORIES, CURRENT_TOS_VERSION, type WaiverCategory } from "@/components/WaiverModal";
+import { CANCELLATION_POLICY_VERSION } from "@/pages/cancellation-terms";
 import "mapbox-gl/dist/mapbox-gl.css";
 import MapboxMap, { Marker } from "react-map-gl/mapbox";
 import type { MapRef } from "react-map-gl/mapbox";
@@ -119,6 +120,15 @@ interface PendingPayment {
   clientSecret: string;
   amount: number;
   requestTitle: string;
+  requestId: number;
+  travelAuthorizationRequired: boolean;
+}
+
+interface PendingTravelAuthorization {
+  clientSecret: string;
+  amountCents: number;
+  requestId: number;
+  requestTitle: string;
 }
 
 function checkWebGL(): boolean {
@@ -139,7 +149,10 @@ export default function NewRequestScreen() {
   const queryClient = useQueryClient();
   const createMutation = useCreateRequest();
   const [paymentType, setPaymentType] = useState<PaymentType | null>(null);
+  const [cancellationTermsAccepted, setCancellationTermsAccepted] = useState(false);
+  const [travelAuthorizationRequested, setTravelAuthorizationRequested] = useState(false);
   const [pendingPayment, setPendingPayment] = useState<PendingPayment | null>(null);
+  const [pendingTravelAuthorization, setPendingTravelAuthorization] = useState<PendingTravelAuthorization | null>(null);
   const [creatingPaymentIntent, setCreatingPaymentIntent] = useState(false);
   const [webGLSupported] = useState(checkWebGL);
   const [checklistItems, setChecklistItems] = useState<string[]>([]);
@@ -518,7 +531,19 @@ export default function NewRequestScreen() {
       });
       return;
     }
+    if (!cancellationTermsAccepted) {
+      toast({
+        title: "Review and accept the cancellation terms",
+        description: "You must accept the published cancellation and refund terms before posting.",
+        variant: "destructive",
+      });
+      return;
+    }
     const selectedPaymentType = paymentType;
+    const authorizeTravel =
+      selectedPaymentType === "immediate" &&
+      travelAuthorizationRequested &&
+      (values.pay_it_forward_amount ?? 0) > 0;
 
     // Append checklist and accessibility needs to description
     const extras: string[] = [];
@@ -547,6 +572,8 @@ export default function NewRequestScreen() {
         category: values.category as any,
         urgency: values.urgency as unknown,
         payment_type: selectedPaymentType,
+        cancellation_policy_version: CANCELLATION_POLICY_VERSION,
+        travel_authorization_required: authorizeTravel,
         requester_id: currentUser.id,
         lat: pinLocation.lat,
         lng: pinLocation.lng,
@@ -619,7 +646,13 @@ export default function NewRequestScreen() {
 
             if (res.ok) {
               const { clientSecret } = await res.json() as { clientSecret: string };
-              setPendingPayment({ clientSecret, amount, requestTitle: values.title });
+              setPendingPayment({
+                clientSecret,
+                amount,
+                requestTitle: values.title,
+                requestId: request.id,
+                travelAuthorizationRequired: authorizeTravel,
+              });
               return; // wait for payment modal to complete
             } else {
               const err = await res.json() as { error?: string; setup?: string };
@@ -654,6 +687,86 @@ export default function NewRequestScreen() {
     }
 
     executePost();
+  };
+
+  const cancelPendingRequest = async (requestId: number) => {
+    const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
+    const response = await fetch(`${base}/api/requests/${requestId}/cancel`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...authHeaders() },
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({})) as { error?: string };
+      throw new Error(body.error ?? "The request could not be cancelled automatically.");
+    }
+  };
+
+  const handleServicePaymentSuccess = async (payment: PendingPayment) => {
+    setPendingPayment(null);
+    if (!payment.travelAuthorizationRequired) {
+      toast({ title: "Payment confirmed!", description: "Your request is being dispatched." });
+      finishAndNavigate();
+      return;
+    }
+    try {
+      const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
+      const response = await fetch(`${base}/api/stripe/cancellation-authorization-intent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...authHeaders() },
+        body: JSON.stringify({ requestId: payment.requestId }),
+      });
+      const data = await response.json().catch(() => ({})) as {
+        clientSecret?: string;
+        amountCents?: number;
+        error?: string;
+      };
+      if (!response.ok || !data.clientSecret || !data.amountCents) {
+        throw new Error(data.error ?? "The separate cancellation authorization could not be started.");
+      }
+      setPendingTravelAuthorization({
+        clientSecret: data.clientSecret,
+        amountCents: data.amountCents,
+        requestId: payment.requestId,
+        requestTitle: payment.requestTitle,
+      });
+    } catch (error) {
+      try {
+        await cancelPendingRequest(payment.requestId);
+        toast({
+          title: "Request cancelled and service payment refunded",
+          description: error instanceof Error ? error.message : "The separate authorization could not be confirmed.",
+          variant: "destructive",
+        });
+      } catch (cancelError) {
+        toast({
+          title: "Action needed: request remains hidden",
+          description: cancelError instanceof Error ? cancelError.message : "Contact support to finish the refund.",
+          variant: "destructive",
+        });
+      }
+      finishAndNavigate();
+    }
+  };
+
+  const handleTravelAuthorizationSuccess = async (authorization: PendingTravelAuthorization) => {
+    const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
+    const response = await fetch(`${base}/api/stripe/cancellation-authorization-confirm`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...authHeaders() },
+      body: JSON.stringify({ requestId: authorization.requestId }),
+    });
+    const data = await response.json().catch(() => ({})) as { authorized?: boolean; dispatched?: boolean; error?: string };
+    if (!response.ok || !data.authorized) {
+      throw new Error(data.error ?? "The separate authorization could not be verified.");
+    }
+    setPendingTravelAuthorization(null);
+    toast({
+      title: "Separate authorization confirmed",
+      description: data.dispatched
+        ? "Your service payment and cancellation authorization are confirmed; your request is live."
+        : "Your authorization is confirmed. The request will go live when the service payment confirmation arrives.",
+    });
+    finishAndNavigate();
   };
 
   return (
@@ -1311,10 +1424,53 @@ export default function NewRequestScreen() {
                 />
               )}
 
+              <div className="space-y-3 rounded-xl border border-border bg-card/70 p-4">
+                <label className="flex items-start gap-3 text-sm leading-relaxed">
+                  <input
+                    type="checkbox"
+                    checked={cancellationTermsAccepted}
+                    onChange={(event) => setCancellationTermsAccepted(event.target.checked)}
+                    className="mt-1 h-5 w-5 shrink-0 accent-primary"
+                    required
+                  />
+                  <span>
+                    I have read and accept the{" "}
+                    <a
+                      href="/cancellation-terms"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-bold text-primary underline underline-offset-2"
+                    >
+                      cancellation, refund, and fee terms
+                    </a>
+                    .
+                  </span>
+                </label>
+                {paymentType === "immediate" && (
+                  <label className="flex items-start gap-3 border-t border-border pt-3 text-sm leading-relaxed">
+                    <input
+                      type="checkbox"
+                      checked={travelAuthorizationRequested}
+                      onChange={(event) => setTravelAuthorizationRequested(event.target.checked)}
+                      className="mt-1 h-5 w-5 shrink-0 accent-primary"
+                    disabled={(form.watch("pay_it_forward_amount") ?? 0) <= 0 || !isStripeConfigured()}
+                    />
+                    <span>
+                      I authorize a separate card hold, up to the lesser of 25% of compensation or $15, before my request is dispatched. Verified travel is captured only up to the lesser of documented cost, 10% of compensation, or $10; a verified-arrival allowance replaces travel and does not stack. If I do not authorize, no cancellation expense is charged.
+                    </span>
+                  </label>
+                )}
+                {paymentType === "immediate" && (
+                  <p className="pl-8 text-xs leading-relaxed text-muted-foreground">
+                    The authorization is separate from the service payment and is not a charge. If it cannot be confirmed, your request will not be dispatched and the service payment will be refunded. Enter a Pay Now amount and configure card payments to authorize a cancellation expense.
+                  </p>
+                )}
+              </div>
+
               <Button
                 type="submit"
                 className="w-full h-13 text-base font-black tracking-widest uppercase"
-                disabled={!paymentType || !pinLocation || createMutation.isPending || creatingPaymentIntent}
+                disabled={!paymentType || !pinLocation || !cancellationTermsAccepted || createMutation.isPending || creatingPaymentIntent}
               >
                 {createMutation.isPending || creatingPaymentIntent ? "Posting..." : "📍 Post Request"}
               </Button>
@@ -1368,11 +1524,7 @@ export default function NewRequestScreen() {
           clientSecret={pendingPayment.clientSecret}
           amount={pendingPayment.amount}
           description={`Pay your helper for: "${pendingPayment.requestTitle}". Your helper receives the funds when the request is completed.`}
-          onSuccess={() => {
-            setPendingPayment(null);
-            toast({ title: "Payment confirmed!", description: "Your helper will be paid automatically upon completion." });
-            finishAndNavigate();
-          }}
+          onSuccess={() => { void handleServicePaymentSuccess(pendingPayment); }}
           onSkip={() => {
             setPendingPayment(null);
             toast({ title: "Payment skipped", description: "Your request stays hidden from helpers until payment is confirmed — finish paying from your request page." });
@@ -1381,6 +1533,45 @@ export default function NewRequestScreen() {
           onClose={() => {
             setPendingPayment(null);
             finishAndNavigate();
+          }}
+        />
+      )}
+      {pendingTravelAuthorization && (
+        <StripePaymentModal
+          clientSecret={pendingTravelAuthorization.clientSecret}
+          amount={pendingTravelAuthorization.amountCents / 100}
+          description={`Separate, temporary card authorization for "${pendingTravelAuthorization.requestTitle}". This is not a charge. The applicable verified travel or arrival allowance is captured only if the cancellation terms allow it.`}
+          allowRequiresCapture
+          confirmButtonLabel={`Authorize $${(pendingTravelAuthorization.amountCents / 100).toFixed(2)}`}
+          onSuccess={() => {
+            void handleTravelAuthorizationSuccess(pendingTravelAuthorization).catch(async (error: unknown) => {
+              try {
+                await cancelPendingRequest(pendingTravelAuthorization.requestId);
+                toast({ title: "Request cancelled and service payment refunded", description: error instanceof Error ? error.message : "Authorization confirmation failed.", variant: "destructive" });
+              } catch (cancelError) {
+                toast({ title: "Action needed: request remains hidden", description: cancelError instanceof Error ? cancelError.message : "Contact support to complete the refund.", variant: "destructive" });
+              }
+              setPendingTravelAuthorization(null);
+              finishAndNavigate();
+            });
+          }}
+          onSkip={() => {
+            void cancelPendingRequest(pendingTravelAuthorization.requestId).then(() => {
+              toast({ title: "Request cancelled", description: "The service payment will be refunded. No cancellation expense is charged." });
+            }).catch((error: unknown) => {
+              toast({ title: "Could not finish the refund", description: error instanceof Error ? error.message : "Contact support.", variant: "destructive" });
+            }).finally(() => {
+              setPendingTravelAuthorization(null);
+              finishAndNavigate();
+            });
+          }}
+          onClose={() => {
+            void cancelPendingRequest(pendingTravelAuthorization.requestId).catch((error: unknown) => {
+              toast({ title: "Could not finish the refund", description: error instanceof Error ? error.message : "Contact support.", variant: "destructive" });
+            }).finally(() => {
+              setPendingTravelAuthorization(null);
+              finishAndNavigate();
+            });
           }}
         />
       )}

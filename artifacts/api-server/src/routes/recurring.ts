@@ -506,7 +506,10 @@ export async function processRecurringRequests(): Promise<void> {
           const [outstanding] = await db
             .select({
               total: sql<number>`COALESCE(SUM(${requestsTable.pay_it_forward_amount}), 0)::float8`,
-              allowance: sql<number>`COALESCE(SUM(LEAST(COALESCE(${requestsTable.pay_it_forward_amount}, 0) * 0.1, 10)), 0)::float8`,
+              allowance: sql<number>`COALESCE(SUM(GREATEST(
+                LEAST(COALESCE(${requestsTable.pay_it_forward_amount}, 0) * 0.1, 10),
+                LEAST(COALESCE(${requestsTable.pay_it_forward_amount}, 0) * 0.25, 15)
+              )), 0)::float8`,
             })
             .from(requestsTable)
             .where(

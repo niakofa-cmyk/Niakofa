@@ -28,11 +28,13 @@ interface PaymentFormProps {
   amount: number;
   description: string;
   returnUrl?: string;
+  allowRequiresCapture?: boolean;
+  confirmButtonLabel?: string;
   onSuccess: () => void;
   onSkip: () => void;
 }
 
-function PaymentForm({ amount, description, returnUrl, onSuccess, onSkip }: PaymentFormProps) {
+function PaymentForm({ amount, description, returnUrl, allowRequiresCapture = false, confirmButtonLabel, onSuccess, onSkip }: PaymentFormProps) {
   const stripe = useStripe();
   const elements = useElements();
   const [isLoading, setIsLoading] = useState(false);
@@ -68,7 +70,8 @@ function PaymentForm({ amount, description, returnUrl, onSuccess, onSkip }: Paym
       } else if (
         paymentIntent &&
         paymentIntent.status !== "succeeded" &&
-        paymentIntent.status !== "processing"
+        paymentIntent.status !== "processing" &&
+        !(allowRequiresCapture && paymentIntent.status === "requires_capture")
       ) {
         setErrorMessage("Payment needs another step before it can be completed.");
       } else {
@@ -175,7 +178,7 @@ function PaymentForm({ amount, description, returnUrl, onSuccess, onSkip }: Paym
             ) : (
               <span className="flex items-center gap-2">
                 <Lock className="h-4 w-4" aria-hidden="true" />
-                Confirm ${amount.toFixed(2)}
+              {confirmButtonLabel ?? `Confirm $${amount.toFixed(2)}`}
               </span>
             )}
           </Button>
@@ -195,6 +198,8 @@ interface StripePaymentModalProps {
   amount: number;
   description?: string;
   returnUrl?: string;
+  allowRequiresCapture?: boolean;
+  confirmButtonLabel?: string;
   onSuccess: () => void;
   onSkip: () => void;
   onClose: () => void;
@@ -205,6 +210,8 @@ export function StripePaymentModal({
   amount,
   description = "",
   returnUrl,
+  allowRequiresCapture = false,
+  confirmButtonLabel,
   onSuccess,
   onSkip,
   onClose,
@@ -312,6 +319,8 @@ export function StripePaymentModal({
                   amount={amount}
                   description={description}
                   returnUrl={returnUrl}
+                  allowRequiresCapture={allowRequiresCapture}
+                  confirmButtonLabel={confirmButtonLabel}
                   onSuccess={onSuccess}
                   onSkip={onSkip}
                 />

@@ -18,7 +18,10 @@ import { isStripeTransferCapabilityError } from "../lib/stripe-errors";
 
 export async function processPayout(job: Job<PayoutJobData>): Promise<void> {
   const { request_id, helper_id, amount_cents, platform_fee_cents } = job.data;
-  const payoutCents = amount_cents - platform_fee_cents;
+  if (platform_fee_cents !== 0) {
+    throw new Error("Nonzero helper payout deductions are disabled.");
+  }
+  const payoutCents = amount_cents;
 
   logger.info(
     { request_id, helper_id, payoutCents, attempt: job.attemptsMade + 1 },
@@ -60,7 +63,7 @@ async function handlePayoutFailure(job: Job<PayoutJobData>, err: Error): Promise
       })
       .where(eq(
         payoutOperationsTable.operation_key,
-        `payout-${job.data.request_id}-${job.data.helper_id}`,
+        job.data.operation_key ?? `payout-${job.data.request_id}-${job.data.helper_id}`,
       ));
   }
 }

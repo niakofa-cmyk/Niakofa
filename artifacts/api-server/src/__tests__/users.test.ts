@@ -68,6 +68,7 @@ jest.unstable_mockModule("@workspace/db", () => ({
   transactionsTable: { id: "id", user_id: "user_id" },
   stripeAccountsTable: { id: "id", user_id: "user_id" },
   paymentTransactionsTable: { id: "id" },
+  requestCancellationSettlementsTable: { id: "id", request_id: "request_id", status: "status" },
   scheduledPaymentsTable: { id: "id", user_id: "user_id" },
   userSettingsTable: { id: "id", user_id: "user_id" },
   helperAvailabilityTable: { id: "id", user_id: "user_id" },

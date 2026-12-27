@@ -140,6 +140,7 @@ jest.unstable_mockModule("../lib/community-pool.js", () => ({
   roundMoney: jest.fn((amount: number) => amount),
   resolveHelperClaimScope: jest.fn().mockResolvedValue({ ok: true }),
   getUnrestrictedPoolBalance: jest.fn().mockResolvedValue(0),
+  reverseCancellationPoolPayout: jest.fn().mockResolvedValue({ ok: true }),
 }));
 
 jest.unstable_mockModule("../lib/queue.js", () => ({
@@ -151,6 +152,7 @@ jest.unstable_mockModule("../lib/queue.js", () => ({
 }));
 
 jest.unstable_mockModule("../routes/push.js", () => ({
+  nearbyRequestAlert: jest.fn(() => ({ radiusMiles: 15, payload: {} })),
   sendPushToNearbyHelpers: jest.fn().mockResolvedValue(undefined),
   sendPushToAllHelpers: jest.fn().mockResolvedValue(undefined),
   sendPushToUser: jest.fn().mockResolvedValue(undefined),

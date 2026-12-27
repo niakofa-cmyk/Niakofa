@@ -87,6 +87,18 @@ export const requestsTable = pgTable("help_requests", {
   // POST /:id/cancel, which skips the no_show_count increment for that reason only.
   last_helper_cancel_reason: text("last_helper_cancel_reason"),
   last_cancelled_by_helper_id: integer("last_cancelled_by_helper_id"),
+  // Cancellation policy version recorded before the request is dispatched.
+  cancellation_policy_version: text("cancellation_policy_version"),
+  cancellation_policy_accepted_at: timestamp("cancellation_policy_accepted_at"),
+  travel_authorization_required: boolean("travel_authorization_required").notNull().default(false),
+  travel_authorization_intent_id: text("travel_authorization_intent_id"),
+  travel_authorization_status: text("travel_authorization_status").notNull().default("not_required"),
+  travel_authorization_max_cents: integer("travel_authorization_max_cents").notNull().default(0),
+  travel_authorization_captured_cents: integer("travel_authorization_captured_cents").notNull().default(0),
+  travel_authorization_expires_at: timestamp("travel_authorization_expires_at"),
+  helper_cancelled_at: timestamp("helper_cancelled_at"),
+  cancel_choice_deadline: timestamp("cancel_choice_deadline"),
+  rematch_deadline: timestamp("rematch_deadline"),
 }, (t) => [
   index("help_requests_status_idx").on(t.status),
   index("help_requests_requester_id_idx").on(t.requester_id),

@@ -23,6 +23,7 @@ import { sql } from "drizzle-orm";
 export const communityPoolLedgerTable = pgTable("community_pool_ledger", {
   id: serial("id").primaryKey(),
   entry_type: text("entry_type").notNull(),
+  operation_key: text("operation_key"),
   // Monetary dollars must be exact to cents. The signed ledger amount is
   // positive for credits and negative for pool debits.
   amount: numeric("amount", { precision: 12, scale: 2, mode: "number" }).notNull(),

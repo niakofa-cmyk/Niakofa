@@ -65,7 +65,7 @@ export default function StripeConnectedScreen() {
             <div className="w-full bg-card border border-border rounded-2xl p-4 mb-6 text-left space-y-2">
               {[
                 "Automatic payouts after each completed request",
-                "5% platform fee supports the community",
+                "Platform fee is $0 at launch; you keep 100% of accepted compensation",
                 "Funds arrive within 2 business days",
               ].map(item => (
                 <div key={item} className="flex items-start gap-2">

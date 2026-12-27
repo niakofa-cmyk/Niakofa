@@ -162,6 +162,27 @@ export default function ActiveRequestScreen() {
   const [showRating, setShowRating] = useState(false);
   const [cancelLoading, setCancelLoading] = useState(false);
   const [showCancelReasonPicker, setShowCancelReasonPicker] = useState(false);
+  const [cancelChoiceNow, setCancelChoiceNow] = useState(Date.now());
+  const [cancellationReview, setCancellationReview] = useState<{
+    id: number;
+    stage: string;
+    status: string;
+    disputed_cents: number;
+    evidence_due_at: string | null;
+    decision_due_at: string | null;
+    dispute_deadline_at: string | null;
+    dispute_decision_due_at: string | null;
+    dispute_submitted_at: string | null;
+    appeal_submitted_at: string | null;
+    appeal_decision_due_at: string | null;
+    evidence?: { prework_travel_review?: boolean; helper_travel_claim_cents?: number };
+  } | null>(null);
+  const [completedSharePercent, setCompletedSharePercent] = useState("0");
+  const [travelExpenseAmount, setTravelExpenseAmount] = useState("");
+  const [completionEvidenceNote, setCompletionEvidenceNote] = useState("");
+  const [disputedAmount, setDisputedAmount] = useState("");
+  const [disputeEvidenceNote, setDisputeEvidenceNote] = useState("");
+  const [appealEvidenceNote, setAppealEvidenceNote] = useState("");
   const hasEtaCountdown = etaCountdown > 0;
   const currentUserId = currentUser?.id;
 
@@ -256,6 +277,28 @@ export default function ActiveRequestScreen() {
   const { data: request, isLoading: requestLoading } = useGetRequest(requestId, {
     query: { enabled: !!requestId, queryKey: getGetRequestQueryKey(requestId) }
   });
+  useEffect(() => {
+    if (request?.status !== "helper_cancelled_pending_choice") return;
+    const timer = window.setInterval(() => setCancelChoiceNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [request?.status]);
+  useEffect(() => {
+    if (request?.status !== "cancelled" || !currentUser) {
+      setCancellationReview(null);
+      return;
+    }
+    let active = true;
+    const loadReview = async () => {
+      try {
+        const response = await fetch(`/api/requests/${requestId}/cancellation-settlement`, { headers: authHeaders() });
+        if (!response.ok) return;
+        const data = await response.json() as NonNullable<typeof cancellationReview>;
+        if (active) setCancellationReview(data);
+      } catch { /* status details are available through the request and notifications */ }
+    };
+    void loadReview();
+    return () => { active = false; };
+  }, [request?.status, requestId, currentUser]);
 
   // Declared early (before any effect references them) to avoid a
   // temporal-dead-zone crash. Guarded with ?. since `request` can
@@ -641,16 +684,84 @@ export default function ActiveRequestScreen() {
         const data = await res.json().catch(() => ({})) as { error?: string };
         throw new Error(data.error ?? "Failed to cancel");
       }
-      const data = await res.json().catch(() => ({})) as { message?: string };
+      const data = await res.json().catch(() => ({})) as { message?: string; settlement_status?: string };
       queryClient.invalidateQueries({ queryKey: getGetRequestQueryKey(requestId) });
       queryClient.invalidateQueries({ queryKey: getGetRequestsQueryKey() });
       toast({
         title: isHelper ? "Claim cancelled" : "Request withdrawn",
         description: data.message,
       });
-      setLocation("/");
+      if (data.settlement_status !== "needs_review") setLocation("/");
     } catch (err) {
       toast({ title: err instanceof Error ? err.message : "Failed to cancel", variant: "destructive" });
+    } finally {
+      setCancelLoading(false);
+    }
+  };
+
+  const handleCancellationChoice = async (choice: "rematch" | "cancel") => {
+    if (!currentUser || !request || request.status !== "helper_cancelled_pending_choice") return;
+    setCancelLoading(true);
+    try {
+      const token = getToken();
+      const res = await fetch(`/api/requests/${requestId}/cancel-choice`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ choice }),
+      });
+      const data = await res.json().catch(() => ({})) as { error?: string; message?: string };
+      if (!res.ok) throw new Error(data.error ?? "Could not save your cancellation choice.");
+      await queryClient.invalidateQueries({ queryKey: getGetRequestQueryKey(requestId) });
+      queryClient.invalidateQueries({ queryKey: getGetRequestsQueryKey() });
+      toast({
+        title: choice === "rematch" ? "Rematching started" : "Request cancelled",
+        description: data.message,
+      });
+      if (choice === "cancel") setLocation("/");
+    } catch (err) {
+      toast({ title: err instanceof Error ? err.message : "Could not save your choice", variant: "destructive" });
+      void queryClient.refetchQueries({ queryKey: getGetRequestQueryKey(requestId) });
+    } finally {
+      setCancelLoading(false);
+    }
+  };
+
+  const submitCancellationReviewAction = async (
+    action: "evidence" | "dispute" | "appeal",
+    body: Record<string, unknown>,
+  ) => {
+    if (!request) return;
+    const endpoint = {
+      evidence: "cancellation-evidence",
+      dispute: "cancellation-dispute",
+      appeal: "cancellation-appeal",
+    }[action];
+    setCancelLoading(true);
+    try {
+      const response = await fetch(`/api/requests/${requestId}/${endpoint}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...authHeaders() },
+        body: JSON.stringify(body),
+      });
+      const data = await response.json().catch(() => ({})) as { error?: string };
+      if (!response.ok) throw new Error(data.error ?? "The review update could not be saved.");
+      toast({ title: action === "evidence" ? "Evidence submitted" : action === "dispute" ? "Dispute submitted" : "Appeal submitted" });
+      if (action === "evidence") {
+        setCompletionEvidenceNote("");
+        setTravelExpenseAmount("");
+      }
+      if (action === "dispute") {
+        setDisputeEvidenceNote("");
+        setDisputedAmount("");
+      }
+      if (action === "appeal") setAppealEvidenceNote("");
+      const refreshed = await fetch(`/api/requests/${requestId}/cancellation-settlement`, { headers: authHeaders() });
+      if (refreshed.ok) setCancellationReview(await refreshed.json());
+    } catch (err) {
+      toast({ title: err instanceof Error ? err.message : "Review update failed", variant: "destructive" });
     } finally {
       setCancelLoading(false);
     }
@@ -1112,6 +1223,149 @@ export default function ActiveRequestScreen() {
           onComplete={isHelper && isArrived ? handleComplete : undefined}
         />
 
+        {request.status === "cancelled" && cancellationReview && (
+          <section className="mt-3 rounded-2xl border border-border bg-card p-4 space-y-3" aria-live="polite">
+            <div>
+              <h3 className="font-black">Cancellation review · {cancellationReview.status.replaceAll("_", " ")}</h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                The evidence window is 48 hours, with a 24-hour reminder. An administrator decides within 5 business days. Business-day deadlines use Central time and observed U.S. federal holidays.
+              </p>
+              {cancellationReview.evidence_due_at && cancellationReview.status === "needs_review" && (
+                <p className="mt-2 text-xs font-bold text-amber-300">Evidence due: {new Date(cancellationReview.evidence_due_at).toLocaleString()}</p>
+              )}
+              {cancellationReview.decision_due_at && cancellationReview.status === "needs_review" && (
+                <p className="mt-1 text-xs text-muted-foreground">Administrator decision due: {new Date(cancellationReview.decision_due_at).toLocaleString()}</p>
+              )}
+              {cancellationReview.dispute_decision_due_at && ["dispute_pending", "disputed"].includes(cancellationReview.status) && (
+                <p className="mt-1 text-xs text-muted-foreground">Dispute decision due: {new Date(cancellationReview.dispute_decision_due_at).toLocaleString()}</p>
+              )}
+              {cancellationReview.dispute_deadline_at && (
+                <p className="mt-1 text-xs text-muted-foreground">Dispute/appeal deadline: {new Date(cancellationReview.dispute_deadline_at).toLocaleString()}</p>
+              )}
+              {cancellationReview.disputed_cents > 0 && ["dispute_pending", "disputed", "appeal_pending", "settled"].includes(cancellationReview.status) && (
+                <p className="mt-2 rounded-xl bg-amber-500/10 px-3 py-2 text-sm font-bold text-amber-200">
+                  Only ${(cancellationReview.disputed_cents / 100).toFixed(2)} remains held for the disputed amount.
+                </p>
+              )}
+              {cancellationReview.status === "needs_review" && (
+                <p className="mt-2 rounded-xl bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-100">
+                  The cancellation amount is under review. Once verified, undisputed completed work will be paid and unsupported work refunded.
+                </p>
+              )}
+            </div>
+            {isHelper && cancellationReview.status === "needs_review" && (
+              <div className="space-y-2 border-t border-border pt-3">
+                {cancellationReview.stage === "after_work_started" ? (
+                  <label className="block text-sm font-bold">
+                    Completed work estimate (%)
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      value={completedSharePercent}
+                      onChange={(event) => setCompletedSharePercent(event.target.value)}
+                      className="mt-1 min-h-11 w-full rounded-xl border border-border bg-background px-3 text-base"
+                    />
+                  </label>
+                ) : cancellationReview.evidence?.prework_travel_review && (
+                  <label className="block text-sm font-bold">
+                    Documented travel expense claim ($)
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={travelExpenseAmount}
+                      onChange={(event) => setTravelExpenseAmount(event.target.value)}
+                      className="mt-1 min-h-11 w-full rounded-xl border border-border bg-background px-3 text-base"
+                    />
+                    <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                      An administrator must verify the evidence. No amount is charged automatically.
+                    </span>
+                  </label>
+                )}
+                <textarea
+                  value={completionEvidenceNote}
+                  onChange={(event) => setCompletionEvidenceNote(event.target.value)}
+                  placeholder={cancellationReview.stage === "after_work_started"
+                    ? "Describe work completed and any supporting records"
+                    : "Describe the trip and supporting travel records"}
+                  maxLength={2000}
+                  className="min-h-20 w-full rounded-xl border border-border bg-background p-3 text-sm"
+                />
+                <Button
+                  className="min-h-11 w-full"
+                  disabled={cancelLoading || !completionEvidenceNote.trim()}
+                  onClick={() => void submitCancellationReviewAction("evidence", {
+                    completed_share: cancellationReview.stage === "after_work_started"
+                      ? Math.min(100, Math.max(0, Number(completedSharePercent))) / 100
+                      : 0,
+                    verified_travel_cents: Math.max(0, Math.round(Number(travelExpenseAmount || 0) * 100)),
+                    note: completionEvidenceNote.trim(),
+                  })}
+                >
+                  {cancellationReview.stage === "after_work_started" ? "Submit completed-work evidence" : "Submit travel evidence"}
+                </Button>
+              </div>
+            )}
+            {request.requester_id === currentUser?.id &&
+              ["needs_review", "settled"].includes(cancellationReview.status) &&
+              !cancellationReview.dispute_submitted_at && (
+              <div className="space-y-2 border-t border-border pt-3">
+                <label className="block text-sm font-bold">
+                  Amount disputed ($)
+                  <input
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    value={disputedAmount}
+                    onChange={(event) => setDisputedAmount(event.target.value)}
+                    className="mt-1 min-h-11 w-full rounded-xl border border-border bg-background px-3 text-base"
+                  />
+                </label>
+                <textarea
+                  value={disputeEvidenceNote}
+                  onChange={(event) => setDisputeEvidenceNote(event.target.value)}
+                  placeholder="Explain which amount you dispute and why"
+                  maxLength={2000}
+                  className="min-h-20 w-full rounded-xl border border-border bg-background p-3 text-sm"
+                />
+                <Button
+                  variant="outline"
+                  className="min-h-11 w-full"
+                  disabled={cancelLoading || !disputeEvidenceNote.trim() || Number(disputedAmount) <= 0}
+                  onClick={() => void submitCancellationReviewAction("dispute", {
+                    disputed_cents: Math.round(Number(disputedAmount) * 100),
+                    note: disputeEvidenceNote.trim(),
+                  })}
+                >
+                  Dispute this amount
+                </Button>
+              </div>
+            )}
+            {cancellationReview.status === "settled" &&
+              cancellationReview.dispute_submitted_at != null &&
+              !cancellationReview.appeal_submitted_at && (
+              <div className="space-y-2 border-t border-border pt-3">
+                <textarea
+                  value={appealEvidenceNote}
+                  onChange={(event) => setAppealEvidenceNote(event.target.value)}
+                  placeholder="Explain why you are appealing the decision"
+                  maxLength={2000}
+                  className="min-h-20 w-full rounded-xl border border-border bg-background p-3 text-sm"
+                />
+                <Button
+                  variant="outline"
+                  className="min-h-11 w-full"
+                  disabled={cancelLoading || !appealEvidenceNote.trim()}
+                  onClick={() => void submitCancellationReviewAction("appeal", { note: appealEvidenceNote.trim() })}
+                >
+                  Submit one appeal
+                </Button>
+              </div>
+            )}
+          </section>
+        )}
+
         {isHelper && request.status === "arrived" && !workStarted && !(request as { work_started_at?: string | null }).work_started_at && (
           <Button variant="outline" className="w-full h-12 mb-3 font-black" onClick={handleStartWork}>
             Start Work
@@ -1203,8 +1457,41 @@ export default function ActiveRequestScreen() {
           </p>
         )}
 
+        {request.status === "helper_cancelled_pending_choice" && request.requester_id === currentUser?.id && (
+          <section className="mt-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4" aria-live="polite">
+            <h3 className="font-black text-sm">Your helper cancelled before work started</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Choose within 5 minutes. Rematching runs for 15 minutes; if no helper accepts, the service payment is refunded. You can also cancel now for a full service refund.
+            </p>
+            <p className="mt-2 text-xs font-bold text-amber-300">
+              Time remaining: {(() => {
+                const deadline = request.cancel_choice_deadline ? new Date(request.cancel_choice_deadline).getTime() : cancelChoiceNow;
+                const seconds = Math.max(0, Math.ceil((deadline - cancelChoiceNow) / 1000));
+                return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+              })()}
+            </p>
+            <div className="mt-3 grid gap-2">
+              <Button
+                className="min-h-11 font-bold"
+                disabled={cancelLoading}
+                onClick={() => void handleCancellationChoice("rematch")}
+              >
+                {cancelLoading ? "Saving…" : "Rematch me with another helper"}
+              </Button>
+              <Button
+                variant="outline"
+                className="min-h-11 font-bold"
+                disabled={cancelLoading}
+                onClick={() => void handleCancellationChoice("cancel")}
+              >
+                Cancel and refund the full service payment
+              </Button>
+            </div>
+          </section>
+        )}
+
         {/* Cancel / Withdraw button — only visible when request is not terminal */}
-        {!isCompleted && !["cancelled"].includes(request.status) && currentUser && (
+        {!isCompleted && !["cancelled", "helper_cancelled_pending_choice"].includes(request.status) && currentUser && (
           <button
             onClick={() => {
               if (request.helper_id === currentUser.id) setShowCancelReasonPicker(true);
