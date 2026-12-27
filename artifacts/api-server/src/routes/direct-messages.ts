@@ -10,6 +10,7 @@ import {
   directMessageReportsTable,
   directMessagesTable,
   mediaAssetsTable,
+  userSettingsTable,
   usersTable,
 } from "@workspace/db";
 import { requireApproved, requireAuth } from "../middlewares/auth";
@@ -217,6 +218,7 @@ async function getApprovedUser(userId: number) {
       avatar_url: usersTable.avatar_url,
       approval_status: usersTable.approval_status,
       is_suspended: usersTable.is_suspended,
+      deletion_status: usersTable.deletion_status,
     })
     .from(usersTable)
     .where(eq(usersTable.id, userId))
@@ -264,12 +266,27 @@ router.get("/messages/direct/users", requireAuth, requireApproved, generalApiLim
       city: usersTable.city,
     })
     .from(usersTable)
+    // The "Profile discoverable" toggle (privacy_profile_visible) applies
+    // to recipient search exactly as in the People directory: a hidden
+    // profile must not be listed/searchable here either. Search matches
+    // name only — matching email turned this into an oracle that ties a
+    // guessed email address to a named account. (Explicit recipient-id
+    // lookup below stays available so Exchange/Story coordination with a
+    // known counterparty still works.)
+    .leftJoin(userSettingsTable, eq(userSettingsTable.user_id, usersTable.id))
     .where(and(
       eq(usersTable.approval_status, "approved"),
       eq(usersTable.is_suspended, false),
+      eq(usersTable.deletion_status, "active"),
+      // No settings row means the toggle was never touched (visible),
+      // matching lib/profile-visibility.ts semantics.
+      or(
+        isNull(userSettingsTable.privacy_profile_visible),
+        eq(userSettingsTable.privacy_profile_visible, true),
+      ),
       ne(usersTable.id, userId),
       ...(query.length >= 2
-        ? [or(ilike(usersTable.name, pattern), ilike(usersTable.email, pattern))]
+        ? [ilike(usersTable.name, pattern)]
         : []),
     ))
     .orderBy(asc(usersTable.name))
@@ -294,7 +311,7 @@ router.get("/messages/direct/users/:id", requireAuth, requireApproved, generalAp
   const targetId = parsePositiveId(req.params.id);
   if (!targetId || targetId === userId) return res.status(404).json({ error: "Recipient not found." });
   const user = await getApprovedUser(targetId);
-  if (!user || user.approval_status !== "approved" || user.is_suspended || await isBlockedBetween(userId, targetId)) {
+  if (!user || user.approval_status !== "approved" || user.is_suspended || user.deletion_status !== "active" || await isBlockedBetween(userId, targetId)) {
     return res.status(404).json({ error: "Recipient not found." });
   }
   return res.json({ user: serializeUser(user) });
@@ -597,7 +614,7 @@ router.post("/messages/direct", requireAuth, requireApproved, generalApiLimiter,
   }
 
   const recipient = await getApprovedUser(recipientId);
-  if (!recipient || recipient.approval_status !== "approved" || recipient.is_suspended) {
+  if (!recipient || recipient.approval_status !== "approved" || recipient.is_suspended || recipient.deletion_status !== "active") {
     return res.status(404).json({ error: "Recipient not found." });
   }
   if (await isBlockedBetween(senderId, recipientId)) {
