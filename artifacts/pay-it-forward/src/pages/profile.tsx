@@ -1803,7 +1803,7 @@ export default function ProfileScreen() {
                     {
                       label: "Government ID",
                       done: u.identity_verified === true,
-                      desc: u.identity_verified ? "Verified" : "Required for emergency helper status",
+                      desc: u.identity_verified ? "Verified" : "One way to clear sensitive categories, with Verified Helper tier",
                       action: true,
                     },
                     {
@@ -1815,7 +1815,7 @@ export default function ProfileScreen() {
                           ? "In progress"
                           : bg === "failed"
                             ? "Not passed"
-                            : "Required for sensitive help categories",
+                            : "Alternative to ID verification for sensitive categories",
                     },
                   ];
                   return items.map(item => (

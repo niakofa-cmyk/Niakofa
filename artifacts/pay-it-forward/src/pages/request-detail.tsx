@@ -221,7 +221,7 @@ export default function RequestDetailScreen() {
             <div>
               <p className="text-sm font-bold text-amber-400">Verified Helper Required</p>
               <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                This request involves care for a vulnerable person. Only Verified Helpers who have completed identity verification can claim it.
+                This request involves care for a vulnerable person. Only Verified Helpers who have completed identity verification or passed a background check can claim it.
               </p>
             </div>
           </div>

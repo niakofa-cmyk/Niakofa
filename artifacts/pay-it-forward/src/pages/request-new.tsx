@@ -832,7 +832,7 @@ export default function NewRequestScreen() {
                   </div>
                   <p className="text-xs text-muted-foreground leading-relaxed">
                     Because this request involves care for a vulnerable person, only <span className="font-semibold text-foreground">Verified Helpers</span> who
-                    have completed identity verification can claim it. It may take a little longer to get matched.
+                    have completed identity verification or passed a background check can claim it. It may take a little longer to get matched.
                   </p>
                 </div>
               )}

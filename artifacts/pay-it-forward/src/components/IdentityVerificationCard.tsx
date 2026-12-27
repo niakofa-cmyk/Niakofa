@@ -101,10 +101,10 @@ export function IdentityVerificationCard() {
           <div className="flex-1 min-w-0">
             <div className="font-black text-sm">Photo ID Verification</div>
             <div className="text-[10px] text-muted-foreground">
-              {isVerified ? "Identity confirmed — trusted helper status unlocked" :
+              {isVerified ? "Identity confirmed — counts toward sensitive-category eligibility" :
                isPending ? "Under review — usually takes a few minutes" :
                isFailed ? "Verification failed — please try again" :
-               "Verify your identity to unlock elite helper status"}
+               "Verify your identity to help clear sensitive categories"}
             </div>
           </div>
           {!isVerified && !isPending && (
@@ -128,16 +128,15 @@ export function IdentityVerificationCard() {
           <div className="flex-1 min-w-0">
             <div className="font-black text-sm">Background Check</div>
             <div className="text-[10px] text-muted-foreground">
-              {status?.background_check_status === "completed"
-                ? "Background check passed"
-                : "Available for Elite helpers (30+ helps)"}
+              {status?.background_check_status === "passed"
+                ? "Background check passed — counts toward sensitive-category eligibility"
+                : status?.background_check_status === "pending"
+                  ? "Background check in progress"
+                  : status?.background_check_status === "failed"
+                    ? "Background check not passed"
+                    : "Alternative to ID verification for sensitive categories"}
             </div>
           </div>
-          {(currentUser?.help_count ?? 0) >= 30 && status?.background_check_status !== "completed" && (
-            <span className="text-[10px] font-bold text-primary bg-primary/10 border border-primary/20 px-2 py-0.5 rounded-full shrink-0">
-              Eligible
-            </span>
-          )}
         </div>
 
         {/* Panic Contacts */}

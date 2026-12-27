@@ -134,7 +134,7 @@ export function RequestCard({
         {isSensitiveCategory(request.category) && (
           <div className="flex items-center gap-1.5 mt-1.5 mb-1.5 text-[10px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/25 px-2.5 py-1 rounded-lg">
             <ShieldCheck className="w-3 h-3 shrink-0" />
-            Verified Helper + ID required to claim
+            Verified Helper + ID or background check required to claim
           </div>
         )}
         {request.description && (
