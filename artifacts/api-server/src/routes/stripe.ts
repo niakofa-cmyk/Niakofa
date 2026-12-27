@@ -1543,7 +1543,7 @@ router.get("/stripe/payment-transactions/:userId", requireAuth, requireOwnership
 // BUG FIX: same gap as connect/onboard above — added requireApproved.
 // SECURITY FIX: never trust the client-sent amount. When a requestId is provided,
 // the payout amount must match the authoritative request record (95% of the
-// request's pay_it_forward_amount after the 5% platform fee). Mismatches are
+// request's full accepted pay_it_forward_amount; no helper deduction). Mismatches are
 // rejected with a clear error. requestId is required so every payout has a
 // verifiable source of truth in the DB.
 router.post("/stripe/payout", requireAuth, requireApproved, requireOwnership("helperId"), paymentLimiter, async (req, res) => {
@@ -1587,7 +1587,7 @@ router.post("/stripe/payout", requireAuth, requireApproved, requireOwnership("he
 
   const grossAmount = request.pay_it_forward_amount ?? 0;
   const amountCents = Math.round(grossAmount * 100);
-  const platformFeeCents = Math.round(amountCents * 0.05); // 5% platform fee
+  const platformFeeCents = 0; // Helpers keep 100% of accepted compensation
   const expectedPayoutCents = amountCents - platformFeeCents;
   const requestedCents = Math.round(amount * 100);
 

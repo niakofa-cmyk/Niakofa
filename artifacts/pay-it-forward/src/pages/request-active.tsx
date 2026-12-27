@@ -557,6 +557,21 @@ export default function ActiveRequestScreen() {
     }
   }, [requestId, queryClient]));
 
+  const [workStarted, setWorkStarted] = useState(false);
+  const handleStartWork = async () => {
+    const token = getToken();
+    const res = await fetch(`/api/requests/${requestId}/work-start`, {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    }).catch(() => null);
+    if (!res?.ok) {
+      toast({ title: "Couldn't record the start of work", description: "Please try again.", variant: "destructive" });
+      return;
+    }
+    setWorkStarted(true);
+    queryClient.invalidateQueries({ queryKey: getGetRequestQueryKey(requestId) });
+  };
+
   const handleComplete = async () => {
     if (!currentUser || !request) return;
     if (completionPending) return;
@@ -1096,6 +1111,12 @@ export default function ActiveRequestScreen() {
           role={isHelper ? "helper" : "requester"}
           onComplete={isHelper && isArrived ? handleComplete : undefined}
         />
+
+        {isHelper && request.status === "arrived" && !workStarted && !(request as { work_started_at?: string | null }).work_started_at && (
+          <Button variant="outline" className="w-full h-12 mb-3 font-black" onClick={handleStartWork}>
+            Start Work
+          </Button>
+        )}
 
         {routeData?.steps && routeData.steps.length > 0 && !isArrived && (
           <div className="mb-3">

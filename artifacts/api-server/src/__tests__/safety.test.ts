@@ -53,6 +53,7 @@ jest.unstable_mockModule("@workspace/db", () => {
     exchangeSparksTable: { id: "id", author_user_id: "author_user_id", status: "status", draft_expires_at: "draft_expires_at" },
     communityStoriesTable: { id: "id", status: "status" },
     communityStoryMomentCompositionsTable: { id: "id", story_id: "story_id", derived_media_asset_id: "derived_media_asset_id", source_media_asset_ids: "source_media_asset_ids", status: "status", updated_at: "updated_at" },
+    requestCancellationSettlementsTable: { id: "id" },
     requestsTable: { id: "id", status: "status", helper_id: "helper_id", requester_id: "requester_id", lat: "lat", lng: "lng", urgency: "urgency", category: "category", title: "title" },
     reportsTable: { id: "id", type: "type", reported_request_id: "reported_request_id", reporter_id: "reporter_id", status: "status", created_at: "created_at" },
     hubCommunityLeadersTable: { id: "id", user_id: "user_id", hub_id: "hub_id", approved: "approved", approved_at: "approved_at" },

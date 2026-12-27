@@ -393,10 +393,10 @@ describe("POST /api/stripe/payout", () => {
 
     const first = await request(app)
       .post("/api/stripe/payout")
-      .send({ helperId: 7, requestId: 1, amount: 9.5 });
+      .send({ helperId: 7, requestId: 1, amount: 10 });
     const second = await request(app)
       .post("/api/stripe/payout")
-      .send({ helperId: 7, requestId: 1, amount: 9.5 });
+      .send({ helperId: 7, requestId: 1, amount: 10 });
 
     expect(first.status).toBe(200);
     expect(second.status).toBe(200);
@@ -406,7 +406,7 @@ describe("POST /api/stripe/payout", () => {
         request_id: 1,
         helper_id: 7,
         amount_cents: 1000,
-        platform_fee_cents: 50,
+        platform_fee_cents: 0,
         stripe_account_id: "acct_helper",
       }),
       1,

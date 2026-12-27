@@ -1,28 +1,44 @@
+import { TRAVEL_EXPENSE_CAP_CENTS, TRAVEL_EXPENSE_RATE } from "./cancellation-policy";
+
 /**
- * Pay It Forward funded-reserve check (approved hybrid payment model):
- * a PIF request is only dispatched when the Community Pool's unrestricted
- * balance, minus pledges already committed to in-flight PIF requests, can
- * front the new pledge at completion. Otherwise the helper would finish
- * the work with no funded payment behind the promised amount.
+ * Pay It Forward funded-reserve check: a PIF request is only broadcast as
+ * funded when the Community Pool's unrestricted balance, minus amounts already
+ * reserved for in-flight PIF requests, covers both the helper's full accepted
+ * compensation and the pre-arrival cancellation allowance (lesser of 10% / $10).
  */
 export interface PifReserveCheck {
   funded: boolean;
-  /** Dollars the pool can still commit to a new PIF pledge (never negative). */
+  /** Dollars the pool can still commit to a new PIF request (never negative). */
   available: number;
+  /** Total dollars needed (pledge + cancellation allowance). */
+  required: number;
+}
+
+const toCents = (dollars: number) => Math.round(dollars * 100);
+
+export function pifCancellationAllowanceCents(pledgeCents: number): number {
+  if (pledgeCents <= 0) return 0;
+  return Math.min(Math.round(pledgeCents * TRAVEL_EXPENSE_RATE), TRAVEL_EXPENSE_CAP_CENTS);
+}
+
+export function pifRequiredReserveCents(pledgeCents: number): number {
+  return Math.max(0, pledgeCents) + pifCancellationAllowanceCents(pledgeCents);
 }
 
 export function checkPifReserve(params: {
   pledge: number;
   unrestrictedBalance: number;
   outstandingPledges: number;
+  /** Optional pre-summed allowance for in-flight requests (dollars). */
+  outstandingAllowances?: number;
 }): PifReserveCheck {
-  const toCents = (dollars: number) => Math.round(dollars * 100);
-  const availableCents = Math.max(
-    0,
-    toCents(params.unrestrictedBalance) - toCents(params.outstandingPledges),
-  );
+  const pledgeCents = toCents(params.pledge);
+  const requiredCents = pifRequiredReserveCents(pledgeCents);
+  const committedCents = toCents(params.outstandingPledges) + toCents(params.outstandingAllowances ?? 0);
+  const availableCents = Math.max(0, toCents(params.unrestrictedBalance) - committedCents);
   return {
-    funded: toCents(params.pledge) <= availableCents,
+    funded: requiredCents <= availableCents,
     available: availableCents / 100,
+    required: requiredCents / 100,
   };
 }

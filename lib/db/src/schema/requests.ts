@@ -28,6 +28,10 @@ export const requestsTable = pgTable("help_requests", {
   claimed_at: timestamp("claimed_at"),
   en_route_at: timestamp("en_route_at"),
   arrived_at: timestamp("arrived_at"),
+  work_started_at: timestamp("work_started_at"),
+  arrival_lat: real("arrival_lat"),
+  arrival_lng: real("arrival_lng"),
+  no_show_notified_at: timestamp("no_show_notified_at"),
   completed_at: timestamp("completed_at"),
   cancelled_at: timestamp("cancelled_at"),
   // Voice analytics (migration 0014)

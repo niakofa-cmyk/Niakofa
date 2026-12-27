@@ -34,7 +34,8 @@ import type { TrustTier } from "@workspace/trust-tiers";
 import { stripTags } from "../lib/sanitize";
 import { logger } from "../lib/logger";
 import { getStripeSecretKey } from "../lib/stripe-config";
-import { refundImmediatePaymentForRequest } from "../lib/request-refund";
+import { cancellationFeesEnabled, settleRequestCancellation } from "../lib/cancellation-settlement";
+import { checkNoShowEvidence } from "../lib/cancellation-policy";
 import { isCompletedActivityHidden } from "../lib/activity-sharing";
 import { TipWalletBody, isExactCentAmount } from "../lib/money-amounts";
 import { sendReceipt } from "../lib/mailer";
@@ -822,7 +823,10 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
     ? { rows: await insertRequest(db) }
     : await withPifReserveLock(async (tx) => {
         const [outstanding] = await db
-          .select({ total: sql<number>`COALESCE(SUM(${requestsTable.pay_it_forward_amount}), 0)::float8` })
+          .select({
+            total: sql<number>`COALESCE(SUM(${requestsTable.pay_it_forward_amount}), 0)::float8`,
+            allowance: sql<number>`COALESCE(SUM(LEAST(COALESCE(${requestsTable.pay_it_forward_amount}, 0) * 0.1, 10)), 0)::float8`,
+          })
           .from(requestsTable)
           .where(
             and(
@@ -834,6 +838,7 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
           pledge: parsed.data.pay_it_forward_amount!,
           unrestrictedBalance: await getUnrestrictedPoolBalance(),
           outstandingPledges: outstanding?.total ?? 0,
+          outstandingAllowances: outstanding?.allowance ?? 0,
         });
         return reserve.funded ? { rows: await insertRequest(tx) } : { rows: null, available: reserve.available };
       });
@@ -1218,7 +1223,13 @@ router.post("/requests/:id/arrived", requireAuth, requireApproved, async (req, r
   // as en-route above. A concurrent cancellation between check and write is
   // caught by the missing row, returning 409 not 404.
   const [request] = await db.update(requestsTable)
-    .set({ status: "arrived", arrived_at: new Date() })
+    .set({
+      status: "arrived",
+      arrived_at: new Date(),
+      // Arrival evidence: the helper's last stored location at this moment.
+      arrival_lat: sql`(SELECT lat FROM users WHERE id = ${helperId})`,
+      arrival_lng: sql`(SELECT lng FROM users WHERE id = ${helperId})`,
+    })
     .where(and(
       eq(requestsTable.id, pParsed.data.id),
       eq(requestsTable.helper_id, helperId),
@@ -1229,6 +1240,75 @@ router.post("/requests/:id/arrived", requireAuth, requireApproved, async (req, r
   const enriched = { ...request, requester_name: null, requester_avatar: null, helper_name: null, distance_miles: null, estimated_duration_min: null };
   broadcastRequestEvent("HELPER_ARRIVED", "request_updated", enriched);
   return res.json(enriched);
+});
+
+router.post("/requests/:id/work-start", requireAuth, requireApproved, async (req, res) => {
+  const helperId = req.authenticatedUserId!;
+  const requestId = parseInt(String(req.params.id), 10);
+  if (isNaN(requestId)) return res.status(400).json({ error: "Invalid request id" });
+  const [current] = await db.select().from(requestsTable).where(eq(requestsTable.id, requestId)).limit(1);
+  if (!current) return res.status(404).json({ error: "Request not found" });
+  if (current.helper_id !== helperId) return res.status(403).json({ error: "Only the assigned helper can start work." });
+  if (current.work_started_at) return res.json(current);
+  if (current.status !== "arrived") return res.status(409).json({ error: "Mark arrived before starting work." });
+  const [updated] = await db.update(requestsTable)
+    .set({ work_started_at: new Date(), updated_at: new Date() })
+    .where(and(eq(requestsTable.id, requestId), eq(requestsTable.helper_id, helperId), eq(requestsTable.status, "arrived")))
+    .returning();
+  if (!updated) return res.status(409).json({ error: "Could not record work start." });
+  broadcast({ type: "request_updated", payload: updated });
+  return res.json(updated);
+});
+
+router.post("/requests/:id/no-show-notify", requireAuth, requireApproved, async (req, res) => {
+  const helperId = req.authenticatedUserId!;
+  const requestId = parseInt(String(req.params.id), 10);
+  if (isNaN(requestId)) return res.status(400).json({ error: "Invalid request id" });
+  const [current] = await db.select().from(requestsTable).where(eq(requestsTable.id, requestId)).limit(1);
+  if (!current) return res.status(404).json({ error: "Request not found" });
+  if (current.helper_id !== helperId) return res.status(403).json({ error: "Only the assigned helper can notify for no-show." });
+  if (!current.arrived_at || current.status !== "arrived") return res.status(409).json({ error: "Record arrival before notifying the requester." });
+  const [updated] = await db.update(requestsTable)
+    .set({ no_show_notified_at: current.no_show_notified_at ?? new Date(), updated_at: new Date() })
+    .where(and(eq(requestsTable.id, requestId), eq(requestsTable.helper_id, helperId), eq(requestsTable.status, "arrived")))
+    .returning();
+  if (!updated) return res.status(409).json({ error: "Could not record no-show notice." });
+  sendPushToUser(updated.requester_id, {
+    title: "Your helper is waiting",
+    body: `Your helper arrived for "${updated.title}" and is waiting to meet you.`,
+    notifType: "task_accepted",
+    requestId: updated.id,
+  }).catch((err) => logger.warn({ err, requestId }, "no-show notify push failed"));
+  return res.json(updated);
+});
+
+router.post("/requests/:id/no-show", requireAuth, requireApproved, async (req, res) => {
+  const helperId = req.authenticatedUserId!;
+  const requestId = parseInt(String(req.params.id), 10);
+  if (isNaN(requestId)) return res.status(400).json({ error: "Invalid request id" });
+  const [current] = await db.select().from(requestsTable).where(eq(requestsTable.id, requestId)).limit(1);
+  if (!current) return res.status(404).json({ error: "Request not found" });
+  if (current.helper_id !== helperId) return res.status(403).json({ error: "Only the assigned helper can report a no-show." });
+  if (!cancellationFeesEnabled()) {
+    return res.status(409).json({ error: "No-show settlement is not available yet." });
+  }
+  if (current.status === "completed" || current.status === "cancelled") {
+    return res.status(409).json({ error: "Request is already closed." });
+  }
+  const ev = checkNoShowEvidence({
+    arrivedAt: current.arrived_at,
+    noShowNotifiedAt: current.no_show_notified_at,
+    workStartedAt: current.work_started_at,
+  });
+  if (!ev.ok) return res.status(409).json({ error: ev.reason });
+  const [updated] = await db.update(requestsTable)
+    .set({ status: "cancelled", cancelled_at: new Date(), updated_at: new Date() })
+    .where(and(eq(requestsTable.id, requestId), eq(requestsTable.helper_id, helperId), eq(requestsTable.status, "arrived")))
+    .returning();
+  if (!updated) return res.status(409).json({ error: "Request could not be closed as no-show." });
+  const settlement = await settleRequestCancellation({ request: current, actor: "no_show", stripeClient: _stripe ?? undefined });
+  broadcastRequestEvent("REQUEST_CANCELLED", "request_updated", updated);
+  return res.json({ ...updated, settlement: settlement.policy, refund_initiated: settlement.refund.refunded > 0 });
 });
 
 // ─── Cancel ───────────────────────────────────────────────────────────────────
@@ -1273,9 +1353,19 @@ router.post("/requests/:id/cancel", requireAuth, async (req, res) => {
   const [existing] = await db
     .select({
       id: requestsTable.id,
+      title: requestsTable.title,
       status: requestsTable.status,
+      urgency: requestsTable.urgency,
+      payment_type: requestsTable.payment_type,
+      pay_it_forward_amount: requestsTable.pay_it_forward_amount,
       requester_id: requestsTable.requester_id,
       helper_id: requestsTable.helper_id,
+      hub_id: requestsTable.hub_id,
+      arrived_at: requestsTable.arrived_at,
+      work_started_at: requestsTable.work_started_at,
+      arrival_lat: requestsTable.arrival_lat,
+      arrival_lng: requestsTable.arrival_lng,
+      no_show_notified_at: requestsTable.no_show_notified_at,
     })
     .from(requestsTable)
     .where(eq(requestsTable.id, requestId))
@@ -1298,6 +1388,24 @@ router.post("/requests/:id/cancel", requireAuth, async (req, res) => {
 
   let updated;
 
+  if (isHelper && existing.work_started_at && cancellationFeesEnabled()) {
+    // Half-done work is not re-dispatched: close it and hold the money until
+    // an administrator decides the completed share.
+    const [closed] = await db
+      .update(requestsTable)
+      .set({ status: "cancelled", cancelled_at: new Date(), updated_at: new Date(), last_cancelled_by_helper_id: callerId })
+      .where(and(
+        eq(requestsTable.id, requestId),
+        eq(requestsTable.helper_id, callerId),
+        sql`${requestsTable.status} NOT IN ('completed', 'cancelled')`,
+      ))
+      .returning();
+    if (!closed) return res.status(409).json({ error: "Request could not be released — it may have already changed state." });
+    await settleRequestCancellation({ request: closed, actor: "helper", reason: cancelReason, stripeClient: _stripe ?? undefined });
+    broadcastRequestEvent("REQUEST_CANCELLED", "request_updated", closed);
+    return res.json({ ...closed, message: "Work stopped. An administrator will review the completed portion." });
+  }
+
   if (isHelper) {
     // Helper releases claim — re-open for a new helper
     [updated] = await db
@@ -1308,6 +1416,8 @@ router.post("/requests/:id/cancel", requireAuth, async (req, res) => {
         claimed_at: null,
         en_route_at: null,
         arrived_at: null,
+        work_started_at: null,
+        no_show_notified_at: null,
         cancelled_at: new Date(),
         // Rematch gets a fresh expiry window (cleanup counts open expiry
         // from greatest(created_at, updated_at)) and a fresh pre-expiry
@@ -1402,15 +1512,21 @@ router.post("/requests/:id/cancel", requireAuth, async (req, res) => {
 
   const enriched = { ...updated, requester_name: null, requester_avatar: null, helper_name: null, distance_miles: null, estimated_duration_min: null };
   broadcastRequestEvent("REQUEST_CANCELLED", "request_updated", enriched);
-  // Pay Now: a confirmed up-front payment must go back when the requester
-  // withdraws before completion — previously it was silently kept.
-  const refund = await refundImmediatePaymentForRequest(requestId, "requester_cancelled");
-  logger.info({ request_id: requestId, requester_id: callerId, refund }, "Requester withdrew request");
+  // Settle from the row as it was cancelled, not the earlier read.
+  const settlement = await settleRequestCancellation({
+    request: updated,
+    actor: "requester",
+    reason: cancelReason,
+    stripeClient: _stripe ?? undefined,
+  });
+  const refund = settlement.refund;
+  logger.info({ request_id: requestId, requester_id: callerId, settlement: settlement.policy, refund }, "Requester withdrew request");
   return res.json({
     ...enriched,
+    settlement: settlement.policy,
     refund_initiated: refund.refunded > 0,
     message: refund.refunded > 0
-      ? `Request withdrawn. Your $${refund.amount.toFixed(2)} payment is being refunded.`
+      ? `Request withdrawn. Your ${refund.amount.toFixed(2)} refund is being processed.`
       : refund.failed > 0
         ? "Request withdrawn. Your refund could not be processed automatically — support@niakofa.com can help."
         : "Request withdrawn.",
@@ -1837,7 +1953,7 @@ router.post("/requests/:id/complete", requireAuth, requireApproved, async (req, 
         logger.info({ helper_id: helperId, request_id: request.id }, "Payouts disabled for helper account");
       } else if (stripeAcct.stripe_account_id) {
         const amountCents = Math.round(request.pay_it_forward_amount * 100);
-        const platformFeeCents = Math.round(amountCents * 0.05); // 5% platform fee
+        const platformFeeCents = 0; // Helpers keep 100% of accepted compensation; any platform fee is requester-side
 
         logger.info({ 
           helper_id: helperId, 
@@ -1885,7 +2001,7 @@ router.post("/requests/:id/complete", requireAuth, requireApproved, async (req, 
       // Enqueue for exponential-backoff retry via BullMQ (up to 5 attempts)
       if (stripeAcct?.stripe_account_id) {
         const amountCents = Math.round((request.pay_it_forward_amount ?? 0) * 100);
-        const platformFeeCents = Math.round(amountCents * 0.05);
+        const platformFeeCents = 0;
         enqueuePayoutRetry({
           request_id:         request.id,
           helper_id:          helperId,

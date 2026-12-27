@@ -1696,7 +1696,7 @@ export default function WalletScreen() {
               </Button>
 
               <p className="text-[10px] text-muted-foreground text-center">
-                Secured by Stripe Connect · 5% platform fee retained
+                Secured by Stripe Connect
               </p>
             </motion.div>
           </>

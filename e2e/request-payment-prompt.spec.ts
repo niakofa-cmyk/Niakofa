@@ -53,3 +53,15 @@ test("requester still sees the payment prompt after browse, claim and track", as
     await expect(prompt(helperPage)).toHaveCount(0);
   }
 });
+
+test("assigned helper can record the start of work after arriving", async ({ browser }) => {
+  const page = await (await browser.newContext({ storageState: { cookies: [], origins: [] } })).newPage();
+  let started = false;
+  await open(page, helper, "/", { claimed: true });
+  await page.route(`**/api/requests/${base.id}`, (route) => route.fulfill({ json: { ...base, status: "arrived", helper_id: helper.id, work_started_at: null } }));
+  await page.route(`**/api/requests/${base.id}/work-start`, (route) => { started = true; return route.fulfill({ json: {} }); });
+  await page.goto(`/request/${base.id}`);
+  await page.getByRole("button", { name: "Start Work" }).click();
+  await expect.poll(() => started).toBe(true);
+  await expect(page.getByRole("button", { name: "Start Work" })).toHaveCount(0);
+});

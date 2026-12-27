@@ -5,41 +5,28 @@ import { getStripeSecretKey } from "./stripe-config";
 import { logger } from "./logger";
 
 /**
- * Refund a requester's confirmed Pay Now (immediate) payment when the
- * request ends without the work happening — requester cancels, the open
- * request expires unclaimed, or payment lands after cancellation/expiry.
- *
- * Before this, all three paths kept the money: cancel/expiry never issued
- * a Stripe refund, so a requester who paid up front and got no helper
- * silently funded the platform balance.
- *
- * Safety:
- * - Only 'immediate' transactions in state 'completed' (webhook-confirmed)
- *   with a PaymentIntent and no helper transfer yet. If a transfer already
- *   went out the helper was paid for completed work — never auto-refund.
- * - Stripe idempotency key is one-per-request-per-intent, so retries of
- *   cancel/expiry/webhook cannot double-refund.
- * - amount_refunded is NOT updated here; the charge.refunded webhook owns
- *   the cumulative watermark and wallet/pool reversals.
- * - Never throws: callers (cancel response, cleanup worker, webhook) must
- *   not fail because a refund attempt failed. Failures are logged for
- *   manual follow-up and reported in the result.
+ * Refund a requester's confirmed Pay Now (immediate) payment — in full or
+ * partially (when a cancellation/no-show settlement pays the helper part of
+ * the accepted amount).
  */
 export interface RequestRefundResult {
-  /** Refunds successfully created (or already created under the same key). */
   refunded: number;
-  /** Eligible payments whose refund attempt failed — needs manual follow-up. */
   failed: number;
   /** Total dollars covered by successful refunds. */
   amount: number;
+  /** First Stripe refund ID created or returned under the idempotency key. */
+  stripeRefundId?: string;
 }
 
 export async function refundImmediatePaymentForRequest(
   requestId: number,
   reason: string,
   stripeClient?: Stripe,
+  /** Optional cap in cents for partial refunds; omit for a full refund. */
+  maxRefundCents?: number,
 ): Promise<RequestRefundResult> {
   const result: RequestRefundResult = { refunded: 0, failed: 0, amount: 0 };
+  if (maxRefundCents !== undefined && maxRefundCents <= 0) return result;
 
   let rows;
   try {
@@ -82,19 +69,28 @@ export async function refundImmediatePaymentForRequest(
   }
   const stripe = stripeClient ?? new Stripe(stripeKey!, { apiVersion: "2024-06-20" as Stripe.LatestApiVersion });
 
+  let remainingCents = maxRefundCents;
   for (const row of eligible) {
+    const refundableCents = Math.max(0, Math.round((row.amount - (row.amount_refunded ?? 0)) * 100));
+    const refundCents = remainingCents === undefined ? refundableCents : Math.min(refundableCents, remainingCents);
+    if (refundCents <= 0) continue;
     try {
-      await stripe.refunds.create(
+      const isPartial = refundCents < refundableCents;
+      const refund = await stripe.refunds.create(
         {
           payment_intent: row.stripe_payment_intent_id!,
+          ...(isPartial ? { amount: refundCents } : {}),
           metadata: { request_id: String(requestId), refund_reason: reason },
         },
-        { idempotencyKey: `request-refund:${requestId}:${row.stripe_payment_intent_id}` },
+        // Full refunds keep the original key so a retry across deploys cannot double-refund.
+        { idempotencyKey: `request-refund:${requestId}:${row.stripe_payment_intent_id}${isPartial ? `:${refundCents}` : ""}` },
       );
       result.refunded++;
-      result.amount += row.amount - (row.amount_refunded ?? 0);
+      result.amount += refundCents / 100;
+      if (!result.stripeRefundId && refund?.id) result.stripeRefundId = refund.id;
+      if (remainingCents !== undefined) remainingCents -= refundCents;
       logger.info(
-        { request_id: requestId, payment_transaction_id: row.id, amount: row.amount, reason },
+        { request_id: requestId, payment_transaction_id: row.id, amount: refundCents / 100, reason },
         "request-refund: Pay Now payment refunded",
       );
     } catch (err) {

@@ -503,7 +503,10 @@ export async function processRecurringRequests(): Promise<void> {
         ? { rows: await insertOccurrence(db) }
         : await withPifReserveLock(async (tx) => {
           const [outstanding] = await db
-            .select({ total: sql<number>`COALESCE(SUM(${requestsTable.pay_it_forward_amount}), 0)::float8` })
+            .select({
+              total: sql<number>`COALESCE(SUM(${requestsTable.pay_it_forward_amount}), 0)::float8`,
+              allowance: sql<number>`COALESCE(SUM(LEAST(COALESCE(${requestsTable.pay_it_forward_amount}, 0) * 0.1, 10)), 0)::float8`,
+            })
             .from(requestsTable)
             .where(
               and(
@@ -515,6 +518,7 @@ export async function processRecurringRequests(): Promise<void> {
             pledge: sub.pay_it_forward_amount!,
             unrestrictedBalance: await getUnrestrictedPoolBalance(),
             outstandingPledges: outstanding?.total ?? 0,
+            outstandingAllowances: outstanding?.allowance ?? 0,
           });
             return reserve.funded ? { rows: await insertOccurrence(tx) } : { rows: null, available: reserve.available };
           });

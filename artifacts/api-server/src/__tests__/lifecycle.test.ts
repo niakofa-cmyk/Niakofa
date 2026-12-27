@@ -60,6 +60,7 @@ jest.unstable_mockModule("@workspace/db", () => {
     // anything it transitively imports, e.g. lib/community-pool.ts) pulls
     // from "@workspace/db" — under native ESM, a missing key here throws
     // "does not provide an export named X" at import time, not at use time.
+    requestCancellationSettlementsTable: { id: "id" },
     requestsTable: { id: "id", status: "status", helper_id: "helper_id", requester_id: "requester_id", lat: "lat", lng: "lng", urgency: "urgency", category: "category" },
     hubCommunityLeadersTable: { id: "id", user_id: "user_id", hub_id: "hub_id", approved: "approved", approved_at: "approved_at" },
     usersTable: { id: "id", name: "name", email: "email", help_count: "help_count", trust_score: "trust_score", goodwill_score: "goodwill_score", benevolence_wallet: "benevolence_wallet", helper_mode_active: "helper_mode_active", lat: "lat", lng: "lng", token_version: "token_version" },
