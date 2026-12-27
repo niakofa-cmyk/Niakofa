@@ -537,7 +537,7 @@ export default function AdminOperationsDashboard() {
           <div className="flex items-center gap-2">
             <Link
               href="/admin"
-              className="flex h-9 items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-black"
+              className="flex h-11 items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-black"
             >
               <ExternalLink className="h-3.5 w-3.5" />
               Full Admin
@@ -546,7 +546,7 @@ export default function AdminOperationsDashboard() {
               type="button"
               onClick={() => void load(true)}
               disabled={refreshing}
-              className="flex h-9 items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-black disabled:opacity-60"
+              className="flex h-11 items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-black disabled:opacity-60"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
               Refresh
@@ -588,7 +588,7 @@ export default function AdminOperationsDashboard() {
                 key={value}
                 type="button"
                 onClick={() => setCity(value)}
-                className={`h-9 rounded-xl border px-3 text-xs font-black capitalize ${
+                className={`h-11 rounded-xl border px-3 text-xs font-black capitalize ${
                   city === value
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-border bg-background text-muted-foreground"
@@ -605,7 +605,7 @@ export default function AdminOperationsDashboard() {
                 type="button"
                 key={value}
                 onClick={() => setFilter(value)}
-                className={`h-9 rounded-xl border px-3 text-xs font-black ${
+                className={`h-11 rounded-xl border px-3 text-xs font-black ${
                   filter === value
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-border bg-background text-muted-foreground"
@@ -657,7 +657,7 @@ export default function AdminOperationsDashboard() {
                     <button
                       type="button"
                       onClick={() => setFilter("reviewed")}
-                      className="h-9 rounded-xl border border-primary/40 bg-primary/10 px-3 text-xs font-black text-primary"
+                      className="h-11 rounded-xl border border-primary/40 bg-primary/10 px-3 text-xs font-black text-primary"
                     >
                       Show Reviewed ({reviewedAwaitingCount}) — Verify Geometry
                     </button>
@@ -666,7 +666,7 @@ export default function AdminOperationsDashboard() {
                   <button
                     type="button"
                     onClick={() => setFilter("ready")}
-                    className="h-9 rounded-xl border border-primary/40 bg-primary/10 px-3 text-xs font-black text-primary"
+                    className="h-11 rounded-xl border border-primary/40 bg-primary/10 px-3 text-xs font-black text-primary"
                   >
                     Show Ready to promote ({readyCount})
                   </button>
@@ -674,7 +674,7 @@ export default function AdminOperationsDashboard() {
                   <button
                     type="button"
                     onClick={() => setFilter("verified")}
-                    className="h-9 rounded-xl border border-green-500/40 bg-green-500/10 px-3 text-xs font-black text-green-500"
+                    className="h-11 rounded-xl border border-green-500/40 bg-green-500/10 px-3 text-xs font-black text-green-500"
                   >
                     Show Verified Host ({hostVerifiedCount})
                   </button>
@@ -741,7 +741,7 @@ export default function AdminOperationsDashboard() {
                             type="button"
                             onClick={() => void review(boundary.id, true)}
                             disabled={busy === boundary.id}
-                            className="h-9 flex-1 rounded-xl bg-primary px-3 text-xs font-black text-primary-foreground disabled:opacity-60"
+                            className="h-11 flex-1 rounded-xl bg-primary px-3 text-xs font-black text-primary-foreground disabled:opacity-60"
                           >
                             Review
                           </button>
@@ -749,7 +749,7 @@ export default function AdminOperationsDashboard() {
                             type="button"
                             onClick={() => void review(boundary.id, false)}
                             disabled={busy === boundary.id}
-                            className="h-9 rounded-xl border border-destructive/30 px-3 text-xs font-black text-destructive disabled:opacity-60"
+                            className="h-11 rounded-xl border border-destructive/30 px-3 text-xs font-black text-destructive disabled:opacity-60"
                           >
                             Reject
                           </button>
@@ -760,13 +760,13 @@ export default function AdminOperationsDashboard() {
                           type="button"
                           onClick={() => void verify(boundary.id)}
                           disabled={busy === boundary.id}
-                          className="h-9 flex-1 rounded-xl border border-green-500/30 px-3 text-xs font-black text-green-500 disabled:opacity-60"
+                          className="h-11 flex-1 rounded-xl border border-green-500/30 px-3 text-xs font-black text-green-500 disabled:opacity-60"
                         >
                           Verify geometry
                         </button>
                       ) : null}
                       {hostActive ? (
-                        <div className="flex h-9 flex-1 items-center justify-center rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-3 text-xs font-black text-emerald-300">
+                        <div className="flex h-11 flex-1 items-center justify-center rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-3 text-xs font-black text-emerald-300">
                           ✓ Verified Host · GPS-active
                         </div>
                       ) : boundary.reviewed && boundary.geometry_verified && boundary.geometry_valid && !generated ? (
@@ -774,7 +774,7 @@ export default function AdminOperationsDashboard() {
                           type="button"
                           onClick={() => void promote(boundary.id)}
                           disabled={busy === boundary.id}
-                          className="h-9 flex-1 rounded-xl bg-green-600 px-3 text-xs font-black text-white disabled:opacity-60"
+                          className="h-11 flex-1 rounded-xl bg-green-600 px-3 text-xs font-black text-white disabled:opacity-60"
                         >
                           Promote → Host Signal
                         </button>

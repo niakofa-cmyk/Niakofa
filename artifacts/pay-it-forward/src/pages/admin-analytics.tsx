@@ -171,7 +171,7 @@ export default function AdminAnalyticsDashboard() {
         <button
           onClick={load}
           disabled={loading}
-          className="flex items-center gap-1.5 text-xs font-semibold text-primary bg-primary/10 rounded-xl px-3 py-1.5 disabled:opacity-60 transition-opacity"
+          className="flex items-center gap-1.5 text-xs font-semibold text-primary bg-primary/10 rounded-xl px-3 min-h-11 disabled:opacity-60 transition-opacity"
         >
           <RefreshCw className={`w-3 h-3 ${loading ? "animate-spin" : ""}`} />
           {loading ? "Refreshing…" : "Refresh"}

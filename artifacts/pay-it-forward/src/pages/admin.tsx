@@ -5209,7 +5209,7 @@ function CivicResourcesSection() {
           <button onClick={() => { void load(); }} disabled={loading} className="w-11 h-11 rounded-lg border border-border flex items-center justify-center hover:bg-muted disabled:opacity-50">
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
           </button>
-          <button onClick={startCreate} className="h-8 px-3 rounded-lg bg-primary text-primary-foreground text-xs font-black flex items-center gap-1">
+          <button onClick={startCreate} className="min-h-11 px-3 rounded-lg bg-primary text-primary-foreground text-xs font-black flex items-center gap-1">
             <Plus className="w-3.5 h-3.5" /> Add
           </button>
         </div>
@@ -5295,9 +5295,9 @@ function CivicResourcesSection() {
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-2 pt-1">
-                <button onClick={() => startEdit(r)} className="h-8 rounded-lg border border-border text-[11px] font-black text-muted-foreground active:scale-95">Edit</button>
+                <button onClick={() => startEdit(r)} className="min-h-11 px-3 rounded-lg border border-border text-[11px] font-black text-muted-foreground active:scale-95">Edit</button>
                 <button onClick={() => void remove(r.id)} disabled={deletingId === r.id}
-                  className="h-8 rounded-lg border border-destructive/40 bg-destructive/10 text-destructive text-[11px] font-black disabled:opacity-50 active:scale-95">
+                  className="min-h-11 px-3 rounded-lg border border-destructive/40 bg-destructive/10 text-destructive text-[11px] font-black disabled:opacity-50 active:scale-95">
                   {deletingId === r.id ? "Removing…" : "Delete"}
                 </button>
               </div>
@@ -5516,9 +5516,9 @@ function CivicSuggestionsSection() {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <button onClick={() => decide(item.id, "dismissed")} disabled={processing === item.id}
-                  className="h-8 rounded-lg border border-border text-[11px] font-black text-muted-foreground disabled:opacity-50 active:scale-95">Dismiss</button>
+                  className="min-h-11 px-3 rounded-lg border border-border text-[11px] font-black text-muted-foreground disabled:opacity-50 active:scale-95">Dismiss</button>
                 <button onClick={() => decide(item.id, "approved")} disabled={processing === item.id}
-                  className="h-8 rounded-lg bg-green-500 text-white text-[11px] font-black disabled:opacity-50 active:scale-95">Approve ✓</button>
+                  className="min-h-11 px-3 rounded-lg bg-green-500 text-white text-[11px] font-black disabled:opacity-50 active:scale-95">Approve ✓</button>
               </div>
             </div>
           ))}

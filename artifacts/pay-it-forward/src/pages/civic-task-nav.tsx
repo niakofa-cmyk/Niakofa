@@ -235,8 +235,10 @@ export default function CivicTaskNav() {
       {/* Header */}
       <div className="flex items-center gap-3 px-4 pb-3 pt-[calc(1rem+env(safe-area-inset-top,0px))] border-b border-border bg-card z-10">
         <button
+          type="button"
+          aria-label="Back"
           onClick={handleClose}
-          className="w-9 h-9 rounded-full bg-muted flex items-center justify-center active:scale-95 transition-all"
+          className="w-11 h-11 shrink-0 rounded-full bg-muted flex items-center justify-center active:scale-95 transition-all"
         >
           <ArrowLeft className="w-4 h-4" />
         </button>
