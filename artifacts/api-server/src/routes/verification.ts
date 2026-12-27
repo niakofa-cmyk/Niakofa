@@ -8,6 +8,7 @@ import Stripe from "stripe";
 import { logger } from "../lib/logger";
 import { getStripeSecretKey } from "../lib/stripe-config";
 import { sendSms } from "../lib/sms";
+import { normalizePhoneE164 } from "../lib/phone";
 import { broadcast } from "../lib/ws-hub";
 
 const router = Router();
@@ -216,15 +217,23 @@ router.patch("/verification/panic-contacts/:userId", requireAuth, requireOwnersh
   const userId = parseInt(req.params.userId as string);
   if (isNaN(userId)) return res.status(400).json({ error: "Invalid userId" });
 
-  const { contacts } = req.body as { contacts: string[] };
+  const { contacts } = req.body as { contacts: unknown };
   if (!Array.isArray(contacts)) return res.status(400).json({ error: "contacts array required" });
+  if (contacts.length > 5) return res.status(400).json({ error: "You can add up to 5 emergency contacts." });
 
-  // Route summary and the OpenAPI schema (UpdatePanicContactsInput, maxItems: 5)
-  // both say "max 5" — this used to silently truncate to 3 and then echo back
-  // the original (untruncated) input, so a client submitting 5 contacts was
-  // told all 5 saved when only 3 actually did. Now stores and returns the
-  // same, actually-persisted array.
-  const storedContacts = contacts.slice(0, 5);
+  // Validate + normalize to E.164 at save time. Previously any string was
+  // stored verbatim ("mom", "817 555 0100"), looked saved in Profile, and
+  // only failed when Twilio rejected it during an actual SOS — the worst
+  // moment to discover a contact was never textable. Duplicates (same
+  // number typed two ways) collapse to one so SOS doesn't text twice.
+  const storedContacts: string[] = [];
+  for (const raw of contacts) {
+    const normalized = normalizePhoneE164(raw);
+    if (!normalized) {
+      return res.status(400).json({ error: "Enter a valid phone number, e.g. +1 817 555 0100." });
+    }
+    if (!storedContacts.includes(normalized)) storedContacts.push(normalized);
+  }
 
   await db.update(usersTable)
     .set({ panic_contacts: storedContacts })

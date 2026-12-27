@@ -476,12 +476,12 @@ function EmergencyContactsManager() {
         headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({ contacts: updated }),
       });
-      if (!res.ok) throw new Error("Failed");
-      const data = await res.json() as { contacts: string[] };
+      const data = await res.json().catch(() => null) as { contacts?: string[]; error?: string } | null;
+      if (!res.ok || !data?.contacts) throw new Error(data?.error ?? "Failed to save contacts");
       setContacts(data.contacts);
       toast({ title: "Emergency contacts saved" });
-    } catch {
-      toast({ title: "Failed to save contacts", variant: "destructive" });
+    } catch (err) {
+      toast({ title: err instanceof Error ? err.message : "Failed to save contacts", variant: "destructive" });
     } finally {
       setSaving(false);
     }
@@ -490,9 +490,25 @@ function EmergencyContactsManager() {
   const addContact = () => {
     const trimmed = newContact.trim();
     if (!trimmed || contacts.length >= 5) return;
-    const updated = [...contacts, trimmed];
+    // Mirror the server's E.164 normalization so an untextable number is
+    // caught here, with the input kept for correction, instead of looking
+    // saved and only failing when an SOS tries to text it.
+    const digits = trimmed.replace(/\D/g, "");
+    const normalized = /[a-zA-Z]/.test(trimmed) ? null
+      : trimmed.startsWith("+") && digits.length >= 8 && digits.length <= 15 && !digits.startsWith("0") ? `+${digits}`
+      : digits.length === 10 ? `+1${digits}`
+      : digits.length === 11 && digits.startsWith("1") ? `+${digits}`
+      : null;
+    if (!normalized) {
+      toast({ title: "Enter a valid phone number, e.g. +1 817 555 0100", variant: "destructive" });
+      return;
+    }
+    if (contacts.includes(normalized)) {
+      toast({ title: "That number is already an emergency contact", variant: "destructive" });
+      return;
+    }
     setNewContact("");
-    save(updated);
+    save([...contacts, normalized]);
   };
 
   const removeContact = (idx: number) => {
