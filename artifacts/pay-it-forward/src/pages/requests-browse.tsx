@@ -63,7 +63,7 @@ export default function RequestsBrowsePage() {
   const [sort, setSort] = useState<SortKey>("newest");
   const [filtersOpen, setFiltersOpen] = useState(false);
 
-  const { data: rawRequests, isLoading, refetch, isFetching } = useGetRequests(
+  const { data: rawRequests, isLoading, isError, refetch, isFetching } = useGetRequests(
     { status: "open" },
     { query: { queryKey: getGetRequestsQueryKey({ status: "open" }), staleTime: 20000, refetchInterval: 60_000, placeholderData: keepPreviousData } }
   );
@@ -132,7 +132,7 @@ export default function RequestsBrowsePage() {
             <div>
               <h1 className="text-xl font-black uppercase tracking-widest text-foreground">Browse Requests</h1>
               <p className="text-xs text-muted-foreground mt-0.5">
-                {isLoading ? "Loading…" : `${filtered.length} open${emergencyCount > 0 ? ` · ${emergencyCount} 🚨` : ""}`}
+                {isLoading ? "Loading…" : isError && requests.length === 0 ? "Couldn't load requests" : `${filtered.length} open${emergencyCount > 0 ? ` · ${emergencyCount} 🚨` : ""}`}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -282,6 +282,14 @@ export default function RequestsBrowsePage() {
 
       {/* List */}
       <div className="flex-1 px-4 pt-3 space-y-2.5">
+        {isError && requests.length > 0 && (
+          <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-2 text-sm text-foreground">
+            <span>Couldn&rsquo;t refresh — showing the last loaded requests.</span>
+            <button onClick={handleRefresh} disabled={isFetching} className="inline-flex min-h-11 shrink-0 items-center font-bold text-primary disabled:opacity-50">
+              Try again
+            </button>
+          </div>
+        )}
         {isLoading && requests.length === 0 ? (
           // Flash-empty fix: only show the full skeleton on the very first load
           // (no prior data at all). Once we have data, keep it visible during
@@ -294,6 +302,23 @@ export default function RequestsBrowsePage() {
                 <div className="h-3 bg-muted rounded w-1/2" />
               </div>
             ))}
+          </div>
+        ) : isError && requests.length === 0 ? (
+          // A failed load must not read as "no open requests" — helpers
+          // would walk away from real (possibly emergency) requests.
+          <div className="flex flex-col items-center gap-4 pt-16 text-center px-6" role="alert">
+            <div className="w-14 h-14 rounded-full bg-destructive/10 flex items-center justify-center">
+              <AlertTriangle className="w-7 h-7 text-destructive" />
+            </div>
+            <div>
+              <p className="font-bold text-foreground mb-1">Couldn&rsquo;t load requests</p>
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                Open requests may still be waiting — this isn&rsquo;t an empty list. Check your connection and try again.
+              </p>
+            </div>
+            <button onClick={handleRefresh} disabled={isFetching} className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-sm font-bold text-primary-foreground disabled:opacity-50">
+              Try again
+            </button>
           </div>
         ) : filtered.length === 0 ? (
           <div className="flex flex-col items-center gap-4 pt-16 text-center px-6" role="status">
@@ -311,7 +336,7 @@ export default function RequestsBrowsePage() {
               </p>
             </div>
             {hasActiveFilters && (
-              <button onClick={clearFilters} className="text-sm text-primary font-bold">
+              <button onClick={clearFilters} className="inline-flex min-h-11 items-center text-sm text-primary font-bold">
                 Clear filters
               </button>
             )}
