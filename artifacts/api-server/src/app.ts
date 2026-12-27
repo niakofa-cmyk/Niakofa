@@ -15,6 +15,8 @@ import { getNiaServiceUrl } from "./lib/nia-client";
 import { mediaUploadParser } from "./lib/media-upload-parser";
 import { isDevelopmentCorsOrigin } from "./lib/development-cors";
 import { createWarForMarsProxy } from "./lib/war-for-mars-proxy";
+import { isFeatureEnabled } from "./lib/launch-flags";
+import { deferredKidsGate } from "./middlewares/deferred-kids";
 
 const app: Express = express();
 
@@ -156,7 +158,7 @@ app.use(requestTimeout(30_000));
 
 // Route the game through its own upstream before Niakofa auth and API limits.
 // Its browser traffic shares this origin but has separate identity and limits.
-app.use(createWarForMarsProxy());
+app.use(isFeatureEnabled("KIDS_GAMES") ? createWarForMarsProxy() : deferredKidsGate);
 
 // Parse auth before the global limiter so authenticated traffic gets a
 // user-scoped budget instead of sharing one IP bucket with other residents,

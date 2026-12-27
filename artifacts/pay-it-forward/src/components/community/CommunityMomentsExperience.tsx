@@ -1,3 +1,4 @@
+import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { reportClientSideEffectFailure } from "@/lib/client-error-reporting";
 
 import "./community-moments-experience.css";
@@ -1552,7 +1553,7 @@ export function CommunityMomentsExperience({
                                         Block author
                                       </button>
                                     </>
-                                  ) : (
+                                  ) : isLaunchFeatureEnabled("familyLegacy") && (
                                     <button type="button" onClick={() => { setKeepMomentId(spark.id); setActionMenuSparkId(null); }} className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-bold text-white hover:bg-white/10" data-testid={`button-keep-moment-${spark.id}`}>
                                       <BookHeart className="h-4 w-4" aria-hidden="true" />
                                       Keep caption for my family

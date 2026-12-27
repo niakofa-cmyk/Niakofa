@@ -199,6 +199,8 @@ function RoutedApp() {
   const isKidsHome = pathname === "/kids";
   const isWarForMarsAbout = pathname === "/kids/wfm/about";
 
+  const isDeferredKidsPath = !isLaunchFeatureEnabled("kids") && (isKidsHome || pathname.startsWith("/kids/"));
+
   useEffect(() => {
     if (!isLaunchFeatureEnabled("kids")) return;
     if (!isKidsHome && !isWarForMarsAbout) return;
@@ -229,6 +231,7 @@ function RoutedApp() {
     canonical.href = `https://niakofa.com${page.path}`;
   }, [isKidsHome, isWarForMarsAbout]);
 
+  if (isDeferredKidsPath) return <DeferredKidsPage />;
   if (isKidsHome) return isLaunchFeatureEnabled("kids") ? <KidsHomePage /> : <DeferredKidsPage />;
   if (isWarForMarsAbout) return isLaunchFeatureEnabled("kids") ? <WarForMarsLandingPage /> : <DeferredKidsPage />;
 

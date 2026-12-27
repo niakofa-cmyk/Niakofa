@@ -18,6 +18,14 @@ const RULES: DeferredRule[] = [
     paths: /^\/(griot|diaspora|admin\/griot)(\/|$)/i,
     ownerDeletes: /^\/diaspora\/dna\/connections\/[^/]+\/?$/i,
   },
+  { feature: "FAMILY_LEGACY", paths: /^\/family(\/|$)/i },
+  { feature: "FAMILY_LEGACY_UPLOADS", paths: /^\/family\/.*(assets|import-gedcom|spark-copy|keep-moment)/i },
+  { feature: "NIA_CORE_ASSIST", paths: /^\/nia\/analyze-image\/?$/i },
+  {
+    feature: "NIA_GENERAL",
+    paths: /^\/nia(?!\/analyze-image\/?$)(\/|$)/i,
+    ownerDeletes: /^\/nia\/memory\/?$/i,
+  },
 ];
 
 function deny(res: Response): void {
@@ -30,8 +38,8 @@ function deny(res: Response): void {
  * gated: money already authorized must still be recorded.
  */
 export async function launchGate(req: Request, res: Response, next: NextFunction): Promise<void> {
-  const rule = RULES.find((r) => r.paths.test(req.path));
-  if (!rule || isFeatureEnabled(rule.feature)) return next();
+  const rule = RULES.find((r) => r.paths.test(req.path) && !isFeatureEnabled(r.feature));
+  if (!rule) return next();
   if (req.method === "OPTIONS") return next();
   if (req.method === "DELETE" && rule.ownerDeletes?.test(req.path)) return next();
   if ((req.method !== "GET" && req.method !== "HEAD") || !req.authenticatedUserId) return deny(res);

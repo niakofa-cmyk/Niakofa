@@ -33,6 +33,17 @@ function rejectUpgrade(socket: Duplex, status: number, reason: string): void {
   socket.destroy();
 }
 
+/** Refuses game sockets while Kids games are deferred. */
+export function rejectDeferredGameSockets(server: HttpServer): () => void {
+  const onUpgrade = (request: IncomingMessage, socket: Duplex) => {
+    if ((request.url ?? "").split("?")[0]?.toLowerCase() === GAME_SOCKET_PATH) {
+      rejectUpgrade(socket, 403, "Forbidden");
+    }
+  };
+  server.on("upgrade", onUpgrade);
+  return () => { server.off("upgrade", onUpgrade); };
+}
+
 function safeClose(socket: WebSocket, code: number, reason: Buffer): void {
   if (socket.readyState !== WebSocket.OPEN) return;
   const validCode =

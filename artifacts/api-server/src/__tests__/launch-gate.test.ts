@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it, jest } from "@jest/globals";
 import express from "express";
 import request from "supertest";
+import type * as LaunchFlags from "../lib/launch-flags";
 
 let isAdmin = false;
 const handler = jest.fn();
@@ -14,7 +15,7 @@ jest.unstable_mockModule("../middlewares/auth", () => ({
 }));
 
 let app: express.Express;
-let flags: typeof import("../lib/launch-flags");
+let flags: typeof LaunchFlags;
 beforeAll(async () => {
   const { launchGate } = await import("../middlewares/launch-gate");
   flags = await import("../lib/launch-flags");
@@ -27,7 +28,7 @@ beforeAll(async () => {
   app.use(launchGate);
   app.use((_req, res) => { handler(); res.json({ ok: true }); });
 });
-afterEach(() => { isAdmin = false; handler.mockClear(); delete process.env["FEATURE_DIASPORA"]; });
+afterEach(() => { isAdmin = false; handler.mockClear(); for (const key of Object.keys(process.env)) if (key.startsWith("FEATURE_")) delete process.env[key]; });
 
 describe("deferred Griot Hubs and Diaspora", () => {
   it.each([
@@ -43,6 +44,48 @@ describe("deferred Griot Hubs and Diaspora", () => {
     expect(res.status).toBe(403);
     expect(res.body.error_code).toBe("FEATURE_DEFERRED");
     expect(handler).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["post", "/family"],
+    ["get", "/family/2/memories"],
+    ["delete", "/family/2"],
+    ["post", "/family/2/stories/keep-moment"],
+    ["post", "/nia/chat"],
+    ["post", "/Nia/analyze-image"],
+    ["get", "/nia/context"],
+  ] as const)("blocks deferred Legacy and Nia APIs: %s %s", async (method, path) => {
+    expect((await request(app)[method](path).set("x-user", "5")).status).toBe(403);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("keeps privacy erasure available", async () => {
+    expect((await request(app).delete("/nia/memory").set("x-user", "5")).status).toBe(200);
+    expect((await request(app).delete("/diaspora/dna/connections/9").set("x-user", "5")).status).toBe(200);
+  });
+
+  it("turns Nia chat and image help on independently", async () => {
+    process.env["FEATURE_NIA_CORE_ASSIST"] = "true";
+    expect((await request(app).post("/nia/analyze-image").set("x-user", "5")).status).toBe(200);
+    expect((await request(app).post("/nia/chat").set("x-user", "5")).status).toBe(403);
+  });
+
+  it("keeps Legacy uploads off when only Legacy is restored", async () => {
+    process.env["FEATURE_FAMILY_LEGACY"] = "true";
+    expect((await request(app).get("/family/2/memories").set("x-user", "5")).status).toBe(200);
+    expect((await request(app).post("/family/2/members/import-gedcom").set("x-user", "5")).status).toBe(403);
+  });
+
+  it("refuses game APIs and marks Kids links noindex", async () => {
+    const { deferredKidsGate } = await import("../middlewares/deferred-kids");
+    const games = express();
+    games.use(deferredKidsGate);
+    games.use((_req, res) => { res.send("app shell"); });
+    expect((await request(games).post("/api/game/score")).status).toBe(403);
+    const page = await request(games).get("/kids/wfm/");
+    expect(page.text).toBe("app shell");
+    expect(page.headers["x-robots-tag"]).toContain("noindex");
+    expect((await request(games).get("/api/requests")).status).toBe(200);
   });
 
   it("lets an admin read for audit but not write", async () => {

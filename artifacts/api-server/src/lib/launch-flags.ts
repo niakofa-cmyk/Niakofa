@@ -4,7 +4,14 @@ import { getHubLeadershipTrustBonus } from "@workspace/trust-tiers";
  * Server-side launch flags (DeAndre approved 2026-12-27). Every deferred area
  * is off unless FEATURE_<NAME>=true. Turning a flag off never deletes data.
  */
-export type ServerFeature = "DIASPORA";
+export type ServerFeature =
+  | "DIASPORA"
+  | "KIDS"
+  | "KIDS_GAMES"
+  | "FAMILY_LEGACY"
+  | "FAMILY_LEGACY_UPLOADS"
+  | "NIA_GENERAL"
+  | "NIA_CORE_ASSIST";
 
 export function isFeatureEnabled(feature: ServerFeature): boolean {
   return process.env[`FEATURE_${feature}`] === "true";
