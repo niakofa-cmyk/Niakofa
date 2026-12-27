@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, gratitudePostsTable, gratitudeLikesTable, usersTable, userSettingsTable, diasporaHubsTable, griotStoriesTable, griotTranscriptionJobsTable } from "@workspace/db";
+import { db, gratitudePostsTable, gratitudeLikesTable, requestsTable, usersTable, userSettingsTable, diasporaHubsTable, griotStoriesTable, griotTranscriptionJobsTable } from "@workspace/db";
 import { desc, eq, ne, sql, and, gte, isNull } from "drizzle-orm";
 import { broadcast } from "../lib/ws-hub";
 import { z } from "zod";
@@ -7,6 +7,7 @@ import { requireAuth } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/authz";
 import { communityPostLimiter, communityLikeLimiter, adminLimiter } from "../middlewares/rate-limit";
 import { moderatePostText } from "../lib/post-moderation";
+import { CreateGratitudeBody, resolveGratitudeAttribution } from "../lib/gratitude-attribution";
 import { maskAnonymousHelpers } from "../lib/anonymous-giving";
 import { selectCommunityActivityRecipients, communityActivityBody } from "../lib/community-activity";
 import { sendPushToUser } from "./push";
@@ -65,13 +66,9 @@ function fireCommunityActivity(post: {
 // NOTE: author_id/author_name/author_avatar are intentionally NOT accepted
 // from the client body anymore — see Incident below. They're derived
 // server-side from the authenticated user.
-const CreateGratitudeBody = z.object({
-  request_id: z.number().optional(),
-  helper_id: z.number().optional(),
-  helper_name: z.string().optional(),
-  message: z.string().min(3).max(500),
-  request_title: z.string().optional(),
-});
+// CreateGratitudeBody lives in lib/gratitude-attribution.ts: ids must be
+// positive integers and helper/request attribution is derived server-side
+// from the actual request/helper rows, never from client-supplied names.
 
 // ── GET /gratitude — latest 50 posts for Community feed ───────────────────────
 // Only "approved" posts are public. lib/post-moderation.ts's heuristic (run
@@ -223,10 +220,50 @@ router.post("/gratitude", requireAuth, communityPostLimiter, async (req, res) =>
   // Deterministic write-time moderation screen (lib/post-moderation.ts).
   // Spam/link/phone-number/all-caps matches are held as "pending" instead
   // of going straight to the public feed.
+  // Derive attribution from the real request/helper rows (see
+  // lib/gratitude-attribution.ts) so a post cannot name a helper who did
+  // not help, or attach itself to someone else's request.
+  let requestRow = null;
+  if (parsed.data.request_id !== undefined) {
+    [requestRow] = await db
+      .select({
+        requester_id: requestsTable.requester_id,
+        helper_id: requestsTable.helper_id,
+        title: requestsTable.title,
+      })
+      .from(requestsTable)
+      .where(eq(requestsTable.id, parsed.data.request_id))
+      .limit(1);
+    requestRow = requestRow ?? null;
+  }
+  const effectiveHelperId = requestRow ? requestRow.helper_id : parsed.data.helper_id;
+  let helperRow = null;
+  if (effectiveHelperId !== null && effectiveHelperId !== undefined) {
+    [helperRow] = await db
+      .select({ name: usersTable.name })
+      .from(usersTable)
+      .where(eq(usersTable.id, effectiveHelperId))
+      .limit(1);
+    helperRow = helperRow ?? null;
+  }
+  const attribution = resolveGratitudeAttribution({
+    authorId,
+    body: parsed.data,
+    request: requestRow,
+    helper: helperRow,
+  });
+  if (!attribution.ok) {
+    return res.status(attribution.status).json({ error: attribution.error });
+  }
+
   const moderation = moderatePostText(parsed.data.message);
 
   const data = {
-    ...parsed.data,
+    request_id: attribution.request_id,
+    helper_id: attribution.helper_id,
+    helper_name: attribution.helper_name,
+    request_title: attribution.request_title,
+    message: parsed.data.message,
     author_id: authorId,
     author_name: author.name,
     author_avatar: author.avatar_url,
