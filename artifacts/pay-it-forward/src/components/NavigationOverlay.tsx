@@ -249,7 +249,7 @@ export function NavigationOverlay({
         const remMeters = remainingDistance(lat, lng, steps, currentStepIdxRef.current);
         const avgSpeedMs = route.distance_meters / route.duration_seconds;
         const remSeconds = remMeters / (avgSpeedMs || 1);
-        const remMin = Math.round(remSeconds / 60);
+        const remMin = remMeters > ARRIVAL_THRESHOLD_M ? Math.max(1, Math.round(remSeconds / 60)) : 0;
         setDynamicEta(
           remMin < 60
             ? `${remMin} min`

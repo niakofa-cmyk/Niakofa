@@ -122,3 +122,61 @@ describe("matching across categories/distances", () => {
     expect(replacement).toBe(dropped);
   });
 });
+
+describe("en-route ETA / off-route / reroute / arrival scenarios", () => {
+  const OFF_ROUTE_M = 80; // NavigationOverlay + request-active threshold
+
+  it("en-route ticks: ETA counts down as helper closes distance", () => {
+    const ticks = simulateApproach(6, 12); // 6 mi, ~18 min at 3 min/mi
+    expect(ticks[0].eta).toBe(18);
+    const etas = ticks.map((t) => t.eta!);
+    expect(etas).toEqual([...etas].sort((a, b) => b - a));
+    expect(etas[etas.length - 1]).toBe(0);
+  });
+
+  it("off-route deviation >80m is detectable; on-route jitter is not", () => {
+    // Route runs due north into DEST; helper deviates east by ~100m / ~30m.
+    const onRoute = { lat: DEST.lat + 0.01, lng: DEST.lng };
+    const jitter = { lat: onRoute.lat, lng: DEST.lng + 0.0003 }; // ~28m east
+    const deviated = { lat: onRoute.lat, lng: DEST.lng + 0.0011 }; // ~103m east
+    const crossTrack = (p: { lat: number; lng: number }) =>
+      distanceMeters(p.lat, p.lng, p.lat, DEST.lng);
+    expect(crossTrack(jitter)).toBeLessThan(OFF_ROUTE_M);
+    expect(crossTrack(deviated)).toBeGreaterThan(OFF_ROUTE_M);
+  });
+
+  it("reroute from deviated position recomputes a longer remaining distance/ETA", () => {
+    const onRoute = northOf(2);
+    const deviated = { lat: onRoute.lat, lng: DEST.lng + 0.02 }; // ~1.2 mi east
+    const etaOn = estimateEtaMinutes(distanceMiles(onRoute.lat, onRoute.lng, DEST.lat, DEST.lng))!;
+    const etaOff = estimateEtaMinutes(distanceMiles(deviated.lat, deviated.lng, DEST.lat, DEST.lng))!;
+    expect(etaOff).toBeGreaterThan(etaOn);
+    // After reroute + approach from deviated point, arrival still reached.
+    const ticks: number[] = [];
+    for (let i = 0; i <= 10; i++) {
+      const f = i / 10;
+      ticks.push(distanceMeters(
+        deviated.lat + (DEST.lat - deviated.lat) * f,
+        deviated.lng + (DEST.lng - deviated.lng) * f,
+        DEST.lat, DEST.lng,
+      ));
+    }
+    expect(ticks[ticks.length - 1]).toBeLessThanOrEqual(ARRIVED_M);
+  });
+
+  it("arrival fires once inside 15m, not at 50m approaching band", () => {
+    const approaching = distanceMeters(DEST.lat + 0.00045, DEST.lng, DEST.lat, DEST.lng); // ~50m
+    const arrived = distanceMeters(DEST.lat + 0.0001, DEST.lng, DEST.lat, DEST.lng); // ~11m
+    expect(approaching).toBeGreaterThan(ARRIVED_M);
+    expect(approaching).toBeLessThanOrEqual(60);
+    expect(arrived).toBeLessThanOrEqual(ARRIVED_M);
+  });
+
+  it("helper drop + rematch: replacement en-route ETA from farther out still converges", () => {
+    const first = simulateApproach(1, 4); // dropped at ~0.5 mi
+    expect(first[2].distMi).toBeCloseTo(0.5, 1);
+    const replacement = simulateApproach(4, 16);
+    expect(replacement[0].eta).toBe(12);
+    expect(replacement[replacement.length - 1].distM).toBeLessThanOrEqual(ARRIVED_M);
+  });
+});

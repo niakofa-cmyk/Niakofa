@@ -327,7 +327,7 @@ router.get("/navigation/route", requireAuth, navigationLimiter, async (req, res)
       : `${distanceMiles.toFixed(1)} mi`;
 
     // ETA text
-    const durationMin = Math.round(route.duration / 60);
+    const durationMin = route.duration > 0 ? Math.max(1, Math.round(route.duration / 60)) : 0;
     const etaText =
       durationMin < 60
         ? `${durationMin} min`

@@ -159,11 +159,13 @@ export default function CivicTaskNav() {
   useEffect(() => {
     if (pageState !== "routing" || !userPos || !need?.lat || !need?.lng) return;
 
+    // Server contract is start_lat/start_lng/end_lat/end_lng (see
+    // navigation.ts GetRouteQueryParams) — from_*/to_* always 400'd.
     const params = new URLSearchParams({
-      from_lat: String(userPos.lat),
-      from_lng: String(userPos.lng),
-      to_lat: String(need.lat),
-      to_lng: String(need.lng),
+      start_lat: String(userPos.lat),
+      start_lng: String(userPos.lng),
+      end_lat: String(need.lat),
+      end_lng: String(need.lng),
     });
 
     fetch(`/api/navigation/route?${params}`, { headers: authHeaders() })
@@ -339,6 +341,12 @@ export default function CivicTaskNav() {
                 route={route}
                 destination={{ lat: need.lat, lng: need.lng, name: need.title }}
                 onClose={handleClose}
+                onReroute={(lat, lng) => {
+                  // Recalculate from current position, not the stale start.
+                  setUserPos({ lat, lng });
+                  setCurrentNavStepIdx(0);
+                  setPageState("routing");
+                }}
                 onArrived={handleArrived}
                 onDistanceUpdate={setDistanceM}
                 onStepAdvance={setCurrentNavStepIdx}
