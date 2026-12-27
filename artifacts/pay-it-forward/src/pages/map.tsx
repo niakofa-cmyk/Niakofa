@@ -386,7 +386,10 @@ export default function MapScreen() {
 
   const requestsQuery = useGetNearbyRequests(
     { lat: queryCenter?.lat ?? 0, lng: queryCenter?.lng ?? 0, radius_miles: radiusMiles },
-    { query: { enabled: !!queryCenter, queryKey: getGetNearbyRequestsQueryKey({ lat: queryCenter?.lat ?? 0, lng: queryCenter?.lng ?? 0, radius_miles: radiusMiles }), placeholderData: keepPreviousData } }
+    // WS deltas cover creates/claims, but server-side expiries and missed
+    // events have no delta — poll so a stationary, focused map cannot show
+    // expired requests forever. React Query pauses this in background tabs.
+    { query: { enabled: !!queryCenter, refetchInterval: 60_000, queryKey: getGetNearbyRequestsQueryKey({ lat: queryCenter?.lat ?? 0, lng: queryCenter?.lng ?? 0, radius_miles: radiusMiles }), placeholderData: keepPreviousData } }
   );
   const { isSuccess: requestsLoaded, dataUpdatedAt: requestsUpdatedAt, refetch: refetchRequests, isFetching: requestsFetching } = requestsQuery;
   // placeholderData only covers the gap between two *successful* fetches —
@@ -398,7 +401,9 @@ export default function MapScreen() {
 
   const helpersQuery = useGetOnlineHelpers(
     { lat: queryCenter?.lat ?? 0, lng: queryCenter?.lng ?? 0, radius_miles: radiusMiles },
-    { query: { enabled: !!queryCenter, queryKey: getGetOnlineHelpersQueryKey({ lat: queryCenter?.lat ?? 0, lng: queryCenter?.lng ?? 0, radius_miles: radiusMiles }), placeholderData: keepPreviousData } }
+    // Same rationale as requests: a helper whose app died sends no
+    // helper_offline delta, so poll to clear ghost helpers off the map.
+    { query: { enabled: !!queryCenter, refetchInterval: 60_000, queryKey: getGetOnlineHelpersQueryKey({ lat: queryCenter?.lat ?? 0, lng: queryCenter?.lng ?? 0, radius_miles: radiusMiles }), placeholderData: keepPreviousData } }
   );
   const { isSuccess: helpersLoaded, refetch: refetchHelpers } = helpersQuery;
   const helpers = useResilientData(helpersQuery, []);
@@ -412,12 +417,14 @@ export default function MapScreen() {
   // while !helperModeActive since helper mode never shows this data.
   const civicNeedsParams = { lat: queryCenter?.lat ?? 0, lng: queryCenter?.lng ?? 0, radius_miles: radiusMiles };
   const civicNeedsQuery = useGetCivicNeedsNearby(civicNeedsParams, {
-    query: { enabled: !!queryCenter && !helperModeActive, queryKey: getGetCivicNeedsNearbyQueryKey(civicNeedsParams), placeholderData: keepPreviousData },
+    // Civic needs have no WS feed; poll so past-due/claimed needs drop off.
+    query: { enabled: !!queryCenter && !helperModeActive, refetchInterval: 120_000, queryKey: getGetCivicNeedsNearbyQueryKey(civicNeedsParams), placeholderData: keepPreviousData },
   });
   const civicNeeds = useResilientData(civicNeedsQuery, []);
   const civicResourcesParams = { lat: queryCenter?.lat ?? 0, lng: queryCenter?.lng ?? 0, radius_miles: radiusMiles };
   const civicResourcesQuery = useGetCivicResourcesNearby(civicResourcesParams, {
-    query: { enabled: !!queryCenter && !helperModeActive, queryKey: getGetCivicResourcesNearbyQueryKey(civicResourcesParams), placeholderData: keepPreviousData },
+    // Resources change rarely; a slow poll keeps hours/closures current.
+    query: { enabled: !!queryCenter && !helperModeActive, refetchInterval: 300_000, queryKey: getGetCivicResourcesNearbyQueryKey(civicResourcesParams), placeholderData: keepPreviousData },
   });
   const civicResources = useResilientData(civicResourcesQuery, []);
 
