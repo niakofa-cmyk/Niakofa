@@ -151,6 +151,64 @@ describe("realtime location serialization", () => {
     expect(requestPayload).not.toHaveProperty("arrival_lng");
   });
 
+  it("strips private request row fields from realtime payloads", () => {
+    const sanitized = sanitizeRealtimeBroadcastPayload("request_updated", {
+      id: 101,
+      title: "Groceries",
+      status: "claimed",
+      urgency: "low",
+      lat: 32.7,
+      lng: -97.3,
+      pledge_amount: 40,
+      hardship_note: "private hardship detail",
+      travel_authorization_intent_id: "pi_secret",
+      travel_authorization_max_cents: 1500,
+      client_request_id: "op-key",
+      completion_operation_key: "done-key",
+      moderation_status: "pending",
+      moderation_reason: "spam",
+      pledge_paid: 12,
+      pledge_status: "active",
+      last_helper_cancel_reason: "request_changed",
+      geog: "0101000020E6100000",
+    }) as Record<string, unknown>;
+    expect(sanitized.title).toBe("Groceries");
+    expect(sanitized.pledge_amount).toBe(40);
+    for (const key of [
+      "hardship_note", "travel_authorization_intent_id", "travel_authorization_max_cents",
+      "client_request_id", "completion_operation_key", "moderation_status",
+      "moderation_reason", "pledge_paid", "pledge_status",
+      "last_helper_cancel_reason", "geog",
+    ]) {
+      expect(sanitized).not.toHaveProperty(key);
+    }
+    expect(JSON.stringify(sanitized)).not.toMatch(/pi_secret|private hardship/);
+  });
+
+  it("strips amounts, balances, and Stripe ids from financial broadcasts but not targeted notices", () => {
+    for (const type of ["payout_sent", "wallet_cashout", "pledge_paid", "tip_paid", "payment_completed"]) {
+      const sanitized = sanitizeRealtimeBroadcastPayload(type, {
+        request_id: 101,
+        helper_id: 7,
+        amount: 42.5,
+        new_balance: 10,
+        transfer_id: "tr_secret",
+        paymentIntentId: "pi_secret",
+        cashout_id: 9,
+      }) as Record<string, unknown>;
+      expect(sanitized.request_id).toBe(101);
+      expect(sanitized.helper_id).toBe(7);
+      expect(JSON.stringify(sanitized)).not.toMatch(/42\.5|tr_secret|pi_secret/);
+      expect(sanitized).not.toHaveProperty("new_balance");
+      expect(sanitized).not.toHaveProperty("cashout_id");
+    }
+    const targeted = sanitizeTargetedRealtimePayload("payment_completed", {
+      tip_amount_cents: 500,
+      request_id: 101,
+    });
+    expect(targeted).toEqual({ tip_amount_cents: 500, request_id: 101 });
+  });
+
   it("fuzzes emergency destinations in both legacy and targeted request events", () => {
     const emergency = {
       id: 101,

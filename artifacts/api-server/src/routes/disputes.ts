@@ -24,6 +24,7 @@ import { requireAdmin } from "../middlewares/authz.js";
 import { generalApiLimiter, adminLimiter } from "../middlewares/rate-limit.js";
 import { logger } from "../lib/logger.js";
 import { sendPushToUser } from "./push.js";
+import { resolveDisputeCounterparty } from "../lib/dispute-parties.js";
 import { z } from "zod";
 
 const router = Router();
@@ -59,9 +60,18 @@ router.post(
 
     if (!helpRequest) return res.status(404).json({ error: "Request not found" });
 
-    // Only involved parties can dispute
-    if (helpRequest.requester_id !== userId && helpRequest.helper_id !== userId) {
-      return res.status(403).json({ error: "You are not a participant in this request" });
+    // Only involved parties can dispute, and the counterparty is derived
+    // from the request — a client-supplied against_user naming anyone else
+    // (a third party, or the filer) is rejected, never stored.
+    const parties = resolveDisputeCounterparty({
+      openedBy: userId,
+      requesterId: helpRequest.requester_id,
+      helperId: helpRequest.helper_id,
+      claimedAgainstUser: parsed.data.against_user,
+    });
+    if (!parties.ok) {
+      const status = parties.error.startsWith("You are not") ? 403 : 400;
+      return res.status(status).json({ error: parties.error });
     }
 
     // Disputes only make sense after a request has started (claimed or further)
@@ -76,7 +86,7 @@ router.post(
         .values({
           request_id:   requestId,
           opened_by:    userId,
-          against_user: parsed.data.against_user ?? (helpRequest.requester_id === userId ? helpRequest.helper_id ?? undefined : helpRequest.requester_id) ?? undefined,
+          against_user: parties.againstUser ?? undefined,
           reason:       parsed.data.reason,
           details:      parsed.data.details ?? null,
           status:       "open",

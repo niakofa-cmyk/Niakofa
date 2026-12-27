@@ -366,9 +366,12 @@ export default function MapScreen() {
   // 15 mirrors the backend's own fallback when max_travel_miles is unset
   // (see requests.ts claim-time check) — keep these two numbers in sync.
   const DEFAULT_RADIUS_MILES = 15;
-  const radiusMiles = helperModeActive
+  const settingsRadiusMiles = helperModeActive
     ? (userSettings?.max_travel_miles ?? userSettings?.service_radius_miles ?? DEFAULT_RADIUS_MILES)
     : (userSettings?.service_radius_miles ?? DEFAULT_RADIUS_MILES);
+  // Session-only radius override from the map legend selector; null = use Settings.
+  const [radiusOverride, setRadiusOverride] = useState<number | null>(null);
+  const radiusMiles = radiusOverride ?? settingsRadiusMiles;
 
   // Effective query center: the map's own "search this area" center wins over
   // the user's real GPS/IP location whenever one has been set (i.e. the user
@@ -1987,6 +1990,21 @@ export default function MapScreen() {
           Rendered as a sibling of <Map>, not a child of it — react-map-gl
           only needs actual map layers/markers as children; plain overlay
           chrome works identically either way and reads clearer split out. */}
+      {!mapError && viewMode === "map" && (
+        <div aria-label="Map legend and search radius" className="absolute left-3 bottom-28 z-20 bg-card/95 backdrop-blur-xl border border-border rounded-2xl px-3 py-2.5 shadow-lg max-w-[220px]">
+          <p className="text-[11px] font-bold text-foreground mb-1.5">Approximate areas only</p>
+          <ul className="space-y-1 text-xs text-muted-foreground">
+            <li className="flex items-center gap-2"><span aria-hidden="true" className="w-3 h-3 rounded-full bg-amber-500 shrink-0" />Help request</li>
+            <li className="flex items-center gap-2"><span aria-hidden="true" className="w-3 h-3 rounded-full bg-green-500 shrink-0" />Helper / neighbor</li>
+            <li className="flex items-center gap-2"><span aria-hidden="true" className="w-3 h-3 rounded-full bg-primary shrink-0" />Resource / civic</li>
+          </ul>
+          <div className="flex gap-1 mt-2" role="group" aria-label="Search radius in miles">
+            {[5, 15, 25, 50].map(mi => (
+              <button key={mi} type="button" aria-pressed={radiusMiles === mi} onClick={() => setRadiusOverride(mi)} className={`min-h-11 min-w-11 px-2 rounded-xl text-xs font-bold ${radiusMiles === mi ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"}`}>{mi} mi</button>
+            ))}
+          </div>
+        </div>
+      )}
       {!mapError && viewMode === "map" && (
         <MapControlsPanel
           helperModeActive={helperModeActive}

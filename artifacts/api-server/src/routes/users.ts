@@ -174,14 +174,6 @@ router.post("/users/login", authLimiter, async (req, res) => {
   // can route them through a password-setup flow instead of a dead end.
   // Include user_email and user_name so the frontend can pre-populate the
   // reset form without a separate lookup.
-  // Suspended accounts: reject before doing any password work
-  if (user.is_suspended) {
-    return res.status(403).json({
-      error: "Your account has been suspended. Please contact support@niakofa.com.",
-      error_code: "ACCOUNT_SUSPENDED",
-    });
-  }
-
   // Google-only accounts have no password_hash. If the user registered via
   // Google and now tries email+password, guide them back to Google sign-in
   // rather than routing through the legacy-password setup flow.
@@ -223,6 +215,15 @@ router.post("/users/login", authLimiter, async (req, res) => {
       ? ` Account temporarily locked for ${retryAfterSec < 60 ? retryAfterSec + "s" : Math.ceil(retryAfterSec / 60) + " min"} — use "Forgot password?" to bypass.`
       : "";
     return res.status(401).json({ error: `Invalid email or password.${hint}` });
+  }
+
+  // Suspended status is revealed only after correct password, so anonymous
+  // callers cannot enumerate accounts or their standing (generic 401 above).
+  if (user.is_suspended) {
+    return res.status(403).json({
+      error: "Your account has been suspended. Please contact support@niakofa.com.",
+      error_code: "ACCOUNT_SUSPENDED",
+    });
   }
 
   _clearAttempts(user.id); // successful login — reset the failure counter

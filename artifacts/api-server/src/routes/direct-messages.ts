@@ -26,6 +26,7 @@ import { mediaProcessingQueue } from "../lib/queue";
 import { logger } from "../lib/logger";
 import { moderatePostText, moderationStorage } from "../lib/post-moderation";
 import { recordContentModerationEvent } from "../lib/content-moderation-audit";
+import { isHiddenDirectContactBlocked } from "../lib/direct-contact-privacy";
 
 const router = Router();
 const MAX_BODY_LENGTH = 4_000;
@@ -273,8 +274,8 @@ router.get("/messages/direct/users", requireAuth, requireApproved, generalApiLim
     // profile must not be listed/searchable here either. Search matches
     // name only — matching email turned this into an oracle that ties a
     // guessed email address to a named account. (Explicit recipient-id
-    // lookup below stays available so Exchange/Story coordination with a
-    // known counterparty still works.)
+    // lookup below is gated by lib/direct-contact-privacy: a hidden
+    // profile is reachable only through a legitimate prior relationship.)
     .leftJoin(userSettingsTable, eq(userSettingsTable.user_id, usersTable.id))
     .where(and(
       eq(usersTable.approval_status, "approved"),
@@ -314,6 +315,18 @@ router.get("/messages/direct/users/:id", requireAuth, requireApproved, generalAp
   if (!targetId || targetId === userId) return res.status(404).json({ error: "Recipient not found." });
   const user = await getApprovedUser(targetId);
   if (!user || user.approval_status !== "approved" || user.is_suspended || user.deletion_status !== "active" || await isBlockedBetween(userId, targetId)) {
+    return res.status(404).json({ error: "Recipient not found." });
+  }
+  // Hidden profile: generic 404 (existence not confirmed) unless a
+  // legitimate prior relationship exists. Story/Exchange coordination
+  // passes its context ids so the relationship can be verified server-side.
+  const storyId = parsePositiveId(req.query.storyId);
+  if (await isHiddenDirectContactBlocked({
+    callerId: userId,
+    recipientId: targetId,
+    storyIds: storyId ? [storyId] : [],
+    exchangePickupRequestId: parsePositiveId(req.query.exchangePickupRequestId),
+  })) {
     return res.status(404).json({ error: "Recipient not found." });
   }
   return res.json({ user: serializeUser(user) });
@@ -659,6 +672,18 @@ router.post("/messages/direct", requireAuth, requireApproved, generalApiLimiter,
   }
   if (await isBlockedBetween(senderId, recipientId)) {
     return res.status(403).json({ error: "Direct messaging is blocked between these accounts.", error_code: "DIRECT_MESSAGING_BLOCKED" });
+  }
+  // Hidden profile: same generic 404 as a nonexistent recipient unless a
+  // legitimate prior relationship exists (story context counts only when
+  // it references the recipient's published, unexpired story).
+  if (await isHiddenDirectContactBlocked({
+    callerId: senderId,
+    recipientId,
+    storyIds: parsedContexts.contexts
+      .filter((context) => context.type === "story")
+      .map((context) => (context as { storyId: number }).storyId),
+  })) {
+    return res.status(404).json({ error: "Recipient not found." });
   }
   const sender = await getApprovedUser(senderId);
   const storedKeys: string[] = [];

@@ -152,14 +152,49 @@ export function sanitizeHelperBroadcastPayload(payload: unknown): unknown {
   );
 }
 
-/** Request broadcasts are platform-wide; never include a helper's arrival fix. */
+/**
+ * Private help_requests columns that must never ride a realtime payload.
+ * Lifecycle callers broadcast the full updated row platform-wide, so this
+ * mirrors the non-participant HTTP serializer (request-nearby-public.ts):
+ * hardship details, Stripe travel-authorization id/amounts, moderation
+ * internals, pledge repayment state, operation keys, and cancel audit.
+ * Participants who need the full row refetch it over HTTP, where viewer
+ * gating applies. pledge_amount (the public offer) stays.
+ */
+const REQUEST_PRIVATE_FIELDS = new Set([
+  "arrival_lat",
+  "arrival_lng",
+  "lat",
+  "lng",
+  "geog",
+  "hardship_note",
+  "hardship_requested_at",
+  "travel_authorization_intent_id",
+  "travel_authorization_max_cents",
+  "travel_authorization_captured_cents",
+  "travel_authorization_expires_at",
+  "client_request_id",
+  "completion_operation_key",
+  "moderation_status",
+  "moderation_reason",
+  "pledge_paid",
+  "pledge_status",
+  "last_helper_cancel_reason",
+  "last_cancelled_by_helper_id",
+  "helper_cancelled_at",
+  "cancellation_policy_accepted_at",
+  "expiry_nudge_sent_at",
+  "nia_checkin_sent_at",
+]);
+
+/** Request broadcasts are platform-wide; never include a helper's arrival fix or private row fields. */
 export function sanitizeRequestBroadcastPayload(payload: unknown): unknown {
   if (Array.isArray(payload)) return payload.map(sanitizeRequestBroadcastPayload);
   if (!payload || typeof payload !== "object" || !isPlainRecord(payload)) return payload;
   const source = payload as Record<string, unknown>;
   const sanitized = Object.fromEntries(
     Object.entries(source)
-      .filter(([key]) => !["arrival_lat", "arrival_lng", "lat", "lng"].includes(key))
+      .filter(([key]) => !REQUEST_PRIVATE_FIELDS.has(key))
       .map(([key, value]) => [key, sanitizeRequestBroadcastPayload(value)]),
   );
   const { id, lat, lng, urgency } = source;
@@ -237,8 +272,52 @@ const HELPER_UNIFIED_EVENT_TYPES = new Set([
   "helper.presence",
 ]);
 
+/**
+ * Money events are broadcast platform-wide as refresh triggers, but the
+ * amount, wallet balance, and Stripe transfer/PaymentIntent ids are the
+ * earner's private financial data. Strip them from broadcasts (and from
+ * persisted unified-event replay); ids stay so clients can refetch.
+ * Targeted sends to the earner keep their payload — see
+ * sanitizeTargetedRealtimePayload.
+ */
+const FINANCIAL_BROADCAST_TYPES = new Set([
+  "payout_sent",
+  "pool_front_paid",
+  "wallet_cashout",
+  "wallet_cashout_reversed",
+  "pledge_paid",
+  "pledge_scheduled",
+  "tip_paid",
+  "payment_completed",
+  "payment_confirmed",
+  "PAYMENT_CONFIRMED",
+]);
+const FINANCIAL_PRIVATE_FIELDS = new Set([
+  "amount",
+  "amount_cents",
+  "tip_amount_cents",
+  "new_balance",
+  "balance",
+  "transfer_id",
+  "stripe_transfer_id",
+  "paymentIntentId",
+  "payment_intent_id",
+  "cashout_id",
+]);
+
+function sanitizeFinancialBroadcastPayload(payload: unknown): unknown {
+  if (Array.isArray(payload)) return payload.map(sanitizeFinancialBroadcastPayload);
+  if (!payload || typeof payload !== "object" || !isPlainRecord(payload)) return payload;
+  return Object.fromEntries(
+    Object.entries(payload as Record<string, unknown>)
+      .filter(([key]) => !FINANCIAL_PRIVATE_FIELDS.has(key))
+      .map(([key, value]) => [key, sanitizeFinancialBroadcastPayload(value)]),
+  );
+}
+
 /** Apply privacy rules before a broadcast is persisted or serialized. */
 export function sanitizeRealtimeBroadcastPayload(type: string, payload: unknown): unknown {
+  if (FINANCIAL_BROADCAST_TYPES.has(type)) return sanitizeFinancialBroadcastPayload(payload);
   if (type === "helper_location") return {};
   if (type === "helper_online" || type === "helper_offline") {
     const id = payload && typeof payload === "object"
@@ -263,5 +342,8 @@ export function sanitizeRealtimeBroadcastPayload(type: string, payload: unknown)
 /** Request events sent to specific users still need location serialization; helper GPS remains separately authorized. */
 export function sanitizeTargetedRealtimePayload(type: string, payload: unknown): unknown {
   if (type === "helper_location") return payload;
+  // A targeted money notice goes to the earner themselves (e.g. tip
+  // payment_completed), so its amount is theirs to see.
+  if (FINANCIAL_BROADCAST_TYPES.has(type)) return payload;
   return sanitizeRealtimeBroadcastPayload(type, payload);
 }
