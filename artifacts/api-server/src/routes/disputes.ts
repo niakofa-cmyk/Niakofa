@@ -261,7 +261,9 @@ router.patch(
           : `Your dispute (Request #${existing.request_id}) has been ${statusLabel} by an admin.`,
         urgency: "normal",
         requestId: existing.request_id,
-        notifType: "community" as const,
+        // Essential account notice, not optional community activity (which
+        // defaults off) — same always-on class as task coordination.
+        notifType: "task_accepted" as const,
       }).catch((err) => {
         logger.warn({ err, dispute_id: disputeId, opened_by: existing.opened_by }, "dispute: push notification failed (best-effort)");
       });

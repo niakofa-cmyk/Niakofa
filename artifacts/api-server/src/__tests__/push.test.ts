@@ -167,6 +167,33 @@ describe("web-push subscription cleanup", () => {
     expect(sendNotification).not.toHaveBeenCalled();
   });
 
+  it("treats a missing settings row as schema defaults, not opt-in", async () => {
+    const endpoint = "https://push.example/defaults";
+    selectFrom.mockImplementation((table: unknown) => {
+      if (table === pushSubscriptionsTable) {
+        return { where: jest.fn(() => Promise.resolve([{ subscription: { endpoint } }])) };
+      }
+      return { where: jest.fn(() => ({ limit: jest.fn().mockResolvedValue([]) })) };
+    });
+
+    // Opt-in discovery types stay off until the member enables them.
+    for (const notifType of ["community", "exchange", "exchange_digest"] as const) {
+      const result = await sendPushToUser(37, { title: "T", body: "B", notifType });
+      expect(result.status).toBe("skipped");
+    }
+    expect(sendNotification).not.toHaveBeenCalled();
+
+    // Default-on types still deliver.
+    sendNotification.mockResolvedValue(undefined);
+    const delivered = await sendPushToUser(37, {
+      title: "Nearby request",
+      body: "A neighbor needs help",
+      notifType: "nearby_requests",
+    });
+    expect(delivered.status).toBe("delivered");
+    expect(sendNotification).toHaveBeenCalledTimes(1);
+  });
+
   it("gates pledge reminders on notif_pledge_reminders, not wallet updates", async () => {
     const endpoint = "https://push.example/pledge";
     const settings = (row: Record<string, boolean>) => {

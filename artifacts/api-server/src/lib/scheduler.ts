@@ -569,7 +569,9 @@ async function processExchangeMaintenance(): Promise<void> {
         sendPushToUser(listing.seller_id, {
           title: "Your Exchange post was archived",
           body: `“${listing.title}” is no longer active. Open Exchange to renew it when you are ready.`,
-          notifType: "exchange",
+          // Essential owner notice about their own post, not optional
+          // Exchange discovery (which defaults off).
+          notifType: "task_accepted",
         }),
       ])));
       logger.info({ count: archivedListings.length }, "exchange-maintenance: stale listings archived and owners notified");

@@ -214,7 +214,12 @@ async function userAllowsNotif(
     .where(eq(userSettingsTable.user_id, userId))
     .limit(1);
 
-  if (rows.length === 0) return true; // no settings row = default on
+  // No settings row = schema defaults: nearby/wallet/pledge on, but the
+  // opt-in discovery types (community/exchange/digest) stay off until the
+  // member turns them on — a missing row must not opt anyone in.
+  if (rows.length === 0) {
+    return notifType !== "community" && notifType !== "exchange" && notifType !== "exchange_digest";
+  }
 
   const s = rows[0];
   const optionalPaused = s.notif_optional_paused ?? false;
