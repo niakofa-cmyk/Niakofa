@@ -13,7 +13,6 @@ import { fuzzRequestCoordinates } from "../lib/request-location";
 import usersRouter from "../routes/users";
 import requestsRouter from "../routes/requests";
 import realtimeEventsRouter from "../routes/realtime-events";
-import gratitudeRouter from "../routes/gratitude";
 
 const integrationEnabled = process.env.HELPER_TRACKING_PRIVACY_RUNTIME_TEST === "1";
 const suite = integrationEnabled ? describe : describe.skip;
@@ -108,7 +107,8 @@ suite("synthetic helper tracking runtime privacy", () => {
   const users: Record<string, number> = {};
   const tokens: Record<string, string> = {};
   const requestIds: number[] = [];
-  const gratitudeIds: number[] = [];
+  const chatMessageIds: number[] = [];
+  const requestChatMarker = "Synthetic request-chat participant marker AUTHZ-REQUEST-CHAT-9126";
   const emergencyRequestIds: Record<string, number> = {};
   let emergencyRequestId: number;
   const sockets: SyntheticSocket[] = [];
@@ -118,7 +118,6 @@ suite("synthetic helper tracking runtime privacy", () => {
   app.use("/api", usersRouter);
   app.use("/api", requestsRouter);
   app.use("/api", realtimeEventsRouter);
-  app.use("/api", gratitudeRouter);
 
   async function createUser(
     key: string,
@@ -207,6 +206,12 @@ suite("synthetic helper tracking runtime privacy", () => {
     await createRequest(users.suspended, "arrived");
     await createRequest(users.requester, "cancelled");
     await createRequest(users.requester, "completed");
+    const { rows: chatMessages } = await pool.query<{ id: number }>(
+      `INSERT INTO chat_messages (request_id, sender_id, content)
+       VALUES ($1, $2, $3) RETURNING id`,
+      [requestIds[0], users.requester, requestChatMarker],
+    );
+    chatMessageIds.push(chatMessages[0].id);
     emergencyRequestId = await createEmergencyRequest(users.requester);
     emergencyRequestIds.claimed = await createEmergencyRequest(users.requester, "claimed", users.emergencyHelper);
     emergencyRequestIds.en_route = await createEmergencyRequest(users.requester, "en_route", users.emergencyHelper);
@@ -216,6 +221,8 @@ suite("synthetic helper tracking runtime privacy", () => {
     emergencyRequestIds.expired = await createEmergencyRequest(users.requester, "expired", users.emergencyHelper);
     emergencyRequestIds.unapproved_helper = await createEmergencyRequest(users.requester, "claimed", users.unapproved);
     emergencyRequestIds.suspended_helper = await createEmergencyRequest(users.requester, "claimed", users.suspended);
+    emergencyRequestIds.unapproved_requester = await createEmergencyRequest(users.unapproved);
+    emergencyRequestIds.suspended_requester = await createEmergencyRequest(users.suspended);
 
     server = createServer(app);
     websocketServer = initWebSocketServer(server);
@@ -236,6 +243,9 @@ suite("synthetic helper tracking runtime privacy", () => {
     }
     const runningServer = server;
     if (runningServer?.listening) await new Promise<void>((resolve) => runningServer.close(() => resolve()));
+    if (requestIds.length && chatMessageIds.length) {
+      await pool.query("DELETE FROM chat_messages WHERE id = ANY($1::int[])", [chatMessageIds]);
+    }
     if (requestIds.length) {
       await pool.query(
         `DELETE FROM realtime_event_log
@@ -244,10 +254,6 @@ suite("synthetic helper tracking runtime privacy", () => {
             OR audience_user_ids && $2::int[]`,
         [requestIds.map(String), Object.values(users)],
       );
-    }
-    if (gratitudeIds.length) {
-      await pool.query("DELETE FROM gratitude_likes WHERE post_id = ANY($1::int[])", [gratitudeIds]);
-      await pool.query("DELETE FROM gratitude_posts WHERE id = ANY($1::int[])", [gratitudeIds]);
     }
     if (requestIds.length) {
       await pool.query("DELETE FROM help_requests WHERE id = ANY($1::int[])", [requestIds]);
@@ -450,6 +456,17 @@ suite("synthetic helper tracking runtime privacy", () => {
     expect([200, 401, 403]).toContain(suspendedMatched.status);
     expectNoSerializedExactLocation(suspendedMatched.text, EMERGENCY_REQUEST_LAT, EMERGENCY_REQUEST_LNG);
 
+    const unapprovedRequester = await request(app)
+      .get(`/api/requests/${emergencyRequestIds.unapproved_requester}`)
+      .set("Authorization", `Bearer ${tokens.unapproved}`);
+    expect(unapprovedRequester.status).toBe(200);
+    expectNoSerializedExactLocation(unapprovedRequester.text, EMERGENCY_REQUEST_LAT, EMERGENCY_REQUEST_LNG);
+    const suspendedRequester = await request(app)
+      .get(`/api/requests/${emergencyRequestIds.suspended_requester}`)
+      .set("Authorization", `Bearer ${tokens.suspended}`);
+    expect([200, 401, 403]).toContain(suspendedRequester.status);
+    expectNoSerializedExactLocation(suspendedRequester.text, EMERGENCY_REQUEST_LAT, EMERGENCY_REQUEST_LNG);
+
     for (const status of ["cancelled", "completed", "expired"]) {
       const terminal = await request(app)
         .get(`/api/requests/${emergencyRequestIds[status]}`)
@@ -519,6 +536,32 @@ suite("synthetic helper tracking runtime privacy", () => {
       lng: EMERGENCY_REQUEST_LNG,
     });
   });
+
+  it("limits request-chat reads to its participants and admins", async () => {
+    const requestId = requestIds[0];
+    const signedOut = await request(app).get(`/api/requests/${requestId}/messages`);
+    expect(signedOut.status).toBe(401);
+
+    for (const key of ["requester", "helper", "admin"]) {
+      const read = await request(app)
+        .get(`/api/requests/${requestId}/messages`)
+        .set("Authorization", `Bearer ${tokens[key]}`);
+      expect(read.status).toBe(200);
+      expect(read.text).toContain(requestChatMarker);
+    }
+    for (const key of ["unrelated", "unapproved", "suspended"]) {
+      const read = await request(app)
+        .get(`/api/requests/${requestId}/messages`)
+        .set("Authorization", `Bearer ${tokens[key]}`);
+      expect(read.status).toBe(403);
+      expect(read.text).not.toContain(requestChatMarker);
+    }
+    const forgedRequest = await request(app)
+      .get("/api/requests/2147483647/messages")
+      .set("Authorization", `Bearer ${tokens.unrelated}`);
+    expect(forgedRequest.status).toBe(404);
+    expect(forgedRequest.text).not.toContain(requestChatMarker);
+  }, 20_000);
 
   it("delivers exact fixes only to the approved requester of each active matched request", async () => {
     const requester = await connect("requester");
@@ -665,114 +708,4 @@ suite("synthetic helper tracking runtime privacy", () => {
     }
   }, 20_000);
 
-  it("limits completion-linked gratitude to its requester and helper", async () => {
-    const signedOutRead = await request(app).get("/api/gratitude");
-    expect(signedOutRead.status).toBe(401);
-    const signedOutWrite = await request(app)
-      .post("/api/gratitude")
-      .send({ request_id: requestIds[5], message: "Thank you so much." });
-    expect(signedOutWrite.status).toBe(401);
-
-    for (const key of ["unapproved", "suspended"]) {
-      const read = await request(app)
-        .get("/api/gratitude")
-        .set("Authorization", `Bearer ${tokens[key]}`);
-      expect([401, 403]).toContain(read.status);
-      expect(JSON.stringify(read.body)).not.toContain("Synthetic private thanks");
-      const write = await request(app)
-        .post("/api/gratitude")
-        .set("Authorization", `Bearer ${tokens[key]}`)
-        .send({ request_id: requestIds[5], message: "Synthetic private thanks." });
-      expect([401, 403]).toContain(write.status);
-    }
-
-    const notAHubFeed = await request(app)
-      .get("/api/gratitude")
-      .query({ hub_id: 1 })
-      .set("Authorization", `Bearer ${tokens.unrelated}`);
-    expect(notAHubFeed.status).toBe(400);
-
-    const forgedAttribution = await request(app)
-      .post("/api/gratitude")
-      .set("Authorization", `Bearer ${tokens.requester}`)
-      .send({ request_id: requestIds[0], message: "Forged request." });
-    expect(forgedAttribution.status).toBe(403);
-    const forgedHelper = await request(app)
-      .post("/api/gratitude")
-      .set("Authorization", `Bearer ${tokens.requester}`)
-      .send({ request_id: requestIds[5], helper_id: users.unrelated, message: "Forged helper." });
-    expect(forgedHelper.status).toBe(400);
-    const incomplete = await request(app)
-      .post("/api/gratitude")
-      .set("Authorization", `Bearer ${tokens.requester}`)
-      .send({ request_id: requestIds[0], message: "Not completed yet." });
-    expect(incomplete.status).toBe(409);
-
-    const uniqueMessage = `Synthetic private thanks ${Date.now()}`;
-    const created = await request(app)
-      .post("/api/gratitude")
-      .set("Authorization", `Bearer ${tokens.requester}`)
-      .send({ request_id: requestIds[5], message: uniqueMessage });
-    expect(created.status).toBe(201);
-    expect(created.body).toMatchObject({
-      request_id: requestIds[5],
-      author_id: users.requester,
-      helper_id: users.helper,
-      message: uniqueMessage,
-    });
-    expect(created.body).not.toHaveProperty("likes");
-    gratitudeIds.push(created.body.id as number);
-
-    const senderRead = await request(app)
-      .get("/api/gratitude")
-      .set("Authorization", `Bearer ${tokens.requester}`);
-    expect(senderRead.body).toEqual(expect.arrayContaining([
-      expect.objectContaining({ id: created.body.id, message: uniqueMessage }),
-    ]));
-    const helperRead = await request(app)
-      .get("/api/gratitude")
-      .set("Authorization", `Bearer ${tokens.helper}`);
-    expect(helperRead.body).toEqual(expect.arrayContaining([
-      expect.objectContaining({ id: created.body.id, message: uniqueMessage }),
-    ]));
-    for (const key of ["unrelated", "admin"]) {
-      const read = await request(app)
-        .get("/api/gratitude")
-        .set("Authorization", `Bearer ${tokens[key]}`);
-      expect(read.status).toBe(200);
-      expect(read.body.some((row: { id: number }) => row.id === created.body.id)).toBe(false);
-      expect(JSON.stringify(read.body)).not.toContain(uniqueMessage);
-    }
-
-    const oldLike = await request(app).post(`/api/gratitude/${created.body.id}/like`);
-    expect(oldLike.status).toBe(410);
-    const oldPromotion = await request(app).post(`/api/gratitude/${created.body.id}/promote-to-story`);
-    expect(oldPromotion.status).toBe(410);
-    const oldModerationQueue = await request(app)
-      .get("/api/admin/moderation-queue")
-      .set("Authorization", `Bearer ${tokens.admin}`);
-    expect(oldModerationQueue.status).toBe(404);
-    const stored = await pool.query<{ likes: number; message: string }>(
-      "SELECT likes, message FROM gratitude_posts WHERE id = $1",
-      [created.body.id],
-    );
-    expect(stored.rows).toEqual([{ likes: 0, message: uniqueMessage }]);
-
-    await wait(2100);
-    const helperSocket = await connect("helper");
-    await wait(2100);
-    const unrelatedSocket = await connect("unrelated");
-    await waitUntil(() => helperSocket.events.some((event) =>
-      event.type === "new_gratitude" && event.payload?.id === created.body.id
-    ));
-    const helperDelivery = helperSocket.events.filter((event) =>
-      event.type === "new_gratitude" && event.payload?.id === created.body.id
-    );
-    expect(helperDelivery).toEqual([
-      expect.objectContaining({
-        payload: expect.objectContaining({ id: created.body.id, message: uniqueMessage }),
-      }),
-    ]);
-    expect(JSON.stringify(unrelatedSocket.events)).not.toContain(uniqueMessage);
-  }, 30_000);
 });

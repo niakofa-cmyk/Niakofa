@@ -67,6 +67,7 @@ jest.unstable_mockModule("drizzle-orm", () => ({
   sql: Object.assign(jest.fn(() => ({})), { join: jest.fn(), raw: jest.fn() }),
   inArray: jest.fn((...args: unknown[]) => args),
   isNotNull: jest.fn((...args: unknown[]) => args),
+  isNull: jest.fn((...args: unknown[]) => args),
 }));
 jest.unstable_mockModule("drizzle-orm/pg-core", () => ({
   alias: jest.fn((source: unknown) => source),

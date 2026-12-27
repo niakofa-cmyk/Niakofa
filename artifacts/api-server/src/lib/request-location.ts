@@ -11,8 +11,17 @@ export function fuzzRequestCoordinates(
   const fuzzLat = ((h1 % 10000) / 10000 - 0.5) * 0.002;
   const fuzzLng = ((h2 % 10000) / 10000 - 0.5) * 0.002
     / Math.cos(lat * (Math.PI / 180));
+  const fuzzCoordinate = (value: number, offset: number, min: number, max: number): number => {
+    const rounded = Math.round((value + offset) * 1e5) / 1e5;
+    if (rounded !== value) return rounded;
+    // Rounding can erase a small deterministic offset and accidentally return
+    // an exact source coordinate. Keep each axis approximate even in that case.
+    const fallback = value + 0.0001 <= max ? 0.0001 : -0.0001;
+    const adjusted = Math.round((value + fallback) * 1e5) / 1e5;
+    return Math.max(min, Math.min(max, adjusted));
+  };
   return {
-    lat: Math.round((lat + fuzzLat) * 1e5) / 1e5,
-    lng: Math.round((lng + fuzzLng) * 1e5) / 1e5,
+    lat: fuzzCoordinate(lat, fuzzLat, -90, 90),
+    lng: fuzzCoordinate(lng, fuzzLng, -180, 180),
   };
 }

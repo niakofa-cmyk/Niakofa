@@ -77,7 +77,7 @@ describe("Community Social legacy behavior coverage", () => {
     assert.match(homeViewFile, /searchQuery={searchQuery}/);
     assert.match(feedFile, /const visibleItems = useMemo/);
     assert.match(feedFile, /visibleItems\.map/);
-    assert.match(feedFile, /No Community posts, gratitude, or requests match this search/);
+    assert.match(feedFile, /No Community posts or requests match this search/);
   });
 
   test("Hub feed refreshes when a connected member changes a post", () => {

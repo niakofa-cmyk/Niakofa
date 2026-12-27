@@ -164,10 +164,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     requestId: number;
     requestTitle: string;
     helperName: string;
-    helperId?: number;
-    authorId: number;
-    authorName: string;
-    authorAvatar?: string;
   } | null>(null);
   // Persist active request across page refreshes (helper en-route should survive reload)
   const [activeRequestId, setActiveRequestIdState] = useState<number | null>(() => {

@@ -8,7 +8,7 @@ import {
   exchangeListingsTable,
   exchangeModerationReviewHistoryTable,
 } from "@workspace/db";
-import { eq, and, desc, sql, inArray, isNotNull } from "drizzle-orm";
+import { eq, and, desc, sql, inArray, isNotNull, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { broadcast } from "../lib/ws-hub";
@@ -212,7 +212,10 @@ router.get("/reports/griot-stories", requireAuth, requireAdmin(), adminLimiter, 
     // leftJoin, not innerJoin: if the reported story was deleted after the report
     // was filed, an innerJoin would silently drop the report itself from this
     // admin queue — the report (and its reporter) must stay visible either way.
-    .leftJoin(griotStoriesTable, eq(reportsTable.reported_griot_story_id, griotStoriesTable.id))
+    .leftJoin(griotStoriesTable, and(
+      eq(reportsTable.reported_griot_story_id, griotStoriesTable.id),
+      isNull(griotStoriesTable.gratitude_post_id),
+    ))
     .leftJoin(usersTable, eq(reportsTable.reporter_id, usersTable.id))
     .where(
       and(

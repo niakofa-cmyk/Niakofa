@@ -107,11 +107,11 @@ describe("launch deferral flags", () => {
 
   test("helper profile hides trust-score copy and collapses its stats grid while rewards are deferred", () => {
     const profile = source("../../pages/helper-profile.tsx");
-    // Stats grid must not strand the single Helps card at one-third width
-    // after Trust/Goodwill are filtered out.
+    // The profile now has Helps and the existing gated trust score only;
+    // gratitude goodwill is not a third public stat.
     assert.match(
       profile,
-      /isLaunchFeatureEnabled\("rewards"\) \? "grid-cols-3" : "grid-cols-1"/,
+      /isLaunchFeatureEnabled\("rewards"\) \? "grid-cols-2" : "grid-cols-1"/,
     );
     // The trust-score explanation only renders with the scores themselves;
     // factual Verification status carries the pilot.

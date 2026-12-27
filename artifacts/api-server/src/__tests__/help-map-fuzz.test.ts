@@ -160,18 +160,22 @@ describe("fuzzCoordinates — help-map privacy", () => {
     }
   });
 
-  it("does not return the exact input coordinates (jitter is applied)", () => {
+  it("keeps both fuzzed axes different from the exact input", () => {
     const lat = 40.7128;
     const lng = -74.006;
-    let anyDifferent = false;
     for (let i = 0; i < 20; i++) {
       const out = fuzzCoordinates(lat, lng, i + 1, "low");
-      if (out.lat !== lat || out.lng !== lng) {
-        anyDifferent = true;
-        break;
-      }
+      expect(out.lat).not.toBe(lat);
+      expect(out.lng).not.toBe(lng);
     }
-    expect(anyDifferent).toBe(true);
+  });
+
+  it("does not let rounding restore an exact emergency longitude", () => {
+    const lat = 34.76543;
+    const lng = -91.23456;
+    const out = fuzzCoordinates(lat, lng, 158, "emergency");
+    expect(out.lat).not.toBe(lat);
+    expect(out.lng).not.toBe(lng);
   });
 
   it("preserves hemisphere signs", () => {

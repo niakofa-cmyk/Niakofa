@@ -134,7 +134,7 @@ export default function HelperProfileScreen() {
         </motion.div>
 
         {/* Trust stays behind the existing rewards gate. */}
-        <div className={`grid gap-3 ${isLaunchFeatureEnabled("rewards") ? "grid-cols-3" : "grid-cols-1"}`}>
+        <div className={`grid gap-3 ${isLaunchFeatureEnabled("rewards") ? "grid-cols-2" : "grid-cols-1"}`}>
           {[
             { label: "Helps", value: helper.help_count ?? 0, color: "text-primary", icon: Heart },
             { label: "Trust", value: `${(helper.trust_score ?? 0).toFixed(0)}%`, color: "text-green-400", icon: Star },

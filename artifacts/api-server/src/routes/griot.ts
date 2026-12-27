@@ -572,7 +572,11 @@ router.get("/griot/hubs", requireAuth, generalApiLimiter, async (_req, res) => {
       const [storyCountRow] = await db
         .select({ count: sql<number>`COUNT(*)::int` })
         .from(griotStoriesTable)
-        .where(and(eq(griotStoriesTable.hub_id, hub.id), eq(griotStoriesTable.status, "published")));
+        .where(and(
+          eq(griotStoriesTable.hub_id, hub.id),
+          eq(griotStoriesTable.status, "published"),
+          isNull(griotStoriesTable.gratitude_post_id),
+        ));
 
       // Real member count for the hub. Two sources, always additive:
       //  - residents who've explicitly joined this hub's globe circle

@@ -5,7 +5,9 @@
 process.env.SESSION_SECRET = "test-session-secret-not-for-production-use-only";
 const realLocalMediaRuntime = process.env.COMMUNITY_MEDIA_BROWSER_ACCEPTANCE === "1";
 const helperTrackingPrivacyRuntime = process.env.HELPER_TRACKING_PRIVACY_RUNTIME_TEST === "1";
-if (helperTrackingPrivacyRuntime) {
+const gratitudePrivacyRuntime = process.env.GRATITUDE_PRIVACY_RUNTIME_TEST === "1";
+const authorizationMatrixRuntime = process.env.AUTHZ_MATRIX_RUNTIME_TEST === "1";
+if (helperTrackingPrivacyRuntime || gratitudePrivacyRuntime || authorizationMatrixRuntime) {
   const localDatabaseUrl = process.env.DATABASE_URL;
   const databaseUrl = localDatabaseUrl ? new URL(localDatabaseUrl) : null;
   if (!databaseUrl
@@ -13,11 +15,12 @@ if (helperTrackingPrivacyRuntime) {
     || databaseUrl.hostname !== "127.0.0.1"
     || databaseUrl.port !== "55432"
     || decodeURIComponent(databaseUrl.pathname.slice(1)) !== "niakofa_dev") {
-    throw new Error("The helper-tracking runtime suite is restricted to local niakofa_dev on 127.0.0.1:55432.");
+    throw new Error("The API privacy runtime suites are restricted to local niakofa_dev on 127.0.0.1:55432.");
   }
   process.env.DATABASE_URL = localDatabaseUrl;
   process.env.REDIS_URL = "";
   process.env.REDIS_URLS = "";
+  if (authorizationMatrixRuntime) process.env.MEDIA_PLATFORM_V21 = "0";
 } else if (realLocalMediaRuntime) {
   const localDatabaseUrl = process.env.FAMILY_STORY_RUNTIME_TEST_DATABASE_URL;
   const databaseUrl = localDatabaseUrl ? new URL(localDatabaseUrl) : null;

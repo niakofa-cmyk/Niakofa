@@ -71,7 +71,13 @@ router.post("/gratitude", requireAuth, requireApproved, communityPostLimiter, as
     .where(eq(requestsTable.id, parsed.data.request_id))
     .limit(1);
   const [helperRow] = requestRow?.helper_id
-    ? await db.select({ name: usersTable.name })
+    ? await db.select({
+      name: usersTable.name,
+      approval_status: usersTable.approval_status,
+      is_suspended: usersTable.is_suspended,
+      trust_score: usersTable.trust_score,
+      deletion_status: usersTable.deletion_status,
+    })
       .from(usersTable)
       .where(eq(usersTable.id, requestRow.helper_id))
       .limit(1)
@@ -128,15 +134,23 @@ router.post("/gratitude", requireAuth, requireApproved, communityPostLimiter, as
     request_title: attribution.request_title,
     created_at: post.created_at,
   };
-  void sendToUser(attribution.helper_id, {
-    type: "new_gratitude",
-    payload: privatePost,
-  }).catch((error: unknown) => {
-    logger.warn(
-      { errorName: error instanceof Error ? error.name : typeof error },
-      "gratitude: private recipient delivery failed",
-    );
-  });
+  const helperMayReceiveNow = helperRow?.approval_status === "approved"
+    && helperRow.is_suspended === false
+    && (helperRow.trust_score == null || helperRow.trust_score > -1)
+    && helperRow.deletion_status === "active";
+  if (helperMayReceiveNow) {
+    try {
+      await sendToUser(attribution.helper_id, {
+        type: "new_gratitude",
+        payload: privatePost,
+      });
+    } catch (error: unknown) {
+      logger.warn(
+        { errorName: error instanceof Error ? error.name : typeof error },
+        "gratitude: private recipient delivery failed",
+      );
+    }
+  }
   return res.status(201).json(privatePost);
 });
 
