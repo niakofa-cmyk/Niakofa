@@ -19,6 +19,7 @@ import { isSensitiveCategory } from "@workspace/trust-tiers";
 import { computeNextFireAt, TIME_OF_DAY_PATTERN } from "../lib/recurring-schedule";
 import { RecurringPayAmount } from "../lib/money-amounts";
 import { CURRENT_TOS_VERSION } from "../lib/tos-waiver";
+import { moderateRequestText, isHeldRequestModeration } from "../lib/post-moderation";
 
 export { computeNextFireAt };
 import { z } from "zod";
@@ -512,7 +513,12 @@ export async function processRecurringRequests(): Promise<void> {
         (sub.pay_it_forward_amount ?? 0) > 0 &&
         (await isPoolEnabled());
 
+      // Same moderation screen as POST /requests: severe matches are held
+      // from helpers until admin review; soft flags go live flagged.
+      const occurrenceMod = moderateRequestText(sub.title, sub.description ?? "");
       const insertOccurrence = (executor: Pick<typeof db, "insert">) => executor.insert(requestsTable).values({
+        moderation_status: occurrenceMod.hold ? "held" : occurrenceMod.status,
+        moderation_reason: occurrenceMod.reason,
         title: sub.title,
         description: sub.description ?? undefined,
         category: sub.category as "groceries" | "transportation" | "errands" | "home_repair" | "medical" | "emergency" | "other" | "stock_shelves" | "event_setup" | "delivery_run" | "tech_support" | "local_farm" | "food_pantry" | "moving_labor" | "pet_care" | "childcare" | "senior_care" | "yard_work" | "tutoring" | "cleaning" | "meal_prep" | "paperwork" | "business_services" | "legal_aid" | "financial_coaching" | "job_assistance" | "language_help" | "mental_health_peer" | "technology_help",
@@ -598,7 +604,17 @@ export async function processRecurringRequests(): Promise<void> {
         .where(eq(usersTable.id, sub.user_id)).limit(1);
       const userName = user?.name ?? "A neighbor";
 
-      if (newReq?.status === "pending_payment") {
+      if (newReq && isHeldRequestModeration(newReq)) {
+        await sendPushToUser(sub.user_id, {
+          title: "Recurring request under review",
+          body: `"${sub.title}" needs a quick safety review before it goes to nearby helpers.`,
+          urgency: "normal",
+          requestId: newReq.id,
+          notifType: "task_accepted" as const,
+        }).catch(() => {
+          logger.warn({ recurringId: sub.id }, "recurring-worker: review notice push failed");
+        });
+      } else if (newReq?.status === "pending_payment") {
         await sendPushToUser(sub.user_id, {
           title: "Complete payment to post your recurring request",
           body:

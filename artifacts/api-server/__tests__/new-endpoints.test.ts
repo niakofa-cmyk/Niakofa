@@ -223,6 +223,7 @@ jest.unstable_mockModule("../src/lib/sanitize.js", () => ({
 jest.unstable_mockModule("../src/lib/post-moderation.js", () => ({
   moderateRequestText: jest.fn().mockResolvedValue({ flagged: false }),
   moderatePostText:    jest.fn().mockResolvedValue({ flagged: false }),
+  isHeldRequestModeration: jest.fn((row: { moderation_status: string }) => row.moderation_status === "held"),
 }));
 
 jest.unstable_mockModule("../src/routes/leaderboard.js", () => ({

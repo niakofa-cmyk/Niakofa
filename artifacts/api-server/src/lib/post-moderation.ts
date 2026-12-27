@@ -17,9 +17,12 @@
  * - Emergency requests ALWAYS bypass the heuristic (life safety > screening).
  * - The spam patterns are retained, but we also check for illegal-service
  *   signals that someone might embed in the "other" category free-text.
- * - "Pending" requests still go live (helper community should not be
- *   blocked from helping someone in genuine need), but they are flagged for
- *   admin review via GET /admin/requests/flagged.
+ * - Soft "pending" requests (spam/caps/punctuation) still go live so a
+ *   genuine need is not blocked by a heuristic false positive, flagged for
+ *   admin review via GET /admin/requests/flagged. Severe matches
+ *   (illegal-service / blocked-content patterns) return hold=true: the
+ *   caller stores moderation_status='held', which is hidden from helpers
+ *   and unclaimable until an admin approves it.
  */
 
 /**
@@ -165,6 +168,26 @@ const ILLEGAL_SERVICE_PATTERNS: RegExp[] = [
 export interface ModerationResult {
   status: "approved" | "pending";
   reason: string | null;
+  /** Severe request match: hold from helpers until admin review. */
+  hold?: boolean;
+}
+
+const SEVERE_REQUEST_REASONS = new Set([
+  "possible illegal service request",
+  "matched blocked content pattern",
+]);
+
+/** True for a stored request row that must stay hidden/unclaimable:
+ *  new severe rows are 'held'; legacy severe rows are still 'pending'
+ *  with a severe reason and must be treated the same until reviewed. */
+export function isHeldRequestModeration(row: {
+  moderation_status: string;
+  moderation_reason?: string | null;
+}): boolean {
+  return row.moderation_status === "held"
+    || (row.moderation_status === "pending"
+      && row.moderation_reason != null
+      && SEVERE_REQUEST_REASONS.has(row.moderation_reason));
 }
 
 export function moderatePostText(message: string): ModerationResult {
@@ -229,9 +252,9 @@ export function moderatePostText(message: string): ModerationResult {
  *    should not be auto-approved if other signals fire.
  * 3. Spam patterns still apply (raw links, phone numbers, etc.)
  *
- * Returns "approved" or "pending". The caller decides what to do with
- * "pending" — for help requests, the convention is: let the request go live
- * (someone may genuinely need help) but flag it for admin review.
+ * Returns "approved" or "pending". Soft pending (spam/caps) goes live
+ * flagged; severe pending carries hold=true and must be held from helpers
+ * until an admin approves it.
  *
  * Emergency requests should bypass this entirely — life safety > screening.
  */
@@ -248,7 +271,7 @@ export function moderateRequestText(title: string, description: string): Moderat
   // Illegal service signals — most important check
   for (const pattern of ILLEGAL_SERVICE_PATTERNS) {
     if (pattern.test(combined) || pattern.test(accentless)) {
-      return { status: "pending", reason: "possible illegal service request" };
+      return { status: "pending", reason: "possible illegal service request", hold: true };
     }
   }
 
@@ -261,8 +284,8 @@ export function moderateRequestText(title: string, description: string): Moderat
 
   // Hard-block patterns (future: real classifier)
   for (const pattern of BLOCKED_PATTERNS) {
-    if (pattern.test(combined)) {
-      return { status: "pending", reason: "matched blocked content pattern" };
+    if (pattern.test(combined) || pattern.test(accentless)) {
+      return { status: "pending", reason: "matched blocked content pattern", hold: true };
     }
   }
 

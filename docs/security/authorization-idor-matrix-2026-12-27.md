@@ -20,8 +20,9 @@ Actor labels are relational: one synthetic account can be the owner in one row a
 ## Findings and fixes
 
 1. **Emergency coordinate rounding collision reproduced before the fix.** A synthetic unrelated/unapproved viewer received a fuzzed response whose longitude rounded back to the exact source longitude while latitude was approximate. The serializer was denying exact access; deterministic jitter rounded one axis to the original value. `fuzzRequestCoordinates` now forces each axis to differ from its source when rounding cancels jitter. The regression uses the observed synthetic request ID and coordinates.
-2. **Public gratitude exposure reproduced before containment.** Legacy public gratitude rows and derived feed/count surfaces were reachable without the intended sender/recipient relationship. Gratitude is now private and completion-linked; Hub feed gratitude is removed as approved, legacy public likes/promote endpoints are disabled, and old Griot copies are excluded from public projections. Existing records are retained.
-3. **No broad authorization bypass was reproduced** in the exercised direct-message, notification, replay, settings, transaction, cashout, Exchange, or private media flows. Tests assert response status and serialized marker absence, and verify forged notification IDs do not change another user’s row.
+2. **Emergency coordinates were fuzzed twice after the latest-main merge.** The list serializer and centralized fail-closed emergency policy both applied jitter, shifting discovery pins farther than intended. The list now leaves emergency points for the central eligibility policy to fuzz exactly once; synthetic discovery and participant tests pass.
+3. **Public gratitude exposure reproduced before containment.** Legacy public gratitude rows and derived feed/count surfaces were reachable without the intended sender/recipient relationship. Gratitude is now private and completion-linked; Hub feed gratitude is removed as approved, legacy public likes/promote endpoints are disabled, and old Griot copies are excluded from public projections. Existing records are retained.
+4. **No broad authorization bypass was reproduced** in the exercised direct-message, notification, replay, settings, transaction, cashout, Exchange, or private media API flows. Tests assert response status and serialized marker absence, and verify forged notification IDs do not change another user’s row.
 
 ## Evidence
 
@@ -38,8 +39,9 @@ The runtime checks exercise the primary resource families and direct API/socket 
 
 ## Local gate results
 
-- API package: 139 Jest suites passed (963 passed, 20 skipped), the additional endpoint suite passed 19 tests, and the standalone Node tests passed 20 tests.
+- API package: 143 Jest suites passed (973 passed, 20 skipped), the additional endpoint suite passed 19 tests, and the standalone Node tests passed 20 tests.
 - Frontend package: 89 suites passed, 751 tests passed.
-- Focused synthetic runtime checks: helper tracking/request chat 6/6; user-scoped authorization matrix 1/1; private gratitude 1/1; community media 6/6; Exchange lifecycle passed against the local migrated database.
+- Focused synthetic runtime checks: helper tracking/request chat 6/6; user-scoped authorization matrix 1/1; private gratitude 1/1; community media API access 5/5; Exchange lifecycle passed against the local migrated database.
 - Full workspace typecheck, lint, and build passed. The build emitted one non-blocking CSS comment-parser warning from the existing `pb-safe` utility.
 - The browser preview rendered the login screen for `/community`; the authenticated Community UI was not visually verified. The visible page logged a generic 429 resource response.
+- The optional real-browser Media Studio acceptance failed after clicking “Share Moment”: the editor remained open instead of completing publication. This did not fail the five API media/privacy cases, but the publish gate remains blocked. No push, CI/deployment verification, or live health check was attempted.

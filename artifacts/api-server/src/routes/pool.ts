@@ -27,6 +27,7 @@ import {
 } from "../lib/community-pool";
 import Stripe from "stripe";
 import { isExactCentAmount } from "../lib/money-amounts";
+import { toPublicPoolLedgerEntry } from "../lib/pool-ledger-public";
 
 const _STRIPE_SK = getStripeSecretKey();
 const _stripe = _STRIPE_SK
@@ -180,26 +181,26 @@ router.get("/pool/stats", generalApiLimiter, async (_req, res) => {
 router.get("/pool/ledger", generalApiLimiter, async (req, res) => {
   try {
     const limit = Math.min(Math.max(parseInt(String(req.query["limit"] ?? "25")) || 25, 1), 50);
+    // Public, unauthenticated transparency feed: select only fields the
+    // public serializer may expose. Never select notes (free text with
+    // request titles / Stripe PaymentIntent ids), request_id, or
+    // paid_out_reference / stripe_*_transaction_id — see
+    // lib/pool-ledger-public.ts.
     const rows = await db
       .select({
         id: communityPoolLedgerTable.id,
         entry_type: communityPoolLedgerTable.entry_type,
         amount: communityPoolLedgerTable.amount,
-        request_id: communityPoolLedgerTable.request_id,
-        notes: communityPoolLedgerTable.notes,
         created_at: communityPoolLedgerTable.created_at,
         user_name: usersTable.name,
         gross_amount_cents: communityPoolFinancialEventsTable.gross_amount_cents,
         stripe_fee_cents: communityPoolFinancialEventsTable.stripe_fee_cents,
         climate_contribution_cents: communityPoolFinancialEventsTable.climate_contribution_cents,
         net_amount_cents: communityPoolFinancialEventsTable.net_amount_cents,
-         stripe_verification_status: communityPoolFinancialEventsTable.stripe_verification_status,
+        stripe_verification_status: communityPoolFinancialEventsTable.stripe_verification_status,
         settlement_status: communityPoolFinancialEventsTable.settlement_status,
         available_on: communityPoolFinancialEventsTable.available_on,
-         paid_out_at: communityPoolFinancialEventsTable.paid_out_at,
-         paid_out_reference: communityPoolFinancialEventsTable.paid_out_reference,
-        stripe_balance_transaction_id: communityPoolFinancialEventsTable.stripe_balance_transaction_id,
-         stripe_climate_transaction_id: communityPoolFinancialEventsTable.stripe_climate_transaction_id,
+        paid_out_at: communityPoolFinancialEventsTable.paid_out_at,
       })
       .from(communityPoolLedgerTable)
       .leftJoin(usersTable, eq(communityPoolLedgerTable.user_id, usersTable.id))
@@ -210,32 +211,7 @@ router.get("/pool/ledger", generalApiLimiter, async (req, res) => {
       .orderBy(desc(communityPoolLedgerTable.created_at))
       .limit(limit);
 
-    res.json({
-      entries: rows.map((r) => ({
-        id: r.id,
-        entry_type: r.entry_type,
-        amount: r.amount,
-        request_id: r.request_id,
-        // Only sponsors are named (first name) — helper payouts stay anonymous
-        display_name:
-          r.entry_type === "sponsor_contribution" && r.user_name
-            ? r.user_name.split(" ")[0]
-            : null,
-        notes: r.notes,
-        created_at: r.created_at,
-        gross_amount_cents: r.gross_amount_cents,
-        stripe_fee_cents: r.stripe_fee_cents,
-        climate_contribution_cents: r.climate_contribution_cents,
-        net_amount_cents: r.net_amount_cents,
-        stripe_verification_status: r.stripe_verification_status,
-        settlement_status: r.settlement_status,
-        available_on: r.available_on,
-        paid_out_at: r.paid_out_at,
-        paid_out_reference: r.paid_out_reference,
-        stripe_balance_transaction_id: r.stripe_balance_transaction_id,
-         stripe_climate_transaction_id: r.stripe_climate_transaction_id,
-      })),
-    });
+    res.json({ entries: rows.map(toPublicPoolLedgerEntry) });
   } catch (err) {
     logger.error({ err }, "Failed to load pool ledger");
     res.status(500).json({ error: "Failed to load pool ledger" });

@@ -38,6 +38,7 @@ import {
   type EmergencyRequestLocationViewer,
 } from "../lib/helper-tracking";
 import { fuzzRequestCoordinates } from "../lib/request-location";
+import { toNonParticipantRequest, toPublicNearbyRequest } from "../lib/request-nearby-public";
 import type { TrustTier } from "@workspace/trust-tiers";
 import { stripTags } from "../lib/sanitize";
 import { logger } from "../lib/logger";
@@ -48,7 +49,7 @@ import { isCompletedActivityHidden } from "../lib/activity-sharing";
 import { TipWalletBody, isExactCentAmount } from "../lib/money-amounts";
 import { CURRENT_TOS_VERSION } from "../lib/tos-waiver";
 import { sendReceipt } from "../lib/mailer";
-import { moderateRequestText } from "../lib/post-moderation";
+import { moderateRequestText, isHeldRequestModeration } from "../lib/post-moderation";
 import { validateRequestCreateFields } from "../lib/request-create-validation";
 import Stripe from "stripe";
 import type { repaymentPlansTable as RepaymentPlansTable } from "@workspace/db";
@@ -305,6 +306,8 @@ router.get("/requests/nearby", async (req, res) => {
       SELECT hr.*
       FROM help_requests hr
       WHERE hr.status = 'open'
+        AND hr.moderation_status <> 'held'
+        AND NOT (hr.moderation_status = 'pending' AND hr.moderation_reason IN ('possible illegal service request', 'matched blocked content pattern'))
         AND hr.geog IS NOT NULL
         AND ST_DWithin(
           ST_MakePoint(${lng}, ${lat})::geography,
@@ -329,7 +332,7 @@ router.get("/requests/nearby", async (req, res) => {
       { error_type: geoErr instanceof Error ? geoErr.name : typeof geoErr },
       "nearby: PostGIS unavailable, falling back to Haversine",
     );
-    const allOpen = await db.select().from(requestsTable).where(eq(requestsTable.status, "open"));
+    const allOpen = (await db.select().from(requestsTable).where(eq(requestsTable.status, "open"))).filter((r) => !isHeldRequestModeration(r));
     nearby = allOpen
       .filter(r => distanceMiles(lat, lng, r.lat, r.lng) <= candidateRadiusMeters / 1609.344)
       .sort((a, b) => {
@@ -366,15 +369,13 @@ router.get("/requests/nearby", async (req, res) => {
   const userMap = Object.fromEntries(users.map(u => [u.id, u]));
 
   res.locals.requestEmergencyCoordinatesAlreadyFuzzed = true;
-  return res.json(approximateNearby.map(r => {
-    return {
-      ...r,
-      requester_name: userMap[r.requester_id]?.name ?? null,
-      requester_avatar: userMap[r.requester_id]?.avatar_url ?? null,
-      helper_name: null,
-      estimated_duration_min: Math.round(r.distance_miles * 3),
-    };
-  }));
+  // Allowlist only — spreading the raw row leaked geog (exact point),
+  // hardship notes, Stripe travel-auth ids, and operation keys publicly.
+  return res.json(approximateNearby.map(r => toPublicNearbyRequest({
+    ...r,
+    requester_name: userMap[r.requester_id]?.name ?? null,
+    requester_avatar: userMap[r.requester_id]?.avatar_url ?? null,
+  })));
 });
 
 router.get("/requests", requireAuth, async (req, res) => {
@@ -456,6 +457,11 @@ router.get("/requests", requireAuth, async (req, res) => {
   if (params.data.category) {
     conditions.push(eq(requestsTable.category, params.data.category));
   }
+  if (!callerIsAdmin) {
+    // Held (severe moderation) requests are visible only to their
+    // requester and assigned helper until an admin approves them.
+    conditions.push(sql`NOT ((${requestsTable.moderation_status} = 'held' OR (${requestsTable.moderation_status} = 'pending' AND ${requestsTable.moderation_reason} IN ('possible illegal service request', 'matched blocked content pattern'))) AND ${requestsTable.requester_id} <> ${callerId} AND (${requestsTable.helper_id} IS NULL OR ${requestsTable.helper_id} <> ${callerId}))`);
+  }
   if (helperId !== null) conditions.push(eq(requestsTable.helper_id, helperId));
   if (requesterId !== null) conditions.push(eq(requestsTable.requester_id, requesterId));
 
@@ -518,17 +524,32 @@ router.get("/requests", requireAuth, async (req, res) => {
     const isParticipant =
       r.requester_id === callerId ||
       (r.helper_id != null && r.helper_id === callerId);
-    const { lat: fLat, lng: fLng } = r.urgency === "emergency" || isParticipant || callerIsAdmin
+    const hasFullAccess = isParticipant || callerIsAdmin;
+    // Emergency requests fuzz for non-participants too — urgency is not a
+    // reason to hand every signed-in account the exact destination.
+    // Emergency destinations are left raw here so the router-level serializer
+    // can apply the stricter active-account/eligible-helper policy exactly
+    // once. Other requests keep the list's normal participant fuzzing rule.
+    const { lat: fLat, lng: fLng } = r.urgency === "emergency" || hasFullAccess
       ? { lat: r.lat, lng: r.lng }
       : fuzzRequestCoordinates(r.lat, r.lng, r.id, r.urgency);
-    return {
-      ...r,
-      lat: fLat,
-      lng: fLng,
+    const extras = {
       requester_name: userMap[r.requester_id]?.name ?? null,
       requester_avatar: userMap[r.requester_id]?.avatar_url ?? null,
       helper_name: r.helper_id ? (userMap[r.helper_id]?.name ?? null) : null,
       helper_avatar: r.helper_id ? (userMap[r.helper_id]?.avatar_url ?? null) : null,
+    };
+    if (!hasFullAccess) {
+      // Allowlist only: the raw row carries hardship notes, Stripe
+      // travel-auth ids, operation keys, moderation internals, and
+      // pledge repayment state that non-participants must never see.
+      return toNonParticipantRequest({ ...r, lat: fLat, lng: fLng }, extras);
+    }
+    return {
+      ...r,
+      lat: fLat,
+      lng: fLng,
+      ...extras,
       distance_miles: null,
       estimated_duration_min: null,
     };
@@ -850,8 +871,9 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
   // ── Content moderation ─────────────────────────────────────────────────────
   // Emergency requests bypass screening entirely — life safety cannot wait for
   // an admin queue. All other requests get the heuristic filter applied to the
-  // combined title + description. "Pending" requests still go live (someone
-  // genuinely needs help), but they are flagged for admin review.
+  // combined title + description. Soft "pending" (spam/caps) still goes live
+  // flagged; severe matches (illegal/blocked) are held from helpers until an
+  // admin approves them.
   // Server-side bounds validation for estimated_hours.
   // A malicious caller submitting a huge value (e.g. 10000 hours) would
   // inflate the guaranteed minimum calculation and create unbounded payout
@@ -870,13 +892,13 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
   }
 
   const isEmergencyUrgency = parsed.data.urgency === "emergency";
-  let modStatus: "approved" | "pending" = "approved";
+  let modStatus: "approved" | "pending" | "held" = "approved";
   let modReason: string | null = null;
   if (!isEmergencyUrgency) {
     const modResult = moderateRequestText(parsed.data.title, parsed.data.description ?? "");
-    modStatus = modResult.status;
+    modStatus = modResult.hold ? "held" : modResult.status;
     modReason = modResult.reason;
-    if (modStatus === "pending") {
+    if (modStatus !== "approved") {
       logger.warn(
         { requester_id: req.authenticatedUserId, title: parsed.data.title, reason: modReason },
         "help request flagged for moderation review",
@@ -978,8 +1000,10 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
     estimated_duration_min: null,
     ...(livableWageInfo ? { livable_wage_info: livableWageInfo } : {}),
   };
-  if (request.status === "pending_payment") {
-    // Held until payment confirms; webhook broadcasts + pushes on flip to open.
+  if (request.status === "pending_payment" || isHeldRequestModeration(request)) {
+    // Held until payment confirms (webhook broadcasts on flip to open) or,
+    // for severe moderation matches, until an admin approves — neither is
+    // broadcast or pushed to helpers now.
     return res.status(201).json(enriched);
   }
   broadcastRequestEvent("REQUEST_CREATED", "new_request", enriched);
@@ -1045,15 +1069,16 @@ router.get("/requests/:id", requireAuth, async (req, res) => {
   const isAssignedHelper = request.helper_id === authenticatedUserId;
   const isAdmin          = authUser?.is_admin === true;
   const hasFullAccess    = isRequester || isAssignedHelper || isAdmin;
-
-  // Fuzz coordinates for users who have no operational need for full precision
-  let lat = request.lat;
-  let lng = request.lng;
-  if (request.urgency !== "emergency" && !hasFullAccess && lat !== null && lng !== null) {
-    // ±0.0009° ≈ ±100 m — same jitter as /requests/nearby
-    lat = lat + (Math.random() - 0.5) * 0.0018;
-    lng = lng + (Math.random() - 0.5) * 0.0018;
+  if (isHeldRequestModeration(request) && !hasFullAccess) {
+    return res.status(404).json({ error: "Not found" });
   }
+
+  // Fuzz coordinates for users who have no operational need for full
+  // precision — emergency included. Deterministic fuzz (same point every
+  // read) so repeated reads cannot be averaged back to the exact address.
+  const { lat, lng } = hasFullAccess
+    ? { lat: request.lat, lng: request.lng }
+    : fuzzRequestCoordinates(request.lat, request.lng, request.id, request.urgency);
 
   let helperName = null;
   if (request.helper_id) {
@@ -1061,13 +1086,21 @@ router.get("/requests/:id", requireAuth, async (req, res) => {
     helperName = helper?.name ?? null;
   }
 
+  const extras = {
+    requester_name: requester?.name ?? null,
+    requester_avatar: requester?.avatar_url ?? null,
+    helper_name: helperName,
+  };
+  if (!hasFullAccess) {
+    // Allowlist only — see toNonParticipantRequest. The raw row must
+    // never reach a non-participant, whatever the urgency.
+    return res.json(toNonParticipantRequest({ ...request, lat, lng }, extras));
+  }
   return res.json({
     ...request,
     lat,
     lng,
-    requester_name: requester?.name ?? null,
-    requester_avatar: requester?.avatar_url ?? null,
-    helper_name: helperName,
+    ...extras,
     distance_miles: null,
     estimated_duration_min: null,
   });
@@ -1097,6 +1130,19 @@ router.patch("/requests/:id", requireAuth, async (req, res) => {
     updates.description = bParsed.data.description != null ? stripTags(bParsed.data.description) : null;
   }
   if (bParsed.data.urgency !== undefined) updates.urgency = bParsed.data.urgency;
+  // Editing the description re-runs moderation: an approved request must
+  // not be edited into an illegal/blocked one that stays live, and a held
+  // request stays held until an admin clears it (no self-clearing by edit).
+  if (bParsed.data.description !== undefined && request.urgency !== "emergency") {
+    const mod = moderateRequestText(request.title, (updates.description as string | null) ?? "");
+    if (mod.hold) {
+      updates.moderation_status = "held";
+      updates.moderation_reason = mod.reason;
+    } else if (!isHeldRequestModeration(request)) {
+      updates.moderation_status = mod.status;
+      updates.moderation_reason = mod.reason;
+    }
+  }
   if (Object.keys(updates).length === 0) {
     // Nothing settable was sent (e.g. status-only body, ignored above).
     // Drizzle .set({}) throws; return the current row unchanged instead.
@@ -1105,7 +1151,9 @@ router.patch("/requests/:id", requireAuth, async (req, res) => {
   const [updatedRequest] = await db.update(requestsTable).set(updates).where(eq(requestsTable.id, pParsed.data.id)).returning();
   if (!updatedRequest) return res.status(404).json({ error: "Not found" });
   const enriched = { ...updatedRequest, requester_name: null, requester_avatar: null, helper_name: null, distance_miles: null, estimated_duration_min: null };
-  broadcast({ type: "request_updated", payload: enriched });
+  if (!isHeldRequestModeration(updatedRequest)) {
+    broadcast({ type: "request_updated", payload: enriched });
+  }
   return res.json(enriched);
 });
 
@@ -1125,11 +1173,14 @@ router.post("/requests/:id/claim", requireAuth, requireApproved, requestClaimLim
   // Emergency requests bypass this check by design (consistent with the
   // rest of the urgency-based bypass pattern used elsewhere in this file).
   const [existingFull] = await db
-    .select({ lat: requestsTable.lat, lng: requestsTable.lng, urgency: requestsTable.urgency, category: requestsTable.category, requester_id: requestsTable.requester_id, helper_id: requestsTable.helper_id, status: requestsTable.status, hub_id: requestsTable.hub_id })
+    .select({ lat: requestsTable.lat, lng: requestsTable.lng, urgency: requestsTable.urgency, category: requestsTable.category, requester_id: requestsTable.requester_id, helper_id: requestsTable.helper_id, status: requestsTable.status, hub_id: requestsTable.hub_id, moderation_status: requestsTable.moderation_status, moderation_reason: requestsTable.moderation_reason })
     .from(requestsTable)
     .where(eq(requestsTable.id, pParsed.data.id))
     .limit(1);
 
+  if (existingFull && isHeldRequestModeration(existingFull)) {
+    return res.status(409).json({ error: "This request is not available." });
+  }
   // A requester cannot claim their own request as a helper.
   if (existingFull && existingFull.requester_id === helperId) {
     return res.status(403).json({ error: "You cannot claim your own request." });
@@ -1260,7 +1311,7 @@ router.post("/requests/:id/claim", requireAuth, requireApproved, requestClaimLim
   const request = await db.transaction(async (tx) => {
     const [claimed] = await tx.update(requestsTable)
       .set({ status: "claimed", helper_id: helperId, claimed_at: new Date(), rematch_deadline: null })
-      .where(and(eq(requestsTable.id, pParsed.data.id), eq(requestsTable.status, "open")))
+      .where(and(eq(requestsTable.id, pParsed.data.id), eq(requestsTable.status, "open"), sql`${requestsTable.moderation_status} <> 'held'`))
       .returning();
     if (!claimed) return null;
 
@@ -2553,6 +2604,7 @@ router.post("/requests/:id/helpers/join", requireAuth, requireApproved, async (r
   if (request.status !== "claimed" && request.status !== "en_route" && request.status !== "arrived") {
     return res.status(409).json({ error: "Request must be claimed before joining the chain" });
   }
+  if (isHeldRequestModeration(request)) return res.status(409).json({ error: "This request is not available." });
   if (request.requester_id === helperId) return res.status(409).json({ error: "Requester cannot join the help chain" });
   if (request.helper_id === helperId) return res.status(409).json({ error: "Primary helper is already on this request" });
 
@@ -2697,10 +2749,9 @@ router.patch("/admin/requests/:id/pledge-status", requireAuth, requireAdmin(), a
 });
 
 // ── Admin: Flagged requests moderation queue ──────────────────────────────────
-// GET /admin/requests/flagged — list requests with moderation_status='pending'
-// These are requests that tripped the heuristic screen (spam/illegal signals)
-// but were still created (to not block someone who genuinely needs help).
-// Admins can approve or reject them here.
+// GET /admin/requests/flagged — list 'pending' (soft-flagged, live) and
+// 'held' (severe match, hidden from helpers) requests. Admins approve or
+// reject them here; approving a held open request dispatches it.
 router.get("/admin/requests/flagged", requireAuth, requireAdmin(), adminLimiter, async (_req, res) => {
   const flagged = await db
     .select({
@@ -2719,7 +2770,7 @@ router.get("/admin/requests/flagged", requireAuth, requireAdmin(), adminLimiter,
     })
     .from(requestsTable)
     .leftJoin(usersTable, eq(usersTable.id, requestsTable.requester_id))
-    .where(eq(requestsTable.moderation_status, "pending"))
+    .where(inArray(requestsTable.moderation_status, ["pending", "held"]))
     .orderBy(requestsTable.created_at);
 
   return res.json(flagged);
@@ -2728,7 +2779,7 @@ router.get("/admin/requests/flagged", requireAuth, requireAdmin(), adminLimiter,
 // POST /admin/requests/:id/moderate — approve or reject a flagged request
 // action: 'approve' → set moderation_status='approved' (request stays live)
 // action: 'reject'  → set moderation_status='rejected' + cancel the request
-// Only operates on rows where moderation_status='pending' to match queue semantics.
+// Only operates on rows where moderation_status is 'pending' or 'held'.
 router.post("/admin/requests/:id/moderate", requireAuth, requireAdmin(), adminLimiter, async (req, res) => {
   const adminId = req.authenticatedUserId!;
   const requestId = parseInt(String(req.params.id), 10);
@@ -2753,16 +2804,23 @@ router.post("/admin/requests/:id/moderate", requireAuth, requireAdmin(), adminLi
   }
 
   // WHERE clause:
-  //   - moderation_status = 'pending' (prevents re-moderation of already-reviewed rows)
+  //   - moderation_status in ('pending','held') (no re-moderation of reviewed rows)
   //   - For reject: also restrict to open/pending_owner_approval (cannot cancel completed work)
   const whereClause =
     action === "approve"
-      ? and(eq(requestsTable.id, requestId), eq(requestsTable.moderation_status, "pending"))
+      ? and(eq(requestsTable.id, requestId), inArray(requestsTable.moderation_status, ["pending", "held"]))
       : and(
           eq(requestsTable.id, requestId),
-          eq(requestsTable.moderation_status, "pending"),
-          inArray(requestsTable.status, ["open", "pending_owner_approval"]),
+          inArray(requestsTable.moderation_status, ["pending", "held"]),
+          inArray(requestsTable.status, ["open", "pending_owner_approval", "pending_payment"]),
         );
+
+  const [prior] = await db
+    .select({ moderation_status: requestsTable.moderation_status, moderation_reason: requestsTable.moderation_reason })
+    .from(requestsTable)
+    .where(eq(requestsTable.id, requestId))
+    .limit(1);
+  const wasHeld = prior ? isHeldRequestModeration(prior) : false;
 
   const [updated] = await db
     .update(requestsTable)
@@ -2778,7 +2836,7 @@ router.post("/admin/requests/:id/moderate", requireAuth, requireAdmin(), adminLi
       .where(eq(requestsTable.id, requestId))
       .limit(1);
     if (!check) return res.status(404).json({ error: "Request not found." });
-    if (check.moderation_status !== "pending") {
+    if (check.moderation_status !== "pending" && check.moderation_status !== "held") {
       return res.status(409).json({ error: "Request is not in pending moderation state.", moderation_status: check.moderation_status });
     }
     // reject attempted on a claimed/completed request
@@ -2795,6 +2853,17 @@ router.post("/admin/requests/:id/moderate", requireAuth, requireAdmin(), adminLi
     { request_id: requestId, action, admin_id: adminId, title: updated.title },
     `Admin ${action === "approve" ? "approved" : "rejected"} flagged request`,
   );
+  // A held request was never dispatched; approving it while open sends it
+  // to helpers now (same broadcast + nearby push as creation).
+  if (action === "approve" && wasHeld && updated.status === "open") {
+    broadcastRequestEvent("REQUEST_CREATED", "new_request", {
+      ...updated, requester_name: null, requester_avatar: null, helper_name: null,
+      distance_miles: null, estimated_duration_min: null,
+    });
+    const alert = nearbyRequestAlert(updated);
+    sendPushToNearbyHelpers(updated.lat, updated.lng, alert.radiusMiles, alert.payload)
+      .catch((err) => logger.warn({ err, requestId }, "push: nearby delivery failed after moderation approval"));
+  }
   return res.json(updated);
 });
 
