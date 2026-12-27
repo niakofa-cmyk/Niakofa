@@ -1,0 +1,419 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Home Desktop — Niakofa</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'deep-navy': '#08182B',
+        'cyan-accent': '#00CFFF',
+        'amber-accent': '#FFB703',
+        'coral-accent': '#FF5A5F',
+        'primary': '#00CFFF',
+        'on-primary': '#08182B',
+        'primary-container': '#003544',
+        'on-primary-container': '#B8EAFF',
+        'secondary': '#FFB703',
+        'on-secondary': '#08182B',
+        'secondary-container': '#422C00',
+        'on-secondary-container': '#FFDEA9',
+        'tertiary': '#FF5A5F',
+        'on-tertiary': '#08182B',
+        'tertiary-container': '#680010',
+        'on-tertiary-container': '#FFDAD8',
+        'surface': '#08182B',
+        'surface-container-low': '#0D1C2F',
+        'surface-container': '#13263E',
+        'surface-container-high': '#233145',
+        'on-surface': '#EBF1FF',
+        'on-surface-variant': '#9DACC5',
+        'outline': '#39485D',
+        'outline-variant': '#233145',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '18px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '20px',
+        'section': '24px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Fraunces"', 'sans-serif'],
+        'headline': ['"Fraunces"', 'sans-serif'],
+        'title': ['"Figtree"', 'sans-serif'],
+        'body': ['"Figtree"', 'sans-serif'],
+        'label': ['"Figtree"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.8px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+        'shimmer': '1600ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'shimmer': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'shimmer': 'ease-in-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] max-w-[1440px] mx-auto bg-surface flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Left Sidebar Navigation -->
+    <aside aria-label="Primary sidebar" class="w-[248px] shrink-0 bg-surface-container-low border-r border-outline-variant flex flex-col justify-between p-gutter-xl sticky top-0 h-[1024px]" data-stitch-vh="h-[1024px]===h-screen">
+      <div class="flex flex-col gap-section">
+        <!-- Brand -->
+        <div class="flex flex-col gap-gutter-xs px-gutter-sm">
+          <span class="font-label text-label-sm text-secondary uppercase" data-design-text-token="label-sm">NIAKOFA</span>
+          <span class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Front Porch</span>
+          <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Maple Heights area</span>
+        </div>
+
+        <!-- Primary 5 Nav Items -->
+        <nav aria-label="Main sections" class="flex flex-col gap-gutter-xs">
+          <a href="../desktop-home/HomeDesktop.html" aria-current="page" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md rounded-lg text-primary bg-primary-container/40 shadow-[0_0_16px_rgba(0,207,255,0.14)]">
+            <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">home</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Home</span>
+          </a>
+          <a href="../moments-feed/MomentsFeed.html" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">auto_awesome</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Moments</span>
+          </a>
+          <a href="../people-discovery/PeopleDiscovery.html" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">group</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">People</span>
+          </a>
+          <a href="../desktop-exchange/ExchangeDesktop.html" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">swap_horiz</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Exchange</span>
+          </a>
+          <a href="../profile-home/MyProfile.html" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">person</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Profile</span>
+          </a>
+        </nav>
+
+        <!-- Desktop Views & Shortcuts -->
+        <div class="flex flex-col gap-gutter-xs pt-gutter-md border-t border-outline-variant">
+          <span class="font-label text-label-sm text-on-surface-variant uppercase px-gutter-sm mb-gutter-xs" data-design-text-token="label-sm">Porch tools</span>
+          <a href="../desktop-map/MapListDesktop.html" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">map</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Map + List</span>
+          </a>
+          <a href="../messages-inbox/MessagesInbox.html" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">chat_bubble</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Messages</span>
+          </a>
+          <a href="../wallet-balance/WalletBalanceHistory.html" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">account_balance_wallet</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Wallet ($0 fee)</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Signed-in Neighbor Summary -->
+      <div class="flex items-center gap-gutter-md p-gutter-md rounded-xl bg-surface-container border border-outline-variant">
+        <div class="w-10 h-10 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center shrink-0" role="img" aria-label="Alex M. avatar">
+          <span class="font-label text-label-md" data-design-text-token="label-md">AM</span>
+        </div>
+        <div class="flex flex-col min-w-0">
+          <span class="font-title text-title-sm text-on-surface" data-design-text-token="title-sm">Alex M.</span>
+          <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Approximate area only</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Feed Column -->
+    <main class="flex-1 min-w-0 p-section flex flex-col gap-section">
+
+      <!-- Greeting Header -->
+      <header class="flex items-end justify-between gap-gutter-lg pb-gutter-lg border-b border-outline-variant">
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-sm text-secondary uppercase" data-design-text-token="label-sm">GOOD EVENING · MAPLE HEIGHTS AREA</span>
+          <h1 class="font-headline text-display-lg text-on-surface" data-design-text-token="display-lg">Welcome back to the porch, Alex</h1>
+          <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">
+            Solidarity, not charity. Neighbors share approximate areas only — hidden profiles never appear.
+          </p>
+        </div>
+        <div class="flex items-center gap-gutter-sm shrink-0">
+          <a href="../desktop-map/MapListDesktop.html" class="inline-flex items-center justify-center gap-gutter-xs min-h-[44px] px-gutter-lg rounded-full bg-surface-container text-on-surface border border-outline-variant hover:bg-surface-container-high transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">map</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Map + List</span>
+          </a>
+          <a href="../help-create/CreateHelpRequest.html" class="inline-flex items-center justify-center gap-gutter-xs min-h-[44px] px-gutter-lg rounded-full bg-secondary text-on-secondary hover:brightness-110 transition-all duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Post an Ask</span>
+          </a>
+        </div>
+      </header>
+
+      <!-- Porch Exchange Ask / Offer Strip -->
+      <section aria-label="Porch Exchange strip" class="flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Porch Exchange</h2>
+            <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Recent asks and offers within ≈1.0 mi</p>
+          </div>
+          <a href="../desktop-exchange/ExchangeDesktop.html" class="inline-flex items-center justify-center min-h-[44px] px-gutter-md rounded-full text-primary hover:bg-surface-container transition-colors duration-state-change">
+            <span class="font-label text-label-md" data-design-text-token="label-md">Open Exchange</span>
+          </a>
+        </div>
+
+        <div class="grid grid-cols-3 gap-gutter-md">
+          <!-- Card 1: ASK -->
+          <a href="../desktop-exchange/ExchangeDesktop.html" class="flex flex-col justify-between gap-gutter-md p-gutter-lg rounded-xl bg-surface-container border border-outline-variant hover:border-secondary/50 transition-colors duration-state-change">
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm uppercase" data-design-text-token="label-sm">ASK</span>
+                <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">≈0.4 mi</span>
+              </div>
+              <h3 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Step ladder borrow</h3>
+              <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Need a 6-ft ladder for 20 minutes this afternoon.</p>
+            </div>
+            <div class="flex items-center gap-gutter-sm pt-gutter-sm border-t border-outline-variant">
+              <div class="w-8 h-8 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center shrink-0">
+                <span class="font-label text-label-sm" data-design-text-token="label-sm">MR</span>
+              </div>
+              <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Maya R. · Maple Heights</span>
+            </div>
+          </a>
+
+          <!-- Card 2: OFFER -->
+          <a href="../desktop-exchange/ExchangeDesktop.html" class="flex flex-col justify-between gap-gutter-md p-gutter-lg rounded-xl bg-surface-container border border-outline-variant hover:border-primary/50 transition-colors duration-state-change">
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-primary-container text-on-primary-container font-label text-label-sm uppercase" data-design-text-token="label-sm">OFFER</span>
+                <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">≈0.6 mi</span>
+              </div>
+              <h3 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Winter squash &amp; herbs</h3>
+              <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Three butternut squash from the community plot.</p>
+            </div>
+            <div class="flex items-center gap-gutter-sm pt-gutter-sm border-t border-outline-variant">
+              <div class="w-8 h-8 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
+                <span class="font-label text-label-sm" data-design-text-token="label-sm">JK</span>
+              </div>
+              <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Jonah K. · Oakwood</span>
+            </div>
+          </a>
+
+          <!-- Card 3: ASK -->
+          <a href="../desktop-exchange/ExchangeDesktop.html" class="flex flex-col justify-between gap-gutter-md p-gutter-lg rounded-xl bg-surface-container border border-outline-variant hover:border-secondary/50 transition-colors duration-state-change">
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm uppercase" data-design-text-token="label-sm">ASK</span>
+                <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">≈0.8 mi</span>
+              </div>
+              <h3 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Quick jump-start</h3>
+              <p class="font-body text-body-sm text-on-surface-variant text-balance" data-design-text-token="body-sm">Battery died after work; cables are ready.</p>
+            </div>
+            <div class="flex items-center gap-gutter-sm pt-gutter-sm border-t border-outline-variant">
+              <div class="w-8 h-8 rounded-full bg-tertiary-container text-on-tertiary-container flex items-center justify-center shrink-0">
+                <span class="font-label text-label-sm" data-design-text-token="label-sm">PS</span>
+              </div>
+              <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Priya S. · Cedar Park</span>
+            </div>
+          </a>
+        </div>
+      </section>
+
+      <!-- Moments Grid -->
+      <section aria-label="Moments grid" class="flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Neighborhood Moments</h2>
+            <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Quiet gratitude and porch notes — no algorithms, no scores</p>
+          </div>
+          <a href="../moments-feed/MomentsFeed.html" class="inline-flex items-center justify-center min-h-[44px] px-gutter-md rounded-full text-primary hover:bg-surface-container transition-colors duration-state-change">
+            <span class="font-label text-label-md" data-design-text-token="label-md">View all</span>
+          </a>
+        </div>
+
+        <div class="grid grid-cols-2 gap-gutter-lg">
+          <!-- Moment 1 -->
+          <article class="flex flex-col gap-gutter-md p-gutter-lg rounded-xl bg-surface-container border border-outline-variant">
+            <div class="rounded-md overflow-hidden bg-surface-container-low border border-outline-variant h-40 flex items-center justify-center">
+              <svg viewBox="0 0 320 140" class="w-full h-full" role="img" aria-label="Warm porch lantern illustration">
+                <rect width="320" height="140" fill="#0D1C2F"></rect>
+                <circle cx="160" cy="64" r="46" fill="#FFB703" fill-opacity="0.14"></circle>
+                <circle cx="160" cy="64" r="24" fill="#FFB703" fill-opacity="0.28"></circle>
+                <path d="M90 112 L160 44 L230 112" stroke="#00CFFF" stroke-width="2.5" fill="none" stroke-linecap="round"></path>
+                <rect x="148" y="64" width="24" height="32" rx="6" fill="#13263E" stroke="#FFB703" stroke-width="2"></rect>
+                <circle cx="160" cy="78" r="5" fill="#FFB703"></circle>
+              </svg>
+            </div>
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <div class="w-8 h-8 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center shrink-0">
+                  <span class="font-label text-label-sm" data-design-text-token="label-sm">MR</span>
+                </div>
+                <span class="font-title text-title-sm text-on-surface" data-design-text-token="title-sm">Maya R. · Maple Heights</span>
+              </div>
+              <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">2h ago</span>
+            </div>
+            <p class="font-body text-body-md text-on-surface text-pretty" data-design-text-token="body-md">
+              Thank you to Devon for dropping off groceries before the rain started. Porch light is on if anyone needs warm tea.
+            </p>
+          </article>
+
+          <!-- Moment 2 -->
+          <article class="flex flex-col gap-gutter-md p-gutter-lg rounded-xl bg-surface-container border border-outline-variant">
+            <div class="rounded-md overflow-hidden bg-surface-container-low border border-outline-variant h-40 flex items-center justify-center">
+              <svg viewBox="0 0 320 140" class="w-full h-full" role="img" aria-label="Community garden sprout illustration">
+                <rect width="320" height="140" fill="#0D1C2F"></rect>
+                <circle cx="160" cy="72" r="44" fill="#00CFFF" fill-opacity="0.12"></circle>
+                <path d="M60 110 Q160 94 260 110" stroke="#39485D" stroke-width="2" fill="none"></path>
+                <path d="M160 102 L160 54" stroke="#00CFFF" stroke-width="2.5" stroke-linecap="round"></path>
+                <path d="M160 72 C136 68 128 50 142 44 C154 40 160 56 160 72 Z" fill="#00CFFF" fill-opacity="0.7"></path>
+                <path d="M160 66 C184 62 192 44 178 38 C166 34 160 50 160 66 Z" fill="#FFB703" fill-opacity="0.8"></path>
+              </svg>
+            </div>
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <div class="w-8 h-8 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
+                  <span class="font-label text-label-sm" data-design-text-token="label-sm">DL</span>
+                </div>
+                <span class="font-title text-title-sm text-on-surface" data-design-text-token="title-sm">Devon L. · Oakwood</span>
+              </div>
+              <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">Yesterday</span>
+            </div>
+            <p class="font-body text-body-md text-on-surface text-pretty" data-design-text-token="body-md">
+              Cleared the corner storm drain with two neighbors this morning. Small hands make quick work when we share tools.
+            </p>
+          </article>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Right Rail -->
+    <aside aria-label="Nearby help, notifications, and resources" class="w-[340px] shrink-0 border-l border-outline-variant bg-surface-container-low/50 p-section flex flex-col gap-section">
+
+      <!-- Nearby Help Requests -->
+      <section aria-label="Nearby help requests" class="flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Nearby help</h2>
+          <a href="../help-browse/BrowseNearbyRequests.html" class="inline-flex items-center min-h-[44px] px-gutter-sm text-primary hover:underline">
+            <span class="font-label text-label-md" data-design-text-token="label-md">Browse</span>
+          </a>
+        </div>
+
+        <div class="flex flex-col gap-gutter-sm">
+          <a href="../help-detail/HelpRequestDetail.html" class="flex flex-col gap-gutter-xs p-gutter-md rounded-xl bg-surface-container border border-outline-variant hover:border-primary/40 transition-colors duration-state-change">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-label text-label-sm text-primary uppercase" data-design-text-token="label-sm">Funded · $24</span>
+              <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">≈0.5 mi</span>
+            </div>
+            <h3 class="font-title text-title-sm text-on-surface" data-design-text-token="title-sm">Groceries &amp; pharmacy pickup</h3>
+            <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Maple Heights area · Today 5–7 pm</p>
+          </a>
+
+          <a href="../help-detail/HelpRequestDetail.html" class="flex flex-col gap-gutter-xs p-gutter-md rounded-xl bg-surface-container border border-outline-variant hover:border-secondary/40 transition-colors duration-state-change">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-label text-label-sm text-secondary uppercase" data-design-text-token="label-sm">Pay It Forward</span>
+              <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">≈0.7 mi</span>
+            </div>
+            <h3 class="font-title text-title-sm text-on-surface" data-design-text-token="title-sm">Porch step salt &amp; shovel</h3>
+            <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Oakwood area · Tomorrow morning</p>
+          </a>
+        </div>
+      </section>
+
+      <!-- Notifications Preview -->
+      <section aria-label="Notifications preview" class="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Updates</h2>
+          <a href="../notifications-inbox/NotificationsInbox.html" class="inline-flex items-center min-h-[44px] px-gutter-sm text-primary hover:underline">
+            <span class="font-label text-label-md" data-design-text-token="label-md">All updates</span>
+          </a>
+        </div>
+
+        <div class="flex flex-col gap-gutter-sm">
+          <a href="../messages-thread/ConversationThread.html" class="flex items-center gap-gutter-sm p-gutter-md rounded-xl bg-surface-container border border-outline-variant hover:bg-surface-container-high transition-colors duration-state-change">
+            <span class="w-2.5 h-2.5 rounded-full bg-primary shrink-0" aria-hidden="true"></span>
+            <div class="flex flex-col gap-gutter-xs">
+              <span class="font-title text-title-sm text-on-surface" data-design-text-token="title-sm">Maya R. sent a message</span>
+              <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">About your ladder offer · 12m ago</span>
+            </div>
+          </a>
+
+          <a href="../wallet-status/PayoutStatusIssues.html" class="flex items-center gap-gutter-sm p-gutter-md rounded-xl bg-surface-container border border-outline-variant hover:bg-surface-container-high transition-colors duration-state-change">
+            <span class="w-2.5 h-2.5 rounded-full bg-secondary shrink-0" aria-hidden="true"></span>
+            <div class="flex flex-col gap-gutter-xs">
+              <span class="font-title text-title-sm text-on-surface" data-design-text-token="title-sm">Payout pending ($42.00)</span>
+              <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">$0 platform fee · 100% kept</span>
+            </div>
+          </a>
+        </div>
+      </section>
+
+      <!-- Community Resources & Safety -->
+      <section aria-label="Community resources" class="flex flex-col gap-gutter-sm p-gutter-lg rounded-xl bg-surface-container border border-outline-variant mt-auto">
+        <span class="font-label text-label-sm text-tertiary uppercase" data-design-text-token="label-sm">Safety &amp; resources</span>
+        <p class="font-body text-body-sm text-on-surface-variant text-pretty" data-design-text-token="body-sm">
+          Helpers are independent neighbors, not emergency services — for emergencies call 911.
+        </p>
+        <a href="../help-emergency/EmergencyHelp.html" class="inline-flex items-center justify-center min-h-[44px] px-gutter-md rounded-full bg-tertiary-container text-on-tertiary-container hover:brightness-110 transition-all duration-state-change">
+          <span class="font-label text-label-md" data-design-text-token="label-md">Emergency &amp; local resources</span>
+        </a>
+      </section>
+
+    </aside>
+
+  </div>
+
+
+</body></html>

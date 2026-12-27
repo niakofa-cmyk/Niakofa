@@ -1,0 +1,394 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Exchange Desktop — Niakofa</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'deep-navy': '#08182B',
+        'cyan-accent': '#00CFFF',
+        'amber-accent': '#FFB703',
+        'coral-accent': '#FF5A5F',
+        'primary': '#00CFFF',
+        'on-primary': '#08182B',
+        'primary-container': '#003544',
+        'on-primary-container': '#B8EAFF',
+        'secondary': '#FFB703',
+        'on-secondary': '#08182B',
+        'secondary-container': '#422C00',
+        'on-secondary-container': '#FFDEA9',
+        'tertiary': '#FF5A5F',
+        'on-tertiary': '#08182B',
+        'tertiary-container': '#680010',
+        'on-tertiary-container': '#FFDAD8',
+        'surface': '#08182B',
+        'surface-container-low': '#0D1C2F',
+        'surface-container': '#13263E',
+        'surface-container-high': '#233145',
+        'on-surface': '#EBF1FF',
+        'on-surface-variant': '#9DACC5',
+        'outline': '#39485D',
+        'outline-variant': '#233145',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '18px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '20px',
+        'section': '24px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Fraunces"', 'sans-serif'],
+        'headline': ['"Fraunces"', 'sans-serif'],
+        'title': ['"Figtree"', 'sans-serif'],
+        'body': ['"Figtree"', 'sans-serif'],
+        'label': ['"Figtree"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.8px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+        'shimmer': '1600ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'shimmer': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'shimmer': 'ease-in-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] max-w-[1440px] mx-auto bg-surface flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Left Sidebar Navigation -->
+    <aside aria-label="Primary sidebar" class="w-[248px] shrink-0 bg-surface-container-low border-r border-outline-variant flex flex-col justify-between p-gutter-xl sticky top-0 h-[1024px]" data-stitch-vh="h-[1024px]===h-screen">
+      <div class="flex flex-col gap-section">
+        <div class="flex flex-col gap-gutter-xs px-gutter-sm">
+          <span class="font-label text-label-sm text-secondary uppercase" data-design-text-token="label-sm">NIAKOFA</span>
+          <span class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Front Porch</span>
+          <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Maple Heights area</span>
+        </div>
+
+        <nav aria-label="Main sections" class="flex flex-col gap-gutter-xs">
+          <a href="../desktop-home/HomeDesktop.html" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">home</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Home</span>
+          </a>
+          <a href="../moments-feed/MomentsFeed.html" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">auto_awesome</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Moments</span>
+          </a>
+          <a href="../people-discovery/PeopleDiscovery.html" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">group</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">People</span>
+          </a>
+          <a href="../desktop-exchange/ExchangeDesktop.html" aria-current="page" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md rounded-lg text-primary bg-primary-container/40 shadow-[0_0_16px_rgba(0,207,255,0.14)]">
+            <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">swap_horiz</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Exchange</span>
+          </a>
+          <a href="../profile-home/MyProfile.html" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">person</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Profile</span>
+          </a>
+        </nav>
+
+        <div class="flex flex-col gap-gutter-xs pt-gutter-md border-t border-outline-variant">
+          <span class="font-label text-label-sm text-on-surface-variant uppercase px-gutter-sm mb-gutter-xs" data-design-text-token="label-sm">Porch tools</span>
+          <a href="../desktop-map/MapListDesktop.html" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">map</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Map + List</span>
+          </a>
+          <a href="../exchange-status/MyRequestsStatus.html" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">checklist</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">My Requests</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-gutter-md p-gutter-md rounded-xl bg-surface-container border border-outline-variant">
+        <div class="w-10 h-10 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
+          <span class="font-label text-label-md" data-design-text-token="label-md">AM</span>
+        </div>
+        <div class="flex flex-col min-w-0">
+          <span class="font-title text-title-sm text-on-surface" data-design-text-token="title-sm">Alex M.</span>
+          <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Approximate area only</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Split Workspace -->
+    <div class="flex-1 min-w-0 flex flex-col">
+
+      <!-- Top Header -->
+      <header class="px-section py-gutter-xl border-b border-outline-variant flex items-center justify-between gap-gutter-lg bg-surface-container-low/40">
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-sm text-secondary uppercase" data-design-text-token="label-sm">NIAKOFA · EXCHANGE</span>
+          <h1 class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg">Asks &amp; offers from the porch</h1>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <label class="sr-only" for="exchange-search">Search asks and offers</label>
+          <input id="exchange-search" type="search" placeholder="Search tools, rides, groceries..." class="min-h-[44px] w-64 px-gutter-lg rounded-full bg-surface-container border border-outline-variant text-on-surface placeholder:text-on-surface-variant font-body text-body-sm focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <a href="../help-create/CreateHelpRequest.html" class="inline-flex items-center justify-center min-h-[44px] px-gutter-lg rounded-full bg-secondary text-on-secondary hover:brightness-110 transition-all duration-state-change">
+            <span class="font-label text-label-md" data-design-text-token="label-md">Post an Ask</span>
+          </a>
+          <a href="../exchange-discovery/ExchangeDiscovery.html" class="inline-flex items-center justify-center min-h-[44px] px-gutter-lg rounded-full bg-primary text-on-primary hover:brightness-110 transition-all duration-state-change">
+            <span class="font-label text-label-md" data-design-text-token="label-md">Post an Offer</span>
+          </a>
+        </div>
+      </header>
+
+      <!-- List + Detail Split -->
+      <div class="flex-1 grid grid-cols-12 min-h-0">
+
+        <!-- Left List Column -->
+        <section aria-label="Filterable Exchange list" class="col-span-5 border-r border-outline-variant p-gutter-xl flex flex-col gap-gutter-md bg-surface-container-low/20">
+          <div class="flex items-center gap-gutter-xs flex-wrap" role="tablist" aria-label="Filter exchange items">
+            <button type="button" role="tab" aria-selected="true" data-filter="all" class="ex-chip inline-flex items-center justify-center min-h-[44px] px-gutter-md rounded-full bg-primary text-on-primary transition-colors duration-state-change">
+              <span class="font-label text-label-md" data-design-text-token="label-md">All</span>
+            </button>
+            <button type="button" role="tab" aria-selected="false" data-filter="ask" class="ex-chip inline-flex items-center justify-center min-h-[44px] px-gutter-md rounded-full bg-surface-container text-on-surface border border-outline-variant hover:bg-surface-container-high transition-colors duration-state-change">
+              <span class="font-label text-label-md" data-design-text-token="label-md">Asks</span>
+            </button>
+            <button type="button" role="tab" aria-selected="false" data-filter="offer" class="ex-chip inline-flex items-center justify-center min-h-[44px] px-gutter-md rounded-full bg-surface-container text-on-surface border border-outline-variant hover:bg-surface-container-high transition-colors duration-state-change">
+              <span class="font-label text-label-md" data-design-text-token="label-md">Offers</span>
+            </button>
+            <button type="button" role="tab" aria-selected="false" data-filter="nearby" class="ex-chip inline-flex items-center justify-center min-h-[44px] px-gutter-md rounded-full bg-surface-container text-on-surface border border-outline-variant hover:bg-surface-container-high transition-colors duration-state-change">
+              <span class="font-label text-label-md" data-design-text-token="label-md">Nearby</span>
+            </button>
+          </div>
+
+          <div class="flex flex-col gap-gutter-sm" id="ex-list">
+            <!-- Item 1 (Selected) -->
+            <button type="button" data-type="ask" data-nearby="true" data-badge="ASK" data-title="Step ladder for porch light" data-author="Maya R." data-initials="MR" data-area="≈0.4 mi · Maple Heights area" data-timing="Today, 4:00–6:00 pm" data-body="Looking to borrow a sturdy 6-ft step ladder for about 20 minutes to replace a porch bulb. Happy to return it right away." class="ex-item text-left flex flex-col gap-gutter-xs p-gutter-lg rounded-xl bg-surface-container border-2 border-primary transition-colors duration-state-change">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm uppercase" data-design-text-token="label-sm">ASK</span>
+                <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">≈0.4 mi · Today</span>
+              </div>
+              <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Step ladder for porch light</span>
+              <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Maya R. · Maple Heights area</span>
+            </button>
+
+            <!-- Item 2 -->
+            <button type="button" data-type="offer" data-nearby="true" data-badge="OFFER" data-title="Extra winter squash &amp; herbs" data-author="Jonah K." data-initials="JK" data-area="≈0.6 mi · Oakwood area" data-timing="This week · Porch pickup" data-body="Harvested three extra butternut squash and rosemary from the community plot. Happy to leave them on the porch for a neighbor." class="ex-item text-left flex flex-col gap-gutter-xs p-gutter-lg rounded-xl bg-surface-container border border-outline-variant hover:border-primary/40 transition-colors duration-state-change">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-primary-container text-on-primary-container font-label text-label-sm uppercase" data-design-text-token="label-sm">OFFER</span>
+                <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">≈0.6 mi · This week</span>
+              </div>
+              <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Extra winter squash &amp; herbs</span>
+              <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Jonah K. · Oakwood area</span>
+            </button>
+
+            <!-- Item 3 -->
+            <button type="button" data-type="ask" data-nearby="false" data-badge="ASK" data-title="Quick jump-start near park" data-author="Priya S." data-initials="PS" data-area="≈0.8 mi · Cedar Park area" data-timing="Today, flexible" data-body="Car battery went flat after work. I have jumper cables ready — just need a neighbor with a running car for five minutes." class="ex-item text-left flex flex-col gap-gutter-xs p-gutter-lg rounded-xl bg-surface-container border border-outline-variant hover:border-primary/40 transition-colors duration-state-change">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm uppercase" data-design-text-token="label-sm">ASK</span>
+                <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">≈0.8 mi · Today</span>
+              </div>
+              <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Quick jump-start near park</span>
+              <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Priya S. · Cedar Park area</span>
+            </button>
+
+            <!-- Item 4 -->
+            <button type="button" data-type="offer" data-nearby="true" data-badge="OFFER" data-title="Moving boxes &amp; packing paper" data-author="Devon L." data-initials="DL" data-area="≈0.5 mi · Maple Heights area" data-timing="Weekend · Flexible" data-body="Twelve clean medium boxes folded flat on the porch. Take a few or all of them." class="ex-item text-left flex flex-col gap-gutter-xs p-gutter-lg rounded-xl bg-surface-container border border-outline-variant hover:border-primary/40 transition-colors duration-state-change">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-primary-container text-on-primary-container font-label text-label-sm uppercase" data-design-text-token="label-sm">OFFER</span>
+                <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">≈0.5 mi · Weekend</span>
+              </div>
+              <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Moving boxes &amp; packing paper</span>
+              <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Devon L. · Maple Heights area</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Right Detail Pane -->
+        <main aria-label="Selected Request Detail" class="col-span-7 p-section flex flex-col gap-gutter-lg">
+          <div class="flex items-start justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-sm">
+              <span id="detail-badge" class="inline-flex items-center self-start px-gutter-md py-gutter-xs rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm uppercase" data-design-text-token="label-sm">ASK</span>
+              <h2 id="detail-title" class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg">Step ladder for porch light</h2>
+              <span id="detail-timing" class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Today, 4:00–6:00 pm · Goodwill / neighborly borrow</span>
+            </div>
+            <a href="../exchange-report/ReportAndSafety.html" class="inline-flex items-center gap-gutter-xs min-h-[44px] px-gutter-md rounded-full bg-surface-container text-tertiary border border-outline-variant hover:bg-surface-container-high transition-colors duration-state-change shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">flag</span>
+              <span class="font-label text-label-md" data-design-text-token="label-md">Report</span>
+            </a>
+          </div>
+
+          <!-- Neighbor Header -->
+          <div class="flex items-center justify-between gap-gutter-md p-gutter-lg rounded-xl bg-surface-container border border-outline-variant">
+            <div class="flex items-center gap-gutter-md">
+              <div id="detail-initials" class="w-12 h-12 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center shrink-0 font-label text-title-sm">
+                MR
+              </div>
+              <div class="flex flex-col gap-gutter-xs">
+                <span id="detail-author" class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Maya R.</span>
+                <span id="detail-area" class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">≈0.4 mi · Maple Heights area</span>
+              </div>
+            </div>
+            <a href="../people-profile/PersonProfile.html" class="inline-flex items-center justify-center min-h-[44px] px-gutter-md rounded-full bg-surface-container-low text-on-surface border border-outline-variant hover:bg-surface-container-high transition-colors duration-state-change">
+              <span class="font-label text-label-md" data-design-text-token="label-md">View profile</span>
+            </a>
+          </div>
+
+          <p id="detail-body" class="font-body text-body-md text-on-surface text-pretty" data-design-text-token="body-md">
+            Looking to borrow a sturdy 6-ft step ladder for about 20 minutes to replace a porch bulb. Happy to return it right away.
+          </p>
+
+          <!-- Approximate Radius Map (No exact pin) -->
+          <section aria-label="Approximate area map" class="flex flex-col gap-gutter-sm p-gutter-lg rounded-xl bg-surface-container-low border border-outline-variant">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-title text-title-sm text-on-surface" data-design-text-token="title-sm">Approximate area</span>
+              <span class="font-label text-label-sm text-primary" data-design-text-token="label-sm">No exact pin shown</span>
+            </div>
+            <div class="rounded-lg overflow-hidden border border-outline-variant h-52 bg-surface">
+              <svg viewBox="0 0 600 220" class="w-full h-full" role="img" aria-label="Approximate neighborhood radius map without exact address pin">
+                <rect width="600" height="220" fill="#08182B"></rect>
+                <path d="M0 60 H600 M0 120 H600 M0 180 H600 M120 0 V220 M280 0 V220 M440 0 V220" stroke="#13263E" stroke-width="2"></path>
+                <circle cx="300" cy="110" r="76" fill="#00CFFF" fill-opacity="0.10" stroke="#00CFFF" stroke-width="2" stroke-dasharray="6 6"></circle>
+                <circle cx="300" cy="110" r="32" fill="#FFB703" fill-opacity="0.14"></circle>
+                <text x="300" y="114" text-anchor="middle" fill="#EBF1FF" font-family="Figtree, sans-serif" font-size="13" font-weight="600">≈0.5 mi radius · Maple Heights</text>
+              </svg>
+            </div>
+            <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">
+              Exact porch details are shared only after you and your neighbor agree to connect.
+            </p>
+          </section>
+
+          <!-- Primary Actions -->
+          <div class="flex items-center gap-gutter-md pt-gutter-sm">
+            <a href="../messages-thread/ConversationThread.html" class="flex-1 inline-flex items-center justify-center gap-gutter-xs min-h-[44px] px-gutter-xl rounded-full bg-primary text-on-primary hover:brightness-110 transition-all duration-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">handshake</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Offer to help</span>
+            </a>
+            <a href="../messages-thread/ConversationThread.html" class="flex-1 inline-flex items-center justify-center gap-gutter-xs min-h-[44px] px-gutter-xl rounded-full bg-surface-container text-on-surface border border-outline-variant hover:bg-surface-container-high transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">chat_bubble</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Message</span>
+            </a>
+          </div>
+        </main>
+
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    (function () {
+      const chips = document.querySelectorAll('.ex-chip');
+      const items = document.querySelectorAll('.ex-item');
+      const badge = document.getElementById('detail-badge');
+      const title = document.getElementById('detail-title');
+      const timing = document.getElementById('detail-timing');
+      const initials = document.getElementById('detail-initials');
+      const author = document.getElementById('detail-author');
+      const area = document.getElementById('detail-area');
+      const body = document.getElementById('detail-body');
+
+      chips.forEach((chip) => {
+        chip.addEventListener('click', () => {
+          const filter = chip.getAttribute('data-filter');
+          chips.forEach((c) => {
+            const active = c === chip;
+            c.setAttribute('aria-selected', active ? 'true' : 'false');
+            c.classList.toggle('bg-primary', active);
+            c.classList.toggle('text-on-primary', active);
+            c.classList.toggle('bg-surface-container', !active);
+            c.classList.toggle('text-on-surface', !active);
+            c.classList.toggle('border', !active);
+            c.classList.toggle('border-outline-variant', !active);
+          });
+          items.forEach((item) => {
+            const type = item.getAttribute('data-type');
+            const nearby = item.getAttribute('data-nearby') === 'true';
+            const show =
+              filter === 'all' ||
+              (filter === 'nearby' && nearby) ||
+              type === filter;
+            item.hidden = !show;
+          });
+        });
+      });
+
+      items.forEach((item) => {
+        item.addEventListener('click', () => {
+          items.forEach((i) => {
+            i.classList.remove('border-2', 'border-primary');
+            i.classList.add('border', 'border-outline-variant');
+          });
+          item.classList.remove('border', 'border-outline-variant');
+          item.classList.add('border-2', 'border-primary');
+
+          const b = item.getAttribute('data-badge');
+          badge.textContent = b;
+          badge.classList.toggle('bg-secondary-container', b === 'ASK');
+          badge.classList.toggle('text-on-secondary-container', b === 'ASK');
+          badge.classList.toggle('bg-primary-container', b === 'OFFER');
+          badge.classList.toggle('text-on-primary-container', b === 'OFFER');
+
+          title.textContent = item.getAttribute('data-title');
+          timing.textContent = item.getAttribute('data-timing');
+          initials.textContent = item.getAttribute('data-initials');
+          author.textContent = item.getAttribute('data-author');
+          area.textContent = item.getAttribute('data-area');
+          body.textContent = item.getAttribute('data-body');
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>
