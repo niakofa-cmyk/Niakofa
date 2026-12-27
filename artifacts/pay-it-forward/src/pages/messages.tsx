@@ -646,7 +646,18 @@ export default function MessagesPage() {
     const loadRecipient = async () => {
       let response: Response;
       try {
-        response = await fetch(`/api/messages/direct/users/${recipientId}`, { headers: authHeaders() });
+        // Pass coordination context so a hidden-profile counterparty can
+        // be verified server-side (story reply / Exchange pickup).
+        const lookupParams = new URLSearchParams();
+        if (Number.isSafeInteger(storyId) && storyId > 0) lookupParams.set("storyId", String(storyId));
+        if (Number.isSafeInteger(exchangePickupRequestId) && exchangePickupRequestId > 0) {
+          lookupParams.set("exchangePickupRequestId", String(exchangePickupRequestId));
+        }
+        const lookupQuery = lookupParams.toString();
+        response = await fetch(
+          `/api/messages/direct/users/${recipientId}${lookupQuery ? `?${lookupQuery}` : ""}`,
+          { headers: authHeaders() },
+        );
       } catch {
         if (!cancelled) setError("Could not open that conversation. Check your connection and try again.");
         return;
