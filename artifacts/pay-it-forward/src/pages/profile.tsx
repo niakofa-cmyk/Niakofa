@@ -456,21 +456,38 @@ function EmergencyContactsManager() {
   const [newContact, setNewContact] = useState("");
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (!currentUser?.id) return;
+    let cancelled = false;
+    setLoading(true);
+    setLoadFailed(false);
     const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
     fetch(`${base}/api/users/${currentUser.id}`, { headers: authHeaders() })
-      .then(r => r.ok ? r.json() : null)
-      .then((u: { panic_contacts?: string[] } | null) => {
-        setContacts(Array.isArray(u?.panic_contacts) ? u!.panic_contacts : []);
+      .then(r => {
+        if (!r.ok) throw new Error("Emergency contacts could not be loaded.");
+        return r.json();
+      })
+      .then((u: { panic_contacts?: string[] | null }) => {
+        if (cancelled) return;
+        setContacts(Array.isArray(u?.panic_contacts) ? u.panic_contacts : []);
         setLoading(false);
       })
-      .catch(() => setLoading(false));
-  }, [currentUser?.id]);
+      .catch(() => {
+        if (cancelled) return;
+        // A failed load must not look like "no contacts": saving replaces
+        // the whole server list, so adding one number from an empty-looking
+        // list would silently wipe the contacts SOS is supposed to text.
+        setLoadFailed(true);
+        setLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [currentUser?.id, reloadKey]);
 
   const save = async (updated: string[]) => {
-    if (!currentUser?.id) return;
+    if (!currentUser?.id || loadFailed) return;
     setSaving(true);
     try {
       const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
@@ -523,6 +540,23 @@ function EmergencyContactsManager() {
     return (
       <div className="flex items-center justify-center py-6">
         <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (loadFailed) {
+    return (
+      <div className="space-y-3 text-center" role="alert">
+        <p className="text-sm text-muted-foreground leading-relaxed">
+          We couldn't load your emergency contacts. Your saved contacts are
+          unchanged — please try again before adding or removing anyone.
+        </p>
+        <button
+          onClick={() => setReloadKey(key => key + 1)}
+          className="min-h-11 px-4 py-2 bg-primary text-primary-foreground rounded-xl text-sm font-bold"
+        >
+          Try again
+        </button>
       </div>
     );
   }
