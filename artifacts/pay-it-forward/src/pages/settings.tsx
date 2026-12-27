@@ -930,11 +930,23 @@ function ChangePassword({ userId }: { userId: number }) {
 
 // ── Helper Settings ───────────────────────────────────────────────────────────
 
+const AVAILABILITY_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const AVAILABILITY_SLOTS = [
+  { label: "Morning", start: 360, end: 720 },
+  { label: "Afternoon", start: 720, end: 1080 },
+  { label: "Evening", start: 1080, end: 1320 },
+];
+interface AvailabilityWindow { day_of_week: number; start_min: number; end_min: number }
+
 function HelperSettings({ userId }: { userId: number }) {
   const [prefs, setPrefs] = useState({
     service_radius_miles: 5,
     max_travel_miles: 10,
   });
+  // Weekly availability windows (same slots as helper onboarding). Helpers
+  // were told they could update these from their profile, but no editor
+  // existed after onboarding, so windows could never be changed.
+  const [availability, setAvailability] = useState<AvailabilityWindow[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   // If the saved settings fail to load, the form still holds defaults;
@@ -944,23 +956,51 @@ function HelperSettings({ userId }: { userId: number }) {
   useEffect(() => {
     setLoading(true);
     setLoadFailed(false);
-    fetchSettings(userId)
-      .then((data) => {
-        if (!data) setLoadFailed(true);
+    const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
+    Promise.all([
+      fetchSettings(userId),
+      fetch(`${base}/api/users/${userId}/availability`, { headers: authHeaders() })
+        .then((r) => (r.ok ? r.json() : null)),
+    ])
+      .then(([data, windows]) => {
+        if (!data || !Array.isArray(windows)) setLoadFailed(true);
         if (data)
           setPrefs({
             service_radius_miles: data.service_radius_miles ?? 5,
             max_travel_miles: data.max_travel_miles ?? 10,
           });
+        if (Array.isArray(windows))
+          setAvailability(windows.map((w: AvailabilityWindow) => ({
+            day_of_week: w.day_of_week, start_min: w.start_min, end_min: w.end_min,
+          })));
       })
       .catch(() => setLoadFailed(true))
       .finally(() => setLoading(false));
   }, [userId]);
 
+  const toggleAvailability = (day: number, slot: { start: number; end: number }) =>
+    setAvailability((prev) => {
+      const exists = prev.some((w) => w.day_of_week === day && w.start_min === slot.start && w.end_min === slot.end);
+      return exists
+        ? prev.filter((w) => !(w.day_of_week === day && w.start_min === slot.start && w.end_min === slot.end))
+        : [...prev, { day_of_week: day, start_min: slot.start, end_min: slot.end }];
+    });
+
   const handleSave = async () => {
     setSaving(true);
     try {
       await saveSettings(userId, prefs);
+      const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
+      const res = await fetch(`${base}/api/users/${userId}/availability`, {
+        method: "PUT",
+        headers: { ...authHeaders(), "Content-Type": "application/json" },
+        body: JSON.stringify({
+          // Windows are local wall-clock times; matching needs the timezone.
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || undefined,
+          windows: availability,
+        }),
+      });
+      if (!res.ok) throw new Error("availability");
       toast({ title: "Helper settings saved" });
     } catch {
       toast({ title: "Failed to save", variant: "destructive" });
@@ -1025,6 +1065,46 @@ function HelperSettings({ userId }: { userId: number }) {
               className="w-full bg-muted border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-1 focus:ring-primary transition-all mt-2"
               style={{ fontSize: "16px" }}
             />
+          </div>
+          <div className="p-3 bg-background rounded-xl border border-border mb-2">
+            <div className="text-sm font-semibold">Weekly Availability</div>
+            <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
+              Tap the blocks when you're typically free. This helps match you to
+              nearby requests; you can still help outside these windows.
+            </p>
+            <div className="space-y-2 mt-3">
+              {AVAILABILITY_DAYS.map((day, dayIdx) => (
+                <div key={day} className="flex items-center gap-2">
+                  <span className="w-9 shrink-0 text-xs font-black text-muted-foreground">{day}</span>
+                  {AVAILABILITY_SLOTS.map((slot) => {
+                    const active = availability.some(
+                      (w) => w.day_of_week === dayIdx && w.start_min === slot.start && w.end_min === slot.end
+                    );
+                    return (
+                      <button
+                        key={slot.start}
+                        type="button"
+                        aria-pressed={active}
+                        aria-label={`${day} ${slot.label} ${active ? "selected" : "not selected"}`}
+                        onClick={() => toggleAvailability(dayIdx, slot)}
+                        className={`flex-1 min-h-11 rounded-xl border text-xs font-semibold transition-all ${
+                          active
+                            ? "bg-primary text-primary-foreground border-primary"
+                            : "bg-muted/50 border-border text-muted-foreground hover:border-primary/40"
+                        }`}
+                      >
+                        {slot.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-2">
+              {availability.length === 0
+                ? "No windows selected."
+                : `${availability.length} window${availability.length !== 1 ? "s" : ""} selected.`}
+            </p>
           </div>
           <Button
             className="w-full mt-2"
@@ -1299,7 +1379,7 @@ export default function SettingsPage() {
         title: "Helper Settings",
         icon: Sliders,
         component: HelperSettings,
-        description: "Service radius & max travel distance",
+        description: "Service radius, travel distance & availability",
         group: "helper",
       },
       {

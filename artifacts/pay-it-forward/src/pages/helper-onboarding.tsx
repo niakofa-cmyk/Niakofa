@@ -149,7 +149,7 @@ function AvailabilityStep({
                       <button
                         type="button"
                         onClick={() => onToggle({ day: dayIdx, start: slot.start, end: slot.end })}
-                        className={`w-7 h-7 rounded-md border transition-all ${
+                        className={`w-11 h-11 rounded-md border transition-all ${
                           active
                             ? "bg-primary border-primary"
                             : "bg-card border-border hover:border-primary/50"
@@ -300,7 +300,7 @@ export default function HelperOnboardingScreen() {
         </h1>
         <p className="text-sm text-muted-foreground max-w-xs leading-relaxed">
           {helperStatus === "approved"
-            ? "Your helper profile is active. You can update your skills and availability from your profile page."
+            ? "Your helper profile is active. You can update your availability in Settings → Helper Settings."
             : "Your helper application is under review. We'll notify you once it's approved — usually within 1–2 business days."
           }
         </p>
