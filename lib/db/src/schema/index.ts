@@ -12,6 +12,7 @@ export * from "./community-stories";
 export * from "./community-story-watch";
 export * from "./message-activity-events";
 export * from "./direct-messages";
+export * from "./message-moderation-reviews";
 export * from "./direct-message-attachments";
 export * from "./communities";
 export * from "./community-pool";

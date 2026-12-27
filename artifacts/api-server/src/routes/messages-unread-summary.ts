@@ -28,6 +28,7 @@ router.get("/messages/unread-summary", requireAuth, requireApproved, generalApiL
      AND c.status = 'active'
     WHERE m.sender_id <> ${userId}
       AND m.read_at IS NULL
+      AND m.moderation_status IN ('approved', 'pending')
   `);
 
   const requestResult = await db.execute<{ c: number | string }>(sql`
@@ -40,6 +41,7 @@ router.get("/messages/unread-summary", requireAuth, requireApproved, generalApiL
      AND rs.conversation_id = m.request_id
     WHERE (r.requester_id = ${userId} OR r.helper_id = ${userId})
       AND m.sender_id <> ${userId}
+      AND m.moderation_status IN ('approved', 'pending')
       AND m.id > COALESCE(rs.last_read_message_id, 0)
   `);
 
@@ -53,6 +55,7 @@ router.get("/messages/unread-summary", requireAuth, requireApproved, generalApiL
      AND rs.conversation_kind = 'hub'
      AND rs.conversation_id = m.conversation_id
     WHERE m.sender_user_id <> ${userId}
+      AND m.moderation_status IN ('approved', 'pending')
       AND m.id > COALESCE(rs.last_read_message_id, 0)
       AND EXISTS (
         SELECT 1

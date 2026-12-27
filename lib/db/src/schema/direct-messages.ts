@@ -33,7 +33,12 @@ export const directMessagesTable = pgTable("direct_messages", {
   body: text("body").notNull(),
   created_at: timestamp("created_at", { withTimezone: true }).notNull().default(sql`NOW()`),
   read_at: timestamp("read_at", { withTimezone: true }),
+  moderation_status: text("moderation_status").notNull().default("approved"),
+  moderation_reason: text("moderation_reason"),
+  moderation_reviewed_by: integer("moderation_reviewed_by").references(() => usersTable.id, { onDelete: "set null" }),
+  moderation_reviewed_at: timestamp("moderation_reviewed_at", { withTimezone: true }),
 }, (table) => [
+  index("direct_messages_moderation_idx").on(table.moderation_status, table.created_at),
   index("direct_messages_conversation_created_idx").on(table.conversation_id, table.created_at),
 ]);
 

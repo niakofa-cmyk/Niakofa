@@ -508,7 +508,8 @@ export default function MessagesPage() {
         }),
       });
       if (!response.ok) throw new Error(await readError(response, "Could not send direct message."));
-      const data = await response.json() as { conversationId?: number };
+      const data = await response.json() as { conversationId?: number; moderation_notice?: string };
+      if (data.moderation_notice) setError(data.moderation_notice);
       setBody("");
       setAttachments([]);
       setContexts([]);

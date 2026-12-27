@@ -23,6 +23,7 @@ import { db, chatMessagesTable, requestsTable, usersTable, directConversationMem
 import { and, eq, or } from "drizzle-orm";
 import { buildWsOriginAllowlist, isWsOriginAllowed } from "./ws-origin";
 import { sanitizeRealtimeBroadcastPayload, sanitizeTargetedRealtimePayload } from "./helper-tracking";
+import { moderateMessageText } from "./message-moderation";
 import {
   createUnifiedEvent,
   persistUnifiedEvent,
@@ -916,9 +917,16 @@ export function initWebSocketServer(server: HttpServer): WebSocketServer {
                 .where(eq(usersTable.id, senderId))
                 .limit(1);
 
+              const moderation = moderateMessageText(safeBody);
               const [saved] = await db
                 .insert(chatMessagesTable)
-                .values({ request_id, sender_id: senderId, content: safeBody })
+                .values({
+                  request_id,
+                  sender_id: senderId,
+                  content: safeBody,
+                  moderation_status: moderation.status,
+                  moderation_reason: moderation.reason,
+                })
                 .returning();
               if (!saved) return;
 
@@ -930,13 +938,21 @@ export function initWebSocketServer(server: HttpServer): WebSocketServer {
                 sender_avatar: sender?.avatar_url ?? null,
                 body: safeBody,
                 created_at: saved.sent_at?.toISOString() ?? new Date().toISOString(),
+                moderation_status: saved.moderation_status,
               };
 
-              // Route to both participants — each gets the same chat_message event
-              sendToRequestParticipants(request.requester_id, request.helper_id, {
-                type: "chat_message",
-                payload: { message: messagePayload, request_id, temp_id },
-              });
+              // Held messages echo only to the sender until admin approval.
+              if (moderation.held) {
+                sendToUser(senderId, {
+                  type: "chat_message",
+                  payload: { message: messagePayload, request_id, temp_id },
+                });
+              } else {
+                sendToRequestParticipants(request.requester_id, request.helper_id, {
+                  type: "chat_message",
+                  payload: { message: messagePayload, request_id, temp_id },
+                });
+              }
 
               // Send read-receipt prompt back to sender so InAppChat knows it was saved
               // (the echo above already replaces the optimistic message via temp_id match)

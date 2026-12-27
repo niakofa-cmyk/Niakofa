@@ -29,7 +29,12 @@ export const diasporaHubMessagesTable = pgTable("diaspora_hub_messages", {
   body: text("body").notNull(),
   created_at: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   read_at: timestamp("read_at", { withTimezone: true }),
+  moderation_status: text("moderation_status").notNull().default("approved"),
+  moderation_reason: text("moderation_reason"),
+  moderation_reviewed_by: integer("moderation_reviewed_by").references(() => usersTable.id, { onDelete: "set null" }),
+  moderation_reviewed_at: timestamp("moderation_reviewed_at", { withTimezone: true }),
 }, (t) => [
+  index("diaspora_hub_messages_moderation_idx").on(t.moderation_status, t.created_at),
   index("diaspora_hub_messages_conversation_idx").on(t.conversation_id, t.created_at),
   index("diaspora_hub_messages_sender_hub_idx").on(t.sender_hub_id),
 ]);

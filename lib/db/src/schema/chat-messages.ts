@@ -17,7 +17,12 @@ export const chatMessagesTable = pgTable("chat_messages", {
   content: text("content").notNull(),
   sent_at: timestamp("sent_at").defaultNow().notNull(),
   read_at: timestamp("read_at"),
+  moderation_status: text("moderation_status").notNull().default("approved"),
+  moderation_reason: text("moderation_reason"),
+  moderation_reviewed_by: integer("moderation_reviewed_by").references(() => usersTable.id, { onDelete: "set null" }),
+  moderation_reviewed_at: timestamp("moderation_reviewed_at", { withTimezone: true }),
 }, (t) => [
+  index("chat_messages_moderation_idx").on(t.moderation_status, t.sent_at),
   index("chat_messages_request_id_idx").on(t.request_id),
 ]);
 

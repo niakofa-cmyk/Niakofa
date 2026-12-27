@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { and, desc, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import {
   db,
   chatMessagesTable,
@@ -63,6 +63,7 @@ router.post("/messages/requests/:requestId/read", requireAuth, requireApproved, 
     .where(and(
       eq(chatMessagesTable.request_id, requestId),
       ne(chatMessagesTable.sender_id, userId),
+      inArray(chatMessagesTable.moderation_status, ["approved", "pending"]),
     ))
     .orderBy(desc(chatMessagesTable.id))
     .limit(1);
@@ -89,6 +90,7 @@ router.post("/messages/requests/:requestId/read", requireAuth, requireApproved, 
       eq(chatMessagesTable.request_id, requestId),
       ne(chatMessagesTable.sender_id, userId),
       isNull(chatMessagesTable.read_at),
+      inArray(chatMessagesTable.moderation_status, ["approved", "pending"]),
     ));
 
   sendToUser(userId, { type: "message_read", payload: { kind: "request", conversation_id: requestId, last_read_message_id: latestIncoming?.id ?? null } });
@@ -108,6 +110,7 @@ router.post("/messages/hubs/:conversationId/read", requireAuth, requireApproved,
     .where(and(
       eq(diasporaHubMessagesTable.conversation_id, conversationId),
       ne(diasporaHubMessagesTable.sender_user_id, userId),
+      inArray(diasporaHubMessagesTable.moderation_status, ["approved", "pending"]),
     ))
     .orderBy(desc(diasporaHubMessagesTable.id))
     .limit(1);
@@ -132,6 +135,7 @@ router.post("/messages/hubs/:conversationId/read", requireAuth, requireApproved,
       eq(diasporaHubMessagesTable.conversation_id, conversationId),
       ne(diasporaHubMessagesTable.sender_user_id, userId),
       isNull(diasporaHubMessagesTable.read_at),
+      inArray(diasporaHubMessagesTable.moderation_status, ["approved", "pending"]),
     ));
 
   sendToUser(userId, { type: "message_read", payload: { kind: "hub", conversation_id: conversationId, last_read_message_id: latestIncoming?.id ?? null } });

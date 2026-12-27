@@ -25,6 +25,7 @@ import { enqueueMediaAssetProcessing } from "../lib/mediaProcessingQueue";
 import { mediaProcessingQueue } from "../lib/queue";
 import { logger } from "../lib/logger";
 import { isHiddenDirectContactBlocked } from "../lib/direct-contact-privacy";
+import { moderateMessageText, HELD_MESSAGE_NOTICE } from "../lib/message-moderation";
 
 const router = Router();
 const MAX_BODY_LENGTH = 4_000;
@@ -368,6 +369,7 @@ router.get("/messages/direct/search", requireAuth, requireApproved, generalApiLi
     .where(and(
       inArray(directMessagesTable.conversation_id, conversationIds),
       ilike(directMessagesTable.body, pattern),
+      or(inArray(directMessagesTable.moderation_status, ["approved", "pending"]), eq(directMessagesTable.sender_id, userId)),
     ))
     .orderBy(desc(directMessagesTable.created_at))
     .limit(30);
@@ -467,9 +469,10 @@ router.get("/messages/direct/conversations", requireAuth, requireApproved, gener
         sender_id: directMessagesTable.sender_id,
         created_at: directMessagesTable.created_at,
         read_at: directMessagesTable.read_at,
+        moderation_status: directMessagesTable.moderation_status,
       })
       .from(directMessagesTable)
-      .where(eq(directMessagesTable.conversation_id, membership.conversation_id))
+      .where(and(eq(directMessagesTable.conversation_id, membership.conversation_id), or(inArray(directMessagesTable.moderation_status, ["approved", "pending"]), eq(directMessagesTable.sender_id, userId))))
       .orderBy(desc(directMessagesTable.created_at))
       .limit(1);
 
@@ -529,10 +532,11 @@ router.get("/messages/direct/:conversationId", requireAuth, requireApproved, gen
       body: directMessagesTable.body,
       created_at: directMessagesTable.created_at,
       read_at: directMessagesTable.read_at,
+      moderation_status: directMessagesTable.moderation_status,
     })
     .from(directMessagesTable)
     .innerJoin(usersTable, eq(usersTable.id, directMessagesTable.sender_id))
-    .where(eq(directMessagesTable.conversation_id, conversationId))
+    .where(and(eq(directMessagesTable.conversation_id, conversationId), or(inArray(directMessagesTable.moderation_status, ["approved", "pending"]), eq(directMessagesTable.sender_id, userId))))
     .orderBy(asc(directMessagesTable.created_at))
     .limit(100);
 
@@ -567,6 +571,7 @@ router.get("/messages/direct/:conversationId", requireAuth, requireApproved, gen
     .where(and(
       eq(directMessagesTable.conversation_id, conversationId),
       ne(directMessagesTable.sender_id, userId),
+      inArray(directMessagesTable.moderation_status, ["approved", "pending"]),
     ))
     .orderBy(desc(directMessagesTable.id))
     .limit(1);
@@ -578,6 +583,7 @@ router.get("/messages/direct/:conversationId", requireAuth, requireApproved, gen
       eq(directMessagesTable.conversation_id, conversationId),
       ne(directMessagesTable.sender_id, userId),
       isNull(directMessagesTable.read_at),
+      inArray(directMessagesTable.moderation_status, ["approved", "pending"]),
     ));
   await sendToUser(userId, {
     type: "message_read",
@@ -768,10 +774,17 @@ router.post("/messages/direct", requireAuth, requireApproved, generalApiLimiter,
         return persisted;
       };
 
+      const moderation = moderateMessageText(body);
       const createMessage = async (conversationId: number) => {
         const [message] = await tx
           .insert(directMessagesTable)
-          .values({ conversation_id: conversationId, sender_id: senderId, body })
+          .values({
+            conversation_id: conversationId,
+            sender_id: senderId,
+            body,
+            moderation_status: moderation.status,
+            moderation_reason: moderation.reason,
+          })
           .returning();
         const attachments = await persistAttachments(message.id, conversationId);
         const contexts = await persistContexts(message.id, conversationId);
@@ -833,7 +846,10 @@ router.post("/messages/direct", requireAuth, requireApproved, generalApiLimiter,
       attachments: result.attachments,
     };
 
-    sendToUsers([senderId, recipientId], {
+    const held = result.message.moderation_status === "held";
+    // Held messages are private to the sender until admin approval:
+    // no recipient broadcast, no notification.
+    sendToUsers(held ? [senderId] : [senderId, recipientId], {
       type: "direct_message",
       payload: {
         conversation_id: result.conversationId,
@@ -841,7 +857,7 @@ router.post("/messages/direct", requireAuth, requireApproved, generalApiLimiter,
       },
     });
 
-    await createMessageNotification({
+    if (!held) await createMessageNotification({
       userId: recipientId,
       actorUserId: senderId,
       type: "chat",
@@ -854,6 +870,7 @@ router.post("/messages/direct", requireAuth, requireApproved, generalApiLimiter,
     return res.status(201).json({
       conversationId: result.conversationId,
       message,
+      ...(held ? { moderation_notice: HELD_MESSAGE_NOTICE } : {}),
     });
   } catch (error) {
     await Promise.all(storedKeys.map((storageKey) => deleteAsset(storageKey)));
@@ -873,6 +890,8 @@ router.get("/messages/direct/attachments/:attachmentId", requireAuth, requireApp
       variant_key: mediaAssetsTable.variant_key,
       media_type: mediaAssetsTable.media_type,
       conversation_id: directConversationsTable.id,
+      sender_id: directMessagesTable.sender_id,
+      moderation_status: directMessagesTable.moderation_status,
     })
     .from(directMessageAttachmentsTable)
     .innerJoin(directMessagesTable, eq(directMessagesTable.id, directMessageAttachmentsTable.message_id))
@@ -881,6 +900,9 @@ router.get("/messages/direct/attachments/:attachmentId", requireAuth, requireApp
     .where(eq(directMessageAttachmentsTable.id, attachmentId))
     .limit(1);
   if (!row || !(await isConversationMember(userId, row.conversation_id))) {
+    return res.status(404).json({ error: "Attachment not found." });
+  }
+  if ((row.moderation_status === "held" || row.moderation_status === "rejected") && row.sender_id !== userId) {
     return res.status(404).json({ error: "Attachment not found." });
   }
 
@@ -900,6 +922,7 @@ router.post("/messages/direct/conversations/:conversationId/read", requireAuth, 
     .where(and(
       eq(directMessagesTable.conversation_id, conversationId),
       ne(directMessagesTable.sender_id, userId),
+      inArray(directMessagesTable.moderation_status, ["approved", "pending"]),
     ))
     .orderBy(desc(directMessagesTable.id))
     .limit(1);
@@ -907,6 +930,7 @@ router.post("/messages/direct/conversations/:conversationId/read", requireAuth, 
     eq(directMessagesTable.conversation_id, conversationId),
     ne(directMessagesTable.sender_id, userId),
     isNull(directMessagesTable.read_at),
+    inArray(directMessagesTable.moderation_status, ["approved", "pending"]),
   ));
   await sendToUser(userId, {
     type: "message_read",

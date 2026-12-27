@@ -6,7 +6,7 @@ import { requireAdmin } from "../middlewares/authz";
 import { logHandledFailure } from "../lib/handled-failure";
 import { db, requestsTable, usersTable, transactionsTable, stripeAccountsTable, paymentTransactionsTable, requestHelpersTable, userSettingsTable, businessesTable, businessMembersTable, systemSettingsTable, communityPoolLedgerTable, ratingsTable, hubCommunityLeadersTable, chatMessagesTable, reportsTable } from "@workspace/db";
 import { scheduledPaymentsTable, mediaAssetsTable, requestMessageAttachmentsTable } from "@workspace/db/schema";
-import { eq, and, isNull, sql, inArray, desc } from "drizzle-orm";
+import { eq, and, isNull, sql, inArray, desc, or } from "drizzle-orm";
 import {
   GetRequestsQueryParams,
   GetRequestParams,
@@ -50,6 +50,7 @@ import { TipWalletBody, isExactCentAmount } from "../lib/money-amounts";
 import { CURRENT_TOS_VERSION } from "../lib/tos-waiver";
 import { sendReceipt } from "../lib/mailer";
 import { moderateRequestText, isHeldRequestModeration } from "../lib/post-moderation";
+import { moderateMessageText, HELD_MESSAGE_NOTICE } from "../lib/message-moderation";
 import { validateRequestCreateFields } from "../lib/request-create-validation";
 import Stripe from "stripe";
 import type { repaymentPlansTable as RepaymentPlansTable } from "@workspace/db";
@@ -3500,10 +3501,19 @@ router.get("/requests/:id/messages", requireAuth, async (req, res) => {
       read_at: chatMessagesTable.read_at,
       sender_name: usersTable.name,
       sender_avatar: usersTable.avatar_url,
+      moderation_status: chatMessagesTable.moderation_status,
     })
     .from(chatMessagesTable)
     .leftJoin(usersTable, eq(usersTable.id, chatMessagesTable.sender_id))
-    .where(eq(chatMessagesTable.request_id, requestId))
+    .where(caller?.is_admin
+      ? eq(chatMessagesTable.request_id, requestId)
+      : and(
+          eq(chatMessagesTable.request_id, requestId),
+          or(
+            inArray(chatMessagesTable.moderation_status, ["approved", "pending"]),
+            eq(chatMessagesTable.sender_id, callerId),
+          ),
+        ))
     .orderBy(desc(chatMessagesTable.sent_at))
     .limit(100);
 
@@ -3544,6 +3554,7 @@ router.get("/requests/:id/messages", requireAuth, async (req, res) => {
     body: m.content,
     created_at: m.sent_at?.toISOString() ?? new Date().toISOString(),
     read: m.read_at != null,
+    moderation_status: m.moderation_status,
     attachments: (attachmentsByMessage.get(m.id) ?? []).map((attachment) => ({
       id: attachment.id,
       attachment_type: attachment.attachment_type,
@@ -3605,10 +3616,13 @@ router.post("/requests/:id/messages/attachments", requireAuth, async (req, res) 
   try {
     await putAsset(storageKey, decoded.buffer, decoded.mimeType);
     const result = await db.transaction(async (tx) => {
+      const moderation = moderateMessageText(body);
       const [saved] = await tx.insert(chatMessagesTable).values({
         request_id: requestId,
         sender_id: callerId,
         content: body || "Sent an attachment",
+        moderation_status: moderation.status,
+        moderation_reason: moderation.reason,
       }).returning();
       if (!saved) throw new Error("Failed to save message");
 
@@ -3682,11 +3696,22 @@ router.post("/requests/:id/messages/attachments", requireAuth, async (req, res) 
         media_url: `/api/requests/${requestId}/messages/attachments/${result.attachment.id}`,
       }],
     };
-    sendToRequestParticipants(request.requester_id, request.helper_id, {
-      type: "chat_message",
-      payload: { message: messagePayload, request_id: requestId },
+    const heldAttachment = result.saved.moderation_status === "held";
+    if (heldAttachment) {
+      sendToUser(callerId, {
+        type: "chat_message",
+        payload: { message: messagePayload, request_id: requestId },
+      });
+    } else {
+      sendToRequestParticipants(request.requester_id, request.helper_id, {
+        type: "chat_message",
+        payload: { message: messagePayload, request_id: requestId },
+      });
+    }
+    return res.status(201).json({
+      message: messagePayload,
+      ...(heldAttachment ? { moderation_notice: HELD_MESSAGE_NOTICE } : {}),
     });
-    return res.status(201).json({ message: messagePayload });
   } catch (error) {
     if (!committed) await deleteAsset(storageKey);
     throw error;
@@ -3708,6 +3733,8 @@ router.get("/requests/:id/messages/attachments/:attachmentId", requireAuth, asyn
       media_type: mediaAssetsTable.media_type,
       requester_id: requestsTable.requester_id,
       helper_id: requestsTable.helper_id,
+      sender_id: chatMessagesTable.sender_id,
+      moderation_status: chatMessagesTable.moderation_status,
     })
     .from(requestMessageAttachmentsTable)
     .innerJoin(chatMessagesTable, eq(chatMessagesTable.id, requestMessageAttachmentsTable.message_id))
@@ -3725,6 +3752,10 @@ router.get("/requests/:id/messages/attachments/:attachmentId", requireAuth, asyn
     .where(eq(usersTable.id, callerId))
     .limit(1);
   if (row.requester_id !== callerId && row.helper_id !== callerId && !caller?.is_admin) {
+    return res.status(404).json({ error: "Attachment not found." });
+  }
+  if ((row.moderation_status === "held" || row.moderation_status === "rejected")
+    && row.sender_id !== callerId && !caller?.is_admin) {
     return res.status(404).json({ error: "Attachment not found." });
   }
   if (row.media_asset_id !== null && row.media_type !== "audio" && !row.variant_key) return res.status(404).json({ error: "Attachment not found." });
@@ -3914,9 +3945,16 @@ router.post("/requests/:id/messages", requireAuth, async (req, res) => {
 
   const [sender] = await db.select({ name: usersTable.name, avatar_url: usersTable.avatar_url }).from(usersTable).where(eq(usersTable.id, callerId)).limit(1);
 
+  const moderation = moderateMessageText(body);
   const [saved] = await db
     .insert(chatMessagesTable)
-    .values({ request_id: requestId, sender_id: callerId, content: body })
+    .values({
+      request_id: requestId,
+      sender_id: callerId,
+      content: body,
+      moderation_status: moderation.status,
+      moderation_reason: moderation.reason,
+    })
     .returning();
 
   if (!saved) return res.status(500).json({ error: "Failed to save message" });
@@ -3929,15 +3967,26 @@ router.post("/requests/:id/messages", requireAuth, async (req, res) => {
     sender_avatar: sender?.avatar_url ?? null,
     body,
     created_at: saved.sent_at?.toISOString() ?? new Date().toISOString(),
+    moderation_status: saved.moderation_status,
   };
 
-  // Route to both participants via WS
-  sendToRequestParticipants(request.requester_id, request.helper_id, {
-    type: "chat_message",
-    payload: { message: messagePayload, request_id: requestId },
-  });
+  // Held messages go only to the sender until admin approval.
+  if (moderation.held) {
+    sendToUser(callerId, {
+      type: "chat_message",
+      payload: { message: messagePayload, request_id: requestId },
+    });
+  } else {
+    sendToRequestParticipants(request.requester_id, request.helper_id, {
+      type: "chat_message",
+      payload: { message: messagePayload, request_id: requestId },
+    });
+  }
 
-  return res.status(201).json({ message: messagePayload });
+  return res.status(201).json({
+    message: messagePayload,
+    ...(moderation.held ? { moderation_notice: HELD_MESSAGE_NOTICE } : {}),
+  });
 });
 
 
