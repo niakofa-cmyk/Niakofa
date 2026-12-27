@@ -100,6 +100,7 @@
 - [Spark camera draft gating](spark-camera-draft-gating.md) — gate entry on scoped recovery and require explicit camera consent; keep stitch retries tied to immutable ordered source IDs.
 - [Spark pending visibility](spark-pending-visibility.md) — keep review-pending Sparks and stitch-recovery source IDs visible only to their owner.
 - [Spark mobile preview verification](spark-studio-canvas-layout.md) — DOM-visible caption text can still sit in a collapsed canvas; verify 9:16 bounds and full caption containment at phone size.
+- [Workspace Python auto-detection](python-autodetection-drift.md) — avoid shell Python for Node tasks; it can trigger provider detection and alter `.replit`.
 - [Railway log attribute decoding](railway-log-attribute-decoding.md) — scope below the 1 MB response cap, decode JSON-quoted values, and validate allowlisted diagnostics.
 - [Workspace scanner long lines](workspace-scanner-long-lines.md) — a checkpoint `token too long` scan failure may come from tracked, ignored generated bundles as well as workspace secrets.
 - [Node TSX harness stdin boundary](tsx-harness-stdin.md) — use a temporary `.mjs` harness with `node --import tsx`; stdin plus `--input-type=module` fails before execution.
