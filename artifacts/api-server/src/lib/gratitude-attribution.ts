@@ -23,10 +23,10 @@ export interface GratitudeHelperRow {
 export type GratitudeAttribution =
   | {
       ok: true;
-      request_id: number | null;
-      helper_id: number | null;
-      helper_name: string | null;
-      request_title: string | null;
+      request_id: number;
+      helper_id: number;
+      helper_name: string;
+      request_title: string;
     }
   | { ok: false; status: number; error: string };
 

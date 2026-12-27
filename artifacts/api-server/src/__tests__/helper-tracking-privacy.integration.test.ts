@@ -475,12 +475,18 @@ suite("synthetic helper tracking runtime privacy", () => {
       .get(`/api/requests/${emergencyRequestId}`)
       .set("Authorization", `Bearer ${tokens.requester}`);
     expect(requester.status).toBe(200);
+    expect(requester.body).not.toHaveProperty("requester_goodwill_score");
     expect(requester.body).toMatchObject({
       requester_id: users.requester,
       urgency: "emergency",
       lat: EMERGENCY_REQUEST_LAT,
       lng: EMERGENCY_REQUEST_LNG,
     });
+    const publicHelperProfile = await request(app)
+      .get(`/api/users/${users.helper}/public`)
+      .set("Authorization", `Bearer ${tokens.requester}`);
+    expect(publicHelperProfile.status).toBe(200);
+    expect(publicHelperProfile.body).not.toHaveProperty("goodwill_score");
     const requesterList = await request(app)
       .get("/api/requests")
       .query({ status: "open" })
