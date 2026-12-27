@@ -1016,7 +1016,7 @@ router.put("/users/:id/settings", requireAuth, resolveMeParam, requireOwnership(
     "privacy_anonymous_giving", "service_radius_miles", "max_travel_miles", "specialties",
     "preferred_language", "spirit_animal", "location_marker_style",
   ];
-  const VALID_LANGUAGES = ["en", "sw", "zu", "tw", "yo", "ha", "am", "so", "pcm", "lg"];
+  const VALID_LANGUAGES = ["en", "es", "fr", "pt", "sw", "so", "am", "yo", "ha", "ig", "tw", "wo", "ht", "ar", "zu", "pcm", "lg"];
   const updates: Record<string, unknown> = { updated_at: new Date() };
   for (const key of allowed) {
     if (req.body[key] === undefined) continue;

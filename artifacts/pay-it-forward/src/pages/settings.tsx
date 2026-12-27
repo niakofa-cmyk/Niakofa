@@ -405,7 +405,7 @@ function SpiritAnimalSettings({ userId }: { userId: number }) {
 
 // ── Account Privacy ───────────────────────────────────────────────────────────
 
-function LanguageSwitcher(_: { userId: number }) {
+function LanguageSwitcher({ userId }: { userId: number }) {
   const [lang, setLang] = useState(i18n.language ?? "en");
 
   const languages = [
@@ -426,10 +426,39 @@ function LanguageSwitcher(_: { userId: number }) {
     { code: "zu", label: "Zulu",              native: "isiZulu",         flag: "🇿🇦", region: "South Africa" },
   ];
 
+  // Language was device-local only: preferred_language existed server-side
+  // but was never written or read, so a new phone/browser reset to English.
+  // On open, a device with no local choice adopts the saved account language;
+  // a device with a local choice syncs it up (covers choices made before
+  // server persistence existed, where the server still holds the "en"
+  // default and must not clobber the user's actual pick).
+  useEffect(() => {
+    let cancelled = false;
+    const local = (() => { try { return localStorage.getItem("niakofa_lang"); } catch { return null; } })();
+    if (local && languages.some((l) => l.code === local)) {
+      saveSettings(userId, { preferred_language: local }).catch(() => {});
+      return;
+    }
+    fetchSettings(userId).then((data) => {
+      if (cancelled) return;
+      const saved = data?.preferred_language;
+      if (typeof saved === "string" && languages.some((l) => l.code === saved)) {
+        i18n.changeLanguage(saved);
+        try { localStorage.setItem("niakofa_lang", saved); } catch { /* private mode */ }
+        setLang(saved);
+      }
+    }).catch(() => {});
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
+
   const handleChange = (code: string) => {
     i18n.changeLanguage(code);
-    localStorage.setItem("niakofa_lang", code);
+    try { localStorage.setItem("niakofa_lang", code); } catch { /* private mode */ }
     setLang(code);
+    saveSettings(userId, { preferred_language: code }).catch(() => {
+      toast({ title: "Language set on this device; account sync failed", variant: "destructive" });
+    });
     const selected = languages.find(l => l.code === code);
     toast({ title: `Language changed to ${selected?.label ?? code}` });
   };
