@@ -48,6 +48,26 @@ export function isNonNegativeExactCentAmount(amount: unknown, maxAmount: number)
   return isExactCentAmount(amount) && amount >= 0 && amount <= maxAmount;
 }
 
+// Honor-system pledge payment (POST /users/:id/pledge). The generated body
+// schema only requires amount >= 0.01, so a sub-cent amount drifted
+// pledge_paid/ledger by residue and an amount above the outstanding balance
+// inflated pledge_paid past pledge_amount (negative outstanding, distorted
+// pool runway) — the wallet UI caps at outstanding, but the API did not.
+// Compare in whole cents so float representation never rejects paying the
+// exact remaining balance.
+export function isValidPledgePaymentAmount(
+  amount: unknown,
+  pledgeAmount: unknown,
+  pledgePaid: unknown,
+): amount is number {
+  if (!isExactCentAmount(amount) || amount <= 0) return false;
+  if (typeof pledgeAmount !== "number" || !Number.isFinite(pledgeAmount) || pledgeAmount <= 0) return false;
+  const paid = pledgePaid == null ? 0 : pledgePaid;
+  if (typeof paid !== "number" || !Number.isFinite(paid) || paid < 0) return false;
+  const outstandingCents = Math.round(pledgeAmount * 100) - Math.round(paid * 100);
+  return Math.round(amount * 100) <= outstandingCents;
+}
+
 // Admin community pool settings (POST/PATCH /admin/communities). hourly_rate
 // is the county livable-wage floor behind every guaranteed-minimum payout in
 // that community, so it shares the global pool_minimum_hourly_rate cap (999);

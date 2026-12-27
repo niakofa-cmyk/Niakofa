@@ -1,4 +1,4 @@
-import { HubPledgeBody, RecurringPayAmount, TipWalletBody, isExactCentAmount, isNonNegativeExactCentAmount, isValidCommunityHourlyRate, isValidCommunityTargetReserve, isValidPoolGuaranteedMinimum, isValidPoolMinimumHourlyRate } from "../lib/money-amounts";
+import { HubPledgeBody, RecurringPayAmount, TipWalletBody, isExactCentAmount, isNonNegativeExactCentAmount, isValidCommunityHourlyRate, isValidCommunityTargetReserve, isValidPledgePaymentAmount, isValidPoolGuaranteedMinimum, isValidPoolMinimumHourlyRate } from "../lib/money-amounts";
 
 describe("TipWalletBody", () => {
   it("accepts whole cents in range", () => {
@@ -128,5 +128,24 @@ describe("global pool settings", () => {
     expect(isValidPoolGuaranteedMinimum(9999.01)).toBe(false);
     expect(isValidPoolGuaranteedMinimum(Number.POSITIVE_INFINITY)).toBe(false);
     expect(isValidPoolGuaranteedMinimum("20")).toBe(false);
+  });
+});
+
+describe("isValidPledgePaymentAmount", () => {
+  it("accepts exact-cent amounts up to the outstanding balance", () => {
+    expect(isValidPledgePaymentAmount(0.01, 50, 0)).toBe(true);
+    expect(isValidPledgePaymentAmount(19.99, 50, 30.01)).toBe(true);
+    expect(isValidPledgePaymentAmount(50, 50, null)).toBe(true);
+  });
+
+  it("rejects sub-cent, over-outstanding, and no-pledge amounts", () => {
+    expect(isValidPledgePaymentAmount(10.005, 50, 0)).toBe(false);
+    expect(isValidPledgePaymentAmount(20, 50, 30.01)).toBe(false);
+    expect(isValidPledgePaymentAmount(50.01, 50, 0)).toBe(false);
+    expect(isValidPledgePaymentAmount(10, 50, 50)).toBe(false);
+    expect(isValidPledgePaymentAmount(10, null, 0)).toBe(false);
+    expect(isValidPledgePaymentAmount(10, 0, 0)).toBe(false);
+    expect(isValidPledgePaymentAmount(0, 50, 0)).toBe(false);
+    expect(isValidPledgePaymentAmount(Number.NaN, 50, 0)).toBe(false);
   });
 });

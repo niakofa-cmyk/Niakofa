@@ -41,7 +41,8 @@ import {
   MAX_TRAVEL_MILES,
 } from "../lib/settings-validation";
 import { normalizeHelperSkills } from "../lib/helper-skills";
-import { isExactCentAmount } from "../lib/money-amounts";
+import { isExactCentAmount, isValidPledgePaymentAmount } from "../lib/money-amounts";
+import { toParticipantRequest } from "../lib/request-participant-public";
 import { CURRENT_TOS_VERSION, validateTosAcceptance } from "../lib/tos-waiver";
 import {
   normalizeHelperProfile,
@@ -875,6 +876,18 @@ router.post("/users/:id/pledge", requireAuth, requireApproved, requireOwnership(
     .limit(1);
   if (!request) return res.status(404).json({ error: "Request not found or unauthorized" });
 
+  // The generated body schema only requires amount >= 0.01: a sub-cent amount
+  // drifted pledge_paid/ledger by residue, and an amount above the
+  // outstanding balance inflated pledge_paid past pledge_amount. The wallet
+  // UI caps at outstanding; enforce it here too (the UPDATE below re-checks
+  // atomically so concurrent pledges cannot both pass this read).
+  if (!isExactCentAmount(amount)) {
+    return res.status(400).json({ error: "amount must be a whole number of cents" });
+  }
+  if (!isValidPledgePaymentAmount(amount, request.pledge_amount, request.pledge_paid)) {
+    return res.status(409).json({ error: "This pledge has no outstanding balance covering that amount." });
+  }
+
   // Dedup check: prevent double-submission from the same user on the same request
   // within a 10-second window (e.g. accidental double-tap). Must include user_id so
   // that User A's pledge doesn't block User B pledging the same amount on the same
@@ -896,8 +909,16 @@ router.post("/users/:id/pledge", requireAuth, requireApproved, requireOwnership(
   // make the second write silently overwrite the first. COALESCE handles NULL.
   const [updated] = await db.update(requestsTable)
     .set({ pledge_paid: sql`COALESCE(${requestsTable.pledge_paid}, 0) + ${amount}` })
-    .where(eq(requestsTable.id, request_id))
+    .where(and(
+      eq(requestsTable.id, request_id),
+      // Whole-cent comparison: never let pledge_paid pass pledge_amount,
+      // even when two pledges race past the outstanding check above.
+      sql`ROUND((COALESCE(${requestsTable.pledge_paid}, 0) + ${amount}) * 100) <= ROUND(${requestsTable.pledge_amount} * 100)`,
+    ))
     .returning();
+  if (!updated) {
+    return res.status(409).json({ error: "This pledge has no outstanding balance covering that amount." });
+  }
 
   // BUG-C07/C08: Do NOT credit benevolence_wallet or insert pledge_received here.
   // The Stripe webhook (payment_intent.succeeded) is the sole authoritative path
@@ -926,7 +947,10 @@ router.post("/users/:id/pledge", requireAuth, requireApproved, requireOwnership(
 
   broadcast({ type: "request_updated", payload: { ...updated, requester_name: null, requester_avatar: null, helper_name: null, distance_miles: null, estimated_duration_min: null } });
   broadcast({ type: "pledge_paid", payload: { user_id: pParsed.data.id, request_id, amount, request_title: request.title } });
-  return res.json({ ...updated, requester_name: null, requester_avatar: null, helper_name: null, distance_miles: null, estimated_duration_min: null });
+  // Participant serializer, not the raw row: the requester keeps their own
+  // pledge fields but not the Stripe travel-auth intent id, operation keys,
+  // moderation reason, or geog (same boundary as lifecycle responses).
+  return res.json({ ...toParticipantRequest({ ...updated }, "requester"), requester_name: null, requester_avatar: null, helper_name: null, distance_miles: null, estimated_duration_min: null });
 });
 
 // GET /users/:id/transactions — real activity history with pagination
