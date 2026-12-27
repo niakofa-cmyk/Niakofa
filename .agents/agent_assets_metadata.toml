@@ -112,3 +112,17 @@ mtime_ms = 1792119818984
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:b34a7ede-d2c0-4aa0-bf17-38116ac4a65c/a2a10337-0833-489b-b5ec-db20362e7eb1/8dd8d8a5-a836-4bbe-97be-acad032cda4f"
 storage_version_token = "1792119845393716"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "3gQBEuQYOPKLE5wjpfxfx"
+uri = "file://exports/cancellation-terms-draft.md"
+type = "text"
+title = "Cancellation and refund terms (draft for review)"
+description = "Proposed public wording and four open questions. Not published."
+logical_id = "43e79f85-108c-4bce-a8df-d41526f31d1d"
+content_hash = "sha256:9966af147ed358c0f011fcb576f6413952b03cb1018043c823669c25a51716e6"
+size = 2365
+mtime_ms = 1798350690826
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:6d0fba71-25d3-4990-b794-28231e8fbb10/43e79f85-108c-4bce-a8df-d41526f31d1d/d67c9fee-3a0e-4ac3-a54f-7866fab9fed4"
+storage_version_token = "1798350695591914"
+content_type = "text/markdown"
