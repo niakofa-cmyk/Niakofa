@@ -1,5 +1,6 @@
 import {
   isValidMiles,
+  isValidPreferredLanguage,
   SERVICE_RADIUS_MILES,
   MAX_TRAVEL_MILES,
 } from "../lib/settings-validation";
@@ -24,5 +25,21 @@ describe("settings distance validation", () => {
     expect(isValidMiles(null, MAX_TRAVEL_MILES)).toBe(false);
     expect(isValidMiles(Number.NaN, MAX_TRAVEL_MILES)).toBe(false);
     expect(isValidMiles(Number.POSITIVE_INFINITY, MAX_TRAVEL_MILES)).toBe(false);
+  });
+});
+
+describe("settings language validation", () => {
+  it("accepts every language the Settings switcher offers", () => {
+    for (const code of ["en", "es", "fr", "pt", "sw", "so", "am", "yo", "ha", "ig", "tw", "wo", "ht", "ar", "zu"]) {
+      expect(isValidPreferredLanguage(code)).toBe(true);
+    }
+  });
+
+  it("rejects unknown codes and non-strings instead of silently dropping them", () => {
+    expect(isValidPreferredLanguage("xx")).toBe(false);
+    expect(isValidPreferredLanguage("EN")).toBe(false);
+    expect(isValidPreferredLanguage("")).toBe(false);
+    expect(isValidPreferredLanguage(null)).toBe(false);
+    expect(isValidPreferredLanguage(1)).toBe(false);
   });
 });

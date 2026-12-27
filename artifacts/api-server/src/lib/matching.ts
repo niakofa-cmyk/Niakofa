@@ -111,19 +111,45 @@ export interface MatchScoreResult {
   is_available_now: boolean;
 }
 
+const WEEKDAY_INDEX: Record<string, number> = {
+  Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6,
+};
+
 /**
  * Returns true if `now` falls within any of the helper's declared windows.
- * Timezone note: we use the server's local clock (UTC in production) for
- * consistency — both the helper app and the server should agree on "now".
- * A future improvement could pass the helper's preferred timezone here.
+ * Windows are wall-clock times the helper picked in their own timezone
+ * (e.g. Mon 9:00–17:00 Central), so they must be evaluated in that
+ * timezone — the server clock is UTC in production, which shifted every
+ * window by the helper's UTC offset (a 9–5 Central helper read as
+ * "available" 3 AM–11 AM local). Pass the helper's stored IANA timezone;
+ * when it is missing/invalid we fall back to the server clock as before.
  */
 export function isHelperAvailableNow(
   windows: AvailabilityWindow[],
-  now: Date = new Date()
+  now: Date = new Date(),
+  timeZone?: string | null
 ): boolean {
   if (windows.length === 0) return false;
-  const currentDay = now.getDay();     // 0–6
-  const currentMin = now.getHours() * 60 + now.getMinutes(); // 0–1439
+  let currentDay = now.getDay();     // 0–6
+  let currentMin = now.getHours() * 60 + now.getMinutes(); // 0–1439
+  if (timeZone) {
+    try {
+      const parts = new Intl.DateTimeFormat("en-US", {
+        timeZone, weekday: "short", hour: "numeric", minute: "numeric", hourCycle: "h23",
+      }).formatToParts(now);
+      const get = (type: string) => parts.find((part) => part.type === type)?.value;
+      const weekday = get("weekday");
+      const hour = Number(get("hour"));
+      const minute = Number(get("minute"));
+      if (weekday !== undefined && weekday in WEEKDAY_INDEX &&
+          Number.isFinite(hour) && Number.isFinite(minute)) {
+        currentDay = WEEKDAY_INDEX[weekday];
+        currentMin = (hour % 24) * 60 + minute;
+      }
+    } catch {
+      // Invalid stored timezone — keep the server-clock fallback.
+    }
+  }
   return windows.some(
     (w) => w.day_of_week === currentDay && currentMin >= w.start_min && currentMin < w.end_min
   );
@@ -169,6 +195,9 @@ export interface DispatchSignals {
    * hard filter: urgency (the dominant signal) can still outweigh it.
    */
   serviceRadiusMiles?: number;
+
+  /** Helper's stored IANA timezone, for evaluating availability windows. */
+  timeZone?: string | null;
 }
 
 export function computeMatchScore(
@@ -206,7 +235,7 @@ export function computeMatchScore(
   // Only awarded when the helper has actually set a schedule; helpers with
   // no windows get neither a bonus nor a penalty.
   const is_available_now = availabilityWindows.length > 0
-    ? isHelperAvailableNow(availabilityWindows, now)
+    ? isHelperAvailableNow(availabilityWindows, now, signals.timeZone)
     : false;
   if (is_available_now) {
     score += 10;

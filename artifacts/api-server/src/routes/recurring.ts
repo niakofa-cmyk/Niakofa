@@ -7,7 +7,7 @@
 import { Router } from "express";
 import { isHelperAvailableNow } from "../lib/matching";
 import { requireAuth, requireApproved } from "../middlewares/auth";
-import { db, recurringRequestsTable, requestsTable, usersTable, helperAvailabilityTable } from "@workspace/db";
+import { db, recurringRequestsTable, requestsTable, usersTable, helperAvailabilityTable, userSettingsTable } from "@workspace/db";
 import { eq, and, desc, lte, inArray, sql } from "drizzle-orm";
 import { logger } from "../lib/logger";
 import { getUnrestrictedPoolBalance, isPoolEnabled } from "../lib/community-pool";
@@ -401,6 +401,15 @@ router.get("/recurring/matched-helpers", requireAuth, async (req, res) => {
   const userLat = lat ? parseFloat(lat) : null;
   const userLng = lng ? parseFloat(lng) : null;
 
+  // Availability windows are wall-clock in each helper's timezone; evaluate
+  // "available now" there, not on the UTC server clock.
+  const tzRows = filtered.length > 0
+    ? await db.select({ user_id: userSettingsTable.user_id, timezone: userSettingsTable.exchange_digest_timezone })
+        .from(userSettingsTable)
+        .where(inArray(userSettingsTable.user_id, filtered.map((h) => h.id)))
+    : [];
+  const timezoneByHelper = new Map(tzRows.map((r) => [r.user_id, r.timezone]));
+
   const scored = filtered.map((h: (typeof filtered)[number]) => {
     let distanceMiles: number | null = null;
     if (userLat !== null && userLng !== null && h.lat !== null && h.lng !== null) {
@@ -412,7 +421,7 @@ router.get("/recurring/matched-helpers", requireAuth, async (req, res) => {
       distanceMiles = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
     }
     const availabilityWindows = windowsByHelper.get(h.id) ?? [];
-    const isAvailableNow = isHelperAvailableNow(availabilityWindows);
+    const isAvailableNow = isHelperAvailableNow(availabilityWindows, new Date(), timezoneByHelper.get(h.id));
     return { ...h, distance_miles: distanceMiles ? Math.round(distanceMiles * 10) / 10 : null, is_available_now: isAvailableNow, availability_windows: availabilityWindows };
   }).sort((a: { is_available_now: boolean; distance_miles: number | null; trust_score?: number | null }, b: { is_available_now: boolean; distance_miles: number | null; trust_score?: number | null }) => {
     // Available now first

@@ -334,6 +334,9 @@ export default function HelperOnboardingScreen() {
           method: "PUT",
           headers: { ...authHeaders(), "Content-Type": "application/json" },
           body: JSON.stringify({
+            // Windows are local wall-clock times; the server needs the
+            // timezone to evaluate "available now" correctly.
+            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || undefined,
             windows: availSlots.map(s => ({
               day_of_week: s.day,
               start_min: s.start,

@@ -255,10 +255,11 @@ router.post("/helpers/auto-assign/:requestId", requireAuth, requireAdmin(), asyn
   // Previously none were passed, so trust/workload/reliability/local-first
   // never influenced the suggestion.
   const settingsRows = helperIds.length > 0
-    ? await db.select({ user_id: userSettingsTable.user_id, service_radius_miles: userSettingsTable.service_radius_miles })
+    ? await db.select({ user_id: userSettingsTable.user_id, service_radius_miles: userSettingsTable.service_radius_miles, timezone: userSettingsTable.exchange_digest_timezone })
         .from(userSettingsTable).where(inArray(userSettingsTable.user_id, helperIds))
     : [];
   const radiusByHelper = new Map(settingsRows.map(r => [r.user_id, r.service_radius_miles]));
+  const timezoneByHelper = new Map(settingsRows.map(r => [r.user_id, r.timezone]));
   const workloadRows = helperIds.length > 0
     ? await db.select({ helper_id: requestsTable.helper_id, active: sql<number>`count(*)::int` })
         .from(requestsTable)
@@ -288,6 +289,7 @@ router.post("/helpers/auto-assign/:requestId", requireAuth, requireAdmin(), asyn
           activeWorkload: workloadByHelper.get(h.id) ?? 0,
           reliabilityRatio: history > 0 ? (h.help_count ?? 0) / history : undefined,
           serviceRadiusMiles: radiusByHelper.get(h.id),
+          timeZone: timezoneByHelper.get(h.id),
         }
       );
       return { ...h, dist, score, reasons };
