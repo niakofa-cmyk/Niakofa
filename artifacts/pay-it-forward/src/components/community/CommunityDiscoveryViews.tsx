@@ -34,6 +34,7 @@ import {
   type VisualDiscoveryKind,
 } from "@/lib/communityVisualDiscovery";
 import { trackCommunityMedia } from "@/lib/communityMediaAnalytics";
+import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 
 function mediaKindFromMime(mimeType: string): Exclude<VisualDiscoveryKind, "all"> {
   if (mimeType.startsWith("video/")) return "video";
@@ -165,6 +166,7 @@ export function HubsDiscoveryView({ hubId }: { hubId: number | null }) {
           </div>
         )}
 
+        {isLaunchFeatureEnabled("diaspora") && (
         <div className="p-5 rounded-xl border border-dashed border-border flex flex-col items-center justify-center text-center gap-2 mt-4 bg-background/50">
           <Globe2 className="h-8 w-8 text-muted-foreground/40" />
           <div className="font-bold text-base">Discover more in Diaspora</div>
@@ -173,6 +175,7 @@ export function HubsDiscoveryView({ hubId }: { hubId: number | null }) {
             Explore Diaspora
           </Link>
         </div>
+        )}
       </div>
     </div>
   );

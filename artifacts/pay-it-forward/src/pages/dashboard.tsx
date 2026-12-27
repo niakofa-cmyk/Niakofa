@@ -22,6 +22,7 @@ import { useAppContext } from "@/lib/AppContext";
 import { SPIRALS_PATHS } from "@/lib/spirals";
 import { authHeaders } from "@/lib/auth";
 import { useBasics } from "@/lib/basics";
+import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 
 interface RequestRow {
   id: number;
@@ -195,8 +196,9 @@ export default function DashboardPage() {
               )}
             </div>
 
-            {/* Diaspora + Community Pool */}
+            {/* Diaspora (deferred) + Community Pool */}
             <div className="space-y-6">
+              {isLaunchFeatureEnabled("diaspora") && (
               <div>
                 <div className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-3">
                   {tx("Diaspora Activity")}
@@ -232,6 +234,7 @@ export default function DashboardPage() {
                   </div>
                 )}
               </div>
+              )}
 
               {pool && (
                 <button

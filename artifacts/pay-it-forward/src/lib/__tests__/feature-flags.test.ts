@@ -45,4 +45,19 @@ describe("launch deferral flags", () => {
 
     assert.match(source("../../pages/login.tsx"), /isLaunchFeatureEnabled\("kids"\)/);
   });
+
+  test("Community home/discovery and dashboard gate Diaspora CTAs behind the flag", () => {
+    for (const surface of [
+      "../../components/community/CommunityHomeView.tsx",
+      "../../components/community/CommunityDiscoveryViews.tsx",
+      "../../pages/dashboard.tsx",
+    ]) {
+      assert.match(source(surface), /isLaunchFeatureEnabled\("diaspora"\)/);
+    }
+    // No-Hub empty state must not dead-end while Diaspora is deferred.
+    assert.match(
+      source("../../components/community/CommunityHomeView.tsx"),
+      /href="\/community\?tab=exchange"/,
+    );
+  });
 });

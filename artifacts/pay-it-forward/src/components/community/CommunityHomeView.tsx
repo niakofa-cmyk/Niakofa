@@ -1,6 +1,7 @@
 import { Globe2 } from "lucide-react";
 import { Link } from "wouter";
 import HubCommunityFeedPanel from "@/components/community/HubCommunityFeedPanel";
+import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { CommunityMomentsExperience } from "@/components/community/CommunityMomentsExperience";
 import "@/components/community/CommunityHomeView.css";
 
@@ -47,14 +48,29 @@ export function CommunityHomeView({
         />
         <div className="nia-home__empty">
           <Globe2 className="mx-auto mb-3 h-8 w-8 text-[#2866a6]" aria-hidden="true" />
-          <h2 className="text-lg font-extrabold">Choose a Hub to find your people</h2>
-          <p>Join a Hub in Diaspora to see neighborhood posts and shared updates here.</p>
-          <Link
-            href="/diaspora"
-            className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-[#2866a6] px-5 py-2 text-sm font-bold text-white transition hover:bg-[#1f568e]"
-          >
-            Explore Diaspora
-          </Link>
+          {isLaunchFeatureEnabled("diaspora") ? (
+            <>
+              <h2 className="text-lg font-extrabold">Choose a Hub to find your people</h2>
+              <p>Join a Hub in Diaspora to see neighborhood posts and shared updates here.</p>
+              <Link
+                href="/diaspora"
+                className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-[#2866a6] px-5 py-2 text-sm font-bold text-white transition hover:bg-[#1f568e]"
+              >
+                Explore Diaspora
+              </Link>
+            </>
+          ) : (
+            <>
+              <h2 className="text-lg font-extrabold">Help and be helped nearby</h2>
+              <p>Ask for help, offer what you can, and connect with neighbors in the Exchange.</p>
+              <Link
+                href="/community?tab=exchange"
+                className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-[#2866a6] px-5 py-2 text-sm font-bold text-white transition hover:bg-[#1f568e]"
+              >
+                Open Exchange
+              </Link>
+            </>
+          )}
         </div>
       </section>
     );
