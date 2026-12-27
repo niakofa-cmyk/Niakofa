@@ -24,6 +24,7 @@ import { requireAuth, requireApproved } from "../middlewares/auth";
 import { requireOwnership, requireAdmin, resolveMeParam } from "../middlewares/authz";
 import { signTokenById } from "../middlewares/auth";
 import { logger } from "../lib/logger";
+import { isIanaTimeZone } from "../lib/timezone";
 import { requestSelect } from "../lib/request-select";
 import {
   getDefaultCommunityId,
@@ -1087,15 +1088,8 @@ router.put("/users/:id/settings", requireAuth, resolveMeParam, requireOwnership(
         (typeof req.body[key] !== "string" || req.body[key].trim().length < 2 || req.body[key].trim().length > 80)) {
       return res.status(400).json({ error: "exchange_digest_area must be a coarse area label" });
     }
-    if (key === "exchange_digest_timezone") {
-      if (typeof req.body[key] !== "string" || req.body[key].length > 64) {
-        return res.status(400).json({ error: "exchange_digest_timezone must be an IANA timezone" });
-      }
-      try {
-        new Intl.DateTimeFormat("en-US", { timeZone: req.body[key] }).format();
-      } catch {
-        return res.status(400).json({ error: "exchange_digest_timezone must be an IANA timezone" });
-      }
+    if (key === "exchange_digest_timezone" && !isIanaTimeZone(req.body[key])) {
+      return res.status(400).json({ error: "exchange_digest_timezone must be an IANA timezone" });
     }
     if (key === "specialties") {
       // Stored as a JSON string in user_settings; must be an array of strings.
@@ -1456,17 +1450,10 @@ router.put("/users/:id/availability", requireAuth, resolveMeParam, requireOwners
   // Windows are wall-clock times in the helper's own timezone; without
   // storing it, matching evaluated them on the UTC server clock and every
   // window was shifted by the helper's UTC offset. The browser timezone is
-  // kept in user_settings.exchange_digest_timezone (the member timezone
-  // column the Exchange digest already uses; no new column needed).
-  if (timezone !== undefined) {
-    if (typeof timezone !== "string" || timezone.length > 64) {
-      return res.status(400).json({ error: "timezone must be an IANA timezone" });
-    }
-    try {
-      new Intl.DateTimeFormat("en-US", { timeZone: timezone }).format();
-    } catch {
-      return res.status(400).json({ error: "timezone must be an IANA timezone" });
-    }
+  // kept in user_settings.availability_timezone, separate from the Exchange
+  // digest's own timezone.
+  if (timezone !== undefined && !isIanaTimeZone(timezone)) {
+    return res.status(400).json({ error: "timezone must be an IANA timezone" });
   }
   for (const w of windows) {
     if (w.day_of_week < 0 || w.day_of_week > 6) return res.status(400).json({ error: "day_of_week must be 0-6" });
@@ -1476,8 +1463,8 @@ router.put("/users/:id/availability", requireAuth, resolveMeParam, requireOwners
   }
   if (timezone !== undefined) {
     await db.insert(userSettingsTable)
-      .values({ user_id: userId, exchange_digest_timezone: timezone })
-      .onConflictDoUpdate({ target: userSettingsTable.user_id, set: { exchange_digest_timezone: timezone, updated_at: new Date() } });
+      .values({ user_id: userId, availability_timezone: timezone })
+      .onConflictDoUpdate({ target: userSettingsTable.user_id, set: { availability_timezone: timezone, updated_at: new Date() } });
   }
   await db.delete(helperAvailabilityTable).where(eq(helperAvailabilityTable.user_id, userId));
   if (windows.length > 0) {

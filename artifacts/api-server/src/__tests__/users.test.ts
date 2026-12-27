@@ -36,6 +36,7 @@ const mockDb: Record<string, jest.Mock> = {
   where:   jest.fn().mockReturnThis(),
   set:     jest.fn().mockReturnThis(),
   values:  jest.fn().mockReturnThis(),
+  onConflictDoUpdate: jest.fn().mockReturnThis(),
   limit:   jest.fn().mockResolvedValue([]),
   returning: jest.fn().mockResolvedValue([]),
   orderBy: jest.fn().mockReturnThis(),
@@ -425,6 +426,40 @@ describe("PUT /api/users/:id/settings field validation", () => {
     expect(res.body.error).toContain(key);
     expect(mockDb.insert).not.toHaveBeenCalled();
     expect(mockDb.update).not.toHaveBeenCalled();
+  });
+
+  it("saving availability writes only the availability timezone", async () => {
+    const res = await request(app)
+      .put("/api/users/42/availability")
+      .set("Authorization", "Bearer test")
+      .send({ timezone: "America/Denver", windows: [] });
+
+    expect(res.status).toBe(200);
+    const written = mockDb.values.mock.calls.map((call) => call[0]);
+    expect(written).toContainEqual({ user_id: 42, availability_timezone: "America/Denver" });
+    expect(JSON.stringify(written)).not.toContain("exchange_digest_timezone");
+  });
+
+  it("saving the Exchange timezone leaves the availability timezone alone", async () => {
+    mockDb.limit.mockResolvedValueOnce([]);
+
+    await request(app)
+      .put("/api/users/42/settings")
+      .set("Authorization", "Bearer test")
+      .send({ exchange_digest_timezone: "Europe/London", availability_timezone: "Asia/Tokyo" });
+
+    const written = JSON.stringify([...mockDb.values.mock.calls, ...mockDb.set.mock.calls]);
+    expect(written).toContain("Europe/London");
+    expect(written).not.toContain("availability_timezone");
+  });
+
+  it("rejects a fixed offset as a timezone", async () => {
+    const res = await request(app)
+      .put("/api/users/42/availability")
+      .set("Authorization", "Bearer test")
+      .send({ timezone: "+05:00", windows: [] });
+
+    expect(res.status).toBe(400);
   });
 
   it("rejects invalid availability timezones before replacing the schedule", async () => {

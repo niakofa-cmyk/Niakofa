@@ -255,7 +255,7 @@ router.post("/helpers/auto-assign/:requestId", requireAuth, requireAdmin(), asyn
   // Previously none were passed, so trust/workload/reliability/local-first
   // never influenced the suggestion.
   const settingsRows = helperIds.length > 0
-    ? await db.select({ user_id: userSettingsTable.user_id, service_radius_miles: userSettingsTable.service_radius_miles, timezone: userSettingsTable.exchange_digest_timezone })
+    ? await db.select({ user_id: userSettingsTable.user_id, service_radius_miles: userSettingsTable.service_radius_miles, timezone: userSettingsTable.availability_timezone })
         .from(userSettingsTable).where(inArray(userSettingsTable.user_id, helperIds))
     : [];
   const radiusByHelper = new Map(settingsRows.map(r => [r.user_id, r.service_radius_miles]));

@@ -369,7 +369,7 @@ router.get("/recurring/matched-helpers", requireAuth, async (req, res) => {
   // Availability windows are wall-clock in each helper's timezone; evaluate
   // "available now" there, not on the UTC server clock.
   const tzRows = filtered.length > 0
-    ? await db.select({ user_id: userSettingsTable.user_id, timezone: userSettingsTable.exchange_digest_timezone })
+    ? await db.select({ user_id: userSettingsTable.user_id, timezone: userSettingsTable.availability_timezone })
         .from(userSettingsTable)
         .where(inArray(userSettingsTable.user_id, filtered.map((h) => h.id)))
     : [];

@@ -27,6 +27,8 @@ export const userSettingsTable = pgTable("user_settings", {
   // Coarse Exchange digest context; never an exact address or raw GPS value.
   exchange_digest_area: text("exchange_digest_area"),
   exchange_digest_timezone: text("exchange_digest_timezone"),
+  // IANA zone the helper's availability windows are expressed in.
+  availability_timezone: text("availability_timezone"),
 
   // Privacy preferences
   privacy_profile_visible: boolean("privacy_profile_visible").notNull().default(true),
