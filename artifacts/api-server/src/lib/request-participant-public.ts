@@ -1,5 +1,8 @@
 /**
- * Participant view of a help request (GET /requests list, GET /requests/:id).
+ * Participant view of a help request (GET list/detail and every lifecycle
+ * mutation response: create, patch, claim, en-route, arrived, work-start,
+ * no-show, cancellation choice/cancel, complete — including idempotent
+ * replays). Broadcasts keep the raw row; ws-hub sanitizes those.
  *
  * Non-participants already get the allowlist in request-nearby-public.ts,
  * but participants received the raw row. That handed the assigned helper
@@ -17,6 +20,8 @@ export type RequestParticipantRole = "requester" | "helper" | "admin";
 
 const ALWAYS_PRIVATE = new Set([
   "geog",
+  "arrival_lat",
+  "arrival_lng",
   "travel_authorization_intent_id",
   "client_request_id",
   "completion_operation_key",

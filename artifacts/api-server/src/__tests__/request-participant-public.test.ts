@@ -9,6 +9,8 @@ const row = {
   lat: 32.75,
   lng: -97.33,
   geog: "0101000020E6100000",
+  arrival_lat: 32.76,
+  arrival_lng: -97.34,
   hardship_note: "private hardship detail",
   hardship_requested_at: new Date("2026-12-27T00:00:00Z"),
   pledge_amount: 50,
@@ -44,6 +46,8 @@ describe("toParticipantRequest", () => {
       "completion_operation_key",
       "moderation_reason",
       "geog",
+      "arrival_lat",
+      "arrival_lng",
       "expiry_nudge_sent_at",
       "nia_checkin_sent_at",
     ]) {
@@ -67,6 +71,8 @@ describe("toParticipantRequest", () => {
     expect(out).not.toHaveProperty("completion_operation_key");
     expect(out).not.toHaveProperty("moderation_reason");
     expect(out).not.toHaveProperty("geog");
+    expect(out).not.toHaveProperty("arrival_lat");
+    expect(out).not.toHaveProperty("arrival_lng");
   });
 
   it("admin keeps the full row", () => {

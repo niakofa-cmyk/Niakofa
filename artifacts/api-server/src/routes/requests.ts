@@ -609,7 +609,7 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
         eq(requestsTable.client_request_id, clientRequestId),
       ))
       .limit(1);
-    if (existing) return res.status(200).json(existing);
+    if (existing) return res.status(200).json(toParticipantRequest({ ...existing }, "requester"));
   }
 
   // Sensitive categories (childcare, senior_care, medical) involve vulnerable
@@ -1011,7 +1011,7 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
     // Held until payment confirms (webhook broadcasts on flip to open) or,
     // for severe moderation matches, until an admin approves — neither is
     // broadcast or pushed to helpers now.
-    return res.status(201).json(enriched);
+    return res.status(201).json(toParticipantRequest(enriched, "requester"));
   }
   broadcastRequestEvent("REQUEST_CREATED", "new_request", enriched);
 
@@ -1045,7 +1045,7 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
     });
   }
 
-  return res.status(201).json(enriched);
+  return res.status(201).json(toParticipantRequest(enriched, "requester"));
 });
 
 // GET /requests/:id
@@ -1156,7 +1156,7 @@ router.patch("/requests/:id", requireAuth, async (req, res) => {
   if (Object.keys(updates).length === 0) {
     // Nothing settable was sent (e.g. status-only body, ignored above).
     // Drizzle .set({}) throws; return the current row unchanged instead.
-    return res.json({ ...request, requester_name: null, requester_avatar: null, helper_name: null, distance_miles: null, estimated_duration_min: null });
+    return res.json({ ...toParticipantRequest({ ...request }, "requester"), requester_name: null, requester_avatar: null, helper_name: null, distance_miles: null, estimated_duration_min: null });
   }
   const [updatedRequest] = await db.update(requestsTable).set(updates).where(eq(requestsTable.id, pParsed.data.id)).returning();
   if (!updatedRequest) return res.status(404).json({ error: "Not found" });
@@ -1164,7 +1164,7 @@ router.patch("/requests/:id", requireAuth, async (req, res) => {
   if (!isHeldRequestModeration(updatedRequest)) {
     broadcast({ type: "request_updated", payload: enriched });
   }
-  return res.json(enriched);
+  return res.json(toParticipantRequest(enriched, "requester"));
 });
 
 // helper_id is intentionally NOT taken from the request body — it's the
@@ -1200,7 +1200,7 @@ router.post("/requests/:id/claim", requireAuth, requireApproved, requestClaimLim
   // appearing as a failure to the helper.
   if (existingFull?.status === "claimed" && existingFull.helper_id === helperId) {
     const [claimed] = await db.select().from(requestsTable).where(eq(requestsTable.id, pParsed.data.id)).limit(1);
-    return res.json({ ...claimed, requester_name: null, requester_avatar: null, helper_name: null, distance_miles: null, estimated_duration_min: null });
+    return res.json({ ...toParticipantRequest({ ...claimed }, "helper"), requester_name: null, requester_avatar: null, helper_name: null, distance_miles: null, estimated_duration_min: null });
   }
 
   // Community Pool payouts are scoped by community_id or hub_id at
@@ -1342,7 +1342,7 @@ router.post("/requests/:id/claim", requireAuth, requireApproved, requestClaimLim
   const [helper] = await db.select({ name: usersTable.name }).from(usersTable).where(eq(usersTable.id, helperId)).limit(1);
   const enriched = { ...request, requester_name: null, requester_avatar: null, helper_name: helper?.name ?? null, distance_miles: null, estimated_duration_min: null };
   broadcastRequestEvent("REQUEST_ACCEPTED", "request_updated", enriched);
-  return res.json(enriched);
+  return res.json(toParticipantRequest(enriched, "helper"));
 });
 
 router.post("/requests/:id/en-route", requireAuth, requireApproved, async (req, res) => {
@@ -1350,7 +1350,7 @@ router.post("/requests/:id/en-route", requireAuth, requireApproved, async (req, 
   const pParsed = MarkEnRouteParams.safeParse({ id: parseInt(String(req.params.id)) });
   if (!pParsed.success) return res.status(400).json({ error: "Invalid" });
   const [current] = await db.select().from(requestsTable).where(eq(requestsTable.id, pParsed.data.id)).limit(1);
-  if (current?.status === "en_route" && current.helper_id === helperId) return res.json(current);
+  if (current?.status === "en_route" && current.helper_id === helperId) return res.json(toParticipantRequest({ ...current }, "helper"));
   // Include status = 'claimed' in WHERE to make the transition atomic.
   // Without it, a concurrent cancellation or admin reassignment between the
   // caller's ownership check and this UPDATE could leave the row in an
@@ -1367,7 +1367,7 @@ router.post("/requests/:id/en-route", requireAuth, requireApproved, async (req, 
   if (!request) return res.status(409).json({ error: "Cannot mark en-route — request may have been cancelled or you are no longer the assigned helper." });
   const enriched = { ...request, requester_name: null, requester_avatar: null, helper_name: null, distance_miles: null, estimated_duration_min: null };
   broadcastRequestEvent("HELPER_MOVING", "request_updated", enriched);
-  return res.json(enriched);
+  return res.json(toParticipantRequest(enriched, "helper"));
 });
 
 router.post("/requests/:id/arrived", requireAuth, requireApproved, async (req, res) => {
@@ -1375,7 +1375,7 @@ router.post("/requests/:id/arrived", requireAuth, requireApproved, async (req, r
   const pParsed = MarkArrivedParams.safeParse({ id: parseInt(String(req.params.id)) });
   if (!pParsed.success) return res.status(400).json({ error: "Invalid" });
   const [current] = await db.select().from(requestsTable).where(eq(requestsTable.id, pParsed.data.id)).limit(1);
-  if ((current?.status === "arrived" || current?.status === "completed") && current.helper_id === helperId) return res.json(current);
+  if ((current?.status === "arrived" || current?.status === "completed") && current.helper_id === helperId) return res.json(toParticipantRequest({ ...current }, "helper"));
   // Include status = 'en_route' to make the transition atomic — same pattern
   // as en-route above. A concurrent cancellation between check and write is
   // caught by the missing row, returning 409 not 404.
@@ -1396,7 +1396,7 @@ router.post("/requests/:id/arrived", requireAuth, requireApproved, async (req, r
   if (!request) return res.status(409).json({ error: "Cannot mark arrived — request may have been cancelled or is not currently in en-route status." });
   const enriched = { ...request, requester_name: null, requester_avatar: null, helper_name: null, distance_miles: null, estimated_duration_min: null };
   broadcastRequestEvent("HELPER_ARRIVED", "request_updated", enriched);
-  return res.json(enriched);
+  return res.json(toParticipantRequest(enriched, "helper"));
 });
 
 router.post("/requests/:id/work-start", requireAuth, requireApproved, async (req, res) => {
@@ -1406,7 +1406,7 @@ router.post("/requests/:id/work-start", requireAuth, requireApproved, async (req
   const [current] = await db.select().from(requestsTable).where(eq(requestsTable.id, requestId)).limit(1);
   if (!current) return res.status(404).json({ error: "Request not found" });
   if (current.helper_id !== helperId) return res.status(403).json({ error: "Only the assigned helper can start work." });
-  if (current.work_started_at) return res.json(current);
+  if (current.work_started_at) return res.json(toParticipantRequest({ ...current }, "helper"));
   if (current.status !== "arrived") return res.status(409).json({ error: "Mark arrived before starting work." });
   const [updated] = await db.update(requestsTable)
     .set({ work_started_at: new Date(), updated_at: new Date() })
@@ -1414,7 +1414,7 @@ router.post("/requests/:id/work-start", requireAuth, requireApproved, async (req
     .returning();
   if (!updated) return res.status(409).json({ error: "Could not record work start." });
   broadcast({ type: "request_updated", payload: updated });
-  return res.json(updated);
+  return res.json(toParticipantRequest({ ...updated }, "helper"));
 });
 
 router.post("/requests/:id/no-show-notify", requireAuth, requireApproved, async (req, res) => {
@@ -1436,7 +1436,7 @@ router.post("/requests/:id/no-show-notify", requireAuth, requireApproved, async 
     notifType: "task_accepted",
     requestId: updated.id,
   }).catch((err) => logger.warn({ err, requestId }, "no-show notify push failed"));
-  return res.json(updated);
+  return res.json(toParticipantRequest({ ...updated }, "helper"));
 });
 
 router.post("/requests/:id/no-show", requireAuth, requireApproved, async (req, res) => {
@@ -1465,7 +1465,7 @@ router.post("/requests/:id/no-show", requireAuth, requireApproved, async (req, r
   if (!updated) return res.status(409).json({ error: "Request could not be closed as no-show." });
   const settlement = await settleRequestCancellation({ request: current, actor: "no_show", stripeClient: _stripe ?? undefined });
   broadcastRequestEvent("REQUEST_CANCELLED", "request_updated", updated);
-  return res.json({ ...updated, settlement: settlement.policy, refund_initiated: settlement.refund.refunded > 0 });
+  return res.json({ ...toParticipantRequest({ ...updated }, "helper"), settlement: settlement.policy, refund_initiated: settlement.refund.refunded > 0 });
 });
 
 // ─── Cancel ───────────────────────────────────────────────────────────────────
@@ -1509,7 +1509,7 @@ router.post("/requests/:id/cancel-choice", requireAuth, requireApproved, async (
     const alreadyApplied = parsed.data.choice === "rematch"
       ? current.status === "open" && current.rematch_deadline != null
       : current.status === "cancelled" && current.helper_cancelled_at != null;
-    if (alreadyApplied) return res.json({ ...current, idempotent: true });
+    if (alreadyApplied) return res.json({ ...toParticipantRequest({ ...current }, "requester"), idempotent: true });
     return res.status(409).json({ error: "The cancellation choice window has ended or another choice was already applied." });
   }
   const now = new Date();
@@ -1557,7 +1557,7 @@ router.post("/requests/:id/cancel-choice", requireAuth, requireApproved, async (
         notifType: "task_accepted",
       }).catch((err) => logger.warn({ err, requestId }, "push: helper cancellation result failed"));
     }
-    return res.json({ ...cancelled, settlement: settlement.policy, message: "Request cancelled. The full service payment is being refunded." });
+    return res.json({ ...toParticipantRequest({ ...cancelled }, "requester"), settlement: settlement.policy, message: "Request cancelled. The full service payment is being refunded." });
   }
 
   const rematchDeadline = new Date(now.getTime() + 15 * 60 * 1000);
@@ -1593,7 +1593,7 @@ router.post("/requests/:id/cancel-choice", requireAuth, requireApproved, async (
     requestId,
     notifType: "task_accepted",
   }).catch((err) => logger.warn({ err, requestId }, "push: rematch confirmation failed"));
-  return res.json({ ...enriched, message: "Rematching started for 15 minutes. If no helper accepts, the full service payment is refunded." });
+  return res.json({ ...toParticipantRequest(enriched, "requester"), message: "Rematching started for 15 minutes. If no helper accepts, the full service payment is refunded." });
 });
 
 const HelperCancelReasons = ["traffic", "safety", "request_changed", "other"] as const;
@@ -1682,7 +1682,7 @@ router.post("/requests/:id/cancel", requireAuth, async (req, res) => {
       }
     }
     broadcastRequestEvent("REQUEST_CANCELLED", "request_updated", closed);
-    return res.json({ ...closed, settlement_status: settlement.status, message: "Work stopped. Submit completed-work evidence within 48 hours." });
+    return res.json({ ...toParticipantRequest({ ...closed }, "helper"), settlement_status: settlement.status, message: "Work stopped. Submit completed-work evidence within 48 hours." });
   }
 
   if (isHelper) {
@@ -1725,7 +1725,7 @@ router.post("/requests/:id/cancel", requireAuth, async (req, res) => {
         notifType: "task_accepted",
       }).catch((err) => logger.warn({ err, requestId }, "push: helper cancellation choice notice failed"));
       return res.json({
-        ...pendingChoice,
+        ...toParticipantRequest({ ...pendingChoice }, "helper"),
         message: "The requester has 5 minutes to choose rematching or a full refund.",
       });
     }
@@ -1808,7 +1808,7 @@ router.post("/requests/:id/cancel", requireAuth, async (req, res) => {
       "Helper released claim — request re-opened"
     );
     return res.json({
-      ...enriched,
+      ...toParticipantRequest(enriched, "helper"),
       message: isForgiven
         ? "Claim released. Since the request changed, this won't count against your record."
         : "Claim released. The request is back in the pool for another helper.",
@@ -1854,7 +1854,7 @@ router.post("/requests/:id/cancel", requireAuth, async (req, res) => {
   const refund = settlement.refund;
   logger.info({ request_id: requestId, requester_id: callerId, settlement: settlement.policy, refund }, "Requester withdrew request");
   return res.json({
-    ...enriched,
+    ...toParticipantRequest(enriched, "requester"),
     settlement: settlement.policy,
     settlement_status: settlement.status,
     refund_initiated: refund.refunded > 0,
@@ -1899,7 +1899,7 @@ router.post("/requests/:id/complete", requireAuth, requireApproved, async (req, 
     .where(and(eq(requestsTable.id, pParsed.data.id), eq(requestsTable.helper_id, helperId), eq(requestsTable.status, "completed")))
     .limit(1);
   if (alreadyCompleted) {
-    return res.json({ ...alreadyCompleted, idempotent_replay: true });
+    return res.json({ ...toParticipantRequest({ ...alreadyCompleted }, "helper"), idempotent_replay: true });
   }
 
   if (completionOperationKey) {
@@ -2387,7 +2387,7 @@ router.post("/requests/:id/complete", requireAuth, requireApproved, async (req, 
     },
   });
 
-  return res.json(enriched);
+  return res.json(toParticipantRequest(enriched, "helper"));
 });
 
 
