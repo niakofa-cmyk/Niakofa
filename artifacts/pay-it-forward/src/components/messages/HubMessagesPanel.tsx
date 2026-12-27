@@ -51,7 +51,7 @@ type Props = {
 
 type HubFeed = {
   hub: { id: number; name: string; display_name: string; region: string; country_code: string | null; subdivision_code: string | null };
-  counts: { members: number; open_requests: number; gratitude: number; posts: number };
+  counts: { members: number; open_requests: number; posts: number };
   actions: { community: string; messages: string; spirals: string };
   context: { membership_is_not_inferred_from_location: true; spirals_are_curated: true };
 };
@@ -371,7 +371,6 @@ export default function HubMessagesPanel({
               </div>
               <div className="mt-2 flex flex-wrap gap-2 text-[9px] font-bold text-muted-foreground">
                 <span className="rounded-full bg-background px-2 py-1">{hubFeed.counts.posts} posts</span>
-                <span className="rounded-full bg-background px-2 py-1">{hubFeed.counts.gratitude} gratitude</span>
                 <span className="rounded-full bg-background px-2 py-1">Curated Spirals</span>
               </div>
             </div>

@@ -1035,7 +1035,7 @@ router.get("/requests/:id", requireAuth, async (req, res) => {
 
   // Determine access level in one DB round-trip alongside requester lookup
   const [requester, authUser] = await Promise.all([
-    db.select({ id: usersTable.id, name: usersTable.name, avatar_url: usersTable.avatar_url, goodwill_score: usersTable.goodwill_score })
+    db.select({ id: usersTable.id, name: usersTable.name, avatar_url: usersTable.avatar_url })
       .from(usersTable).where(eq(usersTable.id, request.requester_id)).limit(1).then(r => r[0] ?? null),
     db.select({ is_admin: usersTable.is_admin })
       .from(usersTable).where(eq(usersTable.id, authenticatedUserId)).limit(1).then(r => r[0] ?? null),
@@ -1067,7 +1067,6 @@ router.get("/requests/:id", requireAuth, async (req, res) => {
     lng,
     requester_name: requester?.name ?? null,
     requester_avatar: requester?.avatar_url ?? null,
-    requester_goodwill_score: isFeatureEnabled("REWARDS") ? requester?.goodwill_score ?? 100 : null,
     helper_name: helperName,
     distance_miles: null,
     estimated_duration_min: null,
@@ -2316,15 +2315,14 @@ router.post("/requests/:id/complete", requireAuth, requireApproved, async (req, 
     }).catch(err => logger.warn({ err }, "sendReceipt: non-critical side effect failed — continuing"));
   }
 
-  // Prompt the requester to write a public thank-you post
-  broadcast({
+  // The completion prompt includes participant identities and stays private to
+  // the requester who can write a thank-you for this completed request.
+  sendToUser(request.requester_id, {
     type: "new_gratitude_prompt",
     payload: {
       request_id: request.id,
-      requester_id: request.requester_id,
       request_title: request.title,
       helper_name: helperBefore?.name ?? null,
-      helper_id: helperId,
     },
   });
 

@@ -20,7 +20,7 @@ import { db, griotStoriesTable, storyTranslationsTable, griotTranscriptionJobsTa
 import { requireAuth } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/authz";
 import { generalApiLimiter, paymentLimiter } from "../middlewares/rate-limit";
-import { eq, and, desc, sql, gte, isNotNull, lte, or } from "drizzle-orm";
+import { eq, and, desc, sql, gte, isNotNull, isNull, lte, or } from "drizzle-orm";
 import { z } from "zod";
 import { moderatePostText } from "../lib/post-moderation";
 import { broadcast } from "../lib/ws-hub";
@@ -85,6 +85,7 @@ router.get("/griot/stories", generalApiLimiter, async (req, res) => {
   const conditions = [
     eq(griotStoriesTable.status, "published"),
     eq(griotStoriesTable.visibility, "public"),
+    isNull(griotStoriesTable.gratitude_post_id),
   ];
   if (hubLocation) conditions.push(eq(griotStoriesTable.hub_location, hubLocation));
   if (diasporaTag) conditions.push(eq(griotStoriesTable.diaspora_tag, diasporaTag));
@@ -219,6 +220,12 @@ router.get("/griot/stories/:id", generalApiLimiter, async (req, res) => {
   // published but non-public stories are also author-only
   const callerId = (req as { authenticatedUserId?: number }).authenticatedUserId;
   const isAuthor = story.author_id === callerId;
+  // Legacy gratitude-to-story copies remain in storage but are now private to
+  // their original author; their text is not a public Griot story.
+  if (story.gratitude_post_id !== null && !isAuthor) {
+    res.status(404).json({ error: "Story not found" });
+    return;
+  }
   if (story.status !== "published" && !isAuthor) {
     res.status(403).json({ error: "Forbidden" });
     return;

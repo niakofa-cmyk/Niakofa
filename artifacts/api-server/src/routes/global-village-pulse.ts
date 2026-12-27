@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { and, eq, gte, isNotNull, lte, or, sql } from "drizzle-orm";
+import { and, eq, gte, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { db, usersTable, diasporaHubsTable, cityNeighborhoodsTable, audioCirclesTable, griotStoriesTable, requestsTable, communityPoolLedgerTable } from "@workspace/db";
 import { requireAuth } from "../middlewares/auth";
 import { generalApiLimiter } from "../middlewares/rate-limit";
@@ -148,7 +148,12 @@ router.get("/griot/village-pulse", requireAuth, generalApiLimiter, async (req, r
       ).length;
       const [memberRow, storyRow, openRequestRow, fulfilledRow, poolRow] = await Promise.all([
        db.execute<{ count: number }>(sql`SELECT COUNT(*)::int AS count FROM hub_memberships WHERE hub_id = ${hub.id} AND status = 'approved'`),
-        db.select({ count: sql<number>`COUNT(*)::int` }).from(griotStoriesTable).where(and(eq(griotStoriesTable.hub_id, hub.id), eq(griotStoriesTable.status, "published"), eq(griotStoriesTable.visibility, "public"))),
+        db.select({ count: sql<number>`COUNT(*)::int` }).from(griotStoriesTable).where(and(
+          eq(griotStoriesTable.hub_id, hub.id),
+          eq(griotStoriesTable.status, "published"),
+          eq(griotStoriesTable.visibility, "public"),
+          isNull(griotStoriesTable.gratitude_post_id),
+        )),
         db.select({ count: sql<number>`COUNT(*)::int` }).from(requestsTable).where(and(
           eq(requestsTable.status, "open"),
           hub.community_id != null

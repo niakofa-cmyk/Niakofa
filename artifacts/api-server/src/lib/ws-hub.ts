@@ -52,7 +52,6 @@ export type WsEventType =
   | "trust_tier_change"
   | "new_gratitude"
   | "new_gratitude_prompt"
-  | "gratitude_liked"
   | "hub_community_post_created"
   | "hub_community_post_updated"
   | "crisis_update"
@@ -236,7 +235,6 @@ export interface LeaderboardUpdatePayload {
   user_id: number;
   help_count?: number;
   trust_score?: number;
-  goodwill_score?: number;
   rank?: number;
 }
 

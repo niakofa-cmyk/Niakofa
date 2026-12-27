@@ -1,6 +1,6 @@
 import { isFeatureEnabled } from "../lib/launch-flags";
 import { Router } from "express";
-import { db, usersTable, requestsTable, gratitudePostsTable, userSettingsTable } from "@workspace/db";
+import { db, usersTable, requestsTable, userSettingsTable } from "@workspace/db";
 import { eq, sql, and, gte, inArray } from "drizzle-orm";
 import { broadcastToAuthenticated } from "../lib/ws-hub";
 import { cacheGet, cacheSet, cacheDel } from "../lib/cache";
@@ -105,7 +105,6 @@ async function fetchLeaderboard(city?: string) {
     city: anonymous ? null : u.city ?? null,
     help_count: u.help_count ?? 0,
     trust_score: u.trust_score ?? 0,
-    goodwill_score: u.goodwill_score ?? 0,
     avatar_url: anonymous ? null : u.avatar_url ?? null,
     tier: getTierName(u.trust_score ?? 0, u.help_count ?? 0),
     rank: i + 1,
@@ -225,7 +224,8 @@ router.post("/leaderboard/recalculate", requireAuth, requireAdmin(), adminLimite
   try {
     await invalidateLeaderboardCache();
     
-    // Recalculate all helper trust scores and goodwill scores
+    // Recalculate completed-help totals only. Gratitude history is private and
+    // no longer drives public goodwill rankings or score restoration.
     const helpers = await db
       .select()
       .from(usersTable)
@@ -246,22 +246,11 @@ router.post("/leaderboard/recalculate", requireAuth, requireAdmin(), adminLimite
       
       const actualHelpCount = completedCount[0]?.count ?? 0;
       
-      // Recalculate goodwill_score from gratitude posts
-      const goodwillResult = await db
-        .select({ total: sql<number>`COALESCE(SUM(${gratitudePostsTable.likes}), 0)::int` })
-        .from(gratitudePostsTable)
-        .where(eq(gratitudePostsTable.helper_id, helper.id));
-      
-      const actualGoodwill = goodwillResult[0]?.total ?? 0;
-      
       // Update if different
-      if (actualHelpCount !== helper.help_count || actualGoodwill !== helper.goodwill_score) {
+      if (actualHelpCount !== helper.help_count) {
         await db
           .update(usersTable)
-          .set({
-            help_count: actualHelpCount,
-            goodwill_score: actualGoodwill,
-          })
+          .set({ help_count: actualHelpCount })
           .where(eq(usersTable.id, helper.id));
         recalculated++;
       }

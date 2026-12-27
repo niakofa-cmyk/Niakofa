@@ -10,17 +10,7 @@ export type HubCommunityFeed = {
     subdivision_code: string | null;
     hub_scope: string | null;
   };
-  counts: { members: number; open_requests: number; gratitude: number; posts: number };
-  gratitude: Array<{
-    id: number;
-    author_name: string | null;
-    author_avatar: string | null;
-    helper_name: string | null;
-    message: string;
-    request_title: string | null;
-    likes: number;
-    created_at: string | null;
-  }>;
+  counts: { members: number; open_requests: number; posts: number };
   requests: Array<{
     id: number;
     title: string;

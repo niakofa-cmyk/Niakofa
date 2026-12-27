@@ -288,26 +288,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   // ── useWebSocket subscriptions ────────────────────────────────────────────
-  // Show gratitude prompt when the current user's request is completed
+  // The server targets this completion prompt only to the requester.
   useWebSocket("new_gratitude_prompt", (event) => {
     const p = event.payload as {
       request_id: number;
-      requester_id: number;
       request_title: string;
       helper_name: string | null;
-      helper_id: number;
     };
-    if (currentUser && currentUser.id === p.requester_id) {
+    if (currentUser) {
       setGratitudePrompt({
         requestId: p.request_id,
         requestTitle: p.request_title,
         helperName: p.helper_name ?? "your helper",
-        helperId: p.helper_id,
-        authorId: currentUser.id,
-        authorName: currentUser.name,
-        authorAvatar: currentUser.avatar_url ?? undefined,
       });
     }
+  });
+
+  // Private thank-you delivery is targeted server-side to the matched helper.
+  useWebSocket("new_gratitude", (event) => {
+    const payload = event.payload as { helper_id: number; message: string };
+    if (currentUser?.id !== payload.helper_id) return;
+    toast({ title: "Private thank-you received", description: payload.message });
   });
 
   // ── All useEffect calls last ──────────────────────────────────────────────

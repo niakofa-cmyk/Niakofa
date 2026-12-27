@@ -571,7 +571,6 @@ router.get("/users/:id/public", requireAuth, resolveMeParam, async (req, res) =>
     city: user.city,
     trust_score: showScores ? user.trust_score : null,
     help_count: user.help_count,
-    goodwill_score: showScores ? user.goodwill_score : null,
     // Reliability signals — exposed so requesters can make informed choices
     no_show_count: user.no_show_count ?? 0,
     // Tier + verification

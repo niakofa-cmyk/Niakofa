@@ -11,7 +11,7 @@ import {
   LineChart, FileText, Gavel, Sparkles, RotateCcw, Landmark, Building2,
   SlidersHorizontal, Save, Loader2, Server, LifeBuoy, Cpu, CheckCircle, WifiOff,
   Siren, MapPin, Globe, Fingerprint, Banknote,
-  ShieldAlert, Megaphone, Map, Link, Navigation2, ShieldCheck,
+  ShieldAlert, Map, Link, Navigation2, ShieldCheck,
   Download, BookOpen, Wallet, Plus
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -120,17 +120,6 @@ interface FlaggedRequest {
   requester_id: number;
   requester_name: string | null;
   requester_email: string | null;
-  created_at: string;
-}
-
-interface GratitudePost {
-  id: number;
-  request_id: number | null;
-  author_id: number;
-  author_name: string;
-  content: string;
-  moderation_status: string;
-  moderation_reason: string | null;
   created_at: string;
 }
 
@@ -2685,92 +2674,6 @@ function FlaggedRequestsSection() {
   );
 }
 
-// ── Post Moderation — gratitude posts pending review ──────────────────────────
-function PostModerationSection() {
-  const [posts, setPosts] = useState<GratitudePost[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [processing, setProcessing] = useState<number | null>(null);
-
-  const hasLoadedRef = useRef(false);
-  const load = useCallback(async () => {
-    if (!hasLoadedRef.current) setLoading(true);
-    setLoadError(null);
-    try {
-      const res = await fetch(`${BASE}/api/admin/moderation-queue`, { headers: { Authorization: `Bearer ${getToken() ?? ""}` } });
-      if (res.ok) { setPosts(await res.json()); hasLoadedRef.current = true; }
-      else { const b = await res.json().catch(() => ({})) as {error?:string}; setLoadError(b.error ?? `Error ${res.status}`); }
-    } catch { setLoadError("Could not reach server"); } finally { setLoading(false); }
-  }, []);
-
-  useEffect(() => { load(); }, [load]);
-
-  const decide = async (id: number, decision: "approve" | "reject") => {
-    setProcessing(id);
-    try {
-      const res = await fetch(`${BASE}/api/admin/moderation-queue/${id}/decide`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${getToken() ?? ""}` },
-        body: JSON.stringify({ decision }),
-      });
-      if (res.ok) {
-        toast({ title: decision === "approve" ? "Post approved — now live" : "Post rejected and removed" });
-        setPosts(prev => prev.filter(p => p.id !== id));
-      } else {
-        toast({ title: "Action failed", variant: "destructive" });
-      }
-    } catch { toast({ title: "Network error", variant: "destructive" }); }
-    finally { setProcessing(null); }
-  };
-
-  if (loading && !hasLoadedRef.current) return <div className="flex justify-center py-10"><RefreshCw className="w-5 h-5 animate-spin text-muted-foreground" /></div>;
-  if (loadError && posts.length === 0) return <div className="flex items-center gap-2 text-sm text-destructive py-6 justify-center"><AlertCircle className="w-4 h-4 shrink-0" />{loadError}<button onClick={load} className="ml-2 underline text-xs">Retry</button></div>;
-
-  if (posts.length === 0) return (
-    <div className="text-center py-14">
-      <CheckCircle2 className="w-10 h-10 mx-auto mb-3 text-green-400/40" />
-      <div className="font-bold text-sm text-muted-foreground">No posts pending review</div>
-      <div className="text-xs text-muted-foreground/60 mt-1">Community feed is fully moderated</div>
-    </div>
-  );
-
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-2 bg-primary/10 border border-primary/20 rounded-2xl px-4 py-3">
-        <Megaphone className="w-4 h-4 text-primary shrink-0" />
-        <span className="text-sm font-bold text-primary">{posts.length} gratitude post{posts.length !== 1 ? "s" : ""} awaiting review</span>
-        <button onClick={load} className="ml-auto w-11 h-11 rounded-lg border border-border flex items-center justify-center hover:bg-muted"><RefreshCw className="w-3 h-3" /></button>
-      </div>
-      {posts.map(post => (
-        <div key={post.id} className="bg-card border border-border rounded-2xl p-4 space-y-3">
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex-1 min-w-0">
-              <div className="font-bold text-sm">{post.author_name}</div>
-              {post.moderation_reason && (
-                <div className="mt-1 text-[10px] text-yellow-500 bg-yellow-500/10 rounded-lg px-2 py-1">Flag: {post.moderation_reason}</div>
-              )}
-              <p className="text-sm text-foreground mt-2 leading-relaxed">{post.content}</p>
-            </div>
-            <span className="text-[10px] text-muted-foreground shrink-0">{fmtDate(post.created_at)}</span>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              onClick={() => decide(post.id, "reject")}
-              disabled={processing === post.id}
-              className="h-11 rounded-xl border border-destructive/40 bg-destructive/10 text-destructive text-xs font-black disabled:opacity-50 active:scale-95 transition-all"
-            >{processing === post.id ? <RefreshCw className="w-3.5 h-3.5 animate-spin mx-auto" /> : "Remove Post"}</button>
-            <button
-              onClick={() => decide(post.id, "approve")}
-              disabled={processing === post.id}
-              className="h-11 rounded-xl bg-green-500 text-white text-xs font-black disabled:opacity-50 active:scale-95 transition-all"
-            >{processing === post.id ? <RefreshCw className="w-3.5 h-3.5 animate-spin mx-auto" /> : "Publish ✓"}</button>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function HeldExchangeSparksSection() {
   const [sparks, setSparks] = useState<HeldExchangeSpark[]>([]);
   const [loading, setLoading] = useState(true);
@@ -3494,14 +3397,13 @@ function ExchangeReportsSection({ authed, refreshTick = 0 }: { authed: boolean; 
 
 // ── Reports Tab — 3-section moderation hub ────────────────────────────────────
 function ReportsTab({ authed, refreshTick = 0 }: { authed: boolean; refreshTick?: number }) {
-  const [section, setSection] = useState<"user-reports" | "exchange" | "flagged" | "posts" | "exchange-sparks">("user-reports");
+  const [section, setSection] = useState<"user-reports" | "exchange" | "flagged" | "exchange-sparks">("user-reports");
 
   const SECTIONS = [
     { key: "user-reports", label: "User Reports", icon: Flag },
     { key: "exchange",     label: "Exchange Safety", icon: ShieldAlert },
     { key: "exchange-sparks", label: "Exchange Sparks", icon: Sparkles },
     { key: "flagged",      label: "Flagged Requests", icon: ShieldAlert },
-    { key: "posts",        label: "Post Moderation", icon: Megaphone },
   ] as const;
 
   return (
@@ -3519,7 +3421,6 @@ function ReportsTab({ authed, refreshTick = 0 }: { authed: boolean; refreshTick?
       {section === "exchange"    && <ExchangeReportsSection authed={authed} refreshTick={refreshTick} />}
       {section === "exchange-sparks" && <HeldExchangeSparksSection />}
       {section === "flagged"      && <FlaggedRequestsSection />}
-      {section === "posts"        && <PostModerationSection />}
     </div>
   );
 }

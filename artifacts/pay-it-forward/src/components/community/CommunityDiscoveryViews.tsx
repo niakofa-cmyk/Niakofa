@@ -85,14 +85,6 @@ export function PeopleDiscoveryView({ hubId }: { hubId: number | null }) {
         map.set(p.author_name, { name: p.author_name, avatar: p.author_avatar });
       }
     });
-    feed.gratitude.forEach(g => {
-      if (g.author_name && !map.has(g.author_name)) {
-        map.set(g.author_name, { name: g.author_name, avatar: g.author_avatar ?? null });
-      }
-      if (g.helper_name && !map.has(g.helper_name)) {
-        map.set(g.helper_name, { name: g.helper_name, avatar: null });
-      }
-    });
     return Array.from(map.values());
   }, [feed]);
 

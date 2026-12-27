@@ -56,10 +56,15 @@ describe("Community Social V4 architecture", () => {
     assert.match(shell, /\/diaspora/);
   });
 
-  test("Moments stays focused while gratitude remains a separate Community capability", () => {
+  test("gratitude is a completion-linked private message, not a public feed capability", () => {
     const moments = fs.readFileSync(path.join(__dirname, "../../components/community/CommunityMomentsView.tsx"), "utf8");
+    const gratitudeModal = fs.readFileSync(path.join(__dirname, "../../components/GratitudeModal.tsx"), "utf8");
+    const hubFeed = fs.readFileSync(path.join(__dirname, "../../components/community/HubCommunityFeedPanel.tsx"), "utf8");
     assert.doesNotMatch(moments, /gratitude|Gratitude/);
-    assert.match(fs.readFileSync(path.join(__dirname, "../../components/community/CommunityGratitudeComposer.tsx"), "utf8"), /POST.*api\/gratitude|\/api\/gratitude/);
+    assert.match(gratitudeModal, /Send a private thank-you/);
+    assert.match(gratitudeModal, /request_id:/);
+    assert.doesNotMatch(gratitudeModal, /helper_id|author_id|request_title:/);
+    assert.doesNotMatch(hubFeed, /gratitude|Gratitude/);
   });
 
   test("the no-Hub state offers a path into Diaspora", () => {

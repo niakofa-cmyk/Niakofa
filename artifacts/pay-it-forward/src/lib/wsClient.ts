@@ -29,7 +29,6 @@ export type WsEventType =
   | "trust_tier_change"
   | "new_gratitude"
   | "new_gratitude_prompt"
-  | "gratitude_liked"
   | "hub_community_post_created"
   | "hub_community_post_updated"
   | "payment_completed"

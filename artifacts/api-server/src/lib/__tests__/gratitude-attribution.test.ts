@@ -1,33 +1,34 @@
 import { CreateGratitudeBody, resolveGratitudeAttribution } from "../gratitude-attribution";
 
 describe("CreateGratitudeBody", () => {
-  it("rejects fractional, negative, and zero ids", () => {
+  it("requires a positive integer request id", () => {
     for (const bad of [1.5, -2, 0, Number.NaN]) {
       expect(CreateGratitudeBody.safeParse({ message: "Thank you so much", request_id: bad }).success).toBe(false);
-      expect(CreateGratitudeBody.safeParse({ message: "Thank you so much", helper_id: bad }).success).toBe(false);
     }
+    expect(CreateGratitudeBody.safeParse({ message: "Thank you so much" }).success).toBe(false);
   });
 
-  it("rejects whitespace-only and overlong messages, trims valid ones", () => {
+  it("rejects client-supplied attribution and invalid messages", () => {
+    expect(CreateGratitudeBody.safeParse({
+      message: "Thank you so much",
+      request_id: 5,
+      helper_id: 20,
+    }).success).toBe(false);
     expect(CreateGratitudeBody.safeParse({ message: "   " }).success).toBe(false);
-    expect(CreateGratitudeBody.safeParse({ message: "x".repeat(501) }).success).toBe(false);
-    const parsed = CreateGratitudeBody.parse({ message: "  Thank you!  " });
+    expect(CreateGratitudeBody.safeParse({ message: "x".repeat(501), request_id: 5 }).success).toBe(false);
+    const parsed = CreateGratitudeBody.parse({ request_id: 5, message: "  Thank you!  " });
     expect(parsed.message).toBe("Thank you!");
-  });
-
-  it("accepts a general post with no attribution", () => {
-    expect(CreateGratitudeBody.safeParse({ message: "Grateful for this community" }).success).toBe(true);
   });
 });
 
 describe("resolveGratitudeAttribution", () => {
-  const request = { requester_id: 10, helper_id: 20, title: "Groceries run" };
+  const request = { requester_id: 10, helper_id: 20, title: "Groceries run", status: "completed" };
   const helper = { name: "Real Helper" };
 
-  it("derives helper and title from the request, ignoring client-supplied names", () => {
+  it("derives helper and title from the completed request", () => {
     const result = resolveGratitudeAttribution({
       authorId: 10,
-      body: { message: "Thanks!", request_id: 5, helper_id: 20, helper_name: "Fake Name", request_title: "Fake title" },
+      body: { message: "Thanks!", request_id: 5 },
       request,
       helper,
     });
@@ -47,21 +48,29 @@ describe("resolveGratitudeAttribution", () => {
       request,
       helper,
     });
-    expect(result).toEqual({ ok: false, status: 403, error: "You can only post gratitude for your own request" });
+    expect(result).toEqual({ ok: false, status: 403, error: "You can only thank the helper on your own request" });
   });
 
-  it("rejects naming a helper who did not help on the request", () => {
-    const result = resolveGratitudeAttribution({
+  it("rejects requests that are not completed or have no assigned helper", () => {
+    expect(resolveGratitudeAttribution({
       authorId: 10,
-      body: { message: "Thanks!", request_id: 5, helper_id: 77 },
-      request,
+      body: { message: "Thanks!", request_id: 5 },
+      request: { ...request, status: "claimed" },
       helper,
+    })).toEqual({
+      ok: false,
+      status: 409,
+      error: "A completed request with an assigned helper is required",
     });
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.status).toBe(400);
+    expect(resolveGratitudeAttribution({
+      authorId: 10,
+      body: { message: "Thanks!", request_id: 5 },
+      request: { ...request, helper_id: null },
+      helper: null,
+    }).ok).toBe(false);
   });
 
-  it("404s unknown request and unknown general-post helper", () => {
+  it("404s an unknown request or missing assigned helper", () => {
     expect(resolveGratitudeAttribution({
       authorId: 10,
       body: { message: "Thanks!", request_id: 5 },
@@ -70,25 +79,9 @@ describe("resolveGratitudeAttribution", () => {
     })).toEqual({ ok: false, status: 404, error: "Request not found" });
     expect(resolveGratitudeAttribution({
       authorId: 10,
-      body: { message: "Thanks!", helper_id: 77 },
-      request: null,
+      body: { message: "Thanks!", request_id: 5 },
+      request,
       helper: null,
     })).toEqual({ ok: false, status: 404, error: "Helper not found" });
-  });
-
-  it("general post names the real helper; unattributed post strips client names", () => {
-    expect(resolveGratitudeAttribution({
-      authorId: 10,
-      body: { message: "Thanks!", helper_id: 20, helper_name: "Fake Name", request_title: "Fake" },
-      request: null,
-      helper,
-    })).toEqual({ ok: true, request_id: null, helper_id: 20, helper_name: "Real Helper", request_title: null });
-
-    expect(resolveGratitudeAttribution({
-      authorId: 10,
-      body: { message: "Thanks!", helper_name: "Fake Name", request_title: "Fake" },
-      request: null,
-      helper: null,
-    })).toEqual({ ok: true, request_id: null, helper_id: null, helper_name: null, request_title: null });
   });
 });

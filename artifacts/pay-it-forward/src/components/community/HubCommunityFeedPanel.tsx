@@ -83,21 +83,11 @@ export default function HubCommunityFeedPanel({
   useWebSocket("hub_community_post_updated", handleFeedRealtime);
 
   type FeedItem =
-    | { kind: "gratitude"; id: number; createdAt: string | null; text: string; authorName: string | null; authorAvatar: string | null; meta: string }
     | { kind: "request"; id: number; createdAt: string | null; title: string; category: string; urgency: string }
     | { kind: "post"; id: number; createdAt: string; post: HubCommunityFeed["posts"][number] };
 
   const items = useMemo<FeedItem[]>(() => {
     if (!feed) return [];
-    const gratitude: FeedItem[] = feed.gratitude.map((post) => ({
-      kind: "gratitude",
-      id: post.id,
-      createdAt: post.created_at,
-      text: post.message,
-      authorName: post.author_name,
-      authorAvatar: post.author_avatar,
-      meta: `${post.author_name ?? "Community member"}${post.helper_name ? ` · thanked ${post.helper_name}` : ""}`,
-    }));
     const requests: FeedItem[] = feed.requests.map((request) => ({
       kind: "request",
       id: request.id,
@@ -112,7 +102,7 @@ export default function HubCommunityFeedPanel({
       createdAt: post.created_at,
       post,
     }));
-    return [...posts, ...gratitude, ...requests]
+    return [...posts, ...requests]
       .sort((a, b) => Date.parse(b.createdAt ?? "") - Date.parse(a.createdAt ?? ""))
       .slice(0, 18);
   }, [feed]);
@@ -121,15 +111,13 @@ export default function HubCommunityFeedPanel({
   const visibleItems = useMemo(() => {
     if (!normalizedSearch) return items;
     return items.filter((item) => {
-      const searchable = item.kind === "gratitude"
-        ? [item.authorName, item.text, item.meta]
-        : item.kind === "request"
-          ? [item.title, item.category, item.urgency]
-          : [
-              item.post.author_name,
-              item.post.body,
-              ...item.post.comments.flatMap((comment) => [comment.author_name, comment.body]),
-            ];
+      const searchable = item.kind === "request"
+        ? [item.title, item.category, item.urgency]
+        : [
+            item.post.author_name,
+            item.post.body,
+            ...item.post.comments.flatMap((comment) => [comment.author_name, comment.body]),
+          ];
       return searchable.some((value) => value?.toLocaleLowerCase().includes(normalizedSearch));
     });
   }, [items, normalizedSearch]);
@@ -387,24 +375,7 @@ export default function HubCommunityFeedPanel({
         )}
 
         <div className="grid gap-3 sm:gap-4">
-          {visibleItems.length === 0 ? <Empty text={normalizedSearch ? "No Community posts, gratitude, or requests match this search." : "Your Community has no posts, gratitude, or open requests yet."} /> : visibleItems.map((item) => item.kind === "gratitude" ? (
-            <article key={`gratitude-${item.id}`} className={socialHomeMode ? "border-y border-border bg-card p-4 sm:rounded-2xl sm:border" : "rounded-2xl border border-border bg-card p-3.5 sm:p-4"}>
-              <div className="flex items-start gap-3">
-                <PostAvatar name={item.authorName} avatarUrl={item.authorAvatar} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-bold">{item.authorName ?? "Community member"}</p>
-                  <p className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5">
-                    <span>{timeAgo(item.createdAt)}</span>
-                    <span aria-hidden="true">·</span>
-                    <CircleDot className="h-3 w-3 text-primary" />
-                    <span className="text-primary font-medium">Gratitude</span>
-                  </p>
-                </div>
-              </div>
-              <p className="mt-3 text-[15px] leading-relaxed">{item.text}</p>
-              {item.meta && <p className="mt-2 text-[11px] text-muted-foreground">{item.meta}</p>}
-            </article>
-          ) : item.kind === "post" ? (
+          {visibleItems.length === 0 ? <Empty text={normalizedSearch ? "No Community posts or requests match this search." : "Your Community has no posts or open requests yet."} /> : visibleItems.map((item) => item.kind === "post" ? (
             <article
               key={`post-${item.id}`}
               id={`community-post-${item.id}`}

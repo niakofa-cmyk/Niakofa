@@ -16,7 +16,6 @@ import {
   hubCommunityPostReactionsTable,
   communityMediaSavesTable,
   hubCommunityPostsTable,
-  gratitudePostsTable,
   hubMembershipsTable,
   mediaAssetsTable,
   mediaProcessingJobsTable,
@@ -26,7 +25,6 @@ import {
 import { requireApproved, requireAuth } from "../middlewares/auth";
 import { communityLikeLimiter, communityPostLimiter, generalApiLimiter } from "../middlewares/rate-limit";
 import { moderatePostText } from "../lib/post-moderation";
-import { maskAnonymousHelpers } from "../lib/anonymous-giving";
 import { deleteAsset, deleteAssetStrict, putAsset, streamAssetSameOrigin } from "../lib/storage";
 import { broadcast } from "../lib/ws-hub";
 import { randomUUID } from "node:crypto";
@@ -200,12 +198,6 @@ router.get("/community/hubs/:hubId/feed", requireAuth, async (req, res) => {
     eq(usersTable.is_suspended, false),
   );
 
-  const gratitudeWhere = and(
-    eq(gratitudePostsTable.moderation_status, "approved"),
-    eq(usersTable.diaspora_hub_id, hubId),
-    approvedVisibleUser,
-  );
-
   const requestWhere = and(
     eq(requestsTable.status, "open"),
     eq(requestsTable.moderation_status, "approved"),
@@ -216,25 +208,7 @@ router.get("/community/hubs/:hubId/feed", requireAuth, async (req, res) => {
     approvedVisibleUser,
   );
 
-  const [gratitude, openRequests, memberCountRows, gratitudeCountRows, requestCountRows, postCountRows] = await Promise.all([
-    db
-      .select({
-        id: gratitudePostsTable.id,
-        author_name: gratitudePostsTable.author_name,
-        author_avatar: gratitudePostsTable.author_avatar,
-        helper_id: gratitudePostsTable.helper_id,
-        helper_name: gratitudePostsTable.helper_name,
-        message: gratitudePostsTable.message,
-        request_title: gratitudePostsTable.request_title,
-        likes: gratitudePostsTable.likes,
-        created_at: gratitudePostsTable.created_at,
-      })
-      .from(gratitudePostsTable)
-      .innerJoin(usersTable, eq(usersTable.id, gratitudePostsTable.author_id))
-      .where(gratitudeWhere)
-      .orderBy(desc(gratitudePostsTable.created_at))
-      .limit(30),
-
+  const [openRequests, memberCountRows, requestCountRows, postCountRows] = await Promise.all([
     db
       .select({
         id: requestsTable.id,
@@ -255,12 +229,6 @@ router.get("/community/hubs/:hubId/feed", requireAuth, async (req, res) => {
       .from(hubMembershipsTable)
       .innerJoin(usersTable, eq(usersTable.id, hubMembershipsTable.user_id))
       .where(memberWhere),
-
-    db
-      .select({ count: sql<number>`count(*)::int` })
-      .from(gratitudePostsTable)
-      .innerJoin(usersTable, eq(usersTable.id, gratitudePostsTable.author_id))
-      .where(gratitudeWhere),
 
     db
       .select({ count: sql<number>`count(*)::int` })
@@ -397,14 +365,8 @@ router.get("/community/hubs/:hubId/feed", requireAuth, async (req, res) => {
     counts: {
       members: Number(memberCountRows[0]?.count ?? 0),
       open_requests: Number(requestCountRows[0]?.count ?? 0),
-      gratitude: Number(gratitudeCountRows[0]?.count ?? 0),
       posts: Number(postCountRows[0]?.count ?? 0),
     },
-    // Respect the helper's "Anonymous giving" toggle; helper_id was only
-    // selected for that check and is not part of this feed's shape.
-    gratitude: (await maskAnonymousHelpers(gratitude)).map(
-      ({ helper_id: _helperId, ...rest }) => rest,
-    ),
     requests: openRequests,
     posts,
     permissions: {

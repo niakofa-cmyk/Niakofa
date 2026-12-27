@@ -249,6 +249,7 @@ suite("isolated cross-community content and media access matrix", () => {
   let hubPostId: number | undefined;
   let hubCommunityMediaId: number | undefined;
   let gratitudePostId: number | undefined;
+  let gratitudeMessage = "";
   const griotStoryIds: number[] = [];
   const mediaAssetIds: number[] = [];
   let authorToken = "";
@@ -882,11 +883,12 @@ suite("isolated cross-community content and media access matrix", () => {
     );
     hubCommunityMediaId = hubMediaRows[0].id;
 
+    gratitudeMessage = `Public cross-community gratitude ${randomUUID()}`;
     const { rows: gratitudeRows } = await pool.query<{ id: number }>(
       `INSERT INTO gratitude_posts (author_id, author_name, message, moderation_status)
        VALUES ($1, 'Isolated API Author', $2, 'approved')
        RETURNING id`,
-      [authorId, `Public cross-community gratitude ${randomUUID()}`],
+      [authorId, gratitudeMessage],
     );
     gratitudePostId = gratitudeRows[0].id;
 
@@ -910,6 +912,24 @@ suite("isolated cross-community content and media access matrix", () => {
     );
     const privateGriotStoryId = privateGriotRows[0].id;
     griotStoryIds.push(privateGriotStoryId);
+    const legacyGratitudeStoryText = `Legacy gratitude story ${randomUUID()}`;
+    const { rows: gratitudeGriotRows } = await pool.query<{ id: number }>(
+      `INSERT INTO griot_stories
+         (author_id, title, text_content, original_language, hub_location, hub_id,
+          status, visibility, published_at, gratitude_post_id)
+       VALUES ($1, $2, $3, 'en', $4, $5, 'published', 'public', NOW(), $6)
+       RETURNING id`,
+      [
+        authorId,
+        `Legacy gratitude Griot fixture ${randomUUID()}`,
+        legacyGratitudeStoryText,
+        authorHubName,
+        authorHubId,
+        gratitudePostId,
+      ],
+    );
+    const gratitudeGriotStoryId = gratitudeGriotRows[0].id;
+    griotStoryIds.push(gratitudeGriotStoryId);
 
     const communityMomentUpload = await withMediaPlatformEnabled(() => request(app)
       .post("/media-assets/uploads")
@@ -948,32 +968,46 @@ suite("isolated cross-community content and media access matrix", () => {
     expect(hubFeedBeforeMembership.body.posts).toEqual(
       expect.arrayContaining([expect.objectContaining({ id: hubPostId })]),
     );
-    expect(hubFeedBeforeMembership.body.gratitude).toEqual(
-      expect.arrayContaining([expect.objectContaining({ id: gratitudePostId })]),
-    );
+    expect(hubFeedBeforeMembership.body).not.toHaveProperty("gratitude");
+    expect(hubFeedBeforeMembership.body.counts).not.toHaveProperty("gratitude");
+    expect(hubFeedBeforeMembership.text).not.toContain(gratitudeMessage);
     const hubContextBeforeMembership = await withMediaPlatformEnabled(() => request(app)
       .get(`/media-assets/shared?contextKind=hub&contextId=${authorHubId}`)
       .set("Authorization", `Bearer ${readerToken}`));
     expect(hubContextBeforeMembership.status).toBe(404);
 
-    const diasporaGratitude = await request(app).get("/gratitude");
-    expect(diasporaGratitude.status).toBe(200);
-    expect(diasporaGratitude.body).toEqual(
-      expect.arrayContaining([expect.objectContaining({ id: gratitudePostId })]),
+    const signedOutGratitude = await request(app).get("/gratitude");
+    expect(signedOutGratitude.status).toBe(401);
+    const privateGratitude = await request(app)
+      .get("/gratitude")
+      .set("Authorization", `Bearer ${readerToken}`);
+    expect(privateGratitude.status).toBe(200);
+    expect(privateGratitude.body.some((post: { id: number }) => post.id === gratitudePostId)).toBe(false);
+    expect(privateGratitude.text).not.toContain(gratitudeMessage);
+    const hubGratitude = await request(app)
+      .get(`/gratitude?hub_id=${readerHubId}`)
+      .set("Authorization", `Bearer ${readerToken}`);
+    expect(hubGratitude.status).toBe(400);
+    const legacyLike = await request(app).post(`/gratitude/${gratitudePostId}/like`);
+    expect(legacyLike.status).toBe(410);
+    const legacyPromotion = await request(app).post(`/gratitude/${gratitudePostId}/promote-to-story`);
+    expect(legacyPromotion.status).toBe(410);
+    const legacyModeration = await request(app)
+      .get("/admin/moderation-queue")
+      .set("Authorization", `Bearer ${authorToken}`);
+    expect(legacyModeration.status).toBe(404);
+    const preservedGratitude = await pool.query<{ id: number; message: string }>(
+      "SELECT id, message FROM gratitude_posts WHERE id = $1",
+      [gratitudePostId],
     );
-    const otherHubGratitude = await request(app).get(`/gratitude?hub_id=${readerHubId}`);
-    expect(otherHubGratitude.status).toBe(200);
-    expect(otherHubGratitude.body.some((post: { id: number }) => post.id === gratitudePostId)).toBe(false);
-    const authorHubGratitude = await request(app).get(`/gratitude?hub_id=${authorHubId}`);
-    expect(authorHubGratitude.status).toBe(200);
-    expect(authorHubGratitude.body).toEqual(
-      expect.arrayContaining([expect.objectContaining({ id: gratitudePostId })]),
-    );
+    expect(preservedGratitude.rows).toEqual([{ id: gratitudePostId, message: gratitudeMessage }]);
 
     const publicDiasporaFeed = await request(app).get("/griot/stories");
     expect(publicDiasporaFeed.status).toBe(200);
     expect(publicDiasporaFeed.body.stories.some((story: { id: number }) => story.id === publicGriotStoryId)).toBe(true);
     expect(publicDiasporaFeed.body.stories.some((story: { id: number }) => story.id === privateGriotStoryId)).toBe(false);
+    expect(publicDiasporaFeed.body.stories.some((story: { id: number }) => story.id === gratitudeGriotStoryId)).toBe(false);
+    expect(publicDiasporaFeed.text).not.toContain(legacyGratitudeStoryText);
     const authorHubDiasporaFeed = await request(app).get(`/griot/stories?hub=${encodeURIComponent(authorHubName)}`);
     expect(authorHubDiasporaFeed.body.stories.some((story: { id: number }) => story.id === publicGriotStoryId)).toBe(true);
     const readerHubDiasporaFeed = await request(app).get(`/griot/stories?hub=${encodeURIComponent(readerHubName)}`);
@@ -986,6 +1020,19 @@ suite("isolated cross-community content and media access matrix", () => {
       .get(`/griot/stories/${privateGriotStoryId}`)
       .set("Authorization", `Bearer ${readerToken}`);
     expect(privateDiasporaDetail.status).toBe(403);
+    const privateGratitudeStoryDetail = await request(app)
+      .get(`/griot/stories/${gratitudeGriotStoryId}`)
+      .set("Authorization", `Bearer ${readerToken}`);
+    expect(privateGratitudeStoryDetail.status).toBe(404);
+    const senderGratitudeStoryDetail = await request(app)
+      .get(`/griot/stories/${gratitudeGriotStoryId}`)
+      .set("Authorization", `Bearer ${authorToken}`);
+    expect(senderGratitudeStoryDetail.status).toBe(200);
+    const preservedGratitudeStory = await pool.query<{ id: number; text_content: string }>(
+      "SELECT id, text_content FROM griot_stories WHERE id = $1",
+      [gratitudeGriotStoryId],
+    );
+    expect(preservedGratitudeStory.rows).toEqual([{ id: gratitudeGriotStoryId, text_content: legacyGratitudeStoryText }]);
 
     await pool.query(
       `INSERT INTO hub_memberships (hub_id, user_id, status, role, requested_at, approved_at)

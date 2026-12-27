@@ -1,4 +1,3 @@
-import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { reportClientSideEffectFailure } from "@/lib/client-error-reporting";
 
 import { useRef, useState } from "react";
@@ -10,7 +9,7 @@ import { useGetRequest, useClaimRequest, getGetRequestQueryKey, getGetRequestsQu
 import { useQueryClient } from "@tanstack/react-query";
 import { useAppContext } from "@/lib/AppContext";
 import { toast } from "@/hooks/use-toast";
-import { isSensitiveCategory, getRequesterTier, REQUESTER_TIER_LABEL, REQUESTER_TIER_EMOJI } from "@workspace/trust-tiers";
+import { isSensitiveCategory } from "@workspace/trust-tiers";
 import { TipModal } from "@/components/TipModal";
 import { PaymentPrompt } from "@/components/request/PaymentPrompt";
 import { newOperationKey } from "@/lib/retryableMutation";
@@ -239,18 +238,6 @@ export default function RequestDetailScreen() {
             <div className="flex-1 min-w-0">
               <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Posted by</div>
               <div className="font-black text-sm">{request.requester_name}</div>
-              {/* Requester reputation tier — based on goodwill_score (pledge-fulfillment track) */}
-              {(() => {
-                const gs = (request as typeof request & { requester_goodwill_score?: number }).requester_goodwill_score;
-                if (gs == null || !isLaunchFeatureEnabled("rewards")) return null;
-                const tier = getRequesterTier(gs);
-                return (
-                  <div className="flex items-center gap-1 mt-0.5">
-                    <span className="text-[10px]">{REQUESTER_TIER_EMOJI[tier]}</span>
-                    <span className="text-[10px] text-muted-foreground font-medium">{REQUESTER_TIER_LABEL[tier]}</span>
-                  </div>
-                );
-              })()}
             </div>
           </div>
         )}

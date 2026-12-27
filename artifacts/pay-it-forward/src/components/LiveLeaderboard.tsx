@@ -20,7 +20,6 @@ interface LeaderboardEntry {
   city: string | null;
   help_count: number;
   trust_score: number;
-  goodwill_score: number;
   avatar_url: string | null;
   tier: string;
   rank: number;

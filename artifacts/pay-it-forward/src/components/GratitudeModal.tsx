@@ -7,10 +7,6 @@ interface GratitudePrompt {
   requestId: number;
   requestTitle: string;
   helperName: string;
-  helperId?: number;
-  authorId: number;
-  authorName: string;
-  authorAvatar?: string;
 }
 
 interface GratitudeModalProps {
@@ -39,26 +35,19 @@ export function GratitudeModal({ prompt, onClose }: GratitudeModalProps) {
     setError(null);
 
     try {
-      // author_id/author_name/author_avatar are no longer sent — the server
-      // derives them from the authenticated user now (see CLAUDE.md incident
-      // log: this endpoint used to trust client-supplied author identity,
-      // which let anyone post as anyone).
       const res = await fetch("/api/gratitude", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({
           request_id: prompt.requestId,
-          helper_id: prompt.helperId,
-          helper_name: prompt.helperName,
           message: message.trim(),
-          request_title: prompt.requestTitle,
         }),
       });
       if (!res.ok) throw new Error("Failed to post");
       setSubmitted(true);
       setTimeout(() => onClose(), 2800);
     } catch {
-      setError("Couldn't post right now. Try again.");
+      setError("Couldn't send your private thank-you right now. Try again.");
     } finally {
       setSubmitting(false);
     }
@@ -101,9 +90,9 @@ export function GratitudeModal({ prompt, onClose }: GratitudeModalProps) {
                 <Heart className="w-7 h-7 text-primary" />
               </motion.div>
               <div className="text-center">
-                <div className="font-black text-base">Say thank you to the community</div>
+                <div className="font-black text-base">Send a private thank-you</div>
                 <div className="text-xs text-muted-foreground mt-1">
-                  <span className="text-primary font-semibold">{prompt.helperName}</span> just helped with{" "}
+                  Only you and <span className="text-primary font-semibold">{prompt.helperName}</span> can see your thank-you for{" "}
                   <span className="font-medium">"{prompt.requestTitle}"</span>
                 </div>
               </div>
@@ -117,9 +106,9 @@ export function GratitudeModal({ prompt, onClose }: GratitudeModalProps) {
               className="p-8 flex flex-col items-center gap-3 text-center"
             >
               <Sparkles className="w-10 h-10 text-primary" />
-              <div className="font-black text-lg">Posted to the community! 🎉</div>
+              <div className="font-black text-lg">Thank-you sent privately</div>
               <p className="text-sm text-muted-foreground">
-                Your gratitude inspires others to keep paying it forward.
+                Only you and the helper can see this message.
               </p>
             </motion.div>
           ) : (

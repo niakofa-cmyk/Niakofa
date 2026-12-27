@@ -13,6 +13,7 @@ import { fuzzRequestCoordinates } from "../lib/request-location";
 import usersRouter from "../routes/users";
 import requestsRouter from "../routes/requests";
 import realtimeEventsRouter from "../routes/realtime-events";
+import gratitudeRouter from "../routes/gratitude";
 
 const integrationEnabled = process.env.HELPER_TRACKING_PRIVACY_RUNTIME_TEST === "1";
 const suite = integrationEnabled ? describe : describe.skip;
@@ -107,6 +108,7 @@ suite("synthetic helper tracking runtime privacy", () => {
   const users: Record<string, number> = {};
   const tokens: Record<string, string> = {};
   const requestIds: number[] = [];
+  const gratitudeIds: number[] = [];
   const emergencyRequestIds: Record<string, number> = {};
   let emergencyRequestId: number;
   const sockets: SyntheticSocket[] = [];
@@ -116,6 +118,7 @@ suite("synthetic helper tracking runtime privacy", () => {
   app.use("/api", usersRouter);
   app.use("/api", requestsRouter);
   app.use("/api", realtimeEventsRouter);
+  app.use("/api", gratitudeRouter);
 
   async function createUser(
     key: string,
@@ -241,6 +244,12 @@ suite("synthetic helper tracking runtime privacy", () => {
             OR audience_user_ids && $2::int[]`,
         [requestIds.map(String), Object.values(users)],
       );
+    }
+    if (gratitudeIds.length) {
+      await pool.query("DELETE FROM gratitude_likes WHERE post_id = ANY($1::int[])", [gratitudeIds]);
+      await pool.query("DELETE FROM gratitude_posts WHERE id = ANY($1::int[])", [gratitudeIds]);
+    }
+    if (requestIds.length) {
       await pool.query("DELETE FROM help_requests WHERE id = ANY($1::int[])", [requestIds]);
     }
     const userIds = Object.values(users);
@@ -649,4 +658,115 @@ suite("synthetic helper tracking runtime privacy", () => {
       }
     }
   }, 20_000);
+
+  it("limits completion-linked gratitude to its requester and helper", async () => {
+    const signedOutRead = await request(app).get("/api/gratitude");
+    expect(signedOutRead.status).toBe(401);
+    const signedOutWrite = await request(app)
+      .post("/api/gratitude")
+      .send({ request_id: requestIds[5], message: "Thank you so much." });
+    expect(signedOutWrite.status).toBe(401);
+
+    for (const key of ["unapproved", "suspended"]) {
+      const read = await request(app)
+        .get("/api/gratitude")
+        .set("Authorization", `Bearer ${tokens[key]}`);
+      expect([401, 403]).toContain(read.status);
+      expect(JSON.stringify(read.body)).not.toContain("Synthetic private thanks");
+      const write = await request(app)
+        .post("/api/gratitude")
+        .set("Authorization", `Bearer ${tokens[key]}`)
+        .send({ request_id: requestIds[5], message: "Synthetic private thanks." });
+      expect([401, 403]).toContain(write.status);
+    }
+
+    const notAHubFeed = await request(app)
+      .get("/api/gratitude")
+      .query({ hub_id: 1 })
+      .set("Authorization", `Bearer ${tokens.unrelated}`);
+    expect(notAHubFeed.status).toBe(400);
+
+    const forgedAttribution = await request(app)
+      .post("/api/gratitude")
+      .set("Authorization", `Bearer ${tokens.requester}`)
+      .send({ request_id: requestIds[0], message: "Forged request." });
+    expect(forgedAttribution.status).toBe(403);
+    const forgedHelper = await request(app)
+      .post("/api/gratitude")
+      .set("Authorization", `Bearer ${tokens.requester}`)
+      .send({ request_id: requestIds[5], helper_id: users.unrelated, message: "Forged helper." });
+    expect(forgedHelper.status).toBe(400);
+    const incomplete = await request(app)
+      .post("/api/gratitude")
+      .set("Authorization", `Bearer ${tokens.requester}`)
+      .send({ request_id: requestIds[0], message: "Not completed yet." });
+    expect(incomplete.status).toBe(409);
+
+    const uniqueMessage = `Synthetic private thanks ${Date.now()}`;
+    const created = await request(app)
+      .post("/api/gratitude")
+      .set("Authorization", `Bearer ${tokens.requester}`)
+      .send({ request_id: requestIds[5], message: uniqueMessage });
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({
+      request_id: requestIds[5],
+      author_id: users.requester,
+      helper_id: users.helper,
+      message: uniqueMessage,
+    });
+    expect(created.body).not.toHaveProperty("likes");
+    gratitudeIds.push(created.body.id as number);
+
+    const senderRead = await request(app)
+      .get("/api/gratitude")
+      .set("Authorization", `Bearer ${tokens.requester}`);
+    expect(senderRead.body).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: created.body.id, message: uniqueMessage }),
+    ]));
+    const helperRead = await request(app)
+      .get("/api/gratitude")
+      .set("Authorization", `Bearer ${tokens.helper}`);
+    expect(helperRead.body).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: created.body.id, message: uniqueMessage }),
+    ]));
+    for (const key of ["unrelated", "admin"]) {
+      const read = await request(app)
+        .get("/api/gratitude")
+        .set("Authorization", `Bearer ${tokens[key]}`);
+      expect(read.status).toBe(200);
+      expect(read.body.some((row: { id: number }) => row.id === created.body.id)).toBe(false);
+      expect(JSON.stringify(read.body)).not.toContain(uniqueMessage);
+    }
+
+    const oldLike = await request(app).post(`/api/gratitude/${created.body.id}/like`);
+    expect(oldLike.status).toBe(410);
+    const oldPromotion = await request(app).post(`/api/gratitude/${created.body.id}/promote-to-story`);
+    expect(oldPromotion.status).toBe(410);
+    const oldModerationQueue = await request(app)
+      .get("/api/admin/moderation-queue")
+      .set("Authorization", `Bearer ${tokens.admin}`);
+    expect(oldModerationQueue.status).toBe(404);
+    const stored = await pool.query<{ likes: number; message: string }>(
+      "SELECT likes, message FROM gratitude_posts WHERE id = $1",
+      [created.body.id],
+    );
+    expect(stored.rows).toEqual([{ likes: 0, message: uniqueMessage }]);
+
+    await wait(2100);
+    const helperSocket = await connect("helper");
+    await wait(2100);
+    const unrelatedSocket = await connect("unrelated");
+    await waitUntil(() => helperSocket.events.some((event) =>
+      event.type === "new_gratitude" && event.payload?.id === created.body.id
+    ));
+    const helperDelivery = helperSocket.events.filter((event) =>
+      event.type === "new_gratitude" && event.payload?.id === created.body.id
+    );
+    expect(helperDelivery).toEqual([
+      expect.objectContaining({
+        payload: expect.objectContaining({ id: created.body.id, message: uniqueMessage }),
+      }),
+    ]);
+    expect(JSON.stringify(unrelatedSocket.events)).not.toContain(uniqueMessage);
+  }, 30_000);
 });

@@ -2,7 +2,7 @@ import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { useState, useEffect } from "react";
 import { useRoute, useLocation } from "wouter";
 import { motion } from "framer-motion";
-import { ChevronLeft, Star, Heart, MapPin, Shield, CheckCircle2, Clock, Gift, MessageCircle, AlertTriangle, Languages, Award } from "lucide-react";
+import { ChevronLeft, Star, Heart, MapPin, Shield, CheckCircle2, Clock, MessageCircle, AlertTriangle, Languages, Award } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TrustTierBadge } from "@/components/TrustTierBadge";
 import { useAppContext } from "@/lib/AppContext";
@@ -133,14 +133,11 @@ export default function HelperProfileScreen() {
           )}
         </motion.div>
 
-        {/* Stats row — Trust/Goodwill hide while rewards are deferred, so
-            the grid collapses to the single Helps card instead of leaving
-            it stranded at one-third width. */}
+        {/* Trust stays behind the existing rewards gate. */}
         <div className={`grid gap-3 ${isLaunchFeatureEnabled("rewards") ? "grid-cols-3" : "grid-cols-1"}`}>
           {[
             { label: "Helps", value: helper.help_count ?? 0, color: "text-primary", icon: Heart },
             { label: "Trust", value: `${(helper.trust_score ?? 0).toFixed(0)}%`, color: "text-green-400", icon: Star },
-            { label: "Goodwill", value: helper.goodwill_score ?? 0, color: "text-purple-400", icon: Gift },
           ].filter(({ label }) => label === "Helps" || isLaunchFeatureEnabled("rewards")).map(({ label, value, color, icon: Icon }) => (
             <div key={label} className="bg-card border border-border rounded-2xl p-3 text-center">
               <Icon className={`w-4 h-4 ${color} mx-auto mb-1`} />
