@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type Response } from "express";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { requireAuth, requireApproved } from "../middlewares/auth";
@@ -31,6 +31,8 @@ import { withPifReserveLock } from "../lib/pif-reserve-lock";
 import { broadcastLeaderboardUpdate } from "./leaderboard";
 import { getTrustTier, meetsQualityGate, TIER_RANK, isSensitiveCategory, evaluateSensitiveHelperGate } from "@workspace/trust-tiers";
 import { activeHubLeadershipBonus, isFeatureEnabled } from "../lib/launch-flags";
+import { sanitizeRequestHttpPayload } from "../lib/helper-tracking";
+import { fuzzRequestCoordinates } from "../lib/request-location";
 import type { TrustTier } from "@workspace/trust-tiers";
 import { stripTags } from "../lib/sanitize";
 import { logger } from "../lib/logger";
@@ -58,6 +60,15 @@ const _stripe = _STRIPE_SK
   : null;
 
 const router = Router();
+
+// Arrival GPS is retained internally for cancellation evidence, but the UI
+// tracks a helper through the request-scoped WebSocket channel. Never include
+// this stored helper fix in any HTTP response from this route module.
+router.use((_req, res, next) => {
+  const originalJson = res.json.bind(res);
+  res.json = ((body: unknown) => originalJson(sanitizeRequestHttpPayload(body))) as Response["json"];
+  next();
+});
 
 const MAX_REQUEST_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 const MAX_REQUEST_ATTACHMENT_DATA_URL_LENGTH = 7_500_000;
@@ -139,25 +150,7 @@ function requestAttachmentType(mimeType: string): string {
 // Exported so a regression test can assert the map's privacy fuzzing
 // behavior directly (deterministic, bounded, emergency bypass) without
 // spinning up the full route + DB mock.
-export function fuzzCoordinates(
-  lat: number,
-  lng: number,
-  requestId: number,
-  urgency: string,
-): { lat: number; lng: number } {
-  if (urgency === "emergency") return { lat, lng };
-  // Two independent Knuth multiplicative hash steps for lat and lng jitter.
-  // >>> 0 converts to unsigned 32-bit so bitwise ops stay predictable.
-  const h1 = ((requestId * 2654435761) >>> 0);
-  const h2 = ((requestId * 1234567891 + 9876543) >>> 0);
-  const fuzzLat = ((h1 % 10000) / 10000 - 0.5) * 0.002;         // ±0.001°
-  const fuzzLng = ((h2 % 10000) / 10000 - 0.5) * 0.002
-    / Math.cos(lat * (Math.PI / 180));
-  return {
-    lat: Math.round((lat + fuzzLat) * 1e5) / 1e5,
-    lng: Math.round((lng + fuzzLng) * 1e5) / 1e5,
-  };
-}
+export { fuzzRequestCoordinates as fuzzCoordinates };
 
 function distanceMiles(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const R = 3958.8;
@@ -311,7 +304,7 @@ router.get("/requests/nearby", async (req, res) => {
   return res.json(nearby.map(r => {
     // Fuzz open-request coordinates so browsing helpers see a neighbourhood
     // pin (~100 m jitter), not the requester's exact address.
-    const { lat: fLat, lng: fLng } = fuzzCoordinates(r.lat, r.lng, r.id, r.urgency);
+    const { lat: fLat, lng: fLng } = fuzzRequestCoordinates(r.lat, r.lng, r.id, r.urgency);
     return {
       ...r,
       lat: fLat,
@@ -451,7 +444,7 @@ router.get("/requests", requireAuth, async (req, res) => {
       (r.helper_id != null && r.helper_id === callerId);
     const { lat: fLat, lng: fLng } = (isParticipant || callerIsAdmin)
       ? { lat: r.lat, lng: r.lng }
-      : fuzzCoordinates(r.lat, r.lng, r.id, r.urgency);
+      : fuzzRequestCoordinates(r.lat, r.lng, r.id, r.urgency);
     return {
       ...r,
       lat: fLat,

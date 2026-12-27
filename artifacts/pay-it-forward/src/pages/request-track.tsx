@@ -95,6 +95,12 @@ export default function RequesterTrackingScreen() {
     return () => clearInterval(id);
   }, [hasEtaCountdown]);
 
+  useEffect(() => {
+    if (!request?.helper_id || !["claimed", "en_route", "arrived"].includes(request.status)) {
+      setHelperLocation(null);
+    }
+  }, [request?.helper_id, request?.status]);
+
   // "X helpers online near you" — shown only while waiting for a claim, so
   // requesters watching an unclaimed request see it's not sitting in a dead
   // zone. Reuses the same GET /helpers/online endpoint the map already calls.
@@ -123,9 +129,15 @@ export default function RequesterTrackingScreen() {
     const unified = unwrapUnifiedRealtimeEvent(event);
     const eventType = unified?.eventType ?? event.type;
     const payload = unified?.payload ?? event.payload;
-    if (eventType === "helper_location") {
-      const loc = payload as { id: number; lat: number; lng: number; heading?: number };
-      if (request?.helper_id && loc.id === request.helper_id) {
+    if (eventType === "connected") {
+      setHelperLocation(null);
+    } else if (eventType === "helper_offline") {
+      const presence = payload as { id?: number } | null;
+      if (presence?.id === request?.helper_id) setHelperLocation(null);
+    } else if (eventType === "helper_location") {
+      const loc = payload as { request_id?: number; id: number; lat: number; lng: number; heading?: number };
+      if (request?.helper_id && loc.request_id === requestId && loc.id === request.helper_id
+        && ["claimed", "en_route", "arrived"].includes(request.status)) {
         setHelperLocation({ lat: loc.lat, lng: loc.lng, heading: loc.heading });
       }
     } else if (
@@ -138,12 +150,13 @@ export default function RequesterTrackingScreen() {
       || eventType === "REQUEST_COMPLETED"
       || eventType === "REQUEST_CANCELLED"
     ) {
-      const req = payload as { id: number };
+      const req = payload as { id: number; status?: string };
       if (req.id === requestId) {
+        if (req.status === "completed" || req.status === "cancelled") setHelperLocation(null);
         queryClient.invalidateQueries({ queryKey: getGetRequestQueryKey(requestId) });
       }
     }
-  }, [requestId, request?.helper_id, queryClient]));
+  }, [requestId, request?.helper_id, request?.status, queryClient]));
 
   const handleShare = async () => {
     const url = window.location.href;

@@ -53,13 +53,32 @@ export function RequestLiveMapCard({
   useEffect(() => {
     if (isHelper || !request.helper_id) return;
     const unsubscribe = wsSubscribe((event: WsEvent) => {
+      if (event.type === "connected") {
+        setHelperLocation(null);
+        return;
+      }
+      if (event.type === "helper_offline") {
+        const presence = event.payload as { id?: number } | null;
+        if (presence?.id === request.helper_id) setHelperLocation(null);
+        return;
+      }
       if (event.type !== "helper_location") return;
-      const payload = event.payload as { id?: number; lat?: number; lng?: number; heading?: number } | null;
-      if (payload?.id !== request.helper_id || typeof payload.lat !== "number" || typeof payload.lng !== "number") return;
+      const payload = event.payload as { request_id?: number; id?: number; lat?: number; lng?: number; heading?: number } | null;
+      if (payload?.request_id !== request.id
+        || payload.id !== request.helper_id
+        || !["claimed", "en_route", "arrived"].includes(request.status)
+        || typeof payload.lat !== "number"
+        || typeof payload.lng !== "number") return;
       setHelperLocation({ lat: payload.lat, lng: payload.lng, heading: payload.heading });
     });
     return unsubscribe;
-  }, [isHelper, request.helper_id]);
+  }, [isHelper, request.id, request.helper_id, request.status]);
+
+  useEffect(() => {
+    if (isHelper || !["claimed", "en_route", "arrived"].includes(request.status)) {
+      setHelperLocation(null);
+    }
+  }, [isHelper, request.status, request.helper_id]);
 
   useEffect(() => {
     let cancelled = false;

@@ -621,31 +621,39 @@ export default function MapScreen() {
       setBirdDonated(true);
       setTimeout(() => setBirdDonated(false), 2800);
     } else if (eventType === "helper_location") {
-      const loc = payload as { id: number; lat: number; lng: number; heading?: number };
-      if (loc.id === currentUser?.id) return;
+      const loc = payload as { request_id?: number; id: number; lat: number; lng: number; heading?: number };
+      const matchingRoute = activeHelperRoute;
+      if (loc.id === currentUser?.id
+        || !matchingRoute
+        || loc.request_id !== matchingRoute.requestId
+        || loc.id !== matchingRoute.helperId) return;
       setLiveHelpers(prev => {
         const exists = prev.find(h => h.id === loc.id);
-        if (!exists) return prev;
+        if (!exists) {
+          return [{
+            id: loc.id,
+            name: "Helper",
+            avatar_url: null,
+            lat: loc.lat,
+            lng: loc.lng,
+            heading: loc.heading ?? null,
+            trust_score: null,
+            help_count: 0,
+            is_online: true,
+            active_request_id: matchingRoute.requestId,
+            distance_miles: null,
+          }, ...prev];
+        }
         return prev.map(h => h.id === loc.id ? { ...h, lat: loc.lat, lng: loc.lng, heading: loc.heading ?? h.heading } : h);
       });
     } else if (eventType === "helper_online") {
-      // Backend broadcasts { id, name, lat, lng } — add/refresh the helper's
-      // dot immediately so the map reflects the real online set without waiting
-      // for the next GET /helpers/online poll.
-      const newHelper = payload as HelperLocation;
-      if (newHelper?.id != null && newHelper.lat != null && newHelper.lng != null) {
-        setLiveHelpers(prev => {
-          if (prev.find(h => h.id === newHelper.id)) {
-            return prev.map(h => h.id === newHelper.id ? { ...h, ...newHelper } : h);
-          }
-          return [...prev, newHelper];
-        });
-      }
+      // Presence carries an ID only; refresh the opted-in, fuzzed map results.
+      void refetchHelpers();
     } else if (eventType === "helper_offline") {
       const loc = payload as { id: number };
       setLiveHelpers(prev => prev.filter(h => h.id !== loc.id));
     }
-  }, [currentUser?.id, queryClient, radiusMiles, setLocation, highlightedRequestId]));
+  }, [currentUser?.id, queryClient, radiusMiles, setLocation, highlightedRequestId, activeHelperRoute, refetchHelpers]));
 
   const activeHelper = activeHelperRoute
     ? (Array.isArray(liveHelpers) ? liveHelpers : []).find(h => h.id === activeHelperRoute.helperId)

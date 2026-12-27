@@ -215,7 +215,12 @@ export async function reverseGeocode(lat: number, lng: number): Promise<Resolved
     return place;
   } catch (err) {
     if (err instanceof ReverseGeocodeUnavailableError) throw err;
-    logger.warn({ err }, "Mapbox reverse geocode failed");
+    const errorType = err instanceof Error && /^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(err.name)
+      ? err.name
+      : "Error";
+    // Do not serialize the provider error: request URLs and nested causes may
+    // contain the exact coordinates used for this lookup.
+    logger.warn({ error_type: errorType }, "Mapbox reverse geocode failed");
     throw new ReverseGeocodeUnavailableError();
   } finally {
     clearTimeout(timeout);

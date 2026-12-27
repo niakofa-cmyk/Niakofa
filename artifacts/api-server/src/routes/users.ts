@@ -21,7 +21,7 @@ import {
   GetScheduledPaymentsParams,
 } from "@workspace/api-zod";
 import { broadcast, sendToUsers } from "../lib/ws-hub";
-import { exactLocationAudience, TRACKING_ACTIVE_STATUSES } from "../lib/helper-tracking";
+import { exactLocationTargets, TRACKING_ACTIVE_STATUSES } from "../lib/helper-tracking";
 import { authLimiter, gpsLimiter, adminLimiter } from "../middlewares/rate-limit";
 import { requireAuth, requireApproved } from "../middlewares/auth";
 import { requireOwnership, requireAdmin, resolveMeParam } from "../middlewares/authz";
@@ -790,17 +790,32 @@ router.patch("/users/:id/location", requireAuth, resolveMeParam, requireOwnershi
     // socket — including unapproved accounts — would receive it. The
     // general map uses fuzzed, opt-in GET /helpers/online.
     const matched = await db
-      .select({ requester_id: requestsTable.requester_id, helper_id: requestsTable.helper_id, status: requestsTable.status })
+      .select({
+        id: requestsTable.id,
+        requester_id: requestsTable.requester_id,
+        helper_id: requestsTable.helper_id,
+        status: requestsTable.status,
+        requester_approval_status: usersTable.approval_status,
+        requester_is_suspended: usersTable.is_suspended,
+        requester_deletion_status: usersTable.deletion_status,
+      })
       .from(requestsTable)
+      .innerJoin(usersTable, eq(usersTable.id, requestsTable.requester_id))
       .where(and(
         eq(requestsTable.helper_id, user.id),
         inArray(requestsTable.status, [...TRACKING_ACTIVE_STATUSES]),
       ));
-    const audience = exactLocationAudience(user.id, matched);
-    if (audience.length > 0) {
-      await sendToUsers(audience, {
+    const targets = exactLocationTargets(user, matched);
+    for (const target of targets) {
+      await sendToUsers([target.requester_id], {
         type: "helper_location",
-        payload: { id: user.id, lat: user.lat, lng: user.lng, heading: user.heading },
+        payload: {
+          request_id: target.request_id,
+          id: user.id,
+          lat: user.lat,
+          lng: user.lng,
+          heading: user.heading,
+        },
       });
     }
   }

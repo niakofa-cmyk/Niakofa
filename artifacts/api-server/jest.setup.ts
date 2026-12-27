@@ -4,7 +4,21 @@
 // service-auth assertions depend on deployed configuration.
 process.env.SESSION_SECRET = "test-session-secret-not-for-production-use-only";
 const realLocalMediaRuntime = process.env.COMMUNITY_MEDIA_BROWSER_ACCEPTANCE === "1";
-if (realLocalMediaRuntime) {
+const helperTrackingPrivacyRuntime = process.env.HELPER_TRACKING_PRIVACY_RUNTIME_TEST === "1";
+if (helperTrackingPrivacyRuntime) {
+  const localDatabaseUrl = process.env.DATABASE_URL;
+  const databaseUrl = localDatabaseUrl ? new URL(localDatabaseUrl) : null;
+  if (!databaseUrl
+    || !["postgres:", "postgresql:"].includes(databaseUrl.protocol)
+    || databaseUrl.hostname !== "127.0.0.1"
+    || databaseUrl.port !== "55432"
+    || decodeURIComponent(databaseUrl.pathname.slice(1)) !== "niakofa_dev") {
+    throw new Error("The helper-tracking runtime suite is restricted to local niakofa_dev on 127.0.0.1:55432.");
+  }
+  process.env.DATABASE_URL = localDatabaseUrl;
+  process.env.REDIS_URL = "";
+  process.env.REDIS_URLS = "";
+} else if (realLocalMediaRuntime) {
   const localDatabaseUrl = process.env.FAMILY_STORY_RUNTIME_TEST_DATABASE_URL;
   const databaseUrl = localDatabaseUrl ? new URL(localDatabaseUrl) : null;
   const loopbackHosts = new Set(["127.0.0.1", "localhost", "::1"]);

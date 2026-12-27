@@ -7,6 +7,7 @@
 import { isFeatureEnabled } from "../lib/launch-flags";
 import { Router } from "express";
 import { isHelperAvailableNow } from "../lib/matching";
+import { fuzzHelperCoords } from "../lib/helper-tracking";
 import { requireAuth, requireApproved } from "../middlewares/auth";
 import { db, recurringRequestsTable, requestsTable, usersTable, helperAvailabilityTable, userSettingsTable } from "@workspace/db";
 import { eq, and, desc, lte, inArray, sql } from "drizzle-orm";
@@ -244,7 +245,7 @@ router.delete("/recurring/:id", requireAuth, async (req, res) => {
 //   category  (optional) — filter helpers whose skills cover this category
 //   lat + lng (optional) — sort by distance (requires both)
 //   limit     (optional, default 10, max 50)
-router.get("/recurring/matched-helpers", requireAuth, async (req, res) => {
+router.get("/recurring/matched-helpers", requireAuth, requireApproved, async (req, res) => {
   // BUG FIX: req.user is never set anywhere in api-server (only req.authenticatedUserId
   // is), so this route threw a TypeError on every single call. Matches the pattern
   // used by every other route in this file.
@@ -328,6 +329,20 @@ router.get("/recurring/matched-helpers", requireAuth, async (req, res) => {
     return res.json({ helpers: [], message: "No helpers with overlapping time slots" });
   }
 
+  const visibleLocationRows = await db
+    .select({ user_id: userSettingsTable.user_id })
+    .from(userSettingsTable)
+    .where(and(
+      inArray(userSettingsTable.user_id, matchedHelperIds.slice(0, 200)),
+      eq(userSettingsTable.privacy_live_location, true),
+      eq(userSettingsTable.privacy_profile_visible, true),
+    ));
+  const visibleLocationIds = new Set(visibleLocationRows.map((row) => row.user_id));
+  const eligibleHelperIds = matchedHelperIds.filter((id) => visibleLocationIds.has(id));
+  if (eligibleHelperIds.length === 0) {
+    return res.json({ helpers: [], message: "No helpers with visible live locations" });
+  }
+
   // 5. Load helper profiles
   const helpers = await db
     .select({
@@ -347,7 +362,11 @@ router.get("/recurring/matched-helpers", requireAuth, async (req, res) => {
     .where(and(
       eq(usersTable.is_helper, true),
       eq(usersTable.helper_mode_active, true),
-      inArray(usersTable.id, matchedHelperIds.slice(0, 200))
+      eq(usersTable.approval_status, "approved"),
+      eq(usersTable.helper_status, "approved"),
+      eq(usersTable.is_suspended, false),
+      eq(usersTable.deletion_status, "active"),
+      inArray(usersTable.id, eligibleHelperIds.slice(0, 200))
     ));
 
   // 6. Filter by category skill match if requested
@@ -380,16 +399,30 @@ router.get("/recurring/matched-helpers", requireAuth, async (req, res) => {
   const scored = filtered.map((h: (typeof filtered)[number]) => {
     let distanceMiles: number | null = null;
     if (userLat !== null && userLng !== null && h.lat !== null && h.lng !== null) {
+      const { lat: fuzzyLat, lng: fuzzyLng } = fuzzHelperCoords(h.lat, h.lng, h.id);
       const R = 3958.8;
-      const dLat = ((h.lat - userLat) * Math.PI) / 180;
-      const dLng = ((h.lng - userLng) * Math.PI) / 180;
+      const dLat = ((fuzzyLat - userLat) * Math.PI) / 180;
+      const dLng = ((fuzzyLng - userLng) * Math.PI) / 180;
       const a = Math.sin(dLat/2)**2 +
-        Math.cos((userLat*Math.PI)/180) * Math.cos((h.lat*Math.PI)/180) * Math.sin(dLng/2)**2;
+        Math.cos((userLat*Math.PI)/180) * Math.cos((fuzzyLat*Math.PI)/180) * Math.sin(dLng/2)**2;
       distanceMiles = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
     }
     const availabilityWindows = windowsByHelper.get(h.id) ?? [];
     const isAvailableNow = isHelperAvailableNow(availabilityWindows, new Date(), timezoneByHelper.get(h.id));
-    return { ...h, trust_score: isFeatureEnabled("REWARDS") ? h.trust_score : null, distance_miles: distanceMiles ? Math.round(distanceMiles * 10) / 10 : null, is_available_now: isAvailableNow, availability_windows: availabilityWindows };
+    return {
+      id: h.id,
+      name: h.name,
+      avatar_url: h.avatar_url,
+      trust_score: isFeatureEnabled("REWARDS") ? h.trust_score : null,
+      help_count: h.help_count,
+      helper_bio: h.helper_bio,
+      helper_skills: h.helper_skills,
+      identity_verified: h.identity_verified,
+      city: h.city,
+      distance_miles: distanceMiles === null ? null : Math.round(distanceMiles * 10) / 10,
+      is_available_now: isAvailableNow,
+      availability_windows: availabilityWindows,
+    };
   }).sort((a: { is_available_now: boolean; distance_miles: number | null; trust_score?: number | null }, b: { is_available_now: boolean; distance_miles: number | null; trust_score?: number | null }) => {
     // Available now first
     if (a.is_available_now !== b.is_available_now) return a.is_available_now ? -1 : 1;

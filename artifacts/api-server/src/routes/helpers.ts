@@ -8,32 +8,7 @@ import { eq, and, sql, inArray, ne } from "drizzle-orm";
 import { GetOnlineHelpersQueryParams } from "@workspace/api-zod";
 import { computeMatchScore } from "../lib/matching";
 import { isHelperProfileHidden } from "../lib/profile-visibility";
-
-/**
- * Fuzz helper live-location by ~100 m — same order of magnitude as the
- * request-coordinate jitter applied in requests.ts.
- *
- * Design choice: helpers who opt into "share my live location" expect a
- * rideshare-style approximate dot, not their exact GPS fix (which is
- * home-address-precision when they toggle on at home).  The fuzz key is the
- * helper's user ID so the same helper always maps to the same offset within a
- * session — the dot doesn't jump around on repeated fetches.
- *
- * Product note: if a future trust/verification use case requires exact
- * precision, add a separate opt-in flag (e.g. privacy_exact_location) rather
- * than removing this fuzz for everyone.
- */
-function fuzzHelperCoords(lat: number, lng: number, userId: number): { lat: number; lng: number } {
-  // ~100 m ≈ 0.001 degrees latitude
-  const h1 = Math.abs(Math.sin(userId * 127.1 + 43758.5453) * 43758.5453);
-  const h2 = Math.abs(Math.sin(userId * 311.7 + 78231.1234) * 78231.1234);
-  const fuzzLat = ((h1 % 10000) / 10000 - 0.5) * 0.002;
-  const fuzzLng = ((h2 % 10000) / 10000 - 0.5) * 0.002 / Math.cos(lat * (Math.PI / 180));
-  return {
-    lat: Math.round((lat + fuzzLat) * 1e5) / 1e5,
-    lng: Math.round((lng + fuzzLng) * 1e5) / 1e5,
-  };
-}
+import { fuzzHelperCoords } from "../lib/helper-tracking";
 
 const router = Router();
 
@@ -115,10 +90,10 @@ router.get("/helpers/online", requireAuth, requireApproved, async (req, res) => 
       return languageFilter.some(f => langs.includes(f));
     })
     .map(h => {
-      const dist = location ? distanceMiles(location.lat, location.lng, h.lat!, h.lng!) : null;
-      // Wait-time estimate: 3 min/mile walking baseline, adjusted by trust score
-      const eta_minutes = estimateEtaMinutes(dist);
       const { lat: fLat, lng: fLng } = fuzzHelperCoords(h.lat!, h.lng!, h.id);
+      const dist = location ? distanceMiles(location.lat, location.lng, fLat, fLng) : null;
+      // Distance and ETA must use the same approximate point sent to clients.
+      const eta_minutes = estimateEtaMinutes(dist);
       return {
         id: h.id,
         name: h.name,
@@ -130,7 +105,7 @@ router.get("/helpers/online", requireAuth, requireApproved, async (req, res) => 
         help_count: h.help_count,
         is_online: true,
         active_request_id: null,
-        distance_miles: dist,
+        distance_miles: dist === null ? null : Math.round(dist * 10) / 10,
         eta_minutes,
         languages: h.helper_languages ?? [],
       };
