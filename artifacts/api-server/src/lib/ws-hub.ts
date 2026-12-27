@@ -22,6 +22,7 @@ import { verifyToken } from "../middlewares/auth";
 import { db, chatMessagesTable, requestsTable, usersTable, directConversationMembersTable, directConversationsTable, directMessageBlocksTable } from "@workspace/db";
 import { and, eq, or } from "drizzle-orm";
 import { buildWsOriginAllowlist, isWsOriginAllowed } from "./ws-origin";
+import { sanitizeHelperBroadcastPayload } from "./helper-tracking";
 import {
   createUnifiedEvent,
   persistUnifiedEvent,
@@ -495,6 +496,12 @@ function dispatchBroadcast(
   includeUnified: boolean,
   unifiedOverride?: UnifiedEventEnvelope | null,
 ): Promise<boolean> {
+  // Fail closed: helper tracking events never broadcast coordinates/name,
+  // regardless of caller. Exact delivery is sendToUsers to matched
+  // requesters only (see routes/users.ts location update).
+  if (event.type === "helper_location" || event.type === "helper_online" || event.type === "helper_offline") {
+    event = { ...event, payload: sanitizeHelperBroadcastPayload(event.payload) };
+  }
   return (async () => {
     let unified = unifiedOverride === undefined
     ? createUnifiedEventFromWs(event, audienceUserIds)

@@ -20,7 +20,8 @@ import {
   CreateScheduledPaymentBody,
   GetScheduledPaymentsParams,
 } from "@workspace/api-zod";
-import { broadcast } from "../lib/ws-hub";
+import { broadcast, sendToUsers } from "../lib/ws-hub";
+import { exactLocationAudience, TRACKING_ACTIVE_STATUSES } from "../lib/helper-tracking";
 import { authLimiter, gpsLimiter, adminLimiter } from "../middlewares/rate-limit";
 import { requireAuth, requireApproved } from "../middlewares/auth";
 import { requireOwnership, requireAdmin, resolveMeParam } from "../middlewares/authz";
@@ -784,10 +785,24 @@ router.patch("/users/:id/location", requireAuth, resolveMeParam, requireOwnershi
   }
 
   if (user.helper_mode_active) {
-    broadcast({
-      type: "helper_location",
-      payload: { id: user.id, name: user.name, lat: user.lat, lng: user.lng, heading: user.heading },
-    });
+    // Exact position goes ONLY to requesters of currently matched requests
+    // (claimed/en_route/arrived). Never broadcast: every authenticated
+    // socket — including unapproved accounts — would receive it. The
+    // general map uses fuzzed, opt-in GET /helpers/online.
+    const matched = await db
+      .select({ requester_id: requestsTable.requester_id, helper_id: requestsTable.helper_id, status: requestsTable.status })
+      .from(requestsTable)
+      .where(and(
+        eq(requestsTable.helper_id, user.id),
+        inArray(requestsTable.status, [...TRACKING_ACTIVE_STATUSES]),
+      ));
+    const audience = exactLocationAudience(user.id, matched);
+    if (audience.length > 0) {
+      await sendToUsers(audience, {
+        type: "helper_location",
+        payload: { id: user.id, lat: user.lat, lng: user.lng, heading: user.heading },
+      });
+    }
   }
   const { password_hash: _ph, is_disposable_test_account: _disposableTestAccount, ...safeUser } = user;
   return res.json(safeUser);
@@ -825,9 +840,11 @@ router.patch("/users/:id/helper-mode", requireAuth, resolveMeParam, requireAppro
     .where(eq(usersTable.id, pParsed.data.id))
     .returning();
   if (!user) return res.status(404).json({ error: "User not found" });
+  // Id only — no name/coordinates to the whole hub. Maps refresh the
+  // fuzzed opt-in helper list via GET /helpers/online.
   broadcast({
     type: bParsed.data.active ? "helper_online" : "helper_offline",
-    payload: { id: user.id, name: user.name, lat: user.lat, lng: user.lng },
+    payload: { id: user.id },
   });
   const { password_hash: _ph, is_disposable_test_account: _disposableTestAccount, ...safeUser } = user;
   return res.json(safeUser);

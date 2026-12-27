@@ -2,7 +2,7 @@ import { isFeatureEnabled } from "../lib/launch-flags";
 import { Router } from "express";
 import { distanceMiles, estimateEtaMinutes } from "../lib/geo.js";
 import { db, usersTable, requestsTable, userSettingsTable, helperAvailabilityTable } from "@workspace/db";
-import { requireAuth } from "../middlewares/auth";
+import { requireAuth, requireApproved } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/authz";
 import { eq, and, sql, inArray, ne } from "drizzle-orm";
 import { GetOnlineHelpersQueryParams } from "@workspace/api-zod";
@@ -37,7 +37,7 @@ function fuzzHelperCoords(lat: number, lng: number, userId: number): { lat: numb
 
 const router = Router();
 
-router.get("/helpers/online", requireAuth, async (req, res) => {
+router.get("/helpers/online", requireAuth, requireApproved, async (req, res) => {
   const params = GetOnlineHelpersQueryParams.safeParse({
     lat: req.query.lat ? parseFloat(req.query.lat as string) : undefined,
     lng: req.query.lng ? parseFloat(req.query.lng as string) : undefined,
