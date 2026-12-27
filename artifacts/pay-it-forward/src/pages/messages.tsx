@@ -193,6 +193,9 @@ export default function MessagesPage() {
   const [exchangeContext, setExchangeContext] = useState<ExchangeContext | null>(null);
   const [callMode, setCallMode] = useState<"voice" | "video" | null>(null);
   const [loading, setLoading] = useState(true);
+  const [inboxLoadFailed, setInboxLoadFailed] = useState(false);
+  const [searchLoadFailed, setSearchLoadFailed] = useState(false);
+  const [searchRetry, setSearchRetry] = useState(0);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [unreadCounts, setUnreadCounts] = useState<Counts>({ all: 0, direct: 0, requests: 0, hubs: 0 });
@@ -300,6 +303,7 @@ export default function MessagesPage() {
 
   const loadInbox = useCallback(async () => {
     setLoading(true);
+    setInboxLoadFailed(false);
     setError(null);
     const results = await Promise.allSettled([
       loadDirectConversations(),
@@ -312,6 +316,9 @@ export default function MessagesPage() {
     // shell usable when an optional source (for example Hub data) is briefly
     // unavailable; only surface an error when the inbox itself cannot load.
     const directFailed = results[0]?.status === "rejected";
+    // A failed source must not render as an empty inbox: the list may be
+    // missing conversations, so the empty state and banner say so + retry.
+    setInboxLoadFailed(failures.length > 0);
     if (directFailed) {
       const reason = failures[0]?.reason;
       setError(reason instanceof Error ? reason.message : "Could not load Messages.");
@@ -452,28 +459,38 @@ export default function MessagesPage() {
     if (query.length < 2 || activeMode === "hub" || activeMode === "requests") {
       setSearchResults([]);
       setMessageSearchResults([]);
+      setSearchLoadFailed(false);
       return;
     }
     const timer = window.setTimeout(async () => {
-      const [peopleResponse, messagesResponse] = await Promise.all([
-        fetch(`/api/messages/direct/users?q=${encodeURIComponent(query)}`, { headers: authHeaders() }),
-        fetch(`/api/messages/direct/search?q=${encodeURIComponent(query)}`, { headers: authHeaders() }),
-      ]);
-      if (peopleResponse.ok) {
-        const data = await peopleResponse.json() as { users?: DirectUser[] };
-        setSearchResults(Array.isArray(data.users) ? data.users : []);
-      } else {
+      try {
+        const [peopleResponse, messagesResponse] = await Promise.all([
+          fetch(`/api/messages/direct/users?q=${encodeURIComponent(query)}`, { headers: authHeaders() }),
+          fetch(`/api/messages/direct/search?q=${encodeURIComponent(query)}`, { headers: authHeaders() }),
+        ]);
+        // A failed search is not "no matches": flag it so the UI can offer
+        // a retry instead of silently clearing the results.
+        setSearchLoadFailed(!peopleResponse.ok || !messagesResponse.ok);
+        if (peopleResponse.ok) {
+          const data = await peopleResponse.json() as { users?: DirectUser[] };
+          setSearchResults(Array.isArray(data.users) ? data.users : []);
+        } else {
+          setSearchResults([]);
+        }
+        if (messagesResponse.ok) {
+          const data = await messagesResponse.json() as { results?: MessageSearchResult[] };
+          setMessageSearchResults(Array.isArray(data.results) ? data.results : []);
+        } else {
+          setMessageSearchResults([]);
+        }
+      } catch {
+        setSearchLoadFailed(true);
         setSearchResults([]);
-      }
-      if (messagesResponse.ok) {
-        const data = await messagesResponse.json() as { results?: MessageSearchResult[] };
-        setMessageSearchResults(Array.isArray(data.results) ? data.results : []);
-      } else {
         setMessageSearchResults([]);
       }
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [activeMode, search]);
+  }, [activeMode, search, searchRetry]);
 
   async function sendDirectMessage() {
     if (!activeRecipient || (!body.trim() && attachments.length === 0 && contexts.length === 0)) return;
@@ -597,7 +614,7 @@ export default function MessagesPage() {
   function selectUnified(item: UnifiedConversation) {
     if (item.kind === "direct") {
       navigate(directConversationPath(item.sourceId));
-      void loadDirectMessages(item.sourceId);
+      void loadDirectMessages(item.sourceId).catch((loadError) => setError(loadError instanceof Error ? loadError.message : "Could not open this conversation."));
     } else if (item.kind === "request") {
       navigate(requestConversationPath(item.sourceId));
     } else {
@@ -627,8 +644,18 @@ export default function MessagesPage() {
     const storyId = Number.parseInt(queryValue(location, "storyId") ?? "", 10);
     let cancelled = false;
     const loadRecipient = async () => {
-      const response = await fetch(`/api/messages/direct/users/${recipientId}`, { headers: authHeaders() });
-      if (!response.ok || cancelled) return;
+      let response: Response;
+      try {
+        response = await fetch(`/api/messages/direct/users/${recipientId}`, { headers: authHeaders() });
+      } catch {
+        if (!cancelled) setError("Could not open that conversation. Check your connection and try again.");
+        return;
+      }
+      if (cancelled) return;
+      if (!response.ok) {
+        setError("Could not open that conversation. It may no longer be available.");
+        return;
+      }
       const data = await response.json() as { user?: DirectUser };
       const recipient = data.user;
       if (recipient && !cancelled) {
@@ -726,8 +753,18 @@ export default function MessagesPage() {
     <>
       {error && (
         <div role="alert" className="mx-auto mt-3 flex max-w-7xl items-start gap-2 rounded-2xl border border-rose-300/25 bg-rose-300/10 px-4 py-3 text-sm text-rose-100">
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" /><span className="flex-1">{error}</span>
-          <button type="button" onClick={() => setError(null)} aria-label="Dismiss error"><X className="h-4 w-4" /></button>
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" /><span className="flex-1">{error}{inboxLoadFailed && visibleItems.length === 0 ? " This doesn't mean you have no conversations." : ""}</span>
+          {inboxLoadFailed && (
+            <button type="button" onClick={() => void loadInbox()} className="min-h-11 shrink-0 rounded-xl border border-rose-300/40 px-3 text-sm font-bold">Try again</button>
+          )}
+          <button type="button" onClick={() => setError(null)} aria-label="Dismiss error" className="flex min-h-11 min-w-11 shrink-0 items-center justify-center"><X className="h-4 w-4" /></button>
+        </div>
+      )}
+      {searchLoadFailed && (
+        <div role="alert" className="mx-auto mt-3 flex max-w-7xl items-center gap-2 rounded-2xl border border-rose-300/25 bg-rose-300/10 px-4 py-3 text-sm text-rose-100">
+          <ShieldAlert className="h-4 w-4 shrink-0" />
+          <span className="flex-1">Search couldn't load — that doesn't mean there are no matches.</span>
+          <button type="button" onClick={() => setSearchRetry((value) => value + 1)} className="min-h-11 shrink-0 rounded-xl border border-rose-300/40 px-3 text-sm font-bold">Try again</button>
         </div>
       )}
       {loading ? (
@@ -773,7 +810,7 @@ export default function MessagesPage() {
             <MessagesShell
               showThread={showThread}
               showInfo={showInfo}
-              list={<ConversationList activeMode={activeMode} counts={unreadCounts} onModeChange={(mode) => { clearSelection(); navigate(messagesPath(mode)); }} items={visibleItems} selectedKey={selectedKey} search={search} searchResults={searchResults} messageSearchResults={messageSearchResults} onSearchChange={setSearch} onSelect={selectUnified} onSelectPerson={startDirectWithUser} onSelectMessageSearch={selectSearchMessage} onCompose={() => setShowNewMessage(true)} emptyLabel="No conversations yet." />}
+              list={<ConversationList activeMode={activeMode} counts={unreadCounts} onModeChange={(mode) => { clearSelection(); navigate(messagesPath(mode)); }} items={visibleItems} selectedKey={selectedKey} search={search} searchResults={searchResults} messageSearchResults={messageSearchResults} onSearchChange={setSearch} onSelect={selectUnified} onSelectPerson={startDirectWithUser} onSelectMessageSearch={selectSearchMessage} onCompose={() => setShowNewMessage(true)} emptyLabel={inboxLoadFailed ? "Conversations couldn't load. This doesn't mean you have none — use Try again above." : "No conversations yet."} />}
               thread={thread}
               info={
              activeRecipient ? (
