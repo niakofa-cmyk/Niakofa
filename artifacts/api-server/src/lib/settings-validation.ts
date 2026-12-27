@@ -19,3 +19,23 @@ export function isValidMiles(
     value <= bounds.max
   );
 }
+
+/**
+ * Languages the Settings switcher can save. The settings route previously
+ * silently dropped an unrecognized preferred_language (and spirit_animal /
+ * location_marker_style) while still returning 200, so the client toasted
+ * "saved" for a choice that never persisted and reverted on next sign-in.
+ */
+export const VALID_PREFERRED_LANGUAGES = [
+  "en", "es", "fr", "pt", "sw", "so", "am", "yo", "ha", "ig", "tw", "wo",
+  "ht", "ar", "zu", "pcm", "lg",
+] as const;
+
+export function isValidPreferredLanguage(
+  value: unknown,
+): value is typeof VALID_PREFERRED_LANGUAGES[number] {
+  return (
+    typeof value === "string" &&
+    (VALID_PREFERRED_LANGUAGES as readonly string[]).includes(value)
+  );
+}

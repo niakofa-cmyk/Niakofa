@@ -32,6 +32,7 @@ import {
 import { isValidSpiritAnimal, withSpiritAnimal } from "../lib/spirit-animal";
 import {
   isValidMiles,
+  isValidPreferredLanguage,
   SERVICE_RADIUS_MILES,
   MAX_TRAVEL_MILES,
 } from "../lib/settings-validation";
@@ -1064,7 +1065,6 @@ router.put("/users/:id/settings", requireAuth, resolveMeParam, requireOwnership(
     "privacy_anonymous_giving", "service_radius_miles", "max_travel_miles", "specialties",
     "preferred_language", "spirit_animal", "location_marker_style",
   ];
-  const VALID_LANGUAGES = ["en", "es", "fr", "pt", "sw", "so", "am", "yo", "ha", "ig", "tw", "wo", "ht", "ar", "zu", "pcm", "lg"];
   const updates: Record<string, unknown> = { updated_at: new Date() };
   for (const key of allowed) {
     if (req.body[key] === undefined) continue;
@@ -1102,9 +1102,18 @@ router.put("/users/:id/settings", requireAuth, resolveMeParam, requireOwnership(
       updates[key] = JSON.stringify(parsed);
       continue;
     }
-    if (key === "preferred_language" && !VALID_LANGUAGES.includes(req.body[key])) continue;
-    if (key === "spirit_animal" && !isValidSpiritAnimal(req.body[key])) continue;
-    if (key === "location_marker_style" && !isValidLocationMarkerStyle(req.body[key])) continue;
+    // Invalid enum choices must fail loudly like the other settings
+    // fields: silently dropping them returned 200 with the old value, so
+    // the client toasted success for a choice that never persisted.
+    if (key === "preferred_language" && !isValidPreferredLanguage(req.body[key])) {
+      return res.status(400).json({ error: "preferred_language is not a supported language" });
+    }
+    if (key === "spirit_animal" && !isValidSpiritAnimal(req.body[key])) {
+      return res.status(400).json({ error: "spirit_animal is not a supported companion" });
+    }
+    if (key === "location_marker_style" && !isValidLocationMarkerStyle(req.body[key])) {
+      return res.status(400).json({ error: "location_marker_style must be puck or spirit" });
+    }
     updates[key] = req.body[key];
   }
   // Atomic upsert on the user_id unique constraint. The previous
