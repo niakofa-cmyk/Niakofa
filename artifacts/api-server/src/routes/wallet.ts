@@ -54,6 +54,7 @@ import { paymentLimiter } from "../middlewares/rate-limit";
 import { enqueueCashoutRetry } from "../lib/queue";
 import { buildCashoutTransferParams, cashoutIdempotencyKey } from "../lib/stripe-cashout";
 import { getSystemSetting } from "../lib/db-helpers";
+import { isExactCentAmount } from "../lib/money-amounts";
 
 const router = Router();
 
@@ -88,6 +89,9 @@ router.post(
     }
     if (requestedAmount < 1) {
       return res.status(400).json({ error: "Minimum cashout is $1.00" });
+    }
+    if (!isExactCentAmount(requestedAmount)) {
+      return res.status(400).json({ error: "amount must be a whole number of cents" });
     }
 
     // ── Phase 1: Lock + validate + RESERVE (debit the wallet now) ─────────────

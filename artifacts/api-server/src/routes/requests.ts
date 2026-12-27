@@ -36,6 +36,7 @@ import { logger } from "../lib/logger";
 import { getStripeSecretKey } from "../lib/stripe-config";
 import { refundImmediatePaymentForRequest } from "../lib/request-refund";
 import { isCompletedActivityHidden } from "../lib/activity-sharing";
+import { TipWalletBody } from "../lib/money-amounts";
 import { sendReceipt } from "../lib/mailer";
 import { moderateRequestText } from "../lib/post-moderation";
 import { validateRequestCreateFields } from "../lib/request-create-validation";
@@ -2072,10 +2073,11 @@ router.post("/requests/:id/tip-wallet", requireAuth, requireApproved, async (req
   const callerId  = req.authenticatedUserId!;
   if (isNaN(requestId)) return res.status(400).json({ error: "Invalid id" });
 
-  const { tip_amount_cents } = req.body as { tip_amount_cents?: number };
-  if (!tip_amount_cents || tip_amount_cents < 50 || tip_amount_cents > 10_000) {
-    return res.status(400).json({ error: "tip_amount_cents must be between 50 (¢) and 10 000 (= $100)" });
+  const tipParsed = TipWalletBody.safeParse(req.body);
+  if (!tipParsed.success) {
+    return res.status(400).json({ error: "tip_amount_cents must be a whole number of cents between 50 (¢) and 10 000 (= $100)" });
   }
+  const { tip_amount_cents } = tipParsed.data;
 
   const [request] = await db.select({
     requester_id: requestsTable.requester_id,
@@ -2094,8 +2096,13 @@ router.post("/requests/:id/tip-wallet", requireAuth, requireApproved, async (req
 
   let txFailed = false;
   await db.transaction(async tx => {
-    const [requesterRow] = await tx.select({ wallet: usersTable.benevolence_wallet })
-      .from(usersTable).where(eq(usersTable.id, callerId)).limit(1);
+    // Row lock: without it, concurrent tips each read the same balance,
+    // both pass the check, and overdraw the wallet (cashout locks the same
+    // row for the same reason).
+    const locked = await tx.execute(
+      sql`SELECT benevolence_wallet AS wallet FROM users WHERE id = ${callerId} FOR UPDATE`
+    ) as unknown as Array<{ wallet: number | null }> | { rows?: Array<{ wallet: number | null }> };
+    const requesterRow = Array.isArray(locked) ? locked[0] : locked?.rows?.[0];
     if (!requesterRow) throw Object.assign(new Error("User not found"), { status: 404 });
     if ((requesterRow.wallet ?? 0) < tipDollars) {
       throw Object.assign(new Error("Insufficient balance"), { code: "insufficient_balance", status: 402 });

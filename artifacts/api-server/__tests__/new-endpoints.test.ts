@@ -372,10 +372,10 @@ describe("POST /requests/:id/tip-wallet", () => {
 
   it("returns 402 when wallet balance is insufficient", async () => {
     // First .limit() = request lookup (requester_id:1 = callerId:1, status:"completed")
-    // Second .limit() = wallet lookup (balance: 0)
+    // Wallet lookup is a SELECT ... FOR UPDATE via execute (balance: 0)
     mockDb.limit
-      .mockResolvedValueOnce([{ id: 1, requester_id: 1, helper_id: 3, status: "completed" }])
-      .mockResolvedValueOnce([{ benevolence_wallet: 0 }]);
+      .mockResolvedValueOnce([{ id: 1, requester_id: 1, helper_id: 3, status: "completed" }]);
+    mockDb.execute.mockResolvedValueOnce({ rows: [{ wallet: 0 }] });
     const app = makeApp(requestsRouter);
     const res = await request(app)
       .post("/requests/1/tip-wallet")
