@@ -7,6 +7,8 @@ import { formatMessageTimestamp } from "@/lib/messageTimestamp";
 import type { UnifiedConversation } from "@/lib/unifiedConversation";
 import { MessageAvatar } from "./MessageAvatar";
 import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
+import { useCommunityNotifications } from "@/components/community/useCommunityNotifications";
+import { notificationBadgeCount } from "@/lib/notification-badge";
 
 type Person = { id: number; name: string; avatar_url: string | null };
 
@@ -45,6 +47,9 @@ export function MessengerMobileHome({
   onCommunity: () => void;
 }) {
   const [view, setView] = useState<"chats" | "people">("chats");
+  const { unreadCount: serverUnreadCount } = useCommunityNotifications();
+  const notificationsBadge = notificationBadgeCount(serverUnreadCount, 0);
+  const chatsBadge = notificationBadgeCount(items.reduce((total, item) => total + item.unreadCount, 0), 0);
   const [activePeople, setActivePeople] = useState<Array<Person & { active_now?: boolean }>>(people);
   useEffect(() => {
     let cancelled = false;
@@ -156,16 +161,22 @@ export function MessengerMobileHome({
 
       <nav aria-label="Messages navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-2 pb-[env(safe-area-inset-bottom)] pt-1 backdrop-blur-xl">
         <div className="flex items-center justify-around">
-          <button type="button" onClick={() => setView("chats")} className={`flex min-h-16 min-w-16 flex-col items-center justify-center gap-1 ${view === "chats" ? "text-primary" : "text-muted-foreground"}`} aria-current={view === "chats" ? "page" : undefined}>
-            <MessageCircle className="h-6 w-6" />
+          <button type="button" onClick={() => setView("chats")} className={`flex min-h-16 min-w-16 flex-col items-center justify-center gap-1 ${view === "chats" ? "text-primary" : "text-muted-foreground"}`} aria-current={view === "chats" ? "page" : undefined} aria-label={chatsBadge > 0 ? `Chats, ${chatsBadge} unread` : "Chats"}>
+            <span className="relative">
+              <MessageCircle className="h-6 w-6" />
+              {chatsBadge > 0 && <span className="absolute -right-3 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-black text-primary-foreground">{chatsBadge}</span>}
+            </span>
             <span className="text-[11px] font-bold">Chats</span>
           </button>
           <button type="button" onClick={() => setView("people")} className={`flex min-h-16 min-w-16 flex-col items-center justify-center gap-1 ${view === "people" ? "text-primary" : "text-muted-foreground"}`}>
             <UsersRound className="h-6 w-6" />
             <span className="text-[11px] font-bold">People</span>
           </button>
-          <button type="button" onClick={onNotifications} className="flex min-h-16 min-w-16 flex-col items-center justify-center gap-1 text-muted-foreground">
-            <Bell className="h-6 w-6" />
+          <button type="button" onClick={onNotifications} className="flex min-h-16 min-w-16 flex-col items-center justify-center gap-1 text-muted-foreground" aria-label={notificationsBadge > 0 ? `Notifications, ${notificationsBadge} unread` : "Notifications"}>
+            <span className="relative">
+              <Bell className="h-6 w-6" />
+              {notificationsBadge > 0 && <span className="absolute -right-3 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-black text-primary-foreground">{notificationsBadge}</span>}
+            </span>
             <span className="text-[11px] font-bold">Notifications</span>
           </button>
           <button type="button" onClick={onMenu} className="flex min-h-16 min-w-16 flex-col items-center justify-center gap-1 text-muted-foreground">

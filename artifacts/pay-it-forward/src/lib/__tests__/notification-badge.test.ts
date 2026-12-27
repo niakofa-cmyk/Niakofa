@@ -10,6 +10,10 @@ const bottomNav = fs.readFileSync(
   path.join(__dirname, "../../components/BottomNav.tsx"),
   "utf8",
 );
+const messengerMobileHome = fs.readFileSync(
+  path.join(__dirname, "../../components/messages/MessengerMobileHome.tsx"),
+  "utf8",
+);
 const shellCss = fs.readFileSync(
   path.join(__dirname, "../../components/community/community-social-v4.css"),
   "utf8",
@@ -37,6 +41,14 @@ describe("notification bell badge", () => {
     // notifications stay badged until marked read.
     assert.match(bottomNav, /setLiveUnreadCount\(0\)/);
     assert.doesNotMatch(bottomNav, /setUnreadCount\(0\)/);
+  });
+
+  test("Messages mobile tabs badge unread chats and notifications", () => {
+    assert.match(messengerMobileHome, /useCommunityNotifications\(\)/);
+    assert.match(messengerMobileHome, /notificationBadgeCount\(serverUnreadCount, 0\)/);
+    assert.match(messengerMobileHome, /items\.reduce\(\(total, item\) => total \+ item\.unreadCount, 0\)/);
+    assert.match(messengerMobileHome, /Chats, \$\{chatsBadge\} unread/);
+    assert.match(messengerMobileHome, /Notifications, \$\{notificationsBadge\} unread/);
   });
 
   test("notification history mark-read button is a full 44px tap target", () => {
