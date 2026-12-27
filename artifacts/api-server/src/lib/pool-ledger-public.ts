@@ -1,0 +1,59 @@
+/**
+ * Public serializer for GET /pool/ledger (unauthenticated transparency feed).
+ *
+ * The raw ledger row must never be returned as-is: `notes` is free text
+ * containing request titles (e.g. "Guaranteed minimum for completed task:
+ * <title>", which can carry sensitive details from medical / senior-care /
+ * legal categories) and Stripe PaymentIntent ids, `request_id` links a
+ * payout to a specific help request, and `paid_out_reference` /
+ * `stripe_*_transaction_id` are internal financial identifiers. The
+ * per-community ledger (routes/communities.ts) already omits notes for
+ * exactly this reason; this serializer applies the same rule here.
+ * Only aggregate transparency fields are public.
+ */
+export interface PoolLedgerPublicRow {
+  id: number;
+  entry_type: string;
+  amount: number;
+  created_at: Date | string;
+  user_name: string | null;
+  gross_amount_cents: number | null;
+  stripe_fee_cents: number | null;
+  climate_contribution_cents: number | null;
+  net_amount_cents: number | null;
+  stripe_verification_status: string | null;
+  settlement_status: string | null;
+  available_on: Date | string | null;
+  paid_out_at: Date | string | null;
+}
+
+const ENTRY_LABELS: Record<string, string> = {
+  sponsor_contribution: "Community contribution received",
+  helper_front: "Helper paid for a completed task",
+  guaranteed_minimum: "Guaranteed minimum for a completed task",
+  pledge_repayment: "Pay-it-forward repayment received",
+  adjustment: "Pool balance adjustment",
+};
+
+export function toPublicPoolLedgerEntry(row: PoolLedgerPublicRow) {
+  return {
+    id: row.id,
+    entry_type: row.entry_type,
+    amount: row.amount,
+    // Only sponsors are named (first name) — helper payouts stay anonymous.
+    display_name:
+      row.entry_type === "sponsor_contribution" && row.user_name
+        ? row.user_name.split(" ")[0]
+        : null,
+    description: ENTRY_LABELS[row.entry_type] ?? "Pool activity",
+    created_at: row.created_at,
+    gross_amount_cents: row.gross_amount_cents,
+    stripe_fee_cents: row.stripe_fee_cents,
+    climate_contribution_cents: row.climate_contribution_cents,
+    net_amount_cents: row.net_amount_cents,
+    stripe_verification_status: row.stripe_verification_status,
+    settlement_status: row.settlement_status,
+    available_on: row.available_on,
+    paid_out_at: row.paid_out_at,
+  };
+}
