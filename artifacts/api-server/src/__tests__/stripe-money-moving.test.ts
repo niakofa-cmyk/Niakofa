@@ -37,6 +37,8 @@ const recordPoolContributionSettlement = jest.fn();
 const reversePoolContributionOnRefund = jest.fn();
 const wasRequestFronted = jest.fn();
 const drizzleEq = jest.fn();
+const sendPushToNearbyHelpers = jest.fn().mockResolvedValue(undefined);
+const nearbyRequestAlert = jest.fn();
 
 jest.unstable_mockModule("@workspace/db", () => ({
   db,
@@ -128,8 +130,9 @@ jest.unstable_mockModule("../lib/ws-hub", () => ({
 jest.unstable_mockModule("../routes/push", () => ({
   sendPushToUser: jest.fn(),
   sendPushToUsers: jest.fn(),
-  sendPushToNearbyHelpers: jest.fn(),
+  sendPushToNearbyHelpers,
   sendPushToAllHelpers: jest.fn(),
+  nearbyRequestAlert,
 }));
 
 jest.unstable_mockModule("../lib/community-pool", () => ({
@@ -548,6 +551,65 @@ describe("POST /api/stripe/webhook", () => {
     // Receipt, failed-status, and the later Stripe retry make this race
     // recoverable rather than acknowledging and losing the settlement.
     expect(db.execute).toHaveBeenCalledTimes(2);
+  });
+
+  it("uses the urgency-specific nearby alert when a Pay Now hold is released", async () => {
+    stripeConstructEvent.mockReturnValue({
+      id: "evt_urgent_hold_release",
+      livemode: true,
+      type: "payment_intent.succeeded",
+      data: {
+        object: {
+          id: "pi_urgent_hold_release",
+          amount: 1000,
+          metadata: { requestId: "12" },
+        },
+      },
+    });
+    const released = {
+      id: 12,
+      status: "open",
+      title: "Urgent help needed",
+      urgency: "emergency",
+      lat: 32.75,
+      lng: -97.33,
+    };
+    const alert = {
+      radiusMiles: 15,
+      payload: {
+        title: "Emergency request",
+        body: released.title,
+        urgency: released.urgency,
+        requestId: released.id,
+        notifType: "emergency",
+      },
+    };
+    nearbyRequestAlert.mockReturnValueOnce(alert);
+    db.limit.mockResolvedValueOnce([{
+      id: 5,
+      state: "pending",
+      request_id: released.id,
+      payment_type: "immediate",
+      amount: 10,
+    }]);
+    db.returning
+      .mockResolvedValueOnce([{ id: 5 }])
+      .mockResolvedValueOnce([released]);
+
+    const response = await request(app)
+      .post("/api/stripe/webhook")
+      .set("stripe-signature", "offline-signature")
+      .set("content-type", "application/json")
+      .send(JSON.stringify({ id: "evt_urgent_hold_release", type: "payment_intent.succeeded" }));
+
+    expect(response.status).toBe(200);
+    expect(nearbyRequestAlert).toHaveBeenCalledWith(released);
+    expect(sendPushToNearbyHelpers).toHaveBeenCalledWith(
+      released.lat,
+      released.lng,
+      alert.radiusMiles,
+      alert.payload,
+    );
   });
 
   it("records authoritative gross, Stripe fee, Climate deduction, and net pool funds", async () => {
