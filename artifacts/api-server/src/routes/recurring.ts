@@ -14,6 +14,9 @@ import { getUnrestrictedPoolBalance, isPoolEnabled } from "../lib/community-pool
 import { checkPifReserve } from "../lib/pool-reserve";
 import { withPifReserveLock } from "../lib/pif-reserve-lock";
 import { isSensitiveCategory } from "@workspace/trust-tiers";
+import { computeNextFireAt, TIME_OF_DAY_PATTERN } from "../lib/recurring-schedule";
+
+export { computeNextFireAt };
 import { z } from "zod";
 
 const router = Router();
@@ -21,7 +24,7 @@ const router = Router();
 // ── Validation ─────────────────────────────────────────────────────────────────
 
 const createRecurringSchema = z.object({
-  title: z.string().min(3).max(120),
+  title: z.string().trim().min(3).max(120),
   description: z.string().max(500).optional(),
   // Full 29-category help taxonomy (category columns are text). The old
   // 13-value list rejected 16 categories the recurring UI offers
@@ -35,57 +38,18 @@ const createRecurringSchema = z.object({
   lng: z.number().min(-180).max(180),
   neighborhood: z.string().max(80).optional(),
   recurrence: z.enum(["daily", "weekly", "monthly"]).default("weekly"),
-  day_of_week: z.number().min(0).max(6).optional(),
-  time_of_day: z.string().regex(/^\d{2}:\d{2}$/).default("09:00"),
+  day_of_week: z.number().int().min(0).max(6).optional(),
+  time_of_day: z.string().regex(TIME_OF_DAY_PATTERN).default("09:00"),
 });
 
 const updateRecurringSchema = z.object({
   active: z.boolean().optional(),
-  title: z.string().min(3).max(120).optional(),
+  title: z.string().trim().min(3).max(120).optional(),
   description: z.string().max(500).optional(),
   recurrence: z.enum(["daily", "weekly", "monthly"]).optional(),
-  day_of_week: z.number().min(0).max(6).optional(),
-  time_of_day: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+  day_of_week: z.number().int().min(0).max(6).optional(),
+  time_of_day: z.string().regex(TIME_OF_DAY_PATTERN).optional(),
 });
-
-// ── Helpers ────────────────────────────────────────────────────────────────────
-
-export function computeNextFireAt(
-  recurrence: string,
-  dayOfWeek: number | null | undefined,
-  timeOfDay: string,
-  from: Date = new Date(),
-): Date {
-  const [hStr, mStr] = timeOfDay.split(":");
-  const h = parseInt(hStr ?? "9", 10);
-  const m = parseInt(mStr ?? "0", 10);
-
-  const next = new Date(from);
-  next.setSeconds(0, 0);
-  next.setHours(h, m, 0, 0);
-
-  if (next <= from) {
-    if (recurrence === "daily") {
-      next.setDate(next.getDate() + 1);
-    } else if (recurrence === "weekly") {
-      // Advance a full week, not 1 day — without this, a weekly recurrence
-      // with no day_of_week set would effectively fire daily, since the
-      // day-of-week correction loop below only runs when dayOfWeek is set.
-      next.setDate(next.getDate() + 7);
-    } else if (recurrence === "monthly") {
-      next.setMonth(next.getMonth() + 1);
-    }
-  }
-
-  if (recurrence === "weekly" && dayOfWeek != null) {
-    while (next.getDay() !== dayOfWeek) {
-      next.setDate(next.getDate() + 1);
-    }
-    if (next <= from) next.setDate(next.getDate() + 7);
-  }
-
-  return next;
-}
 
 // ── Routes ─────────────────────────────────────────────────────────────────────
 

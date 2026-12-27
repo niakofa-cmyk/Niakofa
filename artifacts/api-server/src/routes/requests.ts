@@ -987,8 +987,19 @@ router.patch("/requests/:id", requireAuth, async (req, res) => {
   // dedicated state-transition endpoints (claim, en-route, arrived, complete,
   // cancel) which enforce atomic guards and side effects. Allowing a raw
   // status update here would bypass all state-machine checks.
-  if (bParsed.data.description !== undefined) updates.description = bParsed.data.description != null ? stripTags(bParsed.data.description) : null;
+  if (bParsed.data.description !== undefined) {
+    // Generated schema checks type only — mirror the create-side bound.
+    if (bParsed.data.description != null && bParsed.data.description.length > 5_000) {
+      return res.status(400).json({ error: "Description is too long — please use 5,000 characters or fewer." });
+    }
+    updates.description = bParsed.data.description != null ? stripTags(bParsed.data.description) : null;
+  }
   if (bParsed.data.urgency !== undefined) updates.urgency = bParsed.data.urgency;
+  if (Object.keys(updates).length === 0) {
+    // Nothing settable was sent (e.g. status-only body, ignored above).
+    // Drizzle .set({}) throws; return the current row unchanged instead.
+    return res.json({ ...request, requester_name: null, requester_avatar: null, helper_name: null, distance_miles: null, estimated_duration_min: null });
+  }
   const [updatedRequest] = await db.update(requestsTable).set(updates).where(eq(requestsTable.id, pParsed.data.id)).returning();
   if (!updatedRequest) return res.status(404).json({ error: "Not found" });
   const enriched = { ...updatedRequest, requester_name: null, requester_avatar: null, helper_name: null, distance_miles: null, estimated_duration_min: null };
