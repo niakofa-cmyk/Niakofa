@@ -51,5 +51,11 @@ describe("messageNotificationPush", () => {
     expect(push?.url).toBeUndefined();
     expect(push?.title).toHaveLength(160);
     expect(push?.body).toHaveLength(160);
+
+    const protocolRelative = messageNotificationPush({
+      type: "chat", title: "New message", body: "Open the app",
+      actionUrl: "//example.com/phish",
+    });
+    expect(protocolRelative?.url).toBeUndefined();
   });
 });

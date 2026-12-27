@@ -33,7 +33,9 @@ export function messageNotificationPush(input: {
     title: input.title.slice(0, 160),
     body: input.body.slice(0, 160),
     // Service worker only accepts root-relative paths.
-    url: input.actionUrl?.startsWith("/") ? input.actionUrl : undefined,
+    url: input.actionUrl?.startsWith("/") && !input.actionUrl.startsWith("//")
+      ? input.actionUrl
+      : undefined,
     urgency: input.type === "call" ? "high" : "normal",
     notifType: "messages",
   };
