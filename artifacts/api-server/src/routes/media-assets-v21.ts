@@ -1338,7 +1338,11 @@ async function streamMediaAsset(req: Request, res: Response, thumbnail: boolean)
   if (asset.status !== "ready") {
     return res.status(409).json({ error: "Media is not ready for playback.", status: asset.status });
   }
-  const key = thumbnail ? asset.thumbnail_key : (asset.variant_key ?? asset.original_key);
+  // Photos/videos: only the cleaned variant is served; the original may
+  // carry embedded GPS and must never reach viewers.
+  const key = thumbnail ? asset.thumbnail_key
+    : asset.media_type === "photo" || asset.media_type === "video" ? asset.variant_key
+    : asset.variant_key ?? asset.original_key;
   if (!key) return res.status(409).json({ error: "Media variant is still processing." });
   if (!thumbnail && asset.context_kind === "exchange_spark" && asset.media_type === "video") {
     const claims = verifyExchangeSparkPlaybackGrant(
@@ -1359,7 +1363,7 @@ async function streamMediaAsset(req: Request, res: Response, thumbnail: boolean)
   }
   res.setHeader("Cache-Control", "private, no-store");
   res.setHeader("Vary", "Cookie");
-  return streamAssetRange(key, req, res, thumbnail ? "image/jpeg" : asset.variant_key ? "video/mp4" : asset.mime_type);
+  return streamAssetRange(key, req, res, thumbnail || asset.media_type === "photo" ? "image/jpeg" : asset.variant_key ? "video/mp4" : asset.mime_type);
 }
 
 router.get("/media-assets/:id/thumbnail", requireAuth, requireApproved, generalApiLimiter, (req, res) => streamMediaAsset(req, res, true));

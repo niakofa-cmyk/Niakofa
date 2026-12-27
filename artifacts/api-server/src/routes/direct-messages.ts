@@ -812,7 +812,9 @@ router.get("/messages/direct/attachments/:attachmentId", requireAuth, requireApp
   const [row] = await db
     .select({
       storage_key: directMessageAttachmentsTable.storage_key,
+      media_asset_id: directMessageAttachmentsTable.media_asset_id,
       variant_key: mediaAssetsTable.variant_key,
+      media_type: mediaAssetsTable.media_type,
       conversation_id: directConversationsTable.id,
     })
     .from(directMessageAttachmentsTable)
@@ -825,6 +827,7 @@ router.get("/messages/direct/attachments/:attachmentId", requireAuth, requireApp
     return res.status(404).json({ error: "Attachment not found." });
   }
 
+  if (row.media_asset_id !== null && row.media_type !== "audio" && !row.variant_key) return res.status(404).json({ error: "Attachment not found." });
   return streamOrRedirectAsset(row.variant_key ?? row.storage_key, res);
 });
 

@@ -133,7 +133,7 @@ describe("V21 media asset deletion safety", () => {
 
   it("rejects deleted linked media in Story APIs and preserves attachment order", async () => {
     const route = await fs.readFile(storyRoutePath, "utf8");
-    expect(route).toMatch(/row\.media_asset_id !== null && row\.asset_status !== "ready"/);
+    expect(route).toMatch(/row\.media_asset_id !== null && \(row\.asset_status !== "ready" \|\| row\.media_type !== "audio" && !row\.variant_key\)/);
     expect(route).toMatch(/item\.media\.media_asset_id === null \|\| item\.asset_status === "ready"/);
     expect(route).toMatch(/orderBy\(asc\(communityStoryMediaTable\.id\)\)/);
   });

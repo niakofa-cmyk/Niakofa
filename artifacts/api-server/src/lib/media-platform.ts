@@ -51,7 +51,9 @@ export function isMediaPlatformV21Enabled(): boolean {
 }
 
 export function mediaJobsForType(mediaType: string, manifest?: StoryCompositionManifest | null): MediaJobType[] {
-  if (mediaType === "photo") return ["probe", "thumbnail"];
+  // transcode produces the cleaned full-size photo variant (EXIF/GPS stripped);
+  // the original is never served to viewers.
+  if (mediaType === "photo") return ["probe", "thumbnail", "transcode"];
   if (mediaType === "video") {
     const jobs: MediaJobType[] = ["probe", "thumbnail", "transcode"];
     const trackAssetId = manifest?.music?.track_asset_id;

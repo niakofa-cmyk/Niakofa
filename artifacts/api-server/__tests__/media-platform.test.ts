@@ -17,7 +17,7 @@ describe("universal media foundation", () => {
   });
 
   it("uses deterministic processing contracts by media type", () => {
-    expect(mediaJobsForType("photo")).toEqual(["probe", "thumbnail"]);
+    expect(mediaJobsForType("photo")).toEqual(["probe", "thumbnail", "transcode"]);
     expect(mediaJobsForType("video")).toEqual(["probe", "thumbnail", "transcode"]);
     expect(mediaJobsForType("audio")).toEqual(["probe"]);
   });

@@ -31,6 +31,7 @@ import {
 } from "../lib/media-worker-lifecycle";
 import { randomUUID } from "node:crypto";
 import { getMediaToolPaths } from "../lib/mediaCapabilities";
+import { cleanedPhotoArgs, stripMetadataArgs } from "../lib/media-privacy";
 import {
   MOMENT_COMPOSE_MAX_CLIPS,
   MOMENT_COMPOSE_MAX_DURATION_MS,
@@ -923,6 +924,24 @@ export async function processMediaJob(job: Job<MediaJobData>): Promise<void> {
             logger.error({ mediaAssetId, jobType }, "media-processing: replaced thumbnail cleanup failed");
           }
         }
+      } else if (jobType === "transcode" && asset.media_type === "photo") {
+        // Cleaned full-size variant: EXIF/GPS stripped, orientation baked in.
+        // Viewers only ever receive this variant, never the original photo.
+        failureStage = "transcode_precondition";
+        if (!asset.mime_type.startsWith("image/")) throw new Error("photo transcode is only valid for image assets");
+        const output = path.join(tempDir, "variant.jpg");
+        failureStage = "transcode_ffmpeg";
+        await runFfmpeg(cleanedPhotoArgs(input, output));
+        const key = `media-assets/${asset.id}/variant.jpg`;
+        failureStage = "transcode_output_read";
+        const outputBuffer = await readBoundedOutput(output);
+        failureStage = "transcode_output_validation";
+        await validateMediaBuffer(outputBuffer, "photo", "image/jpeg");
+        generatedKeys.push(key);
+        failureStage = "transcode_store";
+        if ((await storeGeneratedAsset(mediaAssetId, "variant_key", key, outputBuffer, "image/jpeg")) !== "stored") {
+          throw new Error("MEDIA_ASSET_DELETED");
+        }
       } else if (jobType === "transcode") {
         failureStage = "transcode_precondition";
         if (!asset.mime_type.startsWith("video/")) throw new Error("transcode is only valid for video assets");
@@ -1022,7 +1041,7 @@ export async function processMediaJob(job: Job<MediaJobData>): Promise<void> {
           : ["-map", "0:v:0", "-map", "1:a:0"];
         await runFfmpeg([
           "-y", "-i", input, "-stream_loop", "-1", "-i", musicInput,
-          ...mixArgs, "-c:v", "copy", "-c:a", "aac", "-shortest",
+          ...mixArgs, ...stripMetadataArgs(), "-c:v", "copy", "-c:a", "aac", "-shortest",
           "-movflags", "+faststart", output,
         ]);
         const key = `media-assets/${asset.id}/variant-mixed.mp4`;
@@ -1076,7 +1095,7 @@ export async function processMediaJob(job: Job<MediaJobData>): Promise<void> {
     if (generatedKeys.length && generatedCleanupSucceeded && !preservesReadyVideo) {
       await db.update(mediaAssetsTable).set({
         ...(generatedKeys.some((key) => /\/thumbnail(?:-[^/]+)?\.jpg$/.test(key)) ? { thumbnail_key: null } : {}),
-        ...(generatedKeys.some((key) => key.endsWith("/variant.mp4") || key.endsWith("/variant-mixed.mp4")) ? { variant_key: null } : {}),
+        ...(generatedKeys.some((key) => key.endsWith("/variant.mp4") || key.endsWith("/variant-mixed.mp4") || key.endsWith("/variant.jpg")) ? { variant_key: null } : {}),
         updated_at: new Date(),
       }).where(and(eq(mediaAssetsTable.id, mediaAssetId), ne(mediaAssetsTable.status, "deleted")));
     }

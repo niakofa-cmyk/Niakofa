@@ -3567,7 +3567,9 @@ router.get("/requests/:id/messages/attachments/:attachmentId", requireAuth, asyn
   const [row] = await db
     .select({
       storage_key: requestMessageAttachmentsTable.storage_key,
+      media_asset_id: requestMessageAttachmentsTable.media_asset_id,
       variant_key: mediaAssetsTable.variant_key,
+      media_type: mediaAssetsTable.media_type,
       requester_id: requestsTable.requester_id,
       helper_id: requestsTable.helper_id,
     })
@@ -3589,6 +3591,7 @@ router.get("/requests/:id/messages/attachments/:attachmentId", requireAuth, asyn
   if (row.requester_id !== callerId && row.helper_id !== callerId && !caller?.is_admin) {
     return res.status(404).json({ error: "Attachment not found." });
   }
+  if (row.media_asset_id !== null && row.media_type !== "audio" && !row.variant_key) return res.status(404).json({ error: "Attachment not found." });
   return streamOrRedirectAsset(row.variant_key ?? row.storage_key, res);
 });
 

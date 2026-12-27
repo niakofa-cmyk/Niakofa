@@ -953,6 +953,7 @@ router.get("/community/media/:mediaId", requireAuth, requireApproved, generalApi
   const [media] = await db.select({
     storage_key: hubCommunityPostMediaTable.storage_key,
     media_asset_id: hubCommunityPostMediaTable.media_asset_id,
+    media_type: mediaAssetsTable.media_type,
     variant_key: mediaAssetsTable.variant_key,
     thumbnail_key: mediaAssetsTable.thumbnail_key,
     hub_id: hubCommunityPostsTable.hub_id,
@@ -970,6 +971,7 @@ router.get("/community/media/:mediaId", requireAuth, requireApproved, generalApi
   }
   const key = String(req.query.variant ?? "") === "thumbnail"
     ? media.thumbnail_key
+    : media.media_asset_id !== null && media.media_type !== "audio" ? media.variant_key
     : media.variant_key ?? media.storage_key;
   if (!key) return res.status(409).json({ error: "Media variant is still processing." });
   await streamAssetSameOrigin(key, res);

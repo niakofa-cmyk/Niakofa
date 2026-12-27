@@ -132,6 +132,7 @@ export function momentClipNormalizeArgs(
     "-t", durationSeconds,
     "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
     "-c:a", "aac", "-b:a", "128k",
+    "-map_metadata", "-1", "-map_chapters", "-1",
     "-movflags", "+faststart",
     outputPath,
   ];
@@ -144,6 +145,7 @@ export function momentConcatArgs(inputListPath: string, outputPath: string, clip
     "-f", "concat", "-safe", "0", "-i", inputListPath,
     "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
     "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
+    "-map_metadata", "-1", "-map_chapters", "-1",
     "-movflags", "+faststart",
     outputPath,
   ];

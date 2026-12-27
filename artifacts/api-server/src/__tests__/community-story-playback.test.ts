@@ -22,7 +22,7 @@ describe("review-pending Story media privacy", () => {
     const image = route.slice(route.indexOf('router.get("/community/stories/media/:id"'), route.indexOf('router.post("/community/stories/media/:id/playback-grant"'));
     for (const code of [video, image]) {
       expect(code).toContain("isMomentCompositionStatusVisibleToViewer(row.status, row.author_user_id,");
-      expect(code).toContain('row.media_asset_id !== null && row.asset_status !== "ready"');
+      expect(code).toContain("!row.variant_key");
       expect(code).toContain("viewerCanReadRetainedStory(");
     }
   });

@@ -495,7 +495,7 @@ async function readableStoryVideoMedia(mediaId: number, userId: number) {
     .limit(1);
   if (!row || row.media_type !== "video" || !row.mime_type.startsWith("video/")
     || !isMomentCompositionStatusVisibleToViewer(row.status, row.author_user_id, userId)
-    || row.media_asset_id !== null && row.asset_status !== "ready"
+    || row.media_asset_id !== null && (row.asset_status !== "ready" || !row.variant_key)
     || !(await viewerCanReadRetainedStory(userId, row))) return null;
   if (!isLinkedStoryVideoAssetReady({
     linked: row.exchange_listing_id !== null,
@@ -1996,7 +1996,7 @@ router.get("/community/stories/media/:id", requireAuth, requireApproved, async (
     .where(eq(communityStoryMediaTable.id, mediaId))
     .limit(1);
   if (!row || !isMomentCompositionStatusVisibleToViewer(row.status, row.author_user_id, req.authenticatedUserId!)
-      || row.media_asset_id !== null && row.asset_status !== "ready"
+      || row.media_asset_id !== null && (row.asset_status !== "ready" || row.media_type !== "audio" && !row.variant_key)
       || !(await viewerCanReadRetainedStory(req.authenticatedUserId!, row))) {
     return res.status(404).json({ error: "Story media not found." });
   }
@@ -2033,12 +2033,18 @@ router.get("/community/stories/media/:id", requireAuth, requireApproved, async (
       || viewer.trust_score !== null && viewer.trust_score <= -1) {
       return res.status(404).json({ error: "Story video not found." });
     }
+    if (row.media_asset_id !== null && !row.variant_key) {
+      return res.status(404).json({ error: "Story video not found." });
+    }
     return streamAssetRange(
       row.variant_key ?? row.storage_key,
       req,
       res,
       storyVideoStreamContentType(row.variant_key, row.mime_type),
     );
+  }
+  if (row.media_asset_id !== null && row.media_type === "photo" && !row.variant_key) {
+    return res.status(404).json({ error: "Story media not found." });
   }
   return streamAssetSameOrigin(row.variant_key ?? row.storage_key, res);
 });
