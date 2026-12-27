@@ -410,6 +410,9 @@ describe("PUT /api/users/:id/settings field validation", () => {
     ["service_radius_miles", 51],
     ["max_travel_miles", 0],
     ["max_travel_miles", 101],
+    ["preferred_language", "xx"],
+    ["spirit_animal", "dragon"],
+    ["location_marker_style", "moon"],
   ] as const)("rejects invalid %s values before writing settings", async (key, value) => {
     mockDb.limit.mockResolvedValueOnce([]);
 
@@ -422,5 +425,17 @@ describe("PUT /api/users/:id/settings field validation", () => {
     expect(res.body.error).toContain(key);
     expect(mockDb.insert).not.toHaveBeenCalled();
     expect(mockDb.update).not.toHaveBeenCalled();
+  });
+
+  it("rejects invalid availability timezones before replacing the schedule", async () => {
+    const res = await request(app)
+      .put("/api/users/42/availability")
+      .set("Authorization", "Bearer test")
+      .send({ timezone: "Not/AZone", windows: [] });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/IANA timezone/);
+    expect(mockDb.delete).not.toHaveBeenCalled();
+    expect(mockDb.insert).not.toHaveBeenCalled();
   });
 });
