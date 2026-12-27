@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { SPIRALS_PATHS, isSpiralRoute } from "@/lib/spirals";
 import { k } from "@/lib/basics";
+import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 
 export interface AppNavItem {
   key: string;
@@ -43,8 +44,11 @@ export function getAppNavItems(opts: { openNotifications: () => void }): AppNavI
       isActive: (l) => l === "/parks" },
     { key: "community", label: k("Community"), icon: Users, href: "/community",
       isActive: (l) => l.startsWith("/community") && !onResourcesTab(l) },
-    { key: "kids", label: "Niakofa Kids", icon: Baby, href: "/kids/", testId: "link-niakofa-kids",
-      isActive: (l) => l.startsWith("/kids") },
+    // Deferred for launch (feature-flags.ts): hidden from nav, route preserved.
+    ...(isLaunchFeatureEnabled("kids")
+      ? [{ key: "kids", label: "Niakofa Kids", icon: Baby, href: "/kids/", testId: "link-niakofa-kids",
+          isActive: (l: string) => l.startsWith("/kids") }]
+      : []),
     { key: "resources", label: k("Resources"), icon: ClipboardList, href: "/community?tab=resources",
       isActive: onResourcesTab },
     { key: "civic", label: k("Civic Engagement"), icon: Landmark, href: "/civic-needs",
@@ -52,19 +56,23 @@ export function getAppNavItems(opts: { openNotifications: () => void }): AppNavI
     { key: "civic-partners", label: k("Civic Partner Portal"), icon: Landmark,
       href: "/civic-portal", testId: "link-civic-partner-portal",
       isActive: (l) => l.startsWith("/civic-portal") },
-    { key: "diaspora", label: k("Diaspora"), icon: Globe2, href: "/diaspora",
-      // Keep the diaspora navigation active for its timeline and family routes.
-      isActive: (l) =>
-        (l.startsWith("/diaspora") && !l.startsWith("/diaspora/messages")) ||
-        l.startsWith("/family") },
+    ...(isLaunchFeatureEnabled("diaspora")
+      ? [{ key: "diaspora", label: k("Diaspora"), icon: Globe2, href: "/diaspora",
+          // Keep the diaspora navigation active for its timeline and family routes.
+          isActive: (l: string) =>
+            (l.startsWith("/diaspora") && !l.startsWith("/diaspora/messages")) ||
+            l.startsWith("/family") }]
+      : []),
     { key: "messages", label: k("Messages"), icon: MessageCircle, href: "/messages",
       isActive: (l) => l.startsWith("/messages") || l.startsWith("/diaspora/messages") },
     { key: "spirals", label: k("Spirals"), icon: Radio, href: SPIRALS_PATHS.discovery,
       isActive: isSpiralRoute },
     { key: "wallet", label: k("Wallet"), icon: Wallet, href: "/wallet",
       isActive: (l) => l.startsWith("/wallet") },
-    { key: "nia", label: "AI Assistant (Nia)", icon: Sparkles,
-      onClick: () => window.openNia?.() },
+    ...(isLaunchFeatureEnabled("nia")
+      ? [{ key: "nia", label: "AI Assistant (Nia)", icon: Sparkles,
+          onClick: () => window.openNia?.() }]
+      : []),
     { key: "notifications", label: k("Notifications"), icon: Bell,
       onClick: opts.openNotifications },
     { key: "settings", label: k("Settings"), icon: Settings, href: "/settings",

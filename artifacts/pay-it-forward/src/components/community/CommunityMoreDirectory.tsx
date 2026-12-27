@@ -1,17 +1,22 @@
 import { Baby, BookOpen, BriefcaseBusiness, Globe2, Image as ImageIcon, UserRound, UsersRound, Wrench } from "lucide-react";
 import { Link } from "wouter";
+import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 
 export function CommunityMoreDirectory() {
   const items = [
-    { href: "/community/hubs", label: "Hubs", description: "Your local and diaspora communities", icon: Globe2 },
+    // Hubs/Diaspora/Family/Legacy/Kids deferred for launch (feature-flags.ts):
+    // hidden from this menu, routes and records preserved.
+    ...(isLaunchFeatureEnabled("diaspora")
+      ? [{ href: "/community/hubs", label: "Hubs", description: "Your local and diaspora communities", icon: Globe2 }]
+      : []),
     { href: "/community/requests", label: "Requests", description: "Give or receive help", icon: BriefcaseBusiness },
     { href: "/community/services", label: "Services", description: "Skills and offers", icon: Wrench },
     { href: "/community/spirals", label: "Spirals", description: "Live conversations", icon: UsersRound },
     { href: "/community/media", label: "Media", description: "Photos and shared moments", icon: ImageIcon },
-    { href: "/diaspora", label: "Diaspora", description: "Global cultural communities", icon: Globe2 },
-    { href: "/diaspora/family", label: "Family", description: "Family spaces and memories", icon: UsersRound },
-    { href: "/diaspora/timeline", label: "Legacy", description: "Preserve stories across generations", icon: BookOpen },
-    { href: "/kids/", label: "Niakofa Kids", description: "Stories, imagination, and family-friendly projects", icon: Baby },
+    ...(isLaunchFeatureEnabled("diaspora") ? [{ href: "/diaspora", label: "Diaspora", description: "Global cultural communities", icon: Globe2 }] : []),
+    ...(isLaunchFeatureEnabled("familyLegacy") ? [{ href: "/diaspora/family", label: "Family", description: "Family spaces and memories", icon: UsersRound }] : []),
+    ...(isLaunchFeatureEnabled("familyLegacy") ? [{ href: "/diaspora/timeline", label: "Legacy", description: "Preserve stories across generations", icon: BookOpen }] : []),
+    ...(isLaunchFeatureEnabled("kids") ? [{ href: "/kids/", label: "Niakofa Kids", description: "Stories, imagination, and family-friendly projects", icon: Baby }] : []),
     { href: "/profile", label: "Profile", description: "Your identity, activity, and settings", icon: UserRound },
   ];
 

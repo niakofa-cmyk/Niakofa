@@ -10,29 +10,34 @@ const source = (relativePath: string) =>
   fs.readFileSync(path.join(__dirname, relativePath), "utf8");
 
 describe("Niakofa Kids discovery links", () => {
-  test("Kids is present in the shared desktop and mobile navigation", () => {
+  test("Kids nav entry is deferred behind the launch flag in shared navigation", () => {
     const sharedNav = source("../appNavItems.ts");
 
     assert.match(sharedNav, /key: "kids", label: "Niakofa Kids", icon: Baby, href: "\/kids\/", testId: "link-niakofa-kids"/);
-    assert.match(sharedNav, /isActive: \(l\) => l\.startsWith\("\/kids"\)/);
+    assert.match(sharedNav, /isLaunchFeatureEnabled\("kids"\)/);
+    assert.match(sharedNav, /isActive: \(l: string\) => l\.startsWith\("\/kids"\)/);
   });
 
-  test("Kids is reachable from the mobile map menu and both Community directories", () => {
+  test("Kids map-menu and Community directory entries are flag-gated while deferred", () => {
     const mapNav = source("../../components/BottomNav.tsx");
     const communityMenu = source("../../components/community/CommunitySocialShell.tsx");
     const communityDirectory = source("../../components/community/CommunityMoreDirectory.tsx");
 
+    assert.match(mapNav, /isLaunchFeatureEnabled\("kids"\)/);
     assert.match(mapNav, /href="\/kids\/"/);
     assert.match(mapNav, /aria-label="Open Niakofa Kids"/);
     assert.match(mapNav, /data-testid="link-niakofa-kids-map-menu"/);
+    assert.match(communityMenu, /isLaunchFeatureEnabled\("kids"\)/);
     assert.match(communityMenu, /href: "\/kids\/", label: "Niakofa Kids", description: "Stories, imagination, and family-friendly projects", icon: Baby/);
+    assert.match(communityDirectory, /isLaunchFeatureEnabled\("kids"\)/);
     assert.match(communityDirectory, /href: "\/kids\/", label: "Niakofa Kids", description: "Stories, imagination, and family-friendly projects", icon: Baby/);
   });
 
-  test("visitors can find Kids from login and the Kids routes render before authentication", () => {
+  test("login Kids link is flag-gated while deferred and Kids routes still render", () => {
     const login = source("../../pages/login.tsx");
     const app = source("../../App.tsx");
 
+    assert.match(login, /isLaunchFeatureEnabled\("kids"\)/);
     assert.match(login, /href="\/kids\/"[\s\S]*data-testid="link-niakofa-kids-login"[\s\S]*Explore Niakofa Kids/);
     assert.match(app, /if \(isKidsHome\) return <KidsHomePage \/>;/);
     assert.match(app, /if \(isWarForMarsAbout\) return <WarForMarsLandingPage \/>;/);

@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { NotificationsDrawer } from "@/components/NotificationsDrawer";
 import { useCommunityNotifications } from "@/components/community/useCommunityNotifications";
+import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import "./community-social-v4.css";
 
 export type CommunityNavKey =
@@ -62,16 +63,20 @@ const menuItems = [
   { href: "/community/people", label: "People", description: "Neighbors you can reach", icon: Users },
   { href: "/community/exchange", label: "Exchange", description: "Give, ask, and trade nearby", icon: ShoppingBag },
   { href: "/notifications", label: "Notifications", description: "What needs your attention", icon: Bell },
-  { href: "/community/hubs", label: "Hubs", description: "Your local and diaspora communities", icon: Globe2 },
+  // Hubs/Diaspora/Family/Legacy/Kids deferred for launch (feature-flags.ts):
+  // hidden from this menu, routes and records preserved.
+  ...(isLaunchFeatureEnabled("diaspora")
+    ? [{ href: "/community/hubs", label: "Hubs", description: "Your local and diaspora communities", icon: Globe2 }]
+    : []),
   { href: "/community/requests", label: "Requests", description: "Give or receive help", icon: BriefcaseBusiness },
   { href: "/community/pool", label: "Community Pool", description: "Fund pay-it-forward help", icon: HeartHandshake },
   { href: "/community/services", label: "Services", description: "Skills and offers", icon: Wrench },
   { href: "/community/spirals", label: "Spirals", description: "Live community conversations", icon: UsersRound },
   { href: "/community/media", label: "Media", description: "Photos and shared moments", icon: ImageIcon },
-  { href: "/diaspora", label: "Diaspora", description: "Global cultural communities", icon: Globe2 },
-  { href: "/diaspora/family", label: "Family", description: "Family spaces and memories", icon: UsersRound },
-  { href: "/diaspora/timeline", label: "Legacy", description: "Preserve stories across generations", icon: BookOpen },
-  { href: "/kids/", label: "Niakofa Kids", description: "Stories, imagination, and family-friendly projects", icon: Baby },
+  ...(isLaunchFeatureEnabled("diaspora") ? [{ href: "/diaspora", label: "Diaspora", description: "Global cultural communities", icon: Globe2 }] : []),
+  ...(isLaunchFeatureEnabled("familyLegacy") ? [{ href: "/diaspora/family", label: "Family", description: "Family spaces and memories", icon: UsersRound }] : []),
+  ...(isLaunchFeatureEnabled("familyLegacy") ? [{ href: "/diaspora/timeline", label: "Legacy", description: "Preserve stories across generations", icon: BookOpen }] : []),
+  ...(isLaunchFeatureEnabled("kids") ? [{ href: "/kids/", label: "Niakofa Kids", description: "Stories, imagination, and family-friendly projects", icon: Baby }] : []),
 ];
 
 function NavIcon({ item }: { item: (typeof primaryNav)[number] }) {
@@ -313,7 +318,7 @@ export function CommunitySocialShell({
             <div className="mt-5 rounded-2xl border border-border bg-muted/40 p-4">
               <p className="text-xs font-bold">The dock stays simple. The village stays whole.</p>
               <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-                Home, Moments, Inbox, and Profile stay on the dock. Create a Spark opens the camera. People, Exchange, Requests, Services, Spirals, Media, Diaspora, Family, and Niakofa Kids stay here.
+                Home, Moments, Inbox, and Profile stay on the dock. Create a Spark opens the camera. People, Exchange, Requests, Services, Spirals, and Media stay here.
               </p>
             </div>
           </aside>

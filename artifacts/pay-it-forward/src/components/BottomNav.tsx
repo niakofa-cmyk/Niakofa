@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { useBasics } from "@/lib/basics";
 import { Z_NAV } from "@/lib/zLayers";
 import { SPIRALS_PATHS } from "@/lib/spirals";
+import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 
 type Tab = { path: string; icon: React.ElementType; labelKey: string; center?: boolean };
 
@@ -28,7 +29,10 @@ type Tab = { path: string; icon: React.ElementType; labelKey: string; center?: b
 const BASE_TABS: Tab[] = [
   { path: "/community",     icon: Users,      labelKey: "nav.community" },
   { path: "/",              icon: Map,        labelKey: "nav.map"       },
-  { path: "/diaspora",      icon: Globe2,     labelKey: "nav.diaspora"  },
+  // Diaspora deferred for launch (feature-flags.ts): tab hidden, route preserved.
+  ...(isLaunchFeatureEnabled("diaspora")
+    ? [{ path: "/diaspora", icon: Globe2, labelKey: "nav.diaspora" }]
+    : []),
   { path: "/messages", icon: MessageCircle, labelKey: "nav.messages" },
   { path: SPIRALS_PATHS.discovery, icon: Radio, labelKey: "nav.circles" },
 ];
@@ -210,7 +214,8 @@ export function BottomNav() {
                     </div>
                   </Link>
 
-                  {/* Public family destination */}
+                  {/* Public family destination — deferred for launch (feature-flags.ts) */}
+                  {isLaunchFeatureEnabled("kids") && (
                   <Link href="/kids/" onClick={() => setMapNavOpen(false)} aria-label="Open Niakofa Kids" data-testid="link-niakofa-kids-map-menu">
                     <div
                       className="w-full flex items-center gap-2.5 px-3 py-2.5 active:bg-teal-500/10 transition-colors cursor-pointer"
@@ -222,6 +227,7 @@ export function BottomNav() {
                       <span className="text-xs font-bold text-white/85">Niakofa Kids</span>
                     </div>
                   </Link>
+                  )}
 
                   {/* Map Settings */}
                   <button

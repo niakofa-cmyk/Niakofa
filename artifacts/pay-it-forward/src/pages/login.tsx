@@ -25,6 +25,7 @@ type ApiAuthResponse = Partial<AppUser> & {
   user?: AppUser;
 };
 import { setToken } from "@/lib/auth";
+import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { toast } from "@/hooks/use-toast";
 import { useTranslation } from "react-i18next";
 import { NiaOrb } from "@/components/NiaDrawer";
@@ -1515,6 +1516,8 @@ export default function LoginScreen() {
           <MapPin className="w-3 h-3" />
           Global mutual aid · Building community one act of kindness at a time
         </p>
+        {/* Kids deferred for launch (feature-flags.ts): link hidden, route preserved. */}
+        {isLaunchFeatureEnabled("kids") && (
         <a
           href="/kids/"
           data-testid="link-niakofa-kids-login"
@@ -1523,6 +1526,7 @@ export default function LoginScreen() {
           <Baby className="h-4 w-4" aria-hidden="true" />
           Explore Niakofa Kids
         </a>
+        )}
       </div>
 
       {/* ── ToS / Privacy modal ─────────────────────────────────────────── */}
