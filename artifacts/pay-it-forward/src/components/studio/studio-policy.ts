@@ -13,7 +13,7 @@ export const MOMENT_CLIP_MAX_MS = CAMERA_CLIP_MAX_MS;
 export const MOMENT_TOTAL_MAX_MS = 180_000;
 /** Above this combined video length the Studio offers a private Family Story original. */
 export const FAMILY_ORIGINAL_OFFER_MS = MOMENT_TOTAL_MAX_MS;
-export const SPARK_VIDEO_MAX_MS = 180_000;
+export const SPARK_VIDEO_MAX_MS = 60_000;
 export const MEDIA_MAX_BYTES = 64 * 1024 * 1024;
 export const FAMILY_FILE_MAX_BYTES = 20 * 1024 * 1024;
 
@@ -79,7 +79,7 @@ export function destinationAvailability(
   const exchange: DestinationState = !context.hasExchangeListing
     ? { ok: false, reason: "You need an active Exchange listing to share a Spark." }
     : items.length !== 1 || videos.length !== 1 ? { ok: false, reason: "Exchange Sparks are a single video." }
-    : (videos[0].durationMs ?? Infinity) > SPARK_VIDEO_MAX_MS ? { ok: false, reason: "Exchange Sparks are 3 minutes or shorter." }
+    : (videos[0].durationMs ?? Infinity) > SPARK_VIDEO_MAX_MS ? { ok: false, reason: "Exchange Sparks are 60 seconds or shorter." }
     : !["video/mp4", "video/webm"].includes(videos[0].file.type) ? { ok: false, reason: "Choose an MP4 or WebM video." }
     : videos[0].file.size > MEDIA_MAX_BYTES ? { ok: false, reason: "Video must be 64 MB or smaller." }
     : { ok: true };

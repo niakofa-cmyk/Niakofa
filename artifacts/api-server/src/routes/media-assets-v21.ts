@@ -1,4 +1,5 @@
 import express, { Router, type Request, type Response } from "express";
+import { EXCHANGE_SPARK_MAX_DURATION_MS } from "../lib/community-exchange-spark-drafts";
 import { and, asc, desc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import {
   communityStoriesTable,
@@ -1064,6 +1065,16 @@ router.post("/media-assets/:id/complete", requireAuth, requireApproved, generalA
       return res.status(422).json({
         error: "Exchange videos must be 180 seconds or shorter.",
         error_code: "EXCHANGE_VIDEO_TOO_LONG",
+      });
+    }
+    // Uses the inspected duration, so resumed and retried uploads are covered.
+    if (asset.context_kind === "exchange_spark"
+      && asset.media_type === "video"
+      && metadata.duration_ms !== null
+      && metadata.duration_ms > EXCHANGE_SPARK_MAX_DURATION_MS) {
+      return res.status(422).json({
+        error: "Exchange Spark videos must be 60 seconds or shorter.",
+        error_code: "EXCHANGE_SPARK_TOO_LONG",
       });
     }
     const [validatedAsset] = await db.update(mediaAssetsTable).set({

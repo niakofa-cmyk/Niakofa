@@ -40,7 +40,7 @@ test("destinations: moment cut-down allowed, exchange needs listing + single sho
   const withListing = { hasExchangeListing: true, hasFamilySpace: true };
   assert.equal(destinationAvailability([item("video", 5000)], withListing).exchange_spark.ok, true);
   assert.equal(destinationAvailability([item("video", 61_000)], withListing).moment.ok, false);
-  assert.equal(destinationAvailability([item("video", 61_000)], withListing).exchange_spark.ok, true);
+  assert.equal(destinationAvailability([item("video", 61_000)], withListing).exchange_spark.ok, false);
   assert.equal(destinationAvailability([item("video", 5000), item("photo")], withListing).exchange_spark.ok, false);
   assert.equal(destinationAvailability([item("video", 200_000)], withListing).exchange_spark.ok, false);
   const big = item("video", 5000, { file: file("video/mp4", 30 * 1024 * 1024) });

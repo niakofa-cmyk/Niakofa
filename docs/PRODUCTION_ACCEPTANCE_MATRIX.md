@@ -297,6 +297,21 @@ API/browser run as completion of the independent operational gates. Do not
 toggle the already-live media flag or alter production storage settings
 without an owner-approved rollout plan.
 
+## Issue #89 backend slice — 2026-12-27 (code and local tests only)
+
+No production destructive test, flag change, storage change or device check was run.
+
+| #89 item | Classification | Evidence / what remains |
+| --- | --- | --- |
+| Deletion vs worker completion | Covered in code tests | `media-asset-deletion`, `media-processing-queue-race` (mostly source contracts and mocked interleavings; no real-database race run) |
+| Durable, idempotent cleanup and retry | Covered in code tests | `media-asset-deletion`, `moment-reported-media-cleanup`; provider-side object absence still open |
+| Sparks proximity privacy | Partly covered | Coordinate rounding and radius boundaries in `exchange-location`; no response-level route test for coordinate leaks |
+| 60-second Exchange Spark limit | Implemented now | Enforced on inspected duration at upload completion and again at publish; Moments stay at 180 s; already-published Sparks are not changed |
+| Playback grant expiry, tamper, scope, byte ranges | Covered in code tests | `exchange-spark-playback`, `community-exchange-sparks-contract`; CDN headers on production still open |
+| Duplicate publish and interrupted upload | Covered in code tests | `community-exchange-spark-drafts`, `media-processing-queue-race`, `resumable-media-upload-contract` |
+| Two-account production lifecycle, bucket and temp-file audit | Open (operator) | Needs approved disposable accounts and a cleanup plan |
+| Physical iOS and Android checks | Open (device) | Not run |
+
 ## Security rule
 
 Do not add a permanent HTTP endpoint whose sole purpose is credential-backed
