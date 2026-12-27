@@ -938,6 +938,27 @@ const AVAILABILITY_SLOTS = [
 ];
 interface AvailabilityWindow { day_of_week: number; start_min: number; end_min: number }
 
+// Same skill vocabulary as helper onboarding. Skills drive request
+// matching, but after onboarding there was no editor — a helper whose
+// skills changed could never update them (re-applying would reset their
+// approved status to pending).
+const HELPER_SKILL_GROUPS = [
+  { label: "Home & Repairs", skills: ["plumbing", "electrical", "carpentry", "painting", "yard_work", "heavy_lifting"] },
+  { label: "Transportation", skills: ["drives_truck", "cdl_driver", "food_delivery"] },
+  { label: "Care & Support", skills: ["childcare", "elder_care", "medical_support", "emergency_first_aid", "pet_care"] },
+  { label: "Errands & Community", skills: ["grocery_shopping", "cooking", "event_setup", "translation", "tutoring"] },
+  { label: "Technology", skills: ["tech_support"] },
+];
+const HELPER_SKILL_LABELS: Record<string, string> = {
+  plumbing: "Plumbing", electrical: "Electrical", carpentry: "Carpentry",
+  painting: "Painting", yard_work: "Yard Work", heavy_lifting: "Heavy Lifting",
+  drives_truck: "Drives Truck", cdl_driver: "CDL Driver", food_delivery: "Food Delivery",
+  childcare: "Childcare", elder_care: "Elder Care", medical_support: "Medical Support",
+  emergency_first_aid: "First Aid", pet_care: "Pet Care",
+  grocery_shopping: "Grocery Shopping", cooking: "Cooking", event_setup: "Event Setup",
+  translation: "Translation", tutoring: "Tutoring", tech_support: "Tech Support",
+};
+
 function HelperSettings({ userId }: { userId: number }) {
   const [prefs, setPrefs] = useState({
     service_radius_miles: 5,
@@ -947,6 +968,7 @@ function HelperSettings({ userId }: { userId: number }) {
   // were told they could update these from their profile, but no editor
   // existed after onboarding, so windows could never be changed.
   const [availability, setAvailability] = useState<AvailabilityWindow[]>([]);
+  const [skills, setSkills] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   // If the saved settings fail to load, the form still holds defaults;
@@ -961,9 +983,12 @@ function HelperSettings({ userId }: { userId: number }) {
       fetchSettings(userId),
       fetch(`${base}/api/users/${userId}/availability`, { headers: authHeaders() })
         .then((r) => (r.ok ? r.json() : null)),
+      fetch(`${base}/api/users/${userId}`, { headers: authHeaders() })
+        .then((r) => (r.ok ? r.json() : null)),
     ])
-      .then(([data, windows]) => {
-        if (!data || !Array.isArray(windows)) setLoadFailed(true);
+      .then(([data, windows, profile]) => {
+        if (!data || !Array.isArray(windows) || !profile) setLoadFailed(true);
+        if (Array.isArray(profile?.helper_skills)) setSkills(profile.helper_skills);
         if (data)
           setPrefs({
             service_radius_miles: data.service_radius_miles ?? 5,
@@ -986,7 +1011,14 @@ function HelperSettings({ userId }: { userId: number }) {
         : [...prev, { day_of_week: day, start_min: slot.start, end_min: slot.end }];
     });
 
+  const toggleSkill = (skill: string) =>
+    setSkills((prev) => (prev.includes(skill) ? prev.filter((x) => x !== skill) : [...prev, skill]));
+
   const handleSave = async () => {
+    if (skills.length === 0) {
+      toast({ title: "Choose at least one skill", variant: "destructive" });
+      return;
+    }
     setSaving(true);
     try {
       await saveSettings(userId, prefs);
@@ -1001,6 +1033,12 @@ function HelperSettings({ userId }: { userId: number }) {
         }),
       });
       if (!res.ok) throw new Error("availability");
+      const skillsRes = await fetch(`${base}/api/users/${userId}/helper-skills`, {
+        method: "PUT",
+        headers: { ...authHeaders(), "Content-Type": "application/json" },
+        body: JSON.stringify({ helper_skills: skills }),
+      });
+      if (!skillsRes.ok) throw new Error("skills");
       toast({ title: "Helper settings saved" });
     } catch {
       toast({ title: "Failed to save", variant: "destructive" });
@@ -1104,6 +1142,66 @@ function HelperSettings({ userId }: { userId: number }) {
               {availability.length === 0
                 ? "No windows selected."
                 : `${availability.length} window${availability.length !== 1 ? "s" : ""} selected.`}
+            </p>
+          </div>
+          <div className="p-3 bg-background rounded-xl border border-border mb-2">
+            <div className="text-sm font-semibold">Your Skills</div>
+            <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
+              Pick all that apply — this helps match you to relevant requests.
+              Updating skills does not affect your approved helper status.
+            </p>
+            <div className="space-y-3 mt-3">
+              {HELPER_SKILL_GROUPS.map((group) => (
+                <div key={group.label}>
+                  <p className="text-[10px] font-black text-muted-foreground uppercase tracking-wider mb-2">{group.label}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {group.skills.map((skill) => {
+                      const active = skills.includes(skill);
+                      return (
+                        <button
+                          key={skill}
+                          type="button"
+                          aria-pressed={active}
+                          disabled={saving || loadFailed}
+                          onClick={() => toggleSkill(skill)}
+                          className={`min-h-11 text-xs px-3 py-1.5 rounded-full border font-semibold transition-all ${
+                            active
+                              ? "bg-primary text-primary-foreground border-primary"
+                              : "bg-card border-border text-muted-foreground hover:border-primary/50"
+                          }`}
+                        >
+                          {HELPER_SKILL_LABELS[skill] ?? skill}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+              {skills.filter((x) => !HELPER_SKILL_LABELS[x]).length > 0 && (
+                <div>
+                  <p className="text-[10px] font-black text-muted-foreground uppercase tracking-wider mb-2">Also on your profile</p>
+                  <div className="flex flex-wrap gap-2">
+                    {skills.filter((x) => !HELPER_SKILL_LABELS[x]).map((skill) => (
+                      <button
+                        key={skill}
+                        type="button"
+                        aria-pressed={true}
+                        aria-label={`${skill.replace(/_/g, " ")} selected — tap to remove`}
+                        disabled={saving || loadFailed}
+                        onClick={() => toggleSkill(skill)}
+                        className="min-h-11 text-xs px-3 py-1.5 rounded-full border font-semibold bg-primary text-primary-foreground border-primary"
+                      >
+                        {skill.replace(/_/g, " ")}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-2">
+              {skills.length === 0
+                ? "No skills selected — choose at least one."
+                : `${skills.length} skill${skills.length !== 1 ? "s" : ""} selected.`}
             </p>
           </div>
           <Button
@@ -1379,7 +1477,7 @@ export default function SettingsPage() {
         title: "Helper Settings",
         icon: Sliders,
         component: HelperSettings,
-        description: "Service radius, travel distance & availability",
+        description: "Skills, service radius, travel distance & availability",
         group: "helper",
       },
       {
