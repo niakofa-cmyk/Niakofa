@@ -309,11 +309,13 @@ export async function viewerCanReadStory(userId: number, story: {
   community_id: number | null;
   audience: string;
   exchange_listing_id?: number | null;
+  moderation_status?: string;
 }): Promise<boolean> {
   const [viewer] = await db.select({
     community_id: usersTable.community_id,
     approval_status: usersTable.approval_status,
     is_suspended: usersTable.is_suspended,
+    is_admin: usersTable.is_admin,
     trust_score: usersTable.trust_score,
   })
     .from(usersTable).where(eq(usersTable.id, userId)).limit(1);
@@ -326,6 +328,8 @@ export async function viewerCanReadStory(userId: number, story: {
     || !author || author.approval_status !== "approved" || author.is_suspended) {
     return false;
   }
+  if (story.moderation_status && story.moderation_status !== "approved"
+    && story.author_user_id !== userId && !viewer.is_admin) return false;
   const blocks = await db.select({
     blocker_id: directMessageBlocksTable.blocker_id,
     blocked_id: directMessageBlocksTable.blocked_id,
@@ -385,6 +389,7 @@ async function viewerCanReadRetainedStory(userId: number, story: {
   expires_at: Date;
   archive_enabled: boolean;
   featured_at: Date | null;
+  moderation_status?: string;
 }): Promise<boolean> {
   if (story.expires_at > new Date()) return viewerCanReadStory(userId, story);
   if (story.author_user_id === userId && story.archive_enabled) return true;
@@ -489,6 +494,7 @@ async function readableStoryVideoMedia(mediaId: number, userId: number) {
     expires_at: communityStoriesTable.expires_at,
     archive_enabled: communityStoriesTable.archive_enabled,
     featured_at: communityStoriesTable.featured_at,
+    moderation_status: communityStoriesTable.moderation_status,
   }).from(communityStoryMediaTable)
     .innerJoin(communityStoriesTable, eq(communityStoriesTable.id, communityStoryMediaTable.story_id))
     .leftJoin(mediaAssetsTable, eq(mediaAssetsTable.id, communityStoryMediaTable.media_asset_id))
@@ -525,6 +531,7 @@ async function momentCompositionForStory(storyId: number) {
     audience: communityStoriesTable.audience,
     exchange_listing_id: communityStoriesTable.exchange_listing_id,
     story_status: communityStoriesTable.status,
+    moderation_status: communityStoriesTable.moderation_status,
     expires_at: communityStoriesTable.expires_at,
   }).from(communityStoryMomentCompositionsTable)
     .innerJoin(communityStoriesTable, eq(communityStoriesTable.id, communityStoryMomentCompositionsTable.story_id))
@@ -594,6 +601,7 @@ router.get("/community/stories/challenge", requireAuth, requireApproved, async (
     .where(and(
       eq(communityStoriesTable.challenge_key, challenge.key),
       eq(communityStoriesTable.status, "published"),
+      eq(communityStoriesTable.moderation_status, "approved"),
       sql`${communityStoriesTable.expires_at} > now()`,
       eq(usersTable.approval_status, "approved"),
       eq(usersTable.is_suspended, false),
@@ -666,6 +674,7 @@ router.get("/community/stories/creator/:authorId", requireAuth, requireApproved,
       : and(
         eq(communityStoriesTable.author_user_id, authorId),
         eq(communityStoriesTable.status, "published"),
+        isOwner ? undefined : eq(communityStoriesTable.moderation_status, "approved"),
         sql`${communityStoriesTable.expires_at} > ${now}`,
       );
   const rows = await db.select({
@@ -696,6 +705,7 @@ router.get("/community/stories/creator/:authorId", requireAuth, requireApproved,
       eq(communityStoriesTable.status, "published"),
       view === "archive" ? undefined : eq(communityStoriesTable.audience, "community"),
       view === "archive" || isOwner ? undefined : eq(communityStoriesTable.community_id, viewer?.community_id ?? -1),
+      view === "archive" || isOwner ? undefined : eq(communityStoriesTable.moderation_status, "approved"),
       sql`NOT EXISTS (
         SELECT 1 FROM direct_message_blocks b
         WHERE (b.blocker_id = ${userId} AND b.blocked_id = ${authorId})
@@ -885,6 +895,7 @@ router.get("/community/stories", requireAuth, requireApproved, async (req, res) 
     response_author_name: communityStoriesTable.response_to_author_name,
     challenge_key: communityStoriesTable.challenge_key,
     status: communityStoriesTable.status,
+    moderation_status: communityStoriesTable.moderation_status,
     created_at: communityStoriesTable.created_at,
     expires_at: communityStoriesTable.expires_at,
     composition_manifest: communityStoriesTable.composition_manifest,
@@ -894,10 +905,17 @@ router.get("/community/stories", requireAuth, requireApproved, async (req, res) 
     .innerJoin(usersTable, eq(usersTable.id, communityStoriesTable.author_user_id))
     .where(and(
       or(
-        eq(communityStoriesTable.status, "published"),
         and(
-          eq(communityStoriesTable.status, "pending"),
+          eq(communityStoriesTable.status, "published"),
+          eq(communityStoriesTable.moderation_status, "approved"),
+        ),
+        and(
           eq(communityStoriesTable.author_user_id, userId),
+          or(
+            eq(communityStoriesTable.status, "pending"),
+            eq(communityStoriesTable.moderation_status, "held"),
+            eq(communityStoriesTable.moderation_status, "rejected"),
+          ),
         ),
       ),
       sql`${communityStoriesTable.expires_at} > ${now}`,
@@ -1284,6 +1302,7 @@ router.post("/community/stories", requireAuth, requireApproved, communityPostLim
       hub_id: communityStoriesTable.hub_id,
       community_id: communityStoriesTable.community_id,
       audience: communityStoriesTable.audience,
+      moderation_status: communityStoriesTable.moderation_status,
       exchange_listing_id: communityStoriesTable.exchange_listing_id,
       remix_enabled: communityStoriesTable.remix_enabled,
       author_approval_status: usersTable.approval_status,

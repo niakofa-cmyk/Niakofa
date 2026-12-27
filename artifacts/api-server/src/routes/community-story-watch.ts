@@ -43,6 +43,7 @@ router.post("/community/stories/:id/watch", requireAuth, requireApproved, genera
     exchange_listing_id: communityStoriesTable.exchange_listing_id,
     audience: communityStoriesTable.audience,
     status: communityStoriesTable.status,
+    moderation_status: communityStoriesTable.moderation_status,
     expires_at: communityStoriesTable.expires_at,
   }).from(communityStoriesTable).where(eq(communityStoriesTable.id, storyId)).limit(1);
 

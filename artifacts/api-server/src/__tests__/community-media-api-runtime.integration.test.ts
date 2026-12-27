@@ -843,13 +843,14 @@ suite("isolated cross-community content and media access matrix", () => {
     hubPostId = hubPost.body.post.id;
 
     const hubAssetKey = `runtime-fixture/no-object/${randomUUID()}.jpg`;
+    await putAsset(hubAssetKey, Buffer.from("synthetic held Hub media"), "image/jpeg");
     const { rows: hubAssets } = await pool.query<{ id: number }>(
       `INSERT INTO media_assets
          (owner_user_id, context_kind, context_id, media_type, mime_type, original_key,
           variant_key, byte_size, status)
-       VALUES ($1, 'hub', $2, 'photo', 'image/jpeg', $3, $4, 1, 'ready')
+       VALUES ($1, 'hub', $2, 'photo', 'image/jpeg', $3, $3, 1, 'ready')
        RETURNING id`,
-      [authorId, authorHubId, hubAssetKey, `runtime-fixture/no-object/${randomUUID()}.variant.jpg`],
+      [authorId, authorHubId, hubAssetKey],
     );
     const hubMediaAssetId = hubAssets[0].id;
     mediaAssetIds.push(hubMediaAssetId);
@@ -1057,6 +1058,32 @@ suite("isolated cross-community content and media access matrix", () => {
       .set("Authorization", `Bearer ${readerToken}`);
     expect(readerHubFeedAfterMembership.status).toBe(200);
     expect(readerHubFeedAfterMembership.body.permissions.can_post).toBe(true);
+
+    await pool.query("UPDATE hub_community_posts SET moderation_status = 'held' WHERE id = $1", [hubPostId]);
+    const authorHeldHubMedia = await request(app)
+      .get(`/community/media/${hubCommunityMediaId}`)
+      .set("Authorization", `Bearer ${authorToken}`);
+    expect(authorHeldHubMedia.status).toBe(200);
+    const signedOutHeldHubMedia = await request(app).get(`/community/media/${hubCommunityMediaId}`);
+    expect(signedOutHeldHubMedia.status).toBe(401);
+    const memberHeldHubMedia = await request(app)
+      .get(`/community/media/${hubCommunityMediaId}`)
+      .set("Authorization", `Bearer ${sameCommunityReaderToken}`);
+    expect(memberHeldHubMedia.status).toBe(404);
+    const heldHubFeed = await request(app)
+      .get(`/community/hubs/${authorHubId}/feed`)
+      .set("Authorization", `Bearer ${authorToken}`);
+    expect(heldHubFeed.status).toBe(200);
+    expect(heldHubFeed.body.posts).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: hubPostId, moderation_status: "held" })]),
+    );
+    const unrelatedHeldHubFeed = await request(app)
+      .get(`/community/hubs/${authorHubId}/feed`)
+      .set("Authorization", `Bearer ${sameCommunityReaderToken}`);
+    expect(unrelatedHeldHubFeed.status).toBe(200);
+    expect(unrelatedHeldHubFeed.body.posts).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: hubPostId })]),
+    );
 
     const { rows: families } = await pool.query<{ id: number }>(
       "INSERT INTO families (name, created_by) VALUES ($1, $2) RETURNING id",

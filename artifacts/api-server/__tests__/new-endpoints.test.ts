@@ -52,6 +52,7 @@ const mockDb: Record<string, jest.Mock> = {
 // ── Module mocks (must be registered BEFORE any dynamic import) ───────────────
 jest.unstable_mockModule("@workspace/db", () => ({
   db: mockDb,
+  contentModerationAuditTable: { id: "id", content_type: "content_type", content_id: "content_id", actor_user_id: "actor_user_id", decision: "decision", reason: "reason", source: "source", created_at: "created_at" },
   exchangeSparksTable: { id: "id", author_user_id: "author_user_id", status: "status", draft_expires_at: "draft_expires_at" },
   exchangeListingsTable: actualExchangeListingsTable,
   exchangePickupRequestsTable: actualExchangePickupRequestsTable,
@@ -221,8 +222,9 @@ jest.unstable_mockModule("../src/lib/sanitize.js", () => ({
 }));
 
 jest.unstable_mockModule("../src/lib/post-moderation.js", () => ({
-  moderateRequestText: jest.fn().mockResolvedValue({ flagged: false }),
-  moderatePostText:    jest.fn().mockResolvedValue({ flagged: false }),
+  moderateRequestText: jest.fn().mockReturnValue({ decision: "live", blocked: false, flagged: false, reason: null }),
+  moderatePostText:    jest.fn().mockReturnValue({ decision: "live", blocked: false, flagged: false, reason: null }),
+  moderationStorage:   jest.fn().mockReturnValue({ moderation_status: "approved", moderation_reason: null }),
   isHeldRequestModeration: jest.fn((row: { moderation_status: string }) => row.moderation_status === "held"),
 }));
 

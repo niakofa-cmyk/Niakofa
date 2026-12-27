@@ -8,7 +8,7 @@
  * WaiverModal.tsx: when the ToS text changes, bump both strings — old
  * acceptances are then treated as stale and the gates force re-acceptance.
  */
-export const CURRENT_TOS_VERSION = "2026-07";
+export const CURRENT_TOS_VERSION = "2026-12";
 
 export type TosAcceptanceResult =
   | { ok: true; version: string }

@@ -977,16 +977,23 @@ router.get("/community/media/:mediaId", requireAuth, requireApproved, generalApi
     variant_key: mediaAssetsTable.variant_key,
     thumbnail_key: mediaAssetsTable.thumbnail_key,
     hub_id: hubCommunityPostsTable.hub_id,
+    author_id: hubCommunityPostsTable.author_id,
     moderation_status: hubCommunityPostsTable.moderation_status,
   }).from(hubCommunityPostMediaTable)
     .innerJoin(hubCommunityPostsTable, eq(hubCommunityPostsTable.id, hubCommunityPostMediaTable.post_id))
     .leftJoin(mediaAssetsTable, eq(mediaAssetsTable.id, hubCommunityPostMediaTable.media_asset_id))
     .where(eq(hubCommunityPostMediaTable.id, mediaId))
     .limit(1);
-  if (!media || media.moderation_status !== "approved" || !(await canonicalHubExists(media.hub_id))) {
-    return res.status(404).json({ error: "Media not found." });
-  }
-  if (!(await isApprovedHubMember(req.authenticatedUserId!, media.hub_id))) {
+  const [viewer] = await db.select({ is_admin: usersTable.is_admin })
+    .from(usersTable).where(eq(usersTable.id, req.authenticatedUserId!)).limit(1);
+  const isAuthor = media?.author_id === req.authenticatedUserId;
+  const isAdmin = viewer?.is_admin === true;
+  if (!media || !(await canonicalHubExists(media.hub_id))) return res.status(404).json({ error: "Media not found." });
+  if (media.moderation_status === "approved") {
+    if (!isAdmin && !(await isApprovedHubMember(req.authenticatedUserId!, media.hub_id))) {
+      return res.status(404).json({ error: "Media not found." });
+    }
+  } else if (!["held", "pending", "rejected"].includes(media.moderation_status) || !(isAuthor || isAdmin)) {
     return res.status(404).json({ error: "Media not found." });
   }
   const key = String(req.query.variant ?? "") === "thumbnail"

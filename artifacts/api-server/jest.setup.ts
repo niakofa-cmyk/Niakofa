@@ -7,7 +7,11 @@ const realLocalMediaRuntime = process.env.COMMUNITY_MEDIA_BROWSER_ACCEPTANCE ===
 const helperTrackingPrivacyRuntime = process.env.HELPER_TRACKING_PRIVACY_RUNTIME_TEST === "1";
 const gratitudePrivacyRuntime = process.env.GRATITUDE_PRIVACY_RUNTIME_TEST === "1";
 const authorizationMatrixRuntime = process.env.AUTHZ_MATRIX_RUNTIME_TEST === "1";
-if (helperTrackingPrivacyRuntime || gratitudePrivacyRuntime || authorizationMatrixRuntime) {
+const contentModerationMigrationRuntime = process.env.CONTENT_MODERATION_MIGRATION_RUNTIME_TEST === "1";
+const contentModerationRuntime = process.env.CONTENT_MODERATION_RUNTIME_TEST === "1";
+const communityMediaRuntime = process.env.COMMUNITY_MEDIA_API_RUNTIME_TEST === "1";
+if (helperTrackingPrivacyRuntime || gratitudePrivacyRuntime || authorizationMatrixRuntime
+  || contentModerationMigrationRuntime || contentModerationRuntime || communityMediaRuntime) {
   const localDatabaseUrl = process.env.DATABASE_URL;
   const databaseUrl = localDatabaseUrl ? new URL(localDatabaseUrl) : null;
   if (!databaseUrl
@@ -21,6 +25,8 @@ if (helperTrackingPrivacyRuntime || gratitudePrivacyRuntime || authorizationMatr
   process.env.REDIS_URL = "";
   process.env.REDIS_URLS = "";
   if (authorizationMatrixRuntime) process.env.MEDIA_PLATFORM_V21 = "0";
+  if (contentModerationRuntime) process.env.MEDIA_PLATFORM_V21 = "0";
+  if (communityMediaRuntime) process.env.MEDIA_PLATFORM_V21 = "0";
 } else if (realLocalMediaRuntime) {
   const localDatabaseUrl = process.env.FAMILY_STORY_RUNTIME_TEST_DATABASE_URL;
   const databaseUrl = localDatabaseUrl ? new URL(localDatabaseUrl) : null;

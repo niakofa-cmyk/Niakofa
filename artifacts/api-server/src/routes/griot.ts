@@ -233,17 +233,20 @@ router.get("/griot/stories/:id", generalApiLimiter, async (req, res) => {
   // published but non-public stories are also author-only
   const callerId = (req as { authenticatedUserId?: number }).authenticatedUserId;
   const isAuthor = story.author_id === callerId;
+  const [caller] = callerId ? await db.select({ is_admin: usersTable.is_admin })
+    .from(usersTable).where(eq(usersTable.id, callerId)).limit(1) : [];
+  const isAdmin = caller?.is_admin === true;
   // Legacy gratitude-to-story copies remain in storage but are now private to
   // their original author; their text is not a public Griot story.
   if (story.gratitude_post_id !== null && !isAuthor) {
     res.status(404).json({ error: "Story not found" });
     return;
   }
-  if (story.moderation_status !== "approved" && !isAuthor) {
+  if (story.moderation_status !== "approved" && !isAuthor && !isAdmin) {
     res.status(404).json({ error: "Story not found" });
     return;
   }
-  if (story.status !== "published" && !isAuthor) {
+  if (story.status !== "published" && !isAuthor && !(isAdmin && story.moderation_status !== "approved")) {
     res.status(403).json({ error: "Forbidden" });
     return;
   }

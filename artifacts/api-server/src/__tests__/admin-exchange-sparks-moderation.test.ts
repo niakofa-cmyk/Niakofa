@@ -8,8 +8,8 @@ const schemaPath = new URL("../../../../lib/db/src/schema/exchange-sparks.ts", i
 const migrationPath = new URL("../../../../lib/db/migrations/0177_exchange_spark_moderation.sql", import.meta.url);
 const adminUiPath = new URL("../../../pay-it-forward/src/pages/admin.tsx", import.meta.url);
 
-describe("held Exchange Spark moderation contract", () => {
-  it("restricts the queue and resolution endpoints to admins and lists only pending Sparks", async () => {
+describe("Exchange Spark moderation contract", () => {
+  it("restricts the queue and resolution endpoints to admins and includes held and live-flagged Sparks", async () => {
     const [route, routesIndex, exchangeRoute] = await Promise.all([
       fs.readFile(routePath, "utf8"),
       fs.readFile(routesIndexPath, "utf8"),
@@ -17,7 +17,8 @@ describe("held Exchange Spark moderation contract", () => {
     ]);
     expect(routesIndex).toMatch(/adminExchangeSparksRouter/);
     expect(route).toMatch(/\/admin\/exchange\/sparks\/held", requireAuth, requireAdmin\(\), adminLimiter/);
-    expect(route).toMatch(/eq\(exchangeSparksTable\.status, "pending"\)/);
+    expect(route).toContain("exchangeSparksTable.status} = 'pending'");
+    expect(route).toContain("exchangeSparksTable.moderation_reason} IS NOT NULL");
     expect(route).toMatch(/\/admin\/exchange\/sparks\/:id\/resolve", requireAuth, requireAdmin\(\), adminLimiter/);
     expect(exchangeRoute).toMatch(/eq\(exchangeSparksTable\.status, "published"\)/);
   });
@@ -34,7 +35,8 @@ describe("held Exchange Spark moderation contract", () => {
     expect(route).toMatch(/moderation_reviewed_by: moderatorId/);
     expect(route).toMatch(/moderation_reviewed_at: now/);
     expect(route).toMatch(/tx\.insert\(exchangeSparkModerationHistoryTable\)\.values/);
-    expect(route).toMatch(/eq\(exchangeSparksTable\.status, "pending"\)/);
+    expect(route).toContain("spark.status === \"pending\"");
+    expect(route).toContain("spark.moderation_status === \"approved\" && spark.moderation_reason !== null");
     expect(schema).toMatch(/exchangeSparkModerationHistoryTable = pgTable\("exchange_spark_moderation_history"/);
     expect(schema).toMatch(/moderation_reason: text\("moderation_reason"\)/);
     expect(migration).toMatch(/CREATE TABLE IF NOT EXISTS exchange_spark_moderation_history/);
@@ -47,12 +49,12 @@ describe("held Exchange Spark moderation contract", () => {
     const historyInsertOffset = resolution.indexOf("tx.insert(exchangeSparkModerationHistoryTable)");
 
     expect(route).toMatch(/const nextStatus = decision === "approve" \? "published" : "rejected"/);
-    expect(route).toMatch(/if \(spark\.status !== "pending"\) return \{ kind: "already-resolved" as const \}/);
+    expect(route).toMatch(/if \(!isReviewable\) return \{ kind: "already-resolved" as const \}/);
     expect(route).toMatch(/This Spark is no longer awaiting moderation/);
     expect(resolution).toMatch(/moderation_reason: decision === "reject" \? reason : null/);
     expect(decisionUpdateOffset).toBeGreaterThanOrEqual(0);
     expect(historyInsertOffset).toBeGreaterThan(decisionUpdateOffset);
-    expect(route).toMatch(/\.where\(eq\(exchangeSparksTable\.status, "pending"\)\)/);
+    expect(route).toContain("moderation_reason} IS NOT NULL");
   });
 
   it("offers actionable admin decisions and refreshes the held queue after resolution", async () => {

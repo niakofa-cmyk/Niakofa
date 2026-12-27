@@ -35,6 +35,7 @@ async function readableStory(id: number, userId: number) {
     exchange_listing_id: communityStoriesTable.exchange_listing_id,
     audience: communityStoriesTable.audience,
     status: communityStoriesTable.status,
+    moderation_status: communityStoriesTable.moderation_status,
     expires_at: communityStoriesTable.expires_at,
   }).from(communityStoriesTable).where(eq(communityStoriesTable.id, id)).limit(1);
   if (!story || story.status !== "published" || story.expires_at <= new Date() || !(await viewerCanReadStory(userId, story))) return null;

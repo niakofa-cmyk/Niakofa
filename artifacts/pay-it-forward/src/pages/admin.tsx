@@ -5780,7 +5780,7 @@ function SettingsTab({ onNavigate }: { onNavigate?: (tab: string) => void }) {
       <div className="bg-card border border-border rounded-2xl p-5 space-y-2">
         <div className="text-xs font-black uppercase tracking-wider text-muted-foreground">ToS Version Gate</div>
         <p className="text-xs text-muted-foreground leading-relaxed">
-          Current enforced version: <span className="font-bold text-foreground">2026-07</span>. Users who accepted an older version are blocked from
+          Current enforced version: <span className="font-bold text-foreground">2026-12</span>. Users who accepted an older version are blocked from
           posting waiver-gated requests until they re-accept. To update the version, change{" "}
           <code className="bg-muted px-1 py-0.5 rounded text-[10px]">CURRENT_TOS_VERSION</code> in both{" "}
           <code className="bg-muted px-1 py-0.5 rounded text-[10px]">WaiverModal.tsx</code> and{" "}

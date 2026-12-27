@@ -1,8 +1,9 @@
 import { Router } from "express";
-import { sql } from "drizzle-orm";
+import { and, inArray, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
   directConversationMembersTable,
+  directConversationsTable,
   directMessagesTable,
   diasporaHubMessagesTable,
   audioCircleMessagesTable,
@@ -16,8 +17,9 @@ import { requireAuth } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/authz";
 import { adminLimiter } from "../middlewares/rate-limit";
 import { recordContentModerationEvent, type ModeratedContentType } from "../lib/content-moderation-audit";
-import { sendToCircleParticipants, sendToRequestParticipants, sendToUsers, sendToUser } from "../lib/ws-hub";
+import { sendToCircleParticipants, sendToUsers, sendToUser } from "../lib/ws-hub";
 import { createMessageNotification } from "../lib/message-notifications";
+import { logger } from "../lib/logger";
 
 const router = Router();
 const reviewableContentTypes = new Set<ModeratedContentType>([
@@ -54,58 +56,58 @@ router.get("/admin/content-moderation/queue", requireAuth, requireAdmin(), admin
     FROM (
       SELECT 'recurring_request'::text AS content_type, id AS content_id, user_id AS author_user_id,
         LEFT(CONCAT_WS(E'\\n', title, description), 1200) AS content_preview,
-        moderation_status, moderation_reason, created_at
+        moderation_status::text AS moderation_status, moderation_reason, created_at::timestamptz AS created_at
       FROM recurring_requests
       WHERE moderation_status IN ('held', 'pending')
          OR (moderation_status = 'approved' AND moderation_reason IS NOT NULL)
       UNION ALL
       SELECT 'community_post', id, author_id,
-        LEFT(body, 1200), moderation_status, moderation_reason, created_at
+        LEFT(body, 1200), moderation_status::text AS moderation_status, moderation_reason, created_at::timestamptz AS created_at
       FROM hub_community_posts
       WHERE moderation_status IN ('held', 'pending')
          OR (moderation_status = 'approved' AND moderation_reason IS NOT NULL)
       UNION ALL
       SELECT 'community_comment', id, author_id,
-        LEFT(body, 1200), moderation_status, moderation_reason, created_at
+        LEFT(body, 1200), moderation_status::text AS moderation_status, moderation_reason, created_at::timestamptz AS created_at
       FROM hub_community_post_comments
       WHERE moderation_status IN ('held', 'pending')
          OR (moderation_status = 'approved' AND moderation_reason IS NOT NULL)
       UNION ALL
       SELECT 'community_story', id, author_user_id,
         LEFT(CONCAT_WS(E'\\n', caption, array_to_string(tags, ' ')), 1200),
-        moderation_status, moderation_reason, created_at
+        moderation_status::text AS moderation_status, moderation_reason, created_at::timestamptz AS created_at
       FROM community_stories
       WHERE moderation_status IN ('held', 'pending')
          OR (moderation_status = 'approved' AND moderation_reason IS NOT NULL)
       UNION ALL
       SELECT 'community_story_comment', id, author_user_id,
-        LEFT(body, 1200), moderation_status, moderation_reason, created_at
+        LEFT(body, 1200), moderation_status::text AS moderation_status, moderation_reason, created_at::timestamptz AS created_at
       FROM community_story_comments
       WHERE moderation_status IN ('held', 'pending')
          OR (moderation_status = 'approved' AND moderation_reason IS NOT NULL)
       UNION ALL
       SELECT 'exchange_listing', id, seller_id,
         LEFT(CONCAT_WS(E'\\n', title, description, pickup_notes), 1200),
-        moderation_status, moderation_reason, created_at
+        moderation_status::text AS moderation_status, moderation_reason, created_at::timestamptz AS created_at
       FROM exchange_listings
       WHERE moderation_status IN ('held', 'pending')
          OR (moderation_status = 'approved' AND moderation_reason IS NOT NULL)
       UNION ALL
       SELECT 'gratitude', id, author_id,
-        LEFT(message, 1200), moderation_status, moderation_reason, created_at
+        LEFT(message, 1200), moderation_status::text AS moderation_status, moderation_reason, created_at::timestamptz AS created_at
       FROM gratitude_posts
       WHERE moderation_status IN ('held', 'pending')
          OR (moderation_status = 'approved' AND moderation_reason IS NOT NULL)
       UNION ALL
       SELECT 'griot_story', id, author_id,
         LEFT(CONCAT_WS(E'\\n', title, prompt, text_content), 1200),
-        moderation_status, moderation_reason, created_at
+        moderation_status::text AS moderation_status, moderation_reason, created_at::timestamptz AS created_at
       FROM griot_stories
       WHERE moderation_status IN ('held', 'pending')
          OR (moderation_status = 'approved' AND moderation_reason IS NOT NULL)
       UNION ALL
       SELECT 'direct_message', id, sender_id,
-        LEFT(body, 1200), moderation_status, moderation_reason, created_at
+        LEFT(body, 1200), moderation_status::text AS moderation_status, moderation_reason, created_at::timestamptz AS created_at
       FROM direct_messages
       WHERE moderation_status IN ('held', 'pending')
          OR (moderation_status = 'approved' AND moderation_reason IS NOT NULL)
@@ -117,20 +119,26 @@ router.get("/admin/content-moderation/queue", requireAuth, requireAdmin(), admin
          OR (moderation_status = 'approved' AND moderation_reason IS NOT NULL)
       UNION ALL
       SELECT 'request_message', id, sender_id,
-        LEFT(content, 1200), moderation_status, moderation_reason, sent_at
+        LEFT(content, 1200), moderation_status::text AS moderation_status, moderation_reason, sent_at::timestamptz AS created_at
       FROM chat_messages
       WHERE moderation_status IN ('held', 'pending')
          OR (moderation_status = 'approved' AND moderation_reason IS NOT NULL)
       UNION ALL
       SELECT 'circle_message', id, sender_id,
-        LEFT(body, 1200), moderation_status, moderation_reason, sent_at
+        LEFT(body, 1200), moderation_status::text AS moderation_status, moderation_reason, sent_at::timestamptz AS created_at
       FROM audio_circle_messages
       WHERE moderation_status IN ('held', 'pending')
          OR (moderation_status = 'approved' AND moderation_reason IS NOT NULL)
     ) AS queue
     ORDER BY created_at DESC, content_type, content_id DESC
     LIMIT 250
-  `);
+  `).catch((error: unknown) => {
+    logger.error({
+      errorName: error instanceof Error ? error.name : typeof error,
+    }, "content moderation queue read failed");
+    return null;
+  });
+  if (!result) return res.status(503).json({ error: "Content moderation queue is temporarily unavailable." });
   return res.json({
     items: result.rows.map((row) => ({
       ...row,
@@ -145,7 +153,15 @@ async function deliverApprovedMessage(contentType: ModeratedContentType, content
     if (!message) return;
     const members = await db.select({ user_id: directConversationMembersTable.user_id })
       .from(directConversationMembersTable)
-      .where(sql`${directConversationMembersTable.conversation_id} = ${message.conversation_id}`);
+      .innerJoin(usersTable, sql`${usersTable.id} = ${directConversationMembersTable.user_id}`)
+      .innerJoin(directConversationsTable, sql`${directConversationsTable.id} = ${directConversationMembersTable.conversation_id}`)
+      .where(and(
+        sql`${directConversationMembersTable.conversation_id} = ${message.conversation_id}`,
+        sql`${directConversationsTable.status} = 'active'`,
+        sql`${usersTable.approval_status} = 'approved'`,
+        sql`${usersTable.is_suspended} = false`,
+        sql`${usersTable.deletion_status} = 'active'`,
+      ));
     const recipients = members.map((member) => member.user_id);
     sendToUsers(recipients, {
       type: "direct_message",
@@ -173,7 +189,17 @@ async function deliverApprovedMessage(contentType: ModeratedContentType, content
     if (!request) return;
     const [sender] = await db.select({ name: usersTable.name, avatar_url: usersTable.avatar_url })
       .from(usersTable).where(sql`${usersTable.id} = ${message.sender_id}`).limit(1);
-    sendToRequestParticipants(request.requester_id, request.helper_id, {
+    const participantIds = [request.requester_id, request.helper_id].filter((value): value is number => value !== null);
+    const eligibleRows = participantIds.length ? await db.select({ id: usersTable.id })
+      .from(usersTable)
+      .where(and(
+        inArray(usersTable.id, participantIds),
+        sql`${usersTable.approval_status} = 'approved'`,
+        sql`${usersTable.is_suspended} = false`,
+        sql`${usersTable.deletion_status} = 'active'`,
+      )) : [];
+    const eligibleIds = eligibleRows.map((row) => row.id);
+    sendToUsers(eligibleIds, {
       type: "chat_message",
       payload: {
         request_id: message.request_id,
@@ -202,6 +228,7 @@ async function deliverApprovedMessage(contentType: ModeratedContentType, content
         AND hm.status = 'approved'
         AND u.approval_status = 'approved'
         AND u.is_suspended = false
+        AND u.deletion_status = 'active'
     `);
     const recipients = recipientRows.rows.map((row) => Number(row.user_id)).filter((id) => id > 0);
     const [sender] = await db.select({
@@ -231,7 +258,14 @@ async function deliverApprovedMessage(contentType: ModeratedContentType, content
     if (!message) return;
     const activeRows = await db.select({ user_id: audioCircleParticipantsTable.user_id })
       .from(audioCircleParticipantsTable)
-      .where(sql`${audioCircleParticipantsTable.session_id} = ${message.session_id} AND ${audioCircleParticipantsTable.left_at} IS NULL`);
+      .innerJoin(usersTable, sql`${usersTable.id} = ${audioCircleParticipantsTable.user_id}`)
+      .where(and(
+        sql`${audioCircleParticipantsTable.session_id} = ${message.session_id}`,
+        sql`${audioCircleParticipantsTable.left_at} IS NULL`,
+        sql`${usersTable.approval_status} = 'approved'`,
+        sql`${usersTable.is_suspended} = false`,
+        sql`${usersTable.deletion_status} = 'active'`,
+      ));
     sendToCircleParticipants(activeRows.map((row) => row.user_id), {
       type: "circle_chat_message",
       payload: {
@@ -246,7 +280,14 @@ async function deliverApprovedMessage(contentType: ModeratedContentType, content
   } else if (contentType === "gratitude") {
     const [post] = await db.select().from(gratitudePostsTable)
       .where(sql`${gratitudePostsTable.id} = ${contentId}`).limit(1);
-    if (!post) return;
+    if (!post || post.helper_id === null) return;
+    const [helper] = await db.select({ id: usersTable.id }).from(usersTable).where(and(
+      sql`${usersTable.id} = ${post.helper_id}`,
+      sql`${usersTable.approval_status} = 'approved'`,
+      sql`${usersTable.is_suspended} = false`,
+      sql`${usersTable.deletion_status} = 'active'`,
+    )).limit(1);
+    if (!helper) return;
     sendToUser(post.helper_id, {
       type: "new_gratitude",
       payload: {

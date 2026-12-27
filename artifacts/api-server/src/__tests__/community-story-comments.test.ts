@@ -33,7 +33,8 @@ describe("Community Spark public comments contract", () => {
     expect(post).toMatch(/author_user_id: req\.authenticatedUserId!/);
     expect(post).toMatch(/moderatePostText\(body\)/);
     expect(post).toMatch(/communityPostLimiter/);
-    expect(post).toMatch(/res\.status\(202\)\.json\(\{ ok: true, moderation_pending: true/);
+    expect(post).toMatch(/if \(moderation\.decision === "held"\)/);
+    expect(post).toMatch(/moderation_pending: true,\s*moderation_status: "held"/);
     expect(post).not.toMatch(/author_user_id: req\.body/);
   });
 

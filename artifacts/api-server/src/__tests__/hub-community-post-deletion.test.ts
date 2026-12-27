@@ -35,7 +35,7 @@ describe("Hub Community post deletion", () => {
     );
 
     expect(upload).toMatch(/\.for\("share"\)/);
-    expect(upload).toMatch(/lockedPost\.moderation_status !== "approved"/);
+    expect(upload).toMatch(/!\["approved", "held"\]\.includes\(lockedPost\.moderation_status\)/);
     expect(upload).toMatch(/deleteAssetStrict\(storageKey\)/);
     expect(upload).toMatch(/HUB_POST_UNAVAILABLE/);
   });

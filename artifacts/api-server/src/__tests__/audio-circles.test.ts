@@ -61,6 +61,7 @@ jest.unstable_mockModule("@workspace/db", () => {
 
   return {
     db: mockDb,
+    contentModerationAuditTable: { id: "id", content_type: "content_type", content_id: "content_id", actor_user_id: "actor_user_id", decision: "decision", reason: "reason", source: "source", created_at: "created_at" },
     audioCirclesTable: { id: "id", city_key: "city_key", neighborhood_id: "neighborhood_id" },
     audioCircleSessionsTable: {
       id: "id", circle_id: "circle_id", host_id: "host_id", status: "status",
@@ -767,6 +768,13 @@ describe("Audio Circles — co-host role", () => {
 
 // ── Ephemeral chat (/chat) ────────────────────────────────────────────────────
 describe("Audio Circles — ephemeral chat", () => {
+  const approvedAccount = () => ({
+    is_suspended: false,
+    trust_score: 1,
+    approval_status: "approved",
+    token_version: 0,
+  });
+
   it("rejects a chat message without a token (401)", async () => {
     const res = await request(app)
       .post("/api/audio-circle-sessions/1/chat")
@@ -776,6 +784,7 @@ describe("Audio Circles — ephemeral chat", () => {
 
   it("rejects a chat message from a non-participant (403)", async () => {
     (db.limit as jest.Mock)
+      .mockImplementationOnce(() => Promise.resolve([approvedAccount()])) // requireApproved
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live" }])) // session
       .mockImplementationOnce(() => Promise.resolve([])); // no participant row for caller
     const res = await request(app)
@@ -787,6 +796,7 @@ describe("Audio Circles — ephemeral chat", () => {
 
   it("rejects an empty chat body (400)", async () => {
     (db.limit as jest.Mock)
+      .mockImplementationOnce(() => Promise.resolve([approvedAccount()])) // requireApproved
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live" }]))
       .mockImplementationOnce(() => Promise.resolve([{ id: 5, role: "listener" }]));
     const res = await request(app)
@@ -798,6 +808,7 @@ describe("Audio Circles — ephemeral chat", () => {
 
   it("rejects a chat message over 500 chars (400)", async () => {
     (db.limit as jest.Mock)
+      .mockImplementationOnce(() => Promise.resolve([approvedAccount()])) // requireApproved
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live" }]))
       .mockImplementationOnce(() => Promise.resolve([{ id: 5, role: "listener" }]));
     const res = await request(app)
@@ -809,6 +820,7 @@ describe("Audio Circles — ephemeral chat", () => {
 
   it("accepts exactly 500 chars and broadcasts circle_chat_message (200)", async () => {
     (db.limit as jest.Mock)
+      .mockImplementationOnce(() => Promise.resolve([approvedAccount()])) // requireApproved
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live", chat_enabled: true }]))       // session
       .mockImplementationOnce(() => Promise.resolve([{ id: 5, role: "listener" }]))     // participant
       .mockImplementationOnce(() => Promise.resolve([{ name: "Alice", avatar_url: null }])); // user profile
@@ -828,6 +840,7 @@ describe("Audio Circles — ephemeral chat", () => {
 
   it("accepts a normal message from a speaker and broadcasts (200)", async () => {
     (db.limit as jest.Mock)
+      .mockImplementationOnce(() => Promise.resolve([approvedAccount()])) // requireApproved
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live", chat_enabled: true }]))
       .mockImplementationOnce(() => Promise.resolve([{ id: 5, role: "speaker" }]))
       .mockImplementationOnce(() => Promise.resolve([{ name: "Bob", avatar_url: "https://x/b.jpg" }]));
@@ -849,7 +862,9 @@ describe("Audio Circles — ephemeral chat", () => {
   });
 
   it("404s when the session is not live", async () => {
-    (db.limit as jest.Mock).mockImplementationOnce(() => Promise.resolve([])); // no live session
+    (db.limit as jest.Mock)
+      .mockImplementationOnce(() => Promise.resolve([approvedAccount()])) // requireApproved
+      .mockImplementationOnce(() => Promise.resolve([])); // no live session
     const res = await request(app)
       .post("/api/audio-circle-sessions/1/chat")
       .set("Authorization", bearerToken(42))

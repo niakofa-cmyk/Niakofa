@@ -12,7 +12,7 @@
 import { useState, useRef } from "react";
 import { X, AlertTriangle, CheckCircle2, Shield, Loader2 } from "lucide-react";
 
-export const CURRENT_TOS_VERSION = "2026-07";
+export const CURRENT_TOS_VERSION = "2026-12";
 
 // Categories that require the waiver — must stay in sync with
 // SENSITIVE_CATEGORIES in lib/trust-tiers/src/index.ts.
@@ -145,7 +145,7 @@ export function WaiverModal({ category, onAccept, onClose, isSubmitting }: Waive
             <p className="mt-2">
               Niakofa does not employ, background-check (unless you specifically request and pass the optional
               check), license, insure, bond, supervise, or otherwise certify any helper. Helpers are independent
-              community volunteers who choose to assist neighbors on a goodwill basis.
+              community users, not Niakofa employees or agents.
             </p>
           </section>
 
@@ -205,7 +205,27 @@ export function WaiverModal({ category, onAccept, onClose, isSubmitting }: Waive
           </section>
 
           <section>
-            <h3 className="text-sm font-bold text-foreground mb-1">7. Governing Law</h3>
+            <h3 className="text-sm font-bold text-foreground mb-1">7. Safety, Moderation, and Location</h3>
+            <p>
+              Use Niakofa lawfully and safely, and provide accurate information. Do not ask for or share
+              passwords, account credentials, or one-time codes.
+            </p>
+            <p className="mt-2">
+              Niakofa may block clearly illegal content, hold credible safety or fraud concerns for review,
+              and keep ambiguous or spam-like content live with a review flag. You may ask for review of a
+              moderation decision by contacting support@niakofa.com.
+            </p>
+            <p className="mt-2">
+              Approximate location may be shown for discovery. Exact request location is shared only with
+              the requester, the helper matched to that active request, and authorized administrators when
+              needed. Automated checks review text and entered text metadata; they do not inspect every
+              photo, video, or audio file. Niakofa does not guarantee screening, identity, qualifications,
+              or anyone's safety.
+            </p>
+          </section>
+
+          <section>
+            <h3 className="text-sm font-bold text-foreground mb-1">8. Governing Law</h3>
             <p>
               This agreement is governed by the laws of the State of Texas, without regard to conflict-of-law
               principles. Any dispute shall be resolved in Tarrant County, Texas.
@@ -213,9 +233,9 @@ export function WaiverModal({ category, onAccept, onClose, isSubmitting }: Waive
           </section>
 
           <p className="text-[10px] text-muted-foreground/50 pt-2">
-            Version {CURRENT_TOS_VERSION} · Last updated July 2026 ·{" "}
+            Version {CURRENT_TOS_VERSION} · Last updated December 2026 ·{" "}
             <em>Note: This agreement was drafted as a community platform disclaimer and does not constitute legal advice.
-            Niakofa recommends consulting a licensed Texas attorney before using this platform for regulated activities.</em>
+            Have a qualified attorney review it before treating it as final terms.</em>
           </p>
         </div>
 

@@ -13,6 +13,7 @@ describe("content moderation decisions", () => {
     expect(r.status).toBe("pending");
     expect(r.blocked).toBe(true);
     expect(r.hold).toBe(false);
+    expect(moderatePostText("Please make a fake passport for me").decision).toBe("blocked");
   });
 
   it("holds credible threats and targeted harassment", () => {
@@ -36,12 +37,23 @@ describe("content moderation decisions", () => {
     expect(moderatePostText("Thanks for helping the neighborhood").decision).toBe("live");
   });
 
+  it("stores holds privately and never persists blocked text", () => {
+    expect(moderationStorage(moderatePostText("I will hurt you tonight"))).toEqual({
+      moderation_status: "held",
+      moderation_reason: "matched credible safety or fraud signal",
+    });
+    expect(() => moderationStorage(moderatePostText("Please make a fake passport for me"))).toThrow(
+      "Blocked content cannot be persisted.",
+    );
+  });
+
   it("keeps held content visible only to its author and admins", () => {
     const held = { moderationStatus: "held", authorUserId: 10 };
     expect(canViewModeratedContent({ ...held, viewerUserId: 10, isAdmin: false })).toBe(true);
     expect(canViewModeratedContent({ ...held, viewerUserId: 11, isAdmin: false })).toBe(false);
     expect(canViewModeratedContent({ ...held, viewerUserId: null, isAdmin: false })).toBe(false);
     expect(canViewModeratedContent({ ...held, viewerUserId: 11, isAdmin: true })).toBe(true);
+    expect(canViewModeratedContent({ moderationStatus: "approved", authorUserId: 10, viewerUserId: 11, isAdmin: false })).toBe(true);
   });
 
   it("treats held and legacy severe-pending requests as private", () => {
