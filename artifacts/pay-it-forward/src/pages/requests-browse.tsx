@@ -65,7 +65,7 @@ export default function RequestsBrowsePage() {
 
   const { data: rawRequests, isLoading, refetch, isFetching } = useGetRequests(
     { status: "open" },
-    { query: { queryKey: getGetRequestsQueryKey({ status: "open" }), staleTime: 20000, placeholderData: keepPreviousData } }
+    { query: { queryKey: getGetRequestsQueryKey({ status: "open" }), staleTime: 20000, refetchInterval: 60_000, placeholderData: keepPreviousData } }
   );
 
   const requests = useMemo(

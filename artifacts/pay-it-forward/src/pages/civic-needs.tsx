@@ -195,6 +195,16 @@ export default function CivicNeedsPage() {
     if (mainTab === "mine") fetchMine();
   }, [mainTab, fetchOpen, fetchClaimed, fetchMine]);
 
+  // Keep the open-needs list current while browsing (claimed/past-due needs
+  // drop off server-side); skip hidden tabs to save requests.
+  useEffect(() => {
+    if (mainTab !== "browse") return;
+    const id = setInterval(() => {
+      if (document.visibilityState === "visible") { fetchOpen(); fetchClaimed(); }
+    }, 120_000);
+    return () => clearInterval(id);
+  }, [mainTab, fetchOpen, fetchClaimed]);
+
   useEffect(() => {
     if (highlightNeedId == null || openNeeds.length === 0) return;
     const t = setTimeout(() => {

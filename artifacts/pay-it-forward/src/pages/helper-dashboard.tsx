@@ -105,21 +105,21 @@ export default function HelperDashboardScreen() {
 
   const { data: nearbyRaw = [], isSuccess: nearbyLoaded } = useGetNearbyRequests(
     { lat: myLocation?.lat || 0, lng: myLocation?.lng || 0, radius_miles: 10 },
-    { query: { enabled: !!myLocation, queryKey: getGetNearbyRequestsQueryKey({ lat: myLocation?.lat || 0, lng: myLocation?.lng || 0, radius_miles: 10 }) } }
+    { query: { enabled: !!myLocation, queryKey: getGetNearbyRequestsQueryKey({ lat: myLocation?.lat || 0, lng: myLocation?.lng || 0, radius_miles: 10 }), refetchInterval: 60_000 } }
   );
 
   const { data: onlineHelpersRaw = [] } = useGetOnlineHelpers(
     { lat: myLocation?.lat || 0, lng: myLocation?.lng || 0, radius_miles: 10 },
-    { query: { enabled: !!myLocation, queryKey: getGetOnlineHelpersQueryKey({ lat: myLocation?.lat || 0, lng: myLocation?.lng || 0, radius_miles: 10 }), staleTime: 20000 } }
+    { query: { enabled: !!myLocation, queryKey: getGetOnlineHelpersQueryKey({ lat: myLocation?.lat || 0, lng: myLocation?.lng || 0, radius_miles: 10 }), staleTime: 20000, refetchInterval: 60_000 } }
   );
 
   const { data: stats } = useGetRequestStats({
-    query: { queryKey: getGetRequestStatsQueryKey(), staleTime: 15000 }
+    query: { queryKey: getGetRequestStatsQueryKey(), staleTime: 15000, refetchInterval: 60_000 }
   });
 
   const { data: myActiveRaw = [] } = useGetRequests(
     { status: "claimed" },
-    { query: { enabled: !!currentUser?.id, queryKey: getGetRequestsQueryKey({ status: "claimed" }) } }
+    { query: { enabled: !!currentUser?.id, queryKey: getGetRequestsQueryKey({ status: "claimed" }), refetchInterval: 60_000 } }
   );
 
   const claimMutation = useClaimRequest();
@@ -133,7 +133,7 @@ export default function HelperDashboardScreen() {
   useEffect(() => {
     if (!nearbyLoaded) return;
     setLiveNearby(nearbyRaw as HelpRequest[]);
-    if (!initRef.current) { initRef.current = true; setLastUpdated(new Date()); }
+    initRef.current = true; setLastUpdated(new Date());
   }, [nearbyRaw, nearbyLoaded]);
 
   // Poll WS connectivity every 5s — wsClient has no disconnect event, only a close callback
