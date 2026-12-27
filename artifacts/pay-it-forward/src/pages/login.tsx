@@ -383,6 +383,7 @@ export default function LoginScreen() {
   const [organizationName, setOrganizationName] = useState("");
   const [organizationDescription, setOrganizationDescription] = useState("");
   const [loading, setLoading] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
   const [googleLoading, setGoogleLoading] = useState(false);
 
   // Helper profile state
@@ -472,6 +473,7 @@ export default function LoginScreen() {
       return;
     }
     setLoading(true);
+    setLoginError(null);
 
     try {
       if (mode === "register") {
@@ -606,37 +608,12 @@ export default function LoginScreen() {
         }
 
         if (!res.ok) {
-          // "No account found" — the user's email isn't in the DB. Most likely causes:
-          //  • typo in the email address
-          //  • registered with a different email / device
-          //  • session expired and they forgot which email they used
-          // Don't just throw — give actionable next steps inline.
-          if (data.error === "No account found with that email") {
-            toast({
-              title: "No account found with that email",
-              description: "Check for typos, try a different email, or tap \"Join\" to create a new account.",
-              variant: "destructive",
-            });
+          // Generic credential error: never reveal whether the email exists,
+          // the password was wrong, or the account is unapproved/suspended.
+          if (res.status === 401) {
+            setLoginError("Invalid email or password. Check both and try again, or use Forgot password below.");
             return;
           }
-
-          // Wrong password — pre-fill email and open forgot-password flow immediately
-          // so the user can reset without having to find the link themselves.
-          if (data.error && (data.error.startsWith("Incorrect password") || data.error === t("auth.wrong_password"))) {
-            toast({
-              title: "Incorrect password",
-              description: "Opening password reset so you can recover your account right away.",
-              variant: "destructive",
-            });
-            // Pre-fill email and open forgot-password flow automatically —
-            // user gets a recovery path without extra taps.
-            setForgotEmail(email.trim());
-            setForgotStep("email");
-            setDevResetCode(null);
-            setForgotPasswordMode(true);
-            return;
-          }
-
           throw new Error(data.error ?? t("common.error"));
         }
 
@@ -645,6 +622,8 @@ export default function LoginScreen() {
         if (data.token) setToken(data.token);
         setCurrentUser(user);
         localStorage.setItem("niakofa_user", JSON.stringify(user));
+        const approval = (user as { approval_status?: string }).approval_status;
+        if (approval === "pending" || approval === "denied") { setLocation("/pending-approval"); return; }
         toast({ title: `Welcome back, ${user.name}!` });
         setLocation("/");
       }
@@ -1047,7 +1026,7 @@ export default function LoginScreen() {
                       style={{ fontSize: "16px" }}
                       autoComplete="new-password"
                     />
-                    <button type="button" aria-label={showNewPass ? "Hide new password" : "Show new password"} aria-pressed={showNewPass} onClick={() => setShowNewPass(p => !p)} className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground active:text-foreground transition-colors">
+                    <button type="button" aria-label={showNewPass ? "Hide new password" : "Show new password"} aria-pressed={showNewPass} onClick={() => setShowNewPass(p => !p)} className="absolute right-1 top-1/2 -translate-y-1/2 min-w-11 min-h-11 flex items-center justify-center text-muted-foreground active:text-foreground transition-colors">
                       {showNewPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
@@ -1304,7 +1283,7 @@ export default function LoginScreen() {
               className="w-full bg-card border border-border rounded-2xl pl-11 pr-12 py-3.5 text-sm outline-none focus:ring-1 focus:ring-primary transition-all placeholder:text-muted-foreground"
               autoComplete={mode === "login" ? "current-password" : "new-password"}
             />
-            <button type="button" aria-label={showPass ? "Hide password" : "Show password"} aria-pressed={showPass} onClick={() => setShowPass(p => !p)} className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground active:text-foreground transition-colors">
+            <button type="button" aria-label={showPass ? "Hide password" : "Show password"} aria-pressed={showPass} onClick={() => setShowPass(p => !p)} className="absolute right-1 top-1/2 -translate-y-1/2 min-w-11 min-h-11 flex items-center justify-center text-muted-foreground active:text-foreground transition-colors">
               {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
           </div>
@@ -1346,11 +1325,14 @@ export default function LoginScreen() {
             })()}
           </AnimatePresence>
 
+          {mode === "login" && loginError && (
+            <p role="alert" className="text-sm text-destructive bg-destructive/10 border border-destructive/30 rounded-2xl px-4 py-3">{loginError}</p>
+          )}
           {mode === "login" && (
             <button
               type="button"
               onClick={() => setForgotPasswordMode(true)}
-              className="text-xs text-muted-foreground active:text-foreground transition-colors text-right w-full px-1"
+              className="text-xs text-muted-foreground active:text-foreground transition-colors text-right w-full px-1 min-h-11"
             >
               Forgot password?
             </button>
