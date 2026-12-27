@@ -195,7 +195,12 @@ function MatchedHelpersSection({ lat, lng }: { lat: number | null; lng: number |
     fetch(`${base}/api/recurring/matched-helpers?${params}`, {
       headers: authHeaders(),
     })
-      .then(r => r.json())
+      .then(r => {
+        // A non-OK body has no helpers field; treating it as an empty
+        // result would claim no helpers match when the load just failed.
+        if (!r.ok) throw new Error("Failed to load matched helpers");
+        return r.json();
+      })
       .then(data => {
         setHelpers(data.helpers ?? []);
         setMessage(data.message ?? null);
@@ -246,6 +251,9 @@ export default function RecurringScreen() {
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState<number | null>(null);
+  // First-load failure must not render as "no recurring requests" — that
+  // invites creating a duplicate of a schedule that may already exist.
+  const [loadFailed, setLoadFailed] = useState(false);
   const [actionLoading, setActionLoading] = useState<number | null>(null);
   // hasLoadedRef: spinner only on first load — re-fetches (e.g. after toggle/delete)
   // run silently so the card list doesn't disappear between mutations.
@@ -262,15 +270,18 @@ export default function RecurringScreen() {
     // Only show the full-page spinner on the very first load.
     // Re-fetches (after create/delete/toggle) run silently so the list stays visible.
     if (!subscriptionsLoadedRef.current) setLoading(true);
+    setLoadFailed(false);
     try {
       const res = await fetch(`${base}/api/recurring`, { headers: authHeader() });
       if (!res.ok) throw new Error("Failed");
       const data = await res.json() as RecurringRequest[];
-      setSubscriptions(Array.isArray(data) ? data : []);
+      if (!Array.isArray(data)) throw new Error("Failed");
+      setSubscriptions(data);
       subscriptionsLoadedRef.current = true;
     } catch {
       // On a network blip, keep existing subscriptions visible rather than flashing empty.
       if (!subscriptionsLoadedRef.current) {
+        setLoadFailed(true);
         toast({ title: t("recurring.couldnt_load_recurring_requests"), variant: "destructive" });
       }
     } finally {
@@ -348,6 +359,17 @@ export default function RecurringScreen() {
           <div className="flex items-center justify-center py-20 gap-2 text-muted-foreground">
             <RefreshCw className="w-5 h-5 animate-spin" />
             <span className="text-sm">{t("recurring.loading")}</span>
+          </div>
+        ) : loadFailed ? (
+          <div className="text-center py-16 px-4" role="alert">
+            <AlertCircle className="w-10 h-10 text-muted-foreground/40 mx-auto mb-3" />
+            <p className="text-sm font-bold mb-1">{t("recurring.couldnt_load_recurring_requests")}</p>
+            <p className="text-xs text-muted-foreground mb-4">
+              Your saved schedules are unchanged — this list just could not be loaded.
+            </p>
+            <Button variant="outline" className="min-h-11 rounded-2xl" onClick={() => void load()}>
+              <RefreshCw className="w-4 h-4 mr-2" /> Try again
+            </Button>
           </div>
         ) : subscriptions.length === 0 ? (
           <EmptyState onCreate={() => setShowCreate(true)} />
