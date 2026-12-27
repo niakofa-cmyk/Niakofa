@@ -281,5 +281,9 @@ export const basicsEs: Record<string, string> = {
   "You have been signed out.": "Se cerró tu sesión.",
   "Check your connection and try again.": "Revisa tu conexión e inténtalo de nuevo.",
   "Deleting…": "Eliminando…",
-  "Delete My Account": "Eliminar mi cuenta"
+  "Delete My Account": "Eliminar mi cuenta",
+  "Couldn't load your recent activity — that doesn't mean you have no requests.": "No se pudo cargar tu actividad reciente: eso no significa que no tengas solicitudes.",
+  "Some activity couldn't load — showing what we could reach.": "Parte de la actividad no se pudo cargar: mostramos lo que pudimos obtener.",
+  "Couldn't load your community pool — your balance hasn't changed.": "No se pudo cargar tu fondo comunitario: tu saldo no ha cambiado.",
+  "Try again": "Inténtalo de nuevo"
 };

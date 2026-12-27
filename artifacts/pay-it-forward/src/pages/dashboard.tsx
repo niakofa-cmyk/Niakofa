@@ -55,41 +55,60 @@ export default function DashboardPage() {
   const [diasporaActivity, setDiasporaActivity] = useState<DiasporaActivity[]>([]);
   const [pool, setPool] = useState<PoolStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [activityLoadFailed, setActivityLoadFailed] = useState(false);
+  const [poolLoadFailed, setPoolLoadFailed] = useState(false);
+  const [reloadTick, setReloadTick] = useState(0);
   const tx = useBasics();
 
   useEffect(() => {
     if (!currentUser) return;
     let cancelled = false;
 
+    setLoading(true);
     (async () => {
+      // A failed load must not render as "no requests yet" / a missing pool
+      // card: track failures separately from genuinely empty results.
+      const loadRequests = async (query: string): Promise<RequestRow[] | null> => {
+        try {
+          const r = await fetch(`${base}/api/requests?${query}&limit=5`, { headers: authHeaders() });
+          if (!r.ok) return null;
+          const data: unknown = await r.json();
+          return Array.isArray(data) ? (data as RequestRow[]) : null;
+        } catch {
+          return null;
+        }
+      };
       try {
         const [asRequester, asHelper, activity, poolStats] = await Promise.all([
-          fetch(`${base}/api/requests?requester_id=${currentUser.id}&limit=5`, { headers: authHeaders() })
-            .then(r => (r.ok ? r.json() : [])).catch(() => []),
-          fetch(`${base}/api/requests?helper_id=${currentUser.id}&limit=5`, { headers: authHeaders() })
-            .then(r => (r.ok ? r.json() : [])).catch(() => []),
+          loadRequests(`requester_id=${currentUser.id}`),
+          loadRequests(`helper_id=${currentUser.id}`),
           fetch(`${base}/api/diaspora/activity`, { headers: authHeaders() })
             .then(r => (r.ok ? r.json() : { activities: [] })).catch(() => ({ activities: [] })),
           fetch(`${base}/api/pool/my-stats`, { headers: authHeaders() })
-            .then(r => (r.ok ? r.json() : null)).catch(() => null),
+            // 404 = not assigned to a pool yet (legitimately no card);
+            // any other failure is a load failure, not an empty pool.
+            .then(async r => (r.ok ? (await r.json() as PoolStats | null) : r.status === 404 ? null : undefined))
+            .catch(() => undefined),
         ]);
 
         if (cancelled) return;
 
+        setActivityLoadFailed(asRequester === null || asHelper === null);
         const merged: RequestRow[] = [...(asRequester ?? []), ...(asHelper ?? [])]
           .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
           .slice(0, 6);
 
         setMyRequests(merged);
         setDiasporaActivity((activity?.activities ?? []).slice(0, 4));
-        setPool(poolStats);
+        setPoolLoadFailed(poolStats === undefined);
+        setPool(poolStats ?? null);
       } finally {
         if (!cancelled) setLoading(false);
       }
     })();
 
     return () => { cancelled = true; };
-  }, [currentUser]);
+  }, [currentUser, reloadTick]);
 
   if (!currentUser) return null;
 
@@ -171,12 +190,27 @@ export default function DashboardPage() {
               <div className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-3">
                 {tx("My Recent Activity")}
               </div>
-              {myRequests.length === 0 ? (
+              {activityLoadFailed && myRequests.length === 0 ? (
+                <div className="p-4 bg-card border border-destructive/30 rounded-2xl text-sm" role="alert">
+                  <p className="text-muted-foreground">{tx("Couldn't load your recent activity — that doesn't mean you have no requests.")}</p>
+                  <button type="button" onClick={() => setReloadTick(t => t + 1)} className="mt-3 inline-flex min-h-11 items-center rounded-xl border border-border px-4 py-2 text-sm font-bold hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary">
+                    {tx("Try again")}
+                  </button>
+                </div>
+              ) : !activityLoadFailed && myRequests.length === 0 ? (
                 <div className="p-4 bg-card border border-border rounded-2xl text-sm text-muted-foreground">
                   {tx("No requests yet — head to the Map to ask for or offer help.")}
                 </div>
               ) : (
                 <div className="space-y-2">
+                  {activityLoadFailed && myRequests.length > 0 && (
+                    <div className="flex items-center justify-between gap-3 p-3 bg-card border border-destructive/30 rounded-xl text-sm" role="alert">
+                      <span className="text-muted-foreground">{tx("Some activity couldn't load — showing what we could reach.")}</span>
+                      <button type="button" onClick={() => setReloadTick(t => t + 1)} className="inline-flex min-h-11 shrink-0 items-center rounded-xl border border-border px-3 py-2 text-sm font-bold hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary">
+                        {tx("Try again")}
+                      </button>
+                    </div>
+                  )}
                   {myRequests.map((r) => (
                     <button
                       key={r.id}
@@ -236,7 +270,14 @@ export default function DashboardPage() {
               </div>
               )}
 
-              {pool && (
+              {poolLoadFailed && !pool ? (
+                <div className="p-4 bg-card border border-destructive/30 rounded-2xl text-sm" role="alert">
+                  <p className="text-muted-foreground">{tx("Couldn't load your community pool — your balance hasn't changed.")}</p>
+                  <button type="button" onClick={() => setReloadTick(t => t + 1)} className="mt-3 inline-flex min-h-11 items-center rounded-xl border border-border px-4 py-2 text-sm font-bold hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary">
+                    {tx("Try again")}
+                  </button>
+                </div>
+              ) : pool && (
                 <button
                   onClick={() => setLocation("/community/pool")}
                   className="w-full flex items-center justify-between gap-3 p-4 bg-gradient-to-br from-primary/15 to-background border border-primary/30 rounded-2xl text-left hover:border-primary/50 transition-colors"
