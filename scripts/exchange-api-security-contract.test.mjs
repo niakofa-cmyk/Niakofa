@@ -23,10 +23,11 @@ test("Exchange listing serializers never select or return stored coordinates", (
   const selectStart = route.indexOf("const listingSelect = {");
   const selectEnd = route.indexOf("\n};", selectStart);
   const selected = route.slice(selectStart, selectEnd);
-  assert.doesNotMatch(selected, /latitude|longitude/);
+  assert.doesNotMatch(selected, /latitude|longitude|geog/);
   assert.match(route, /latitude: sellerLocation\?\.lat \?\? null/);
   assert.match(route, /longitude: sellerLocation\?\.lng \?\? null/);
   assert.match(route, /filter\(\(\[key\]\) => key !== "latitude" && key !== "longitude"\)/);
+  assert.match(route, /filter\(\(\[key\]\) => key !== "geog"\)/);
   assert.match(route, /Use a neighborhood or public pickup area only/);
   assert.match(route, /sanitizePublicPickupArea/);
   assert.match(route, /import \{ sanitizePublicPickupArea \} from "\.\.\/lib\/exchange-privacy"/);
