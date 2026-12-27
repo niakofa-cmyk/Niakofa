@@ -9,6 +9,7 @@ import { communityPostLimiter, communityLikeLimiter, adminLimiter } from "../mid
 import { moderatePostText } from "../lib/post-moderation";
 import { CreateGratitudeBody, resolveGratitudeAttribution } from "../lib/gratitude-attribution";
 import { maskAnonymousHelpers } from "../lib/anonymous-giving";
+import { isPublicGratitudePost, parseGratitudePostId } from "../lib/gratitude-public-guard";
 import { selectCommunityActivityRecipients, communityActivityBody } from "../lib/community-activity";
 import { sendPushToUser } from "./push";
 import { logger } from "../lib/logger";
@@ -326,9 +327,21 @@ router.post("/gratitude", requireAuth, communityPostLimiter, async (req, res) =>
 // actually enforced: requireAuth + insert into gratitude_likes, ON CONFLICT
 // DO NOTHING so a repeat call is a harmless no-op instead of a duplicate like.
 router.post("/gratitude/:id/like", requireAuth, communityLikeLimiter, async (req, res) => {
-  const id = parseInt(req.params.id as string);
-  if (isNaN(id)) return res.status(400).json({ error: "Invalid id" });
+  const id = parseGratitudePostId(req.params.id);
+  if (id === null) return res.status(400).json({ error: "Invalid id" });
   const userId = req.authenticatedUserId!;
+
+  // Only approved posts are public: a pending (moderation-held) post must
+  // not collect likes or trigger the live broadcast, and a missing post
+  // must 404 instead of failing the like insert's foreign key.
+  const [target] = await db
+    .select({ moderation_status: gratitudePostsTable.moderation_status })
+    .from(gratitudePostsTable)
+    .where(eq(gratitudePostsTable.id, id))
+    .limit(1);
+  if (!isPublicGratitudePost(target)) {
+    return res.status(404).json({ error: "Post not found" });
+  }
 
   const inserted = await db
     .insert(gratitudeLikesTable)
@@ -366,8 +379,8 @@ router.post("/gratitude/:id/like", requireAuth, communityLikeLimiter, async (req
 // free, so the story is already linked back to the real act of help.
 router.post("/gratitude/:id/promote-to-story", requireAuth, communityPostLimiter, async (req, res) => {
   const userId = req.authenticatedUserId!;
-  const postId = Number(req.params.id);
-  if (!Number.isFinite(postId)) {
+  const postId = parseGratitudePostId(req.params.id);
+  if (postId === null) {
     return res.status(400).json({ error: "Invalid gratitude post id" });
   }
 
@@ -379,6 +392,10 @@ router.post("/gratitude/:id/promote-to-story", requireAuth, communityPostLimiter
   if (!post) return res.status(404).json({ error: "Gratitude post not found" });
   if (post.author_id !== userId) {
     return res.status(403).json({ error: "Only the author of this thank-you can turn it into a story" });
+  }
+  // A moderation-held post must not become a public story before review.
+  if (!isPublicGratitudePost(post)) {
+    return res.status(409).json({ error: "This thank-you is still in review and cannot be turned into a story yet" });
   }
 
   const [author] = await db
