@@ -163,10 +163,10 @@ function CapEditor({ businessId, member, onSaved }: { businessId: number; member
           value={cap}
           onChange={e => setCap(e.target.value)}
           placeholder="No cap"
-          className="pl-7 h-8 text-xs bg-card border-border"
+          className="pl-7 h-11 text-xs bg-card border-border"
         />
       </div>
-      <Button size="sm" disabled={saving} onClick={save} className="h-8 text-xs font-black uppercase">
+      <Button size="sm" disabled={saving} onClick={save} className="min-h-11 text-xs font-black uppercase">
         {saving ? <RefreshCw className="w-3 h-3 animate-spin" /> : "Set"}
       </Button>
     </div>
@@ -349,7 +349,7 @@ function PendingApprovalQueue({ businessId }: { businessId: number }) {
                   size="sm"
                   disabled={isPending}
                   onClick={() => act(r.id, "approve")}
-                  className="h-8 flex-1 text-xs font-black uppercase"
+                  className="min-h-11 flex-1 text-xs font-black uppercase"
                 >
                   Approve
                 </Button>
@@ -358,7 +358,7 @@ function PendingApprovalQueue({ businessId }: { businessId: number }) {
                   variant="outline"
                   disabled={isPending}
                   onClick={() => act(r.id, "reject")}
-                  className="h-8 flex-1 text-xs font-black uppercase border-destructive text-destructive"
+                  className="min-h-11 flex-1 text-xs font-black uppercase border-destructive text-destructive"
                 >
                   Reject
                 </Button>

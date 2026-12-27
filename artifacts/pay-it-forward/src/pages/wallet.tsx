@@ -1089,14 +1089,14 @@ export default function WalletScreen() {
                                   placeholder={outstanding.toFixed(2)}
                                   value={repayAmount}
                                   onChange={e => setRepayAmount(e.target.value)}
-                                  className="pl-5 h-8 text-sm"
+                                  className="pl-5 h-11 text-sm"
                                   style={{ fontSize: "16px" }}
                                 />
                               </div>
                               <button
                                 onClick={() => handlePledgeRepay(r.id, outstanding)}
                                 disabled={repayLoading || !repayAmount}
-                                className="h-8 px-3 bg-green-600 text-white text-[10px] font-black rounded-lg flex items-center gap-1 disabled:opacity-50 active:scale-95 transition-all"
+                                className="min-h-11 px-3 bg-green-600 text-white text-[10px] font-black rounded-lg flex items-center gap-1 disabled:opacity-50 active:scale-95 transition-all"
                               >
                                 {repayLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : <RotateCcw className="w-3 h-3" />}
                                 Reinstate

@@ -891,7 +891,7 @@ export default function CivicPortalPage() {
                                 <p data-testid={`text-appropriation-${budget.id}`} className="mt-1 break-words text-[11px] text-muted-foreground">Reference: {budget.appropriation_reference}</p>
                               </div>
                               {budget.status === "active" && (
-                                <Button data-testid={`button-close-budget-${budget.id}`} size="sm" variant="outline" className="h-8 text-xs" onClick={() => void closeBudget(budget)}>Close budget</Button>
+                                <Button data-testid={`button-close-budget-${budget.id}`} size="sm" variant="outline" className="min-h-11 text-xs" onClick={() => void closeBudget(budget)}>Close budget</Button>
                               )}
                             </div>
                             <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border pt-3 lg:grid-cols-4">

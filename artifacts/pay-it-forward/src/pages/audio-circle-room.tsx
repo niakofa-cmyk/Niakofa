@@ -4801,7 +4801,7 @@ export default function AudioCircleRoomScreen() {
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-8 text-xs px-3 text-amber-400 border-amber-400/40"
+                        className="min-h-11 text-xs px-3 text-amber-400 border-amber-400/40"
                         onClick={() => transferHost(c.user_id)}
                       >
                         Make Host
