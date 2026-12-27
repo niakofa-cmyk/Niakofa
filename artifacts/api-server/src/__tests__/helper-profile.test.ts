@@ -70,6 +70,10 @@ describe("helper profile validation", () => {
       "Licensed plumber",
     ]);
     expect(normalizeHelperQualifications(["Brain surgeon"])).toBeNull();
+    // Background-check status is never self-claimable; legacy values strip.
+    expect(
+      normalizeHelperQualifications(["Background check completed", "Licensed plumber"]),
+    ).toEqual(["Licensed plumber"]);
     expect(normalizeHelperQualifications("Licensed plumber")).toBeNull();
     // Signup's free-text string shape normalizes to a one-entry array.
     expect(normalizeHelperSocialLinks("  @helper  ")).toEqual(["@helper"]);

@@ -970,7 +970,6 @@ const HELPER_LANGUAGES = [
 // Same qualification vocabulary as helper signup. Qualifications and
 // social links were likewise uneditable after onboarding.
 const HELPER_QUALIFICATIONS = [
-  "Background check completed",
   "CPR/First Aid certified",
   "Licensed contractor",
   "Licensed electrician",
@@ -1033,7 +1032,7 @@ function HelperSettings({ userId }: { userId: number }) {
         if (Array.isArray(profile?.helper_languages)) setLanguages(profile.helper_languages);
         if (typeof profile?.helper_vehicle === "string") setVehicle(profile.helper_vehicle);
         if (Array.isArray(profile?.helper_qualifications))
-          setQualifications(profile.helper_qualifications.filter((x: unknown) => typeof x === "string"));
+          setQualifications(profile.helper_qualifications.filter((x: unknown) => typeof x === "string" && x !== "Background check completed"));
         if (Array.isArray(profile?.helper_social_links))
           setSocialLinks(profile.helper_social_links.filter((x: unknown) => typeof x === "string").join(", "));
         else if (typeof profile?.helper_social_links === "string")

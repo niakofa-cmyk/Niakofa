@@ -16,11 +16,11 @@ export const HELPER_VEHICLES = [
 ] as const;
 
 // Same qualification vocabulary as helper signup (login.tsx
-// HELPER_QUALIFICATIONS). These are trust claims ("Licensed plumber",
-// "Background check completed"), so only known values are accepted —
-// arbitrary strings would let anyone invent a credential.
+// HELPER_QUALIFICATIONS). These are trust claims ("Licensed plumber"),
+// so only known values are accepted — arbitrary strings would let anyone
+// invent a credential. "Background check completed" is deliberately NOT
+// self-claimable: that status comes only from background_check_status.
 export const HELPER_QUALIFICATIONS = [
-  "Background check completed",
   "CPR/First Aid certified",
   "Licensed contractor",
   "Licensed electrician",
@@ -46,6 +46,9 @@ export function normalizeHelperQualifications(input: unknown): string[] | null {
   for (const raw of input) {
     if (typeof raw !== "string") return null;
     const value = raw.trim();
+    // Legacy self-claimed value: strip instead of rejecting so existing
+    // profiles can still save; the real status is background_check_status.
+    if (value === "Background check completed") continue;
     if (!(HELPER_QUALIFICATIONS as readonly string[]).includes(value)) return null;
     if (!out.includes(value)) out.push(value);
   }

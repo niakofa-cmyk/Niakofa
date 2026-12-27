@@ -63,7 +63,6 @@ const HELPER_LANGUAGES = [
 ];
 
 const HELPER_QUALIFICATIONS = [
-  "Background check completed",
   "CPR/First Aid certified",
   "Licensed contractor",
   "Licensed electrician",

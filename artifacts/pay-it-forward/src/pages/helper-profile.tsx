@@ -206,13 +206,13 @@ export default function HelperProfileScreen() {
         {/* Qualifications — self-reported at signup / Helper Settings;
             the server only accepts the known vocabulary, but these are
             member claims, not Niakofa-verified credentials. */}
-        {helper.helper_qualifications && helper.helper_qualifications.length > 0 && (
+        {helper.helper_qualifications && helper.helper_qualifications.filter(q => q !== "Background check completed").length > 0 && (
           <div className="bg-card border border-border rounded-2xl p-4">
             <div className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-3 flex items-center gap-1.5">
               <Award className="w-3.5 h-3.5" /> Qualifications
             </div>
             <div className="flex flex-wrap gap-2">
-              {helper.helper_qualifications.map(q => (
+              {helper.helper_qualifications.filter(q => q !== "Background check completed").map(q => (
                 <span key={q} className="text-xs bg-primary/10 border border-primary/30 text-primary px-3 py-1.5 rounded-full font-bold">
                   {q}
                 </span>
