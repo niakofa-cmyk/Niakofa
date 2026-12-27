@@ -411,7 +411,7 @@ export function MediaDiscoveryView({ hubId }: { hubId: number | null }) {
           <p className="text-[10px] font-black uppercase tracking-[0.18em] text-primary">Visual discovery</p>
           <h2 className="text-xl font-black">Community Media</h2>
           <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted-foreground">
-            Photographs, stories, projects, and memories shared by approved members—always connected to the Hub context that gives them meaning.
+            Photographs, stories, projects, and memories shared by approved members—shared by your neighbors.
           </p>
         </div>
       </div>
@@ -484,7 +484,7 @@ export function MediaDiscoveryView({ hubId }: { hubId: number | null }) {
           <p className="mt-1 max-w-sm text-sm text-muted-foreground">
             {savedOnly
               ? "Save a photo, video, or audio memory and it will stay private to you for a later return."
-              : query ? "Try another search, or clear the search to see the full Hub gallery." : "When neighbors share a photo, project, or oral-history moment, it will appear here with its community context."}
+              : query ? "Try another search, or clear the search to see the full community gallery." : "When neighbors share a photo, project, or oral-history moment, it will appear here with its community context."}
           </p>
         </div>
       ) : (

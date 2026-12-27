@@ -8,7 +8,7 @@
  */
 import {
   Map, Trees, Users, ClipboardList, Landmark, Globe2, MessageCircle, Baby,
-  Sparkles, Bell, Settings, Wallet, Radio, LayoutDashboard,
+  Sparkles, Bell, Settings, Wallet, Radio, LayoutDashboard, House, Clapperboard, ShoppingBag, UserRound,
 } from "lucide-react";
 import { SPIRALS_PATHS, isSpiralRoute } from "@/lib/spirals";
 import { k } from "@/lib/basics";
@@ -39,6 +39,17 @@ const onResourcesTab = (l: string) =>
 
 export function getAppNavItems(opts: { openNotifications: () => void; notificationBadge?: number }): AppNavItem[] {
   return [
+    // Launch primary nav first — same five as both mobile docks.
+    { key: "home", label: k("Home"), icon: House, href: "/community",
+      isActive: (l) => l === "/community" },
+    { key: "moments", label: k("Moments"), icon: Clapperboard, href: "/community/moments",
+      isActive: (l) => l.startsWith("/community/moments") },
+    { key: "people", label: k("People"), icon: Users, href: "/community/people",
+      isActive: (l) => l.startsWith("/community/people") },
+    { key: "exchange", label: k("Exchange"), icon: ShoppingBag, href: "/community/exchange",
+      isActive: (l) => l.startsWith("/community/exchange") },
+    { key: "profile", label: k("Profile"), icon: UserRound, href: "/profile",
+      isActive: (l) => l.startsWith("/profile") },
     { key: "dashboard", label: k("Dashboard"), icon: LayoutDashboard, href: "/dashboard",
       isActive: (l) => l.startsWith("/dashboard") },
     { key: "map", label: k("Map"), icon: Map, href: "/", isActive: (l) => l === "/" },

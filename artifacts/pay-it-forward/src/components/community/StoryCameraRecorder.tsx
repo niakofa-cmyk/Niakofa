@@ -343,7 +343,7 @@ export function StoryCameraRecorder({ onUse, onCancel, onGallery, onText, allowT
       return;
     }
     if (recordedVideoMsRef.current >= maxRecordingMs) {
-      setError("A Spark can hold up to 3 minutes of video, in clips of 60 seconds. Add the clips you have or retake one.");
+      setError(singleVideo ? "An Exchange Spark is one clip of up to 60 seconds." : "A Moments Spark can hold up to 180 seconds of video, in clips of 60 seconds. Add the clips you have or retake one.");
       return;
     }
     if (!stream || typeof MediaRecorder === "undefined") {
@@ -716,7 +716,7 @@ export function StoryCameraRecorder({ onUse, onCancel, onGallery, onText, allowT
         <button type="button" onClick={cancel} aria-label="Cancel camera" className="nia-spark-camera__glass focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#e5c66b]" data-testid="button-cancel-spark-camera"><X aria-hidden="true" /></button>
         <div className="nia-spark-camera__brand" aria-label="Spark Studio">
           <span className="nia-spark-camera__brand-mark" aria-hidden="true">N</span>
-          <span><strong>Spark Studio</strong><small>{phase === "preview" ? "Review your capture" : "A moment for your neighbors"}</small></span>
+          <span><strong>Spark Studio</strong><small>{phase === "preview" ? "Review your capture" : singleVideo ? "Exchange Spark · up to 60 seconds" : "Moments Spark · up to 180 seconds, in 60-second clips"}</small></span>
         </div>
         <div className="nia-spark-camera__header-actions">
           <div className="nia-spark-camera__duration" aria-label={`${totalSeconds} of ${capSeconds} seconds recorded`}>{totalSeconds}s / {capSeconds}s</div>

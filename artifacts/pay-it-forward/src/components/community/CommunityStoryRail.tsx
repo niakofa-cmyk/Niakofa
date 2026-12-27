@@ -1163,7 +1163,7 @@ export function CommunityStoryRail({
         throw new Error("This selection no longer exceeds 180 seconds. Review it before choosing a destination.");
       }
       if (overMomentLimit && familyStoryDestination === "moment" && exchangeListingId) {
-        throw new Error("An Exchange Spark longer than 180 seconds must be saved to a private Family Story or trimmed in a separate video editor.");
+        throw new Error("An Exchange Spark must be 60 seconds or shorter. Trim it in a separate video editor, or share longer video as a Moments Spark (up to 180 seconds).");
       }
       const familyStoryOnly = overMomentLimit && familyStoryDestination === "family-only";
       const shouldSaveFamilyStory = !familyStoryOriginalArchivedRef.current && (familyStoryOnly

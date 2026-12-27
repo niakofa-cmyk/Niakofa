@@ -1,3 +1,4 @@
+import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { reportClientSideEffectFailure } from "@/lib/client-error-reporting";
 import { safeStorage } from "@/lib/safeStorage";
 
@@ -345,7 +346,7 @@ export function TopBar({
                 aria-label="Toggle helper online status"
               />
             </div>
-          ) : (
+          ) : !isLaunchFeatureEnabled("nia") ? null : (
             // Nia orb — branches on kill-switch state from AppContext.
             // niaEnabled=true  → active pulsing orb, tap opens drawer.
             // niaEnabled=false → dormant (desaturated, no pulse), tap shows tooltip.

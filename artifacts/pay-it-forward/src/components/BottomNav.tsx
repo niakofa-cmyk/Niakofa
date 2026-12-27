@@ -1,5 +1,5 @@
 import { useLocation, Link } from "wouter";
-import { Map, Trees, Users, DollarSign, Radio, Navigation2, Bell, X, SlidersHorizontal, Globe2, HeartHandshake, Menu, MessageCircle, Baby } from "lucide-react";
+import { Map, Trees, Users, DollarSign, Radio, Navigation2, Bell, X, SlidersHorizontal, HeartHandshake, Menu, Baby, Globe2, House, Clapperboard, ShoppingBag, UserRound } from "lucide-react";
 import { useIsAnimationSuppressed } from "@/hooks/useAnimationPreference";
 import { useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -28,15 +28,18 @@ type Tab = { path: string; icon: React.ElementType; labelKey: string; center?: b
 // Helper Mode OFF — consumer-facing nav: Home/Community, Map (browse &
 // request — the map screen carries its own "Request Help" FAB), Spirals,
 // Wallet. No navigation UI, no earnings, no background-check chrome.
+// Launch primary dock (DeAndre 2026-12-27): Home, Moments, People,
+// Exchange, Profile — same five as the Community dock and sidebar/drawer.
 const BASE_TABS: Tab[] = [
-  { path: "/community",     icon: Users,      labelKey: "nav.community" },
-  { path: "/",              icon: Map,        labelKey: "nav.map"       },
-  // Diaspora deferred for launch (feature-flags.ts): tab hidden, route preserved.
+  { path: "/community",          icon: House,       labelKey: "nav.home" },
+  { path: "/community/moments",  icon: Clapperboard, labelKey: "nav.moments" },
+  { path: "/community/people",   icon: Users,       labelKey: "nav.people" },
+  { path: "/community/exchange", icon: ShoppingBag, labelKey: "nav.exchange" },
+  { path: "/profile",            icon: UserRound,   labelKey: "nav.profile" },
+  // Diaspora deferred for launch: extra tab only when the flag flips on.
   ...(isLaunchFeatureEnabled("diaspora")
     ? [{ path: "/diaspora", icon: Globe2, labelKey: "nav.diaspora" }]
     : []),
-  { path: "/messages", icon: MessageCircle, labelKey: "nav.messages" },
-  { path: SPIRALS_PATHS.discovery, icon: Radio, labelKey: "nav.circles" },
 ];
 
 // Helper Mode ON — helper-facing nav: Active Job (center, most important
@@ -313,8 +316,8 @@ export function BottomNav() {
                     const href = tab.path === "__active_job__" ? activeJobHref : tab.path;
                     const isActive = tab.path === "__active_job__"
                       ? !!activeRequestId && location.startsWith(`/request/${activeRequestId}`)
-                      : tab.path === "/"
-                        ? location === "/"
+                      : tab.path === "/" || tab.path === "/community"
+                        ? location === tab.path
                         : location.startsWith(tab.path);
                     const isLast = i === arr.length - 1;
 
@@ -464,8 +467,8 @@ export function BottomNav() {
             const href = tab.path === "__active_job__" ? activeJobHref : tab.path;
             const isActive = tab.path === "__active_job__"
               ? !!activeRequestId && location.startsWith(`/request/${activeRequestId}`)
-              : tab.path === "/"
-                ? location === "/"
+              : tab.path === "/" || tab.path === "/community"
+                ? location === tab.path
                 : location.startsWith(tab.path);
 
             if (tab.center) {

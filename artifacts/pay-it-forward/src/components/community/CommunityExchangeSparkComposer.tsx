@@ -421,7 +421,7 @@ export function CommunityExchangeSparkComposer({ onPublished }: { onPublished: (
     <section className="overflow-hidden rounded-2xl border border-primary/25 bg-card" aria-label="Create an Exchange Spark">
       <div className="flex flex-wrap items-center justify-between gap-3 p-4">
         <div>
-          <p className="inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.16em] text-primary"><Video className="h-4 w-4" aria-hidden="true" /> Legacy Exchange video draft</p>
+          <p className="inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.16em] text-primary"><Video className="h-4 w-4" aria-hidden="true" /> Exchange video draft</p>
           <p className="mt-1 text-sm text-muted-foreground">Resume a saved video upload from the legacy composer. For new Sparks, use the unified Studio above.</p>
         </div>
         <button type="button" onClick={() => setOpen((value) => !value)} disabled={busy} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-3.5 py-2 text-sm font-black text-primary-foreground disabled:opacity-60" aria-expanded={open}>
@@ -431,7 +431,7 @@ export function CommunityExchangeSparkComposer({ onPublished }: { onPublished: (
       </div>
       {open && (
         <div className="space-y-4 border-t border-border p-4">
-          <p className="text-xs leading-relaxed text-muted-foreground">Videos must be MP4 or WebM, 64 MiB or smaller, and 180 seconds or shorter. Your video is checked before upload and won’t be shown while processing.</p>
+          <p className="text-xs leading-relaxed text-muted-foreground">Exchange Sparks: MP4 or WebM, 64 MiB or smaller, and 60 seconds or shorter. (Moments Sparks can be up to 180 seconds.) Your video is checked before upload and won’t be shown while processing.</p>
           {unavailable && <div className="rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-sm" role="alert"><p className="font-bold">{unavailable}</p><p className="mt-1 text-xs text-muted-foreground">Direct-binary publishing is currently gated for this environment.</p><Link href="/community/moments" className="mt-2 inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-xs font-black text-primary hover:bg-primary/10">Continue in the legacy Moments composer</Link></div>}
           {listingsError && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm">{listingsError}</p>}
           <div className="grid gap-3 sm:grid-cols-2">

@@ -65,15 +65,13 @@ describe("Community Social V4 view boundaries", () => {
     assert.match(page, /CommunitySpiralsTab/);
   });
 
-  test("dock navigation is Home, Moments, camera, Inbox, and Profile", () => {
+  test("dock navigation is Home, Moments, People, Exchange, and Profile", () => {
     const nav = shell.match(/const primaryNav = \[([\s\S]*?)\];/)?.[1] ?? "";
     assert.deepEqual(
       [...nav.matchAll(/label: "([^"]+)"/g)].map((match) => match[1]),
-      ["Home", "Moments", "Profile"],
+      ["Home", "Moments", "People", "Exchange", "Profile"],
     );
     assert.match(shell, /className="nk-community-dock"/);
-    assert.match(shell, /aria-label="Create a Spark"/);
-    assert.match(shell, /<button[^>]*aria-label="Open Messages"[^>]*onClick=\{\(\) => onRoute\("\/messages"\)\}/);
     assert.doesNotMatch(shell, /key: "messages" as const/);
     assert.doesNotMatch(shell, /key: "hubs" as const, label: "Hubs"/);
     assert.match(shell, /href: "\/community\/people", label: "People"/);

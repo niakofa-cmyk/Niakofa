@@ -1403,6 +1403,7 @@ export default function ProfileScreen() {
               <ChevronRight className="w-4 h-4 text-muted-foreground" />
             </button>
 
+            {isLaunchFeatureEnabled("familyLegacy") && (
             <section aria-labelledby="profile-heritage-heading">
               <div className="flex items-end justify-between mb-2">
                 <div>
@@ -1430,6 +1431,7 @@ export default function ProfileScreen() {
                 </button>
               </div>
             </section>
+            )}
 
             <section aria-label="Explore Community" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <button

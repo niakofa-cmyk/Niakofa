@@ -3,14 +3,12 @@ import {
   Bell,
   Baby,
   BookOpen,
-  Camera,
   Clapperboard,
   BriefcaseBusiness,
   Globe2,
   HeartHandshake,
   House,
   Image as ImageIcon,
-  MessageCircle,
   Search,
   ShoppingBag,
   Users,
@@ -53,9 +51,12 @@ interface CommunitySocialShellProps {
   children: ReactNode;
 }
 
+// Launch primary dock: Home, Moments, People, Exchange, Profile.
 const primaryNav = [
   { key: "home" as const, label: "Home", icon: House },
   { key: "moments" as const, label: "Moments", icon: Clapperboard },
+  { key: "people" as const, label: "People", icon: Users },
+  { key: "exchange" as const, label: "Exchange", icon: ShoppingBag },
   { key: "profile" as const, label: "Profile", icon: UserRound },
 ];
 
@@ -88,7 +89,7 @@ export function CommunitySocialShell({
   active,
   onNavigate,
   onRoute,
-  onCreate,
+  onCreate: _onCreate,
   onSearch,
   searchValue = "",
   children,
@@ -154,7 +155,7 @@ export function CommunitySocialShell({
             className="nk-community-v4-wordmark text-left"
           >
             <span className="nk-community-brand-name">Niakofa</span>
-            <span className="nk-community-brand-line">Family · Community · Legacy</span>
+            <span className="nk-community-brand-line">Community · Mutual Aid</span>
           </button>
           <span className="nk-community-place">Fort Worth</span>
 
@@ -225,31 +226,7 @@ export function CommunitySocialShell({
       </main>
 
       <nav aria-label="Community primary navigation" className="nk-community-dock">
-        {primaryNav.slice(0, 2).map((item) => {
-          const selected = active === item.key;
-          return (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => navigate(item.key)}
-              aria-label={item.label}
-              aria-current={selected ? "page" : undefined}
-              data-active={selected}
-              className="nk-community-v4-social-item"
-            >
-              <NavIcon item={item} />
-              <span>{item.label}</span>
-            </button>
-          );
-        })}
-        <button type="button" onClick={onCreate} aria-label="Create a Spark" className="nk-community-dock-camera">
-          <Camera className="h-6 w-6" aria-hidden="true" />
-        </button>
-        <button type="button" aria-label="Open Messages" onClick={() => onRoute("/messages")} className="nk-community-v4-social-item">
-          <MessageCircle className="h-[22px] w-[22px]" strokeWidth={2.1} aria-hidden="true" />
-          <span>Inbox</span>
-        </button>
-        {primaryNav.slice(2).map((item) => {
+        {primaryNav.map((item) => {
           const selected = active === item.key;
           return (
             <button
@@ -318,7 +295,7 @@ export function CommunitySocialShell({
             <div className="mt-5 rounded-2xl border border-border bg-muted/40 p-4">
               <p className="text-xs font-bold">The dock stays simple. The village stays whole.</p>
               <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-                Home, Moments, Inbox, and Profile stay on the dock. Create a Spark opens the camera. People, Exchange, Requests, Services, Spirals, and Media stay here.
+                Home, Moments, People, Exchange, and Profile stay on the dock. Requests, Services, Spirals, and Media stay here.
               </p>
             </div>
           </aside>

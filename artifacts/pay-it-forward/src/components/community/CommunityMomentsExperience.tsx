@@ -1027,7 +1027,7 @@ export function CommunityMomentsExperience({
   return (
     <section
       className={`nia-moments ${fullBleed ? "nia-moments--fullbleed" : "space-y-4"}`}
-      aria-label={hubId === null ? "Community Moments" : "Hub Moments"}
+      aria-label="Community Moments"
       data-testid="community-moments-experience"
       data-fullbleed={fullBleed ? "true" : "false"}
     >
@@ -1048,7 +1048,7 @@ export function CommunityMomentsExperience({
         {!compact && (
           <header className="rounded-2xl border border-border bg-card p-4 sm:p-6">
             <div>
-              <p className="text-xs font-black uppercase tracking-[0.16em] text-primary">{hubId === null ? "Community" : "Hub"}</p>
+              <p className="text-xs font-black uppercase tracking-[0.16em] text-primary">{"Community"}</p>
               <h1 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">Moments</h1>
               <p className="mt-1 text-sm text-muted-foreground">A vertical feed of Sparks shared with you.</p>
             </div>
@@ -1435,7 +1435,7 @@ export function CommunityMomentsExperience({
                     )}
                     <div data-moment-caption className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/90 via-black/45 to-transparent p-5 pt-28 text-white sm:p-7 sm:pt-32">
                       <Link href={`/community/creators/${spark.author_user_id}`} className="pointer-events-auto inline-flex min-h-8 items-center rounded-md text-sm font-black underline decoration-white/45 underline-offset-4 hover:decoration-white focus:outline-none focus:ring-2 focus:ring-white" data-testid={`link-moment-creator-${spark.author_user_id}`}>{spark.author.name || "A neighbor"}<span className="sr-only">’s Moments</span></Link>
-                      {spark.audience === "hub" && <p className="mt-1 text-xs font-semibold text-white/75">Hub Spark</p>}
+                      
                       {spark.response_to && <p className="mt-1 max-w-xl text-xs font-semibold text-white/75" data-testid={`text-moment-response-attribution-${spark.id}`}>Video response to {spark.response_to.author_name || "a neighbor"}’s Moment</p>}
                       {spark.caption && media && <p className="mt-2 max-w-xl text-sm font-semibold leading-relaxed sm:text-base">{spark.caption}</p>}
                     </div>
