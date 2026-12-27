@@ -1055,7 +1055,7 @@ export default function ActiveRequestScreen() {
       )}
 
       {/* Bottom action card */}
-      <div className="absolute bottom-0 left-0 right-0 z-20 bg-card border-t border-border rounded-t-3xl shadow-[0_-20px_50px_rgba(0,0,0,0.5)] p-5 pb-safe">
+      <div className="absolute bottom-0 left-0 right-0 z-20 bg-card border-t border-border rounded-t-3xl shadow-[0_-20px_50px_rgba(0,0,0,0.5)] px-5 pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))]">
         {isHelper ? (
           <HelperContextCard
             request={request}

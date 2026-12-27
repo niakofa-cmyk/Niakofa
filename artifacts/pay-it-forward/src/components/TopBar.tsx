@@ -299,7 +299,7 @@ export function TopBar({
   return (
     <>
       <div
-        className="absolute top-0 left-0 right-0 p-4 bg-gradient-to-b from-background/90 to-transparent pt-safe pointer-events-none"
+        className="absolute top-0 left-0 right-0 px-4 pb-4 pt-[calc(1rem+env(safe-area-inset-top,0px))] bg-gradient-to-b from-background/90 to-transparent pointer-events-none"
         style={{ zIndex: Z_TOPBAR }}
       >
         <div className="flex items-center justify-between pointer-events-auto">

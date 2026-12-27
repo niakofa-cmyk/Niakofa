@@ -191,7 +191,7 @@ export default function RequesterTrackingScreen() {
     <div className="relative w-full h-[100dvh] overflow-hidden bg-background">
 
       {/* Back + share header */}
-      <div className="absolute top-0 left-0 right-0 z-20 flex items-center justify-between p-4 pt-safe">
+      <div className="absolute top-0 left-0 right-0 z-20 flex items-center justify-between px-4 pb-4 pt-[calc(1rem+env(safe-area-inset-top,0px))]">
         <Button
           variant="ghost" size="icon"
           onClick={() => setLocation("/")}

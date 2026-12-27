@@ -616,7 +616,7 @@ export default function WalletScreen() {
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col pb-24">
-      <div className="sticky top-0 z-10 bg-card/95 backdrop-blur-xl border-b border-border p-4 pt-safe">
+      <div className="sticky top-0 z-10 bg-card/95 backdrop-blur-xl border-b border-border px-4 pb-4 pt-[calc(1rem+env(safe-area-inset-top,0px))]">
         <h1 className="text-xl font-black uppercase tracking-widest flex items-center gap-2">
           <Wallet className="w-5 h-5 text-primary" /> Wallet
         </h1>
@@ -1337,7 +1337,7 @@ export default function WalletScreen() {
             <motion.div
               initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
               transition={{ type: "spring", damping: 26, stiffness: 220 }}
-              className="fixed bottom-0 left-0 right-0 z-50 bg-card border-t border-border rounded-t-3xl p-6 pb-safe space-y-4 max-h-[90dvh] overflow-y-auto"
+              className="fixed bottom-0 left-0 right-0 z-50 bg-card border-t border-border rounded-t-3xl px-6 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] space-y-4 max-h-[90dvh] overflow-y-auto"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -1626,7 +1626,7 @@ export default function WalletScreen() {
             <motion.div
               initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
               transition={{ type: "spring", damping: 26, stiffness: 220 }}
-              className="fixed bottom-0 left-0 right-0 z-50 bg-card border-t border-border rounded-t-3xl p-6 pb-safe space-y-4 max-h-[90dvh] overflow-y-auto"
+              className="fixed bottom-0 left-0 right-0 z-50 bg-card border-t border-border rounded-t-3xl px-6 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] space-y-4 max-h-[90dvh] overflow-y-auto"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">

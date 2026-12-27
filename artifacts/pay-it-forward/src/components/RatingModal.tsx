@@ -73,7 +73,7 @@ export function RatingModal({ requestId, role, helperName, requesterName, onClos
         animate={{ y: 0, opacity: 1 }}
         exit={{ y: "100%", opacity: 0 }}
         transition={{ type: "spring", damping: 26, stiffness: 220 }}
-        className="fixed bottom-0 left-0 right-0 z-50 bg-card border-t border-border rounded-t-3xl p-6 pb-safe space-y-5 max-h-[80dvh] overflow-y-auto"
+        className="fixed bottom-0 left-0 right-0 z-50 bg-card border-t border-border rounded-t-3xl px-6 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] space-y-5 max-h-[80dvh] overflow-y-auto"
       >
         <div className="flex items-center justify-between">
           <h3 className="font-black text-lg">Rate {rateeLabel}</h3>

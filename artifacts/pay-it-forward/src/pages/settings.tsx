@@ -1704,7 +1704,7 @@ export default function SettingsPage() {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       {/* Header — sticky, safe-area aware */}
-      <div className="sticky top-0 z-10 bg-card/95 backdrop-blur-xl border-b border-border flex items-center p-4 pt-safe gap-2">
+      <div className="sticky top-0 z-10 bg-card/95 backdrop-blur-xl border-b border-border flex items-center px-4 pb-4 pt-[calc(1rem+env(safe-area-inset-top,0px))] gap-2">
         <Button
           variant="ghost"
           size="icon"

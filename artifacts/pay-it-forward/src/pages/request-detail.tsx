@@ -187,7 +187,7 @@ export default function RequestDetailScreen() {
         </button>
       </div>
 
-      <div className="px-4 pt-5 pb-safe pb-8 space-y-4 max-w-lg mx-auto">
+      <div className="px-4 pt-5 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] space-y-4 max-w-lg mx-auto">
         {/* Title + urgency */}
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
           <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full w-fit border ${urgency.bg} ${urgency.border} mb-3`}>

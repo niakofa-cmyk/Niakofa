@@ -282,7 +282,7 @@ export default function HelperDashboardScreen() {
     <div className="min-h-screen bg-background text-foreground pb-28">
       {/* ── Header ── */}
       <div className="sticky top-0 z-10 bg-card/95 backdrop-blur-xl border-b border-border">
-        <div className="p-4 pt-safe flex items-center gap-3">
+        <div className="px-4 pb-4 pt-[calc(1rem+env(safe-area-inset-top,0px))] flex items-center gap-3">
           <button onClick={() => setLocation("/")} className="p-2 rounded-xl hover:bg-muted transition-colors" style={{ touchAction: "manipulation" }}>
             <ChevronLeft className="w-5 h-5" />
           </button>

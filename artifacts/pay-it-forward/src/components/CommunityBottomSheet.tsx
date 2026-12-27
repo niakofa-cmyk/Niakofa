@@ -87,7 +87,7 @@ export function CommunityBottomSheet({ helpers, needs, resources, onSelectResour
       <div
         aria-hidden={!expanded}
         style={{ pointerEvents: expanded ? "auto" : "none" }}
-        className="overflow-y-auto pb-safe px-4 pb-4 flex flex-col gap-2.5 mt-2"
+        className="overflow-y-auto px-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] flex flex-col gap-2.5 mt-2"
       >
         {rows.length === 0 ? (
           <p className="text-sm text-muted-foreground text-center py-8">Nothing nearby right now.</p>

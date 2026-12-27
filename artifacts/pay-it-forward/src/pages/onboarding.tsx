@@ -289,7 +289,7 @@ export default function OnboardingScreen() {
   return (
     <div className="min-h-[100dvh] bg-background flex flex-col">
       {/* Progress dots */}
-      <div className="flex justify-center gap-2 pt-safe pt-6 pb-2">
+      <div className="flex justify-center gap-2 pt-[calc(1.5rem+env(safe-area-inset-top,0px))] pb-2">
         {STEPS.map((_, i) => (
           <div
             key={i}
@@ -385,7 +385,7 @@ export default function OnboardingScreen() {
       </div>
 
       {/* Bottom CTA */}
-      <div className="px-6 pb-safe pb-8 space-y-3">
+      <div className="px-6 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] space-y-3">
         <Button
           className="w-full h-14 font-black text-base gap-2"
           onClick={handleAction}

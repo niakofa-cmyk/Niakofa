@@ -298,7 +298,7 @@ export function NavigationOverlay({
   if (arrived) {
     return (
       <div
-        className="fixed inset-x-0 bottom-0 z-50 p-4 pb-safe"
+        className="fixed inset-x-0 bottom-0 z-50 px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]"
         role="alertdialog"
         aria-label="Arrived at destination"
       >
@@ -321,7 +321,7 @@ export function NavigationOverlay({
 
   // ─── Main overlay ─────────────────────────────────────────────────────────
   return (
-    <div className="fixed inset-x-0 bottom-0 z-50 p-3 pb-safe pointer-events-none">
+    <div className="fixed inset-x-0 bottom-0 z-50 px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] pointer-events-none">
       {/* Off-route banner */}
       {offRoute && (
         <div

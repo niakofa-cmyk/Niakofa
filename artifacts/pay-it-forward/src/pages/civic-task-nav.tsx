@@ -233,7 +233,7 @@ export default function CivicTaskNav() {
   return (
     <div className="fixed inset-0 bg-background flex flex-col">
       {/* Header */}
-      <div className="flex items-center gap-3 px-4 pt-safe pb-3 pt-4 border-b border-border bg-card z-10">
+      <div className="flex items-center gap-3 px-4 pb-3 pt-[calc(1rem+env(safe-area-inset-top,0px))] border-b border-border bg-card z-10">
         <button
           onClick={handleClose}
           className="w-9 h-9 rounded-full bg-muted flex items-center justify-center active:scale-95 transition-all"

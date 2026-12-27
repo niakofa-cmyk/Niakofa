@@ -1076,7 +1076,7 @@ export default function LoginScreen() {
             </AnimatePresence>
           </motion.div>
         </div>
-        <div className="px-6 pb-safe pb-6 text-center">
+        <div className="px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] text-center">
           <p className="text-xs text-muted-foreground flex items-center justify-center gap-1">
             <Shield className="w-3 h-3" />
             No tracking, no ads, community-owned
@@ -1510,7 +1510,7 @@ export default function LoginScreen() {
         </div>
       </div>
 
-      <div className="px-6 pb-safe pb-6 text-center">
+      <div className="px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] text-center">
         <p className="text-xs text-muted-foreground flex items-center justify-center gap-1">
           <MapPin className="w-3 h-3" />
           Global mutual aid · Building community one act of kindness at a time

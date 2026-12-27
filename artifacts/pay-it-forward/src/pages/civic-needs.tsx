@@ -367,7 +367,7 @@ export default function CivicNeedsPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col pb-24">
-      <div className="sticky top-0 z-10 bg-card/95 backdrop-blur-xl border-b border-border p-4 pt-safe">
+      <div className="sticky top-0 z-10 bg-card/95 backdrop-blur-xl border-b border-border px-4 pb-4 pt-[calc(1rem+env(safe-area-inset-top,0px))]">
         <button
           onClick={() => setLocation("/community")}
           className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors mb-2"

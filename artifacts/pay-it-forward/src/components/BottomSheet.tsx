@@ -144,7 +144,7 @@ export function BottomSheet({
       <div
         aria-hidden={!expanded}
         style={{ pointerEvents: expanded ? "auto" : "none" }}
-        className="overflow-y-auto pb-safe px-4 pb-4 flex flex-col gap-3 mt-2"
+        className="overflow-y-auto px-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] flex flex-col gap-3 mt-2"
       >
         {sorted.map(request => (
           <RequestCard

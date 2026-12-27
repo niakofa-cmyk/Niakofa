@@ -68,7 +68,7 @@ export function TipModal({ requestId, helperName, onClose }: TipModalProps) {
           initial={{ opacity: 0, y: 40, scale: 0.95 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 40, scale: 0.95 }}
-          className="fixed bottom-0 left-0 right-0 z-50 bg-card border-t border-border rounded-t-3xl p-6 pb-safe"
+          className="fixed bottom-0 left-0 right-0 z-50 bg-card border-t border-border rounded-t-3xl px-6 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]"
         >
           <div className="flex items-center justify-between mb-6">
             <div className="flex items-center gap-3">
