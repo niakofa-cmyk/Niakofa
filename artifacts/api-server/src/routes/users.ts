@@ -1445,13 +1445,33 @@ router.patch("/users/:id/moderation", requireAuth, requireAdmin(), adminLimiter,
 router.put("/users/:id/availability", requireAuth, resolveMeParam, requireOwnership(), async (req, res) => {
   const userId = parseInt(req.params.id as string);
   if (isNaN(userId)) return res.status(400).json({ error: "Invalid id" });
-  const { windows } = req.body as { windows: Array<{ day_of_week: number; start_min: number; end_min: number }> };
+  const { windows, timezone } = req.body as { windows: Array<{ day_of_week: number; start_min: number; end_min: number }>; timezone?: string };
   if (!Array.isArray(windows)) return res.status(400).json({ error: "windows must be an array" });
+  // Windows are wall-clock times in the helper's own timezone; without
+  // storing it, matching evaluated them on the UTC server clock and every
+  // window was shifted by the helper's UTC offset. The browser timezone is
+  // kept in user_settings.exchange_digest_timezone (the member timezone
+  // column the Exchange digest already uses; no new column needed).
+  if (timezone !== undefined) {
+    if (typeof timezone !== "string" || timezone.length > 64) {
+      return res.status(400).json({ error: "timezone must be an IANA timezone" });
+    }
+    try {
+      new Intl.DateTimeFormat("en-US", { timeZone: timezone }).format();
+    } catch {
+      return res.status(400).json({ error: "timezone must be an IANA timezone" });
+    }
+  }
   for (const w of windows) {
     if (w.day_of_week < 0 || w.day_of_week > 6) return res.status(400).json({ error: "day_of_week must be 0-6" });
     if (w.start_min < 0 || w.start_min > 1439) return res.status(400).json({ error: "start_min must be 0-1439" });
     if (w.end_min < 1 || w.end_min > 1440) return res.status(400).json({ error: "end_min must be 1-1440" });
     if (w.start_min >= w.end_min) return res.status(400).json({ error: "start_min must be less than end_min" });
+  }
+  if (timezone !== undefined) {
+    await db.insert(userSettingsTable)
+      .values({ user_id: userId, exchange_digest_timezone: timezone })
+      .onConflictDoUpdate({ target: userSettingsTable.user_id, set: { exchange_digest_timezone: timezone, updated_at: new Date() } });
   }
   await db.delete(helperAvailabilityTable).where(eq(helperAvailabilityTable.user_id, userId));
   if (windows.length > 0) {
