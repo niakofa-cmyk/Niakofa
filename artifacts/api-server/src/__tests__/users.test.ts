@@ -402,3 +402,25 @@ describe("DELETE /api/users/:id", () => {
     expect(mockDb.set).toHaveBeenCalledWith(expect.objectContaining({ status: "deleted" }));
   });
 });
+
+describe("PUT /api/users/:id/settings field validation", () => {
+  it.each([
+    ["privacy_profile_visible", "false"],
+    ["service_radius_miles", 0],
+    ["service_radius_miles", 51],
+    ["max_travel_miles", 0],
+    ["max_travel_miles", 101],
+  ] as const)("rejects invalid %s values before writing settings", async (key, value) => {
+    mockDb.limit.mockResolvedValueOnce([]);
+
+    const res = await request(app)
+      .put("/api/users/42/settings")
+      .set("Authorization", "Bearer test")
+      .send({ [key]: value });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toContain(key);
+    expect(mockDb.insert).not.toHaveBeenCalled();
+    expect(mockDb.update).not.toHaveBeenCalled();
+  });
+});
