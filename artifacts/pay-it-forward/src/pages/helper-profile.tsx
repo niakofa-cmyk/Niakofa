@@ -203,15 +203,44 @@ export default function HelperProfileScreen() {
           </div>
         )}
 
-        {/* Verified badges */}
+        {/* Qualifications — self-reported at signup / Helper Settings;
+            the server only accepts the known vocabulary, but these are
+            member claims, not Niakofa-verified credentials. */}
+        {helper.helper_qualifications && helper.helper_qualifications.length > 0 && (
+          <div className="bg-card border border-border rounded-2xl p-4">
+            <div className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-3 flex items-center gap-1.5">
+              <Award className="w-3.5 h-3.5" /> Qualifications
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {helper.helper_qualifications.map(q => (
+                <span key={q} className="text-xs bg-primary/10 border border-primary/30 text-primary px-3 py-1.5 rounded-full font-bold">
+                  {q}
+                </span>
+              ))}
+            </div>
+            <p className="mt-2 text-[10px] text-muted-foreground leading-relaxed">
+              Shared by this helper — ask to see credentials for licensed work.
+            </p>
+          </div>
+        )}
+
+        {/* Verified badges — real signals only. (Previously "Email
+            verified"/"Community member" always showed done, "Background
+            check" was help_count >= 15, and "Phone verified" read a field
+            the public payload never returns.) */}
         <div className="bg-card border border-border rounded-2xl p-4">
           <div className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-3">Verification</div>
           <div className="flex flex-wrap gap-2">
             {[
-              { label: "Email verified", done: true },
-              { label: "Phone verified", done: !!helper.phone_masked },
-              { label: "Background check", done: (helper.help_count ?? 0) >= 15 },
-              { label: "Community member", done: true },
+              { label: "Identity verified", done: helper.identity_verified === true },
+              {
+                label: helper.background_check_status === "passed"
+                  ? "Background check passed"
+                  : helper.background_check_status === "pending"
+                    ? "Background check pending"
+                    : "Background check",
+                done: helper.background_check_status === "passed",
+              },
             ].map(({ label, done }) => (
               <div key={label} className={`flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border ${
                 done ? "bg-green-500/10 border-green-500/30 text-green-400" : "bg-muted border-border text-muted-foreground"
