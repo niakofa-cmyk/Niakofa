@@ -5,9 +5,8 @@
  * basics (Community, Moments, People, Exchange/help, notifications, profile)
  * are certified. Deferral is not deletion: routes, records, balances, and
  * history are preserved, and flipping a flag back to true restores the nav
- * entry. Server-side rejection of deferred writes and deferred direct-link
- * pages are separate follow-up steps — a flag here only controls whether
- * the UI offers the destination.
+ * entry. Direct links to deferred routes land on DeferredFeaturePage.
+ * Server-side rejection of deferred writes is a separate follow-up step.
  */
 export const LAUNCH_FEATURES = {
   /** Niakofa Kids + games (incl. War for Mars entry points). */

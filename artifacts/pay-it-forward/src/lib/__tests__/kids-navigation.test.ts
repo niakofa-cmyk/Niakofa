@@ -39,7 +39,7 @@ describe("Niakofa Kids discovery links", () => {
 
     assert.match(login, /isLaunchFeatureEnabled\("kids"\)/);
     assert.match(login, /href="\/kids\/"[\s\S]*data-testid="link-niakofa-kids-login"[\s\S]*Explore Niakofa Kids/);
-    assert.match(app, /if \(isKidsHome\) return <KidsHomePage \/>;/);
+    assert.match(app, /if \(isKidsHome\) return isLaunchFeatureEnabled\("kids"\) \? <KidsHomePage \/> : <DeferredKidsPage \/>;/);
     assert.match(app, /if \(isWarForMarsAbout\) return <WarForMarsLandingPage \/>;/);
     assert.match(app, /pathname === "\/kids\/wfm\/about"/);
   });

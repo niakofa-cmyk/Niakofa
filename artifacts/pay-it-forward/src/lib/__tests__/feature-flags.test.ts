@@ -60,4 +60,25 @@ describe("launch deferral flags", () => {
       /href="\/community\?tab=exchange"/,
     );
   });
+
+  test("direct links to deferred routes land on the deferred page", () => {
+    const app = source("../../App.tsx");
+    // Kids public routes (incl. War for Mars about) are flag-gated.
+    assert.match(app, /isLaunchFeatureEnabled\("kids"\) \? <KidsHomePage \/> : <DeferredKidsPage \/>/);
+    assert.match(app, /isLaunchFeatureEnabled\("kids"\) \? <WarForMarsLandingPage \/> : <DeferredKidsPage \/>/);
+    // Diaspora/Hubs and Family Legacy routes are flag-gated, paths preserved.
+    for (const route of ["/hub-leader/:id", "/diaspora", "/diaspora/dna", "/diaspora/heritage", "/diaspora/research", "/diaspora/preserve"]) {
+      assert.ok(app.includes(`path="${route}" component={isLaunchFeatureEnabled("diaspora")`), route);
+    }
+    for (const route of ["/family/:id", "/diaspora/family", "/diaspora/tree", "/diaspora/timeline"]) {
+      assert.ok(app.includes(`path="${route}" component={isLaunchFeatureEnabled("familyLegacy")`), route);
+    }
+    // Core Messages doorway stays live.
+    assert.match(app, /path="\/diaspora\/messages" component=\{MessagesPage\}/);
+
+    const page = source("../../pages/deferred-feature.tsx");
+    assert.match(page, /noindex, nofollow/);
+    assert.match(page, /Coming later/);
+    assert.doesNotMatch(page, /<form|Play Now|type="file"/);
+  });
 });
