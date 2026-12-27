@@ -38,7 +38,7 @@ import {
   type EmergencyRequestLocationViewer,
 } from "../lib/helper-tracking";
 import { fuzzRequestCoordinates } from "../lib/request-location";
-import { toPublicNearbyRequest } from "../lib/request-nearby-public";
+import { toNonParticipantRequest, toPublicNearbyRequest } from "../lib/request-nearby-public";
 import type { TrustTier } from "@workspace/trust-tiers";
 import { stripTags } from "../lib/sanitize";
 import { logger } from "../lib/logger";
@@ -524,17 +524,29 @@ router.get("/requests", requireAuth, async (req, res) => {
     const isParticipant =
       r.requester_id === callerId ||
       (r.helper_id != null && r.helper_id === callerId);
-    const { lat: fLat, lng: fLng } = r.urgency === "emergency" || isParticipant || callerIsAdmin
+    const hasFullAccess = isParticipant || callerIsAdmin;
+    // Emergency requests fuzz for non-participants too — urgency is not a
+    // reason to hand every signed-in account the exact destination.
+    const { lat: fLat, lng: fLng } = hasFullAccess
       ? { lat: r.lat, lng: r.lng }
       : fuzzRequestCoordinates(r.lat, r.lng, r.id, r.urgency);
-    return {
-      ...r,
-      lat: fLat,
-      lng: fLng,
+    const extras = {
       requester_name: userMap[r.requester_id]?.name ?? null,
       requester_avatar: userMap[r.requester_id]?.avatar_url ?? null,
       helper_name: r.helper_id ? (userMap[r.helper_id]?.name ?? null) : null,
       helper_avatar: r.helper_id ? (userMap[r.helper_id]?.avatar_url ?? null) : null,
+    };
+    if (!hasFullAccess) {
+      // Allowlist only: the raw row carries hardship notes, Stripe
+      // travel-auth ids, operation keys, moderation internals, and
+      // pledge repayment state that non-participants must never see.
+      return toNonParticipantRequest({ ...r, lat: fLat, lng: fLng }, extras);
+    }
+    return {
+      ...r,
+      lat: fLat,
+      lng: fLng,
+      ...extras,
       distance_miles: null,
       estimated_duration_min: null,
     };
@@ -1058,14 +1070,12 @@ router.get("/requests/:id", requireAuth, async (req, res) => {
     return res.status(404).json({ error: "Not found" });
   }
 
-  // Fuzz coordinates for users who have no operational need for full precision
-  let lat = request.lat;
-  let lng = request.lng;
-  if (request.urgency !== "emergency" && !hasFullAccess && lat !== null && lng !== null) {
-    // ±0.0009° ≈ ±100 m — same jitter as /requests/nearby
-    lat = lat + (Math.random() - 0.5) * 0.0018;
-    lng = lng + (Math.random() - 0.5) * 0.0018;
-  }
+  // Fuzz coordinates for users who have no operational need for full
+  // precision — emergency included. Deterministic fuzz (same point every
+  // read) so repeated reads cannot be averaged back to the exact address.
+  const { lat, lng } = hasFullAccess
+    ? { lat: request.lat, lng: request.lng }
+    : fuzzRequestCoordinates(request.lat, request.lng, request.id, request.urgency);
 
   let helperName = null;
   if (request.helper_id) {
@@ -1073,14 +1083,22 @@ router.get("/requests/:id", requireAuth, async (req, res) => {
     helperName = helper?.name ?? null;
   }
 
-  return res.json({
-    ...request,
-    lat,
-    lng,
+  const extras = {
     requester_name: requester?.name ?? null,
     requester_avatar: requester?.avatar_url ?? null,
     requester_goodwill_score: isFeatureEnabled("REWARDS") ? requester?.goodwill_score ?? 100 : null,
     helper_name: helperName,
+  };
+  if (!hasFullAccess) {
+    // Allowlist only — see toNonParticipantRequest. The raw row must
+    // never reach a non-participant, whatever the urgency.
+    return res.json(toNonParticipantRequest({ ...request, lat, lng }, extras));
+  }
+  return res.json({
+    ...request,
+    lat,
+    lng,
+    ...extras,
     distance_miles: null,
     estimated_duration_min: null,
   });

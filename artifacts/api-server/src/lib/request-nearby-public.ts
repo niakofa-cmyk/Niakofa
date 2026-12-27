@@ -56,3 +56,64 @@ export function toPublicNearbyRequest(row: NearbyRequestRow) {
     estimated_duration_min: Math.round(row.distance_miles * 3),
   };
 }
+
+/**
+ * Allowlist serializer for authenticated non-participant viewers of
+ * GET /requests (list) and GET /requests/:id (detail). Same rule as the
+ * public nearby feed: never spread the raw row. Full row only for the
+ * requester, assigned helper, or an admin; everyone else gets discovery
+ * fields plus lifecycle timestamps, with lat/lng already fuzzed by the
+ * route (including emergency requests). pledge_amount is the public
+ * offer amount helpers price against; pledge_paid/pledge_status (the
+ * requester's repayment state) stay private.
+ */
+export interface NonParticipantRequestRow extends Omit<NearbyRequestRow, "distance_miles" | "requester_name" | "requester_avatar"> {
+  pledge_amount: number | null;
+  claimed_at: Date | string | null;
+  completed_at: Date | string | null;
+  cancelled_at: Date | string | null;
+  updated_at: Date | string | null;
+}
+
+export interface NonParticipantRequestExtras {
+  requester_name: string | null;
+  requester_avatar: string | null;
+  helper_name: string | null;
+  helper_avatar?: string | null;
+  requester_goodwill_score?: number | null;
+}
+
+export function toNonParticipantRequest(row: NonParticipantRequestRow, extras: NonParticipantRequestExtras) {
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    category: row.category,
+    urgency: row.urgency,
+    status: row.status,
+    payment_type: row.payment_type,
+    requester_id: row.requester_id,
+    helper_id: row.helper_id,
+    lat: row.lat,
+    lng: row.lng,
+    neighborhood: row.neighborhood,
+    pay_it_forward_amount: row.pay_it_forward_amount,
+    pledge_amount: row.pledge_amount,
+    created_at: row.created_at,
+    claimed_at: row.claimed_at,
+    completed_at: row.completed_at,
+    cancelled_at: row.cancelled_at,
+    updated_at: row.updated_at,
+    estimated_hours: row.estimated_hours,
+    photo_url: row.photo_url,
+    requester_name: extras.requester_name,
+    requester_avatar: extras.requester_avatar,
+    helper_name: extras.helper_name,
+    helper_avatar: extras.helper_avatar ?? null,
+    ...(extras.requester_goodwill_score !== undefined
+      ? { requester_goodwill_score: extras.requester_goodwill_score }
+      : {}),
+    distance_miles: null,
+    estimated_duration_min: null,
+  };
+}
