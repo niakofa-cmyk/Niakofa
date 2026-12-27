@@ -5,7 +5,7 @@ import express from "express";
 import request from "supertest";
 import WebSocket from "ws";
 import { pool } from "@workspace/db";
-import { initWebSocketServer, stopHeartbeat } from "../lib/ws-hub";
+import { broadcast, initWebSocketServer, stopHeartbeat } from "../lib/ws-hub";
 import { logger } from "../lib/logger";
 import { parseAuth, signTokenById } from "../middlewares/auth";
 import { exactLocationTargets } from "../lib/helper-tracking";
@@ -16,6 +16,8 @@ const integrationEnabled = process.env.HELPER_TRACKING_PRIVACY_RUNTIME_TEST === 
 const suite = integrationEnabled ? describe : describe.skip;
 const HELPER_LAT = 37.12345;
 const HELPER_LNG = -96.65432;
+const EMERGENCY_REQUEST_LAT = 34.76543;
+const EMERGENCY_REQUEST_LNG = -91.23456;
 
 type CapturedEvent = { type?: string; payload?: Record<string, unknown> };
 type SyntheticSocket = { socket: WebSocket; events: CapturedEvent[] };
@@ -84,6 +86,7 @@ suite("synthetic helper tracking runtime privacy", () => {
   const users: Record<string, number> = {};
   const tokens: Record<string, string> = {};
   const requestIds: number[] = [];
+  let emergencyRequestId: number;
   const sockets: SyntheticSocket[] = [];
 
   app.use(express.json());
@@ -132,6 +135,17 @@ suite("synthetic helper tracking runtime privacy", () => {
     return rows[0].id;
   }
 
+  async function createEmergencyRequest(requesterId: number): Promise<number> {
+    const { rows } = await pool.query<{ id: number }>(
+      `INSERT INTO help_requests (title, requester_id, status, urgency, lat, lng)
+       VALUES ('Synthetic emergency privacy reproduction', $1, 'open', 'emergency', $2, $3)
+       RETURNING id`,
+      [requesterId, EMERGENCY_REQUEST_LAT, EMERGENCY_REQUEST_LNG],
+    );
+    requestIds.push(rows[0].id);
+    return rows[0].id;
+  }
+
   async function connect(key: string): Promise<SyntheticSocket> {
     const client = await openSocket(socketUrl, users[key], tokens[key]);
     sockets.push(client);
@@ -160,6 +174,7 @@ suite("synthetic helper tracking runtime privacy", () => {
     await createRequest(users.suspended, "arrived");
     await createRequest(users.requester, "cancelled");
     await createRequest(users.requester, "completed");
+    emergencyRequestId = await createEmergencyRequest(users.requester);
 
     server = createServer(app);
     websocketServer = initWebSocketServer(server);
@@ -181,6 +196,10 @@ suite("synthetic helper tracking runtime privacy", () => {
     const runningServer = server;
     if (runningServer?.listening) await new Promise<void>((resolve) => runningServer.close(() => resolve()));
     if (requestIds.length) {
+      await pool.query(
+        "DELETE FROM realtime_event_log WHERE payload->>'id' = ANY($1::text[])",
+        [requestIds.map(String)],
+      );
       await pool.query("DELETE FROM help_requests WHERE id = ANY($1::int[])", [requestIds]);
     }
     const userIds = Object.values(users);
@@ -189,6 +208,55 @@ suite("synthetic helper tracking runtime privacy", () => {
     }
     await pool.end();
   }, 20_000);
+
+  it("reproduces exact emergency coordinates in public and unapproved discovery before the fix", async () => {
+    const publicNearby = await request(app)
+      .get("/api/requests/nearby")
+      .query({ lat: EMERGENCY_REQUEST_LAT, lng: EMERGENCY_REQUEST_LNG, radius_miles: 1 });
+    expect(publicNearby.status).toBe(200);
+    const publicEmergency = publicNearby.body.find((row: { id: number }) => row.id === emergencyRequestId);
+    expect(publicEmergency).toMatchObject({
+      urgency: "emergency",
+      lat: EMERGENCY_REQUEST_LAT,
+      lng: EMERGENCY_REQUEST_LNG,
+    });
+
+    const unapprovedList = await request(app)
+      .get("/api/requests")
+      .query({ status: "open" })
+      .set("Authorization", `Bearer ${tokens.unapproved}`);
+    expect(unapprovedList.status).toBe(200);
+    const unapprovedEmergency = unapprovedList.body.find((row: { id: number }) => row.id === emergencyRequestId);
+    expect(unapprovedEmergency).toMatchObject({
+      urgency: "emergency",
+      lat: EMERGENCY_REQUEST_LAT,
+      lng: EMERGENCY_REQUEST_LNG,
+    });
+
+    const unapprovedSocket = await connect("unapproved");
+    await broadcast({
+      type: "request_updated",
+      payload: {
+        id: emergencyRequestId,
+        requester_id: users.requester,
+        helper_id: null,
+        status: "open",
+        urgency: "emergency",
+        lat: EMERGENCY_REQUEST_LAT,
+        lng: EMERGENCY_REQUEST_LNG,
+      },
+    });
+    await waitUntil(() => unapprovedSocket.events.some((event) =>
+      event.type === "request_updated" && event.payload?.id === emergencyRequestId
+    ));
+    const serializedBroadcast = JSON.stringify(
+      unapprovedSocket.events.filter((event) => event.type === "request_updated"),
+    );
+    expect(serializedBroadcast).toContain(String(EMERGENCY_REQUEST_LAT));
+    expect(serializedBroadcast).toContain(String(EMERGENCY_REQUEST_LNG));
+    unapprovedSocket.socket.terminate();
+    await wait(2100);
+  });
 
   it("delivers exact fixes only to the approved requester of each active matched request", async () => {
     const requester = await connect("requester");
