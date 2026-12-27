@@ -7,6 +7,7 @@ import {
   type PickupAction,
 } from "@/lib/community-exchange-client";
 import type { ExchangePickupRequest } from "@/lib/community-exchange-types";
+import { exchangeWaitingConfirmationLabel } from "@/lib/exchange-confirmation";
 
 type Props = {
   listingId: number;
@@ -182,8 +183,8 @@ export function ExchangePickupContextPanel({ listingId, pickupRequestId, current
             <span className="rounded-full bg-muted px-2.5 py-1 text-[10px] font-black uppercase tracking-wide" data-testid="exchange-pickup-status">{pickupRequest.status.replaceAll("_", " ")}</span>
             <span className="text-xs text-muted-foreground">{pickupRequest.pickup_location_type?.replaceAll("_", " ") || "Public pickup location"}</span>
           </div>
-          {pickupRequest.status === "accepted" && (pickupRequest.buyer_confirmed_at || pickupRequest.seller_confirmed_at) && (
-            <p className="mt-2 text-xs text-muted-foreground">One participant confirmed the handoff. Waiting for the other participant.</p>
+          {pickupRequest.status === "accepted" && exchangeWaitingConfirmationLabel(pickupRequest) && (
+            <p className="mt-2 text-xs text-muted-foreground">{exchangeWaitingConfirmationLabel(pickupRequest)}</p>
           )}
           {isDisputed && <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs" data-testid="exchange-dispute-status">
             <p className="font-black text-amber-700 dark:text-amber-300">{disputeStatus || "Dispute open"} · Safety team review</p>
