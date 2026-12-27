@@ -134,7 +134,7 @@ export function BackgroundCheckAdmin() {
           <button
             key={s}
             onClick={() => setFilter(s)}
-            className={`px-3 py-1 rounded-full text-[11px] font-bold border transition-colors ${
+            className={`min-h-11 px-3 py-1 rounded-full text-[11px] font-bold border transition-colors ${
               filter === s
                 ? "bg-primary/20 border-primary/60 text-primary"
                 : "bg-card border-border text-muted-foreground"
@@ -211,7 +211,7 @@ export function BackgroundCheckAdmin() {
                         key={s}
                         onClick={() => override(helper.id, s)}
                         disabled={overriding === helper.id}
-                        className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border transition-colors disabled:opacity-50 ${
+                        className={`min-h-11 px-2.5 py-1 rounded-lg text-[10px] font-bold border transition-colors disabled:opacity-50 ${
                           s === "passed" ? "bg-green-500/10 border-green-500/30 text-green-400" :
                           s === "failed" ? "bg-destructive/10 border-destructive/30 text-destructive" :
                           "bg-card border-border text-muted-foreground"

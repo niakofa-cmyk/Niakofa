@@ -98,7 +98,7 @@ export function OrientationToggle({ mode, onToggle, iconOnly = false }: Orientat
       className={`
         flex items-center gap-1.5
         backdrop-blur-md border rounded-full
-        px-3 py-1.5 shadow-lg
+        min-h-11 px-3 py-1.5 shadow-lg
         transition-colors duration-200
         ${active
           ? "bg-primary/15 border-primary/40 hover:bg-primary/25"

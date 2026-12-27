@@ -164,7 +164,7 @@ function RequestMarkerImpl({ request, outsideServiceArea, skillMatch: _skillMatc
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); setLocation(`/request/${request.id}/view`); }}
-            className="flex items-center justify-center gap-1 text-[10px] font-bold text-primary bg-primary/10 rounded-md px-2 py-1 mt-0.5"
+            className="flex min-h-11 items-center justify-center gap-1 text-[10px] font-bold text-primary bg-primary/10 rounded-md px-2 py-1 mt-0.5"
           >
             View details <ArrowUpRight className="w-2.5 h-2.5" />
           </button>

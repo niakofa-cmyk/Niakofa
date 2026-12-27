@@ -429,13 +429,13 @@ function InAppChatCore({
           rows={1}
           aria-label="Message input"
           className="flex-1 resize-none bg-muted rounded-xl px-3 py-2 placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 overflow-hidden"
-          style={{ minHeight: "36px", maxHeight: "120px", fontSize: "16px" }}
+          style={{ minHeight: "44px", maxHeight: "120px", fontSize: "16px" }}
         />
         <button
           onClick={sendMessage}
           disabled={!draft.trim()}
           aria-label="Send message"
-          className="flex-shrink-0 w-9 h-9 rounded-xl bg-primary text-primary-foreground flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 transition-transform"
+          className="flex-shrink-0 w-11 h-11 rounded-xl bg-primary text-primary-foreground flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 transition-transform"
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
             <path d="M2 21L23 12 2 3v7l15 2-15 2v7z" />

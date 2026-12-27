@@ -302,7 +302,7 @@ export default function OnboardingScreen() {
 
       {/* Skip */}
       <div className="flex justify-end px-4">
-        <button onClick={skip} className="text-xs text-muted-foreground px-3 py-2 active:text-foreground transition-colors">
+        <button onClick={skip} className="min-h-11 text-xs text-muted-foreground px-3 py-2 active:text-foreground transition-colors">
           Skip
         </button>
       </div>

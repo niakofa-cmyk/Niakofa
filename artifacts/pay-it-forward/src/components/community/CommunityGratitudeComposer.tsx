@@ -112,7 +112,7 @@ export function CommunityGratitudeComposer({ open, onClose }: CommunityGratitude
             type="button"
             onClick={onClose}
             aria-label="Close gratitude composer"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full hover:bg-muted"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-muted"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -123,7 +123,7 @@ export function CommunityGratitudeComposer({ open, onClose }: CommunityGratitude
             <Heart className="mx-auto h-8 w-8 text-primary" aria-hidden="true" />
             <p className="mt-2 text-sm font-black">Gratitude shared</p>
             <p className="mt-1 text-xs text-muted-foreground">Thank you for strengthening the community.</p>
-            <button type="button" onClick={onClose} className="mt-4 rounded-full bg-primary px-5 py-2 text-sm font-bold text-primary-foreground">
+            <button type="button" onClick={onClose} className="mt-4 min-h-11 rounded-full bg-primary px-5 py-2 text-sm font-bold text-primary-foreground">
               Done
             </button>
           </div>
@@ -142,14 +142,14 @@ export function CommunityGratitudeComposer({ open, onClose }: CommunityGratitude
             <div className="mt-1 flex justify-end text-[10px] text-muted-foreground">{message.length}/500</div>
             {error && <p role="alert" className="mt-3 rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</p>}
             <div className="mt-4 flex gap-2">
-              <button type="button" onClick={onClose} className="flex-1 rounded-xl border border-border py-2.5 text-sm font-semibold text-muted-foreground hover:text-foreground">
+              <button type="button" onClick={onClose} className="flex-1 min-h-11 rounded-xl border border-border py-2.5 text-sm font-semibold text-muted-foreground hover:text-foreground">
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={() => void submit()}
                 disabled={!message.trim() || submitting}
-                className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-primary py-2.5 text-sm font-black text-primary-foreground disabled:opacity-50"
+                className="flex-1 min-h-11 inline-flex items-center justify-center gap-2 rounded-xl bg-primary py-2.5 text-sm font-black text-primary-foreground disabled:opacity-50"
               >
                 <Send className="h-4 w-4" aria-hidden="true" />
                 {submitting ? "Sharing…" : "Share Gratitude"}
