@@ -79,6 +79,7 @@ export type PushPayload = {
   //   "nearby_requests"    → notif_nearby_requests
   //   "task_accepted"      → notif_task_accepted
   //   "wallet"             → notif_wallet_updates
+  //   "pledge_reminders"   → notif_pledge_reminders
   //   "community"          → notif_community_activity
   //   "exchange"           → notif_exchange_activity
   //   "exchange_digest"    → notif_exchange_digest
@@ -197,6 +198,7 @@ async function userAllowsNotif(
       notif_nearby_requests: userSettingsTable.notif_nearby_requests,
       notif_task_accepted: userSettingsTable.notif_task_accepted,
       notif_wallet_updates: userSettingsTable.notif_wallet_updates,
+      notif_pledge_reminders: userSettingsTable.notif_pledge_reminders,
       notif_community_activity: userSettingsTable.notif_community_activity,
       notif_emergency: userSettingsTable.notif_emergency,
       notif_exchange_activity: userSettingsTable.notif_exchange_activity,
@@ -222,6 +224,7 @@ async function userAllowsNotif(
   switch (notifType) {
     case "nearby_requests": return s.notif_nearby_requests ?? true;
     case "wallet":          return s.notif_wallet_updates ?? true;
+    case "pledge_reminders": return s.notif_pledge_reminders ?? true;
     case "community":       return s.notif_community_activity ?? false;
     case "exchange":
     case "exchange_digest": {

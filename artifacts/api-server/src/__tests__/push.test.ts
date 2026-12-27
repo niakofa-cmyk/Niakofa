@@ -166,4 +166,45 @@ describe("web-push subscription cleanup", () => {
 
     expect(sendNotification).not.toHaveBeenCalled();
   });
+
+  it("gates pledge reminders on notif_pledge_reminders, not wallet updates", async () => {
+    const endpoint = "https://push.example/pledge";
+    const settings = (row: Record<string, boolean>) => {
+      selectFrom.mockImplementation((table: unknown) => {
+        if (table === pushSubscriptionsTable) {
+          return {
+            where: jest.fn(() =>
+              Promise.resolve([{ subscription: { endpoint } }]),
+            ),
+          };
+        }
+        return {
+          where: jest.fn(() => ({
+            limit: jest.fn().mockResolvedValue([row]),
+          })),
+        };
+      });
+    };
+
+    // Toggle off: skipped even though wallet updates are on.
+    settings({ notif_pledge_reminders: false, notif_wallet_updates: true });
+    const skipped = await sendPushToUser(37, {
+      title: "Pay It Forward — Repayment Reminder",
+      body: "Your contribution is due soon",
+      notifType: "pledge_reminders",
+    });
+    expect(skipped.status).toBe("skipped");
+    expect(sendNotification).not.toHaveBeenCalled();
+
+    // Toggle on: delivered even though wallet updates are off.
+    sendNotification.mockResolvedValue(undefined);
+    settings({ notif_pledge_reminders: true, notif_wallet_updates: false });
+    const delivered = await sendPushToUser(37, {
+      title: "Pay It Forward — Repayment Reminder",
+      body: "Your contribution is due soon",
+      notifType: "pledge_reminders",
+    });
+    expect(delivered.status).toBe("delivered");
+    expect(sendNotification).toHaveBeenCalledTimes(1);
+  });
 });

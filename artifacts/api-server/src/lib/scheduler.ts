@@ -1149,7 +1149,7 @@ async function processScheduledReminders(): Promise<void> {
       body: `Reminder: your $${payment.amount.toFixed(2)} contribution is due ${d}. Pay manually from Wallet; no card is charged automatically. The existing pledge lifecycle still applies.`,
       urgency: "normal",
       requestId: payment.request_id ?? undefined,
-      notifType: "wallet" as const,
+      notifType: "pledge_reminders" as const,
     }).then(() => true).catch(() => false);
 
     // Record the send time so this payment isn't reminded again within 24 hours.
@@ -1241,7 +1241,7 @@ async function processPifNudges(): Promise<void> {
           body: copy.body,
           urgency: "normal",
           requestId: req.id,
-          notifType: "wallet" as const,
+          notifType: "pledge_reminders" as const,
         });
         logger.info({ request_id: req.id, window_days: windowDays }, "pif-nudge: reminder sent");
       } catch (error) {

@@ -106,7 +106,7 @@ async function reconcilePledges(_job: Job): Promise<void> {
         body: `Your ${amountStr} contribution is due ${dateStr}. Pay manually from Wallet; no card is charged automatically. The existing pledge lifecycle still applies.`,
         urgency: "normal",
         requestId: request.id ?? undefined,
-        notifType: "wallet" as const,
+        notifType: "pledge_reminders" as const,
       }).then(() => true).catch(err => {
         logger.warn({ err, user_id: scheduled.user_id }, "pledge-worker: push reminder failed (non-fatal)");
         return false;
