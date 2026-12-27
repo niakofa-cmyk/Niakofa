@@ -468,6 +468,10 @@ export async function processRecurringRequests(): Promise<void> {
         await db.update(recurringRequestsTable).set({
           next_fire_at: nextFire,
         }).where(eq(recurringRequestsTable.id, sub.id));
+        // Owner-directed notices use the always-on task_accepted class:
+        // nearby_requests is the helper-discovery opt-in, so a requester
+        // who turned that off (or paused optional alerts) would never
+        // learn their own recurring request didn't post / needs payment.
         await sendPushToUser(sub.user_id, {
           title: "Recurring request not posted — amount needed",
           body:
@@ -476,7 +480,7 @@ export async function processRecurringRequests(): Promise<void> {
             "but has no amount. Delete it and recreate it with an amount, or choose Goodwill. " +
             "The next scheduled occurrence will check again.",
           urgency: "normal",
-          notifType: "nearby_requests" as const,
+          notifType: "task_accepted" as const,
         }).catch(() => {
           logger.warn(
             { recurringId: sub.id },
@@ -531,7 +535,7 @@ export async function processRecurringRequests(): Promise<void> {
               `$${sub.pay_it_forward_amount!.toFixed(2)}. Lower the amount, or post it as ` +
               "Pay Now or Goodwill. The next scheduled occurrence will check again.",
             urgency: "normal",
-            notifType: "nearby_requests" as const,
+            notifType: "task_accepted" as const,
           }).catch(() => {
             logger.warn(
               { recurringId: sub.id },
@@ -585,7 +589,7 @@ export async function processRecurringRequests(): Promise<void> {
             "payment from the request page and it will go live to nearby helpers.",
           urgency: "normal",
           requestId: newReq?.id,
-          notifType: "nearby_requests" as const,
+          notifType: "task_accepted" as const,
         }).catch(() => {
           logger.warn(
             { recurringId: sub.id },

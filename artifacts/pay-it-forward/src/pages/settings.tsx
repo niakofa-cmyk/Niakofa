@@ -86,6 +86,7 @@ function NotificationPreferences({ userId }: { userId: number }) {
   const [prefs, setPrefs] = useState({
     notif_nearby_requests: true,
     notif_wallet_updates: true,
+    notif_pledge_reminders: true,
     notif_community_activity: false,
     notif_exchange_activity: false,
     notif_exchange_digest: false,
@@ -107,6 +108,7 @@ function NotificationPreferences({ userId }: { userId: number }) {
           setPrefs({
             notif_nearby_requests: data.notif_nearby_requests ?? true,
             notif_wallet_updates: data.notif_wallet_updates ?? true,
+            notif_pledge_reminders: data.notif_pledge_reminders ?? true,
             notif_community_activity: data.notif_community_activity ?? false,
             notif_exchange_activity: data.notif_exchange_activity ?? false,
             notif_exchange_digest: data.notif_exchange_digest ?? false,
@@ -128,6 +130,7 @@ function NotificationPreferences({ userId }: { userId: number }) {
   const labels: Record<keyof typeof prefs, string> = {
     notif_nearby_requests: "Nearby help requests",
     notif_wallet_updates: "Wallet & pledge updates",
+    notif_pledge_reminders: "Pay-it-forward reminders",
     notif_community_activity: "Community activity feed",
     notif_exchange_activity: "Exchange activity near me",
     notif_exchange_digest: "Weekly Exchange digest",

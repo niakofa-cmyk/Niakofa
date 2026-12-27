@@ -5,6 +5,7 @@ import type {
   sendPushToAllHelpers as SendPushToAllHelpers,
   sendPushToUser as SendPushToUser,
   withinServiceRadius as WithinServiceRadius,
+  nearbyRequestAlert as NearbyRequestAlert,
 } from "../routes/push.js";
 
 process.env.VAPID_PUBLIC_KEY = "test-public-key";
@@ -62,9 +63,10 @@ let deliverToSubs: typeof DeliverToSubs;
 let sendPushToUser: typeof SendPushToUser;
 let sendPushToAllHelpers: typeof SendPushToAllHelpers;
 let withinServiceRadius: typeof WithinServiceRadius;
+let nearbyRequestAlert: typeof NearbyRequestAlert;
 
 beforeAll(async () => {
-  ({ deliverToSubs, sendPushToUser, sendPushToAllHelpers, withinServiceRadius } = await import("../routes/push.js"));
+  ({ deliverToSubs, sendPushToUser, sendPushToAllHelpers, withinServiceRadius, nearbyRequestAlert } = await import("../routes/push.js"));
 });
 
 beforeEach(() => {
@@ -247,5 +249,21 @@ describe("web-push subscription cleanup", () => {
     expect(withinServiceRadius(4.9, null, false)).toBe(true);
     // Emergency bypasses the radius like other preference gates.
     expect(withinServiceRadius(14, 1, true)).toBe(true);
+  });
+
+  it("keeps emergency/high go-live alerts at 15 miles with the right class", () => {
+    const emergency = nearbyRequestAlert({ urgency: "emergency", title: "Need help now", id: 7 });
+    expect(emergency.radiusMiles).toBe(15);
+    expect(emergency.payload.notifType).toBe("emergency");
+    expect(emergency.payload.requestId).toBe(7);
+
+    const high = nearbyRequestAlert({ urgency: "high", title: "Urgent", id: 8 });
+    expect(high.radiusMiles).toBe(15);
+    expect(high.payload.notifType).toBe("nearby_requests");
+
+    const normal = nearbyRequestAlert({ urgency: "medium", title: "Groceries", id: 9 });
+    expect(normal.radiusMiles).toBe(5);
+    expect(normal.payload.notifType).toBe("nearby_requests");
+    expect(normal.payload.body).toBe("Groceries");
   });
 });

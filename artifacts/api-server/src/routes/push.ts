@@ -106,6 +106,37 @@ export type PushDeliveryResult = {
   fallbackEmailSent: boolean;
 };
 
+/**
+ * Radius + payload for alerting nearby helpers that a request just went
+ * live. Emergency/high requests alert 15 miles and emergencies use the
+ * always-on "emergency" class; everything else is a 5-mile opt-in
+ * "nearby_requests" alert. Every go-live path (creation, payment-hold
+ * release, rematch) must use this so an urgent request never downgrades
+ * to a gated local alert just because payment confirmed after posting.
+ */
+export function nearbyRequestAlert(request: {
+  urgency: string;
+  title: string;
+  id: number;
+}): { radiusMiles: number; payload: PushPayload } {
+  const urgent = request.urgency === "emergency" || request.urgency === "high";
+  return {
+    radiusMiles: urgent ? 15 : 5,
+    payload: {
+      title:
+        request.urgency === "emergency"
+          ? "🚨 EMERGENCY — Help Needed Now!"
+          : urgent
+            ? "🔴 Urgent Request Nearby"
+            : "💙 Help Request Near You",
+      body: request.title,
+      urgency: request.urgency,
+      requestId: request.id,
+      notifType: request.urgency === "emergency" ? "emergency" : "nearby_requests",
+    },
+  };
+}
+
 function pushOptions(urgency?: string): webpush.RequestOptions {
   return {
     urgency: urgency === "emergency" ? "high" : "normal",
