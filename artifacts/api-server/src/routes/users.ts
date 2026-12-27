@@ -39,6 +39,7 @@ import {
 } from "../lib/settings-validation";
 import { normalizeHelperSkills } from "../lib/helper-skills";
 import { isExactCentAmount } from "../lib/money-amounts";
+import { CURRENT_TOS_VERSION, validateTosAcceptance } from "../lib/tos-waiver";
 import {
   normalizeHelperProfile,
   normalizeHelperQualifications,
@@ -1833,13 +1834,21 @@ router.get("/users/:id/sponsor-history", requireAuth, resolveMeParam, requireOwn
 // ── POST /users/me/accept-tos — record liability/community ToS acceptance ─────
 // Called by the WaiverModal after the user scrolls through and checks all boxes.
 // Stores the version string so future ToS updates can require re-acceptance.
-// This is a best-effort server record — the frontend already shows and enforces
-// the full ToS text, so a network failure here does NOT block the request post.
+// Only the current version may be recorded (see lib/tos-waiver): a stale
+// client must not overwrite a current acceptance with an old version, and
+// arbitrary client-supplied strings are not an acceptance record. The
+// frontend keeps the waiver modal open for retry when this fails.
 router.post("/users/me/accept-tos", requireAuth, async (req, res) => {
   const userId = req.authenticatedUserId!;
-  const { version } = req.body as { version?: string };
-
-  if (!version) return res.status(400).json({ error: "version is required" });
+  const acceptance = validateTosAcceptance(req.body);
+  if (!acceptance.ok) {
+    return res.status(400).json({
+      error: acceptance.error,
+      requires_tos_waiver: true,
+      current_version: CURRENT_TOS_VERSION,
+    });
+  }
+  const { version } = acceptance;
 
   await db
     .update(usersTable)

@@ -38,6 +38,7 @@ import { cancellationFeesEnabled, settleRequestCancellation } from "../lib/cance
 import { checkNoShowEvidence } from "../lib/cancellation-policy";
 import { isCompletedActivityHidden } from "../lib/activity-sharing";
 import { TipWalletBody, isExactCentAmount } from "../lib/money-amounts";
+import { CURRENT_TOS_VERSION } from "../lib/tos-waiver";
 import { sendReceipt } from "../lib/mailer";
 import { moderateRequestText } from "../lib/post-moderation";
 import { validateRequestCreateFields } from "../lib/request-create-validation";
@@ -522,10 +523,9 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
   //
   // Note: we use req.authenticatedUserId (not parsed.data.requester_id) so a
   // caller cannot spoof a different user's acceptance record.
-  // Keep this in sync with WaiverModal.tsx CURRENT_TOS_VERSION.
-  // When the ToS is updated, bump both strings — old acceptances are then
-  // treated as stale and the gate forces re-acceptance.
-  const CURRENT_TOS_VERSION = "2026-07";
+  // CURRENT_TOS_VERSION lives in lib/tos-waiver (keep in sync with
+  // WaiverModal.tsx). When the ToS is updated, bump both strings — old
+  // acceptances are then treated as stale and the gate forces re-acceptance.
   if (isSensitiveCategory(parsed.data.category)) {
     const authenticatedUserId = req.authenticatedUserId!;
     const [requesterRow] = await db

@@ -16,6 +16,7 @@ import { withPifReserveLock } from "../lib/pif-reserve-lock";
 import { isSensitiveCategory } from "@workspace/trust-tiers";
 import { computeNextFireAt, TIME_OF_DAY_PATTERN } from "../lib/recurring-schedule";
 import { RecurringPayAmount } from "../lib/money-amounts";
+import { CURRENT_TOS_VERSION } from "../lib/tos-waiver";
 
 export { computeNextFireAt };
 import { z } from "zod";
@@ -106,8 +107,7 @@ router.post("/recurring", requireAuth, requireApproved, async (req, res) => {
   // ToS waiver gate, mirroring POST /requests: a recurring subscription in a
   // sensitive category auto-posts requests in that category, so it must not
   // bypass the liability-waiver acceptance normal posting requires.
-  // Keep CURRENT_TOS_VERSION in sync with requests.ts / WaiverModal.tsx.
-  const CURRENT_TOS_VERSION = "2026-07";
+  // CURRENT_TOS_VERSION lives in lib/tos-waiver (keep in sync with WaiverModal.tsx).
   if (isSensitiveCategory(data.category)) {
     const [requesterRow] = await db
       .select({
