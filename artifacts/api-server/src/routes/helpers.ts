@@ -6,6 +6,7 @@ import { requireAdmin } from "../middlewares/authz";
 import { eq, and, sql, inArray, ne } from "drizzle-orm";
 import { GetOnlineHelpersQueryParams } from "@workspace/api-zod";
 import { computeMatchScore } from "../lib/matching";
+import { isHelperProfileHidden } from "../lib/profile-visibility";
 
 /**
  * Fuzz helper live-location by ~100 m — same order of magnitude as the
@@ -64,10 +65,19 @@ router.get("/helpers/online", requireAuth, async (req, res) => {
 
   // Only include helpers who've opted in via Settings — same
   // privacy_live_location preference enforced on the location-update route.
+  // "Profile discoverable" (privacy_profile_visible) also applies here:
+  // this list is exactly "searching for helpers", so a hidden profile must
+  // not appear with name/avatar/live position just because live location
+  // sharing is on.
   const optedInUserIds = await db
     .select({ user_id: userSettingsTable.user_id })
     .from(userSettingsTable)
-    .where(eq(userSettingsTable.privacy_live_location, true));
+    .where(
+      and(
+        eq(userSettingsTable.privacy_live_location, true),
+        eq(userSettingsTable.privacy_profile_visible, true),
+      ),
+    );
   const optedInIdSet = optedInUserIds.map(r => r.user_id);
   if (optedInIdSet.length === 0) return res.json([]);
 
@@ -159,6 +169,18 @@ router.get("/helpers/:id", requireAuth, async (req, res) => {
     .limit(1);
 
   if (!helper || helper.helper_status !== "approved") {
+    return res.status(404).json({ error: "Helper not found" });
+  }
+
+  // Enforce "Profile discoverable" here too — this returns the same profile
+  // card GET /users/:id/public withholds for a hidden profile (owner/admin
+  // excepted, same 404 as a missing helper).
+  if (
+    await isHelperProfileHidden({
+      helperId,
+      callerId: req.authenticatedUserId,
+    })
+  ) {
     return res.status(404).json({ error: "Helper not found" });
   }
 
