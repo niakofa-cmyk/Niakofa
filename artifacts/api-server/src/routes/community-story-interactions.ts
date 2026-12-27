@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 import {
   communityStoriesTable,
   communityStoryReactionsTable,
@@ -12,7 +12,8 @@ import {
 import { requireApproved, requireAuth } from "../middlewares/auth";
 import { generalApiLimiter } from "../middlewares/rate-limit";
 import { communityPostLimiter } from "../middlewares/rate-limit";
-import { moderatePostText } from "../lib/post-moderation";
+import { moderatePostText, moderationStorage } from "../lib/post-moderation";
+import { recordContentModerationEvent } from "../lib/content-moderation-audit";
 import { normalizeCommunityStoryMentionQuery } from "../lib/community-story-policy";
 import { createMessageNotification } from "../lib/message-notifications";
 import { sendToUser } from "../lib/ws-hub";
@@ -73,12 +74,19 @@ router.get("/community/stories/:id/comments", requireAuth, requireApproved, gene
     id: communityStoryCommentsTable.id,
     body: communityStoryCommentsTable.body,
     author_user_id: communityStoryCommentsTable.author_user_id,
+    moderation_status: communityStoryCommentsTable.moderation_status,
     created_at: communityStoryCommentsTable.created_at,
     author_name: usersTable.name,
     avatar_url: usersTable.avatar_url,
   }).from(communityStoryCommentsTable)
     .leftJoin(usersTable, eq(usersTable.id, communityStoryCommentsTable.author_user_id))
-    .where(and(eq(communityStoryCommentsTable.story_id, id), eq(communityStoryCommentsTable.moderation_status, "approved")))
+    .where(and(
+      eq(communityStoryCommentsTable.story_id, id),
+      or(
+        eq(communityStoryCommentsTable.moderation_status, "approved"),
+        eq(communityStoryCommentsTable.author_user_id, req.authenticatedUserId!),
+      ),
+    ))
     .orderBy(communityStoryCommentsTable.created_at)
     .limit(50);
   const [total] = await db.select({ count: sql<number>`count(*)::int` })
@@ -89,7 +97,7 @@ router.get("/community/stories/:id/comments", requireAuth, requireApproved, gene
     story_id: id,
     total: Number(total?.count ?? 0),
     comments: rows.map((row) => ({
-      id: row.id, body: row.body, created_at: row.created_at.toISOString(),
+      id: row.id, body: row.body, moderation_status: row.moderation_status, created_at: row.created_at.toISOString(),
       author: { id: row.author_user_id, name: row.author_name ?? "Former member", avatar_url: row.avatar_url },
       viewer_can_delete: row.author_user_id === viewerId || story.author_user_id === viewerId,
     })),
@@ -109,14 +117,45 @@ router.post("/community/stories/:id/comments", requireAuth, requireApproved, com
     return res.status(403).json({ error: "An approved, active account is required to comment." });
   }
   const moderation = moderatePostText(body);
+  if (moderation.blocked) {
+    await recordContentModerationEvent({
+      contentType: "community_story_comment",
+      actorUserId: req.authenticatedUserId!,
+      decision: "blocked",
+      reason: moderation.reason,
+    });
+    return res.status(422).json({ error: "This comment cannot be accepted.", moderation_status: "blocked" });
+  }
+  const storedModeration = moderationStorage(moderation);
   try {
     const [comment] = await db.insert(communityStoryCommentsTable).values({
-      story_id: id, author_user_id: req.authenticatedUserId!, body, moderation_status: moderation.status,
-    }).returning({ id: communityStoryCommentsTable.id, created_at: communityStoryCommentsTable.created_at });
-    if (moderation.status !== "approved") {
-      return res.status(202).json({ ok: true, moderation_pending: true, comment_id: comment?.id });
+      story_id: id,
+      author_user_id: req.authenticatedUserId!,
+      body,
+      moderation_status: storedModeration.moderation_status,
+      moderation_reason: storedModeration.moderation_reason,
+    }).returning({
+      id: communityStoryCommentsTable.id,
+      created_at: communityStoryCommentsTable.created_at,
+      moderation_status: communityStoryCommentsTable.moderation_status,
+    });
+    if (!comment) return res.status(500).json({ error: "Comment could not be saved." });
+    await recordContentModerationEvent({
+      contentType: "community_story_comment",
+      contentId: comment.id,
+      actorUserId: req.authenticatedUserId!,
+      decision: moderation.decision,
+      reason: storedModeration.moderation_reason,
+    });
+    if (moderation.decision === "held") {
+      return res.status(202).json({
+        ok: true,
+        moderation_pending: true,
+        moderation_status: "held",
+        comment_id: comment.id,
+      });
     }
-    return res.status(201).json({ ok: true, comment: { id: comment?.id, body, created_at: comment?.created_at?.toISOString(), viewer_can_delete: true } });
+    return res.status(201).json({ ok: true, comment: { id: comment.id, body, moderation_status: comment.moderation_status, created_at: comment.created_at.toISOString(), viewer_can_delete: true } });
   } catch {
     return res.status(500).json({ error: "Comment could not be saved." });
   }

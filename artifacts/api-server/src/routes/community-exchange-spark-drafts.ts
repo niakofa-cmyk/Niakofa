@@ -10,6 +10,8 @@ import {
 import { requireApproved, requireAuth } from "../middlewares/auth";
 import { generalApiLimiter } from "../middlewares/rate-limit";
 import { moderatePostText } from "../lib/post-moderation";
+import { moderationStorage } from "../lib/post-moderation";
+import { recordContentModerationEvent } from "../lib/content-moderation-audit";
 import { isMediaPlatformV21Enabled } from "../lib/media-platform";
 import { mediaProcessingQueue } from "../lib/queue";
 import { getStorageReadiness } from "../lib/storageReadiness";
@@ -381,16 +383,28 @@ router.post(
       }
       const caption = cleanCaption(parsed.data.caption ?? spark.caption) || null;
       const moderation = moderatePostText(caption ?? "");
+      if (moderation.blocked) {
+        return {
+          kind: "blocked" as const,
+          reason: moderation.reason,
+          mediaAssetId: asset.id,
+        };
+      }
+      const storedModeration = moderationStorage(moderation);
 
       await tx.update(exchangeSparksTable).set({
         caption,
         community_id: listing.community_id,
-        status: moderation.status === "approved" ? "published" : "pending",
+        status: storedModeration.moderation_status === "approved" ? "published" : "pending",
+        moderation_status: storedModeration.moderation_status,
+        moderation_reason: storedModeration.moderation_reason,
         updated_at: new Date(),
       }).where(eq(exchangeSparksTable.id, sparkId));
       return {
         kind: "published" as const,
-        status: moderation.status === "approved" ? "published" as const : "pending" as const,
+        status: storedModeration.moderation_status === "approved" ? "published" as const : "pending" as const,
+        decision: moderation.decision,
+        reason: storedModeration.moderation_reason,
         replayed: false as const,
         mediaAssetId: asset.id,
       };
@@ -399,6 +413,25 @@ router.post(
     if (result.kind === "not-found") return res.status(404).json({ error: "Spark draft not found." });
     if (result.kind === "conflict") return res.status(409).json({ error: result.error });
     if (result.kind === "unavailable") return featureUnavailableResponse(res, result.code);
+    if (result.kind === "blocked") {
+      await recordContentModerationEvent({
+        contentType: "exchange_spark",
+        contentId: sparkId,
+        actorUserId: userId,
+        decision: "blocked",
+        reason: result.reason,
+      });
+      return res.status(422).json({ error: "This Spark cannot be published.", moderation_status: "blocked" });
+    }
+    if (!result.replayed) {
+      await recordContentModerationEvent({
+        contentType: "exchange_spark",
+        contentId: sparkId,
+        actorUserId: userId,
+        decision: result.decision,
+        reason: result.reason,
+      });
+    }
     logger.info(buildExchangeSparkAuditEvent({
       action: result.replayed ? "publish_replayed" : "publish_result",
       actorUserId: userId,

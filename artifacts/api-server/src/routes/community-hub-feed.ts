@@ -25,6 +25,8 @@ import {
 import { requireApproved, requireAuth } from "../middlewares/auth";
 import { communityLikeLimiter, communityPostLimiter, generalApiLimiter } from "../middlewares/rate-limit";
 import { moderatePostText } from "../lib/post-moderation";
+import { moderationStorage } from "../lib/post-moderation";
+import { recordContentModerationEvent } from "../lib/content-moderation-audit";
 import { deleteAsset, deleteAssetStrict, putAsset, streamAssetSameOrigin } from "../lib/storage";
 import { broadcast } from "../lib/ws-hub";
 import { randomUUID } from "node:crypto";
@@ -126,7 +128,10 @@ async function visibleCommunityMediaForViewer(mediaId: number, userId: number): 
     .innerJoin(usersTable, eq(usersTable.id, hubCommunityPostsTable.author_id))
     .where(and(
       eq(hubCommunityPostMediaTable.id, mediaId),
-      eq(hubCommunityPostsTable.moderation_status, "approved"),
+      or(
+        eq(hubCommunityPostsTable.moderation_status, "approved"),
+        eq(hubCommunityPostsTable.author_id, userId),
+      ),
       approvedVisibleUser,
     ))
     .limit(1);
@@ -254,13 +259,17 @@ router.get("/community/hubs/:hubId/feed", requireAuth, async (req, res) => {
       author_id: hubCommunityPostsTable.author_id,
       author_name: usersTable.name,
       author_avatar: usersTable.avatar_url,
+      moderation_status: hubCommunityPostsTable.moderation_status,
       created_at: hubCommunityPostsTable.created_at,
     })
     .from(hubCommunityPostsTable)
     .innerJoin(usersTable, eq(usersTable.id, hubCommunityPostsTable.author_id))
     .where(and(
       eq(hubCommunityPostsTable.hub_id, hubId),
-      eq(hubCommunityPostsTable.moderation_status, "approved"),
+      or(
+        eq(hubCommunityPostsTable.moderation_status, "approved"),
+        eq(hubCommunityPostsTable.author_id, req.authenticatedUserId!),
+      ),
       approvedVisibleUser,
     ))
     .orderBy(desc(hubCommunityPostsTable.created_at))
@@ -298,12 +307,16 @@ router.get("/community/hubs/:hubId/feed", requireAuth, async (req, res) => {
         body: hubCommunityPostCommentsTable.body,
         author_name: usersTable.name,
         author_avatar: usersTable.avatar_url,
+      moderation_status: hubCommunityPostCommentsTable.moderation_status,
         created_at: hubCommunityPostCommentsTable.created_at,
       }).from(hubCommunityPostCommentsTable)
         .innerJoin(usersTable, eq(usersTable.id, hubCommunityPostCommentsTable.author_id))
         .where(and(
           inArray(hubCommunityPostCommentsTable.post_id, postIds),
-          eq(hubCommunityPostCommentsTable.moderation_status, "approved"),
+          or(
+            eq(hubCommunityPostCommentsTable.moderation_status, "approved"),
+            eq(hubCommunityPostCommentsTable.author_id, req.authenticatedUserId!),
+          ),
           approvedVisibleUser,
         ))
         .orderBy(desc(hubCommunityPostCommentsTable.created_at)),
@@ -627,14 +640,31 @@ router.post("/community/hubs/:hubId/posts", requireAuth, communityPostLimiter, a
   if (!author) return res.status(401).json({ error: "User not found." });
 
   const moderation = moderatePostText(parsed.data.body);
+  if (moderation.blocked) {
+    await recordContentModerationEvent({
+      contentType: "community_post",
+      actorUserId: req.authenticatedUserId!,
+      decision: "blocked",
+      reason: moderation.reason,
+    });
+    return res.status(422).json({ error: "This post cannot be accepted.", moderation_status: "blocked" });
+  }
+  const storedModeration = moderationStorage(moderation);
   const [post] = await db.insert(hubCommunityPostsTable).values({
     hub_id: hubId,
     author_id: req.authenticatedUserId!,
     body: parsed.data.body,
-    moderation_status: moderation.status,
-    moderation_reason: moderation.reason,
+    moderation_status: storedModeration.moderation_status,
+    moderation_reason: storedModeration.moderation_reason,
   }).returning();
   if (!post) return res.status(500).json({ error: "Post could not be saved." });
+  await recordContentModerationEvent({
+    contentType: "community_post",
+    contentId: post.id,
+    actorUserId: req.authenticatedUserId!,
+    decision: moderation.decision,
+    reason: storedModeration.moderation_reason,
+  });
 
   const publicPost = {
     id: post.id,
@@ -643,6 +673,7 @@ router.post("/community/hubs/:hubId/posts", requireAuth, communityPostLimiter, a
     author_id: post.author_id,
     author_name: author.name,
     author_avatar: author.avatar_url,
+    moderation_status: post.moderation_status,
     created_at: post.created_at,
     media: [],
     comments: [],
@@ -677,7 +708,7 @@ router.post("/community/hubs/:hubId/posts/:postId/media", requireAuth, community
   if (post.author_id !== req.authenticatedUserId!) {
     return res.status(403).json({ error: "Only the post author can add media." });
   }
-  if (post.moderation_status !== "approved") {
+  if (post.moderation_status !== "approved" && post.moderation_status !== "held") {
     return res.status(409).json({
       error: "This Hub post is no longer accepting media.",
       error_code: "HUB_POST_UNAVAILABLE",
@@ -688,6 +719,18 @@ router.post("/community/hubs/:hubId/posts/:postId/media", requireAuth, community
   if (!decoded) {
     return res.status(400).json({ error: "Unsupported media type or file is larger than 5 MB." });
   }
+  const moderation = moderatePostText(parsed.data.alt_text ?? "");
+  if (moderation.blocked) {
+    await recordContentModerationEvent({
+      contentType: "community_post",
+      contentId: postId,
+      actorUserId: req.authenticatedUserId!,
+      decision: "blocked",
+      reason: moderation.reason,
+    });
+    return res.status(422).json({ error: "This media caption cannot be accepted.", moderation_status: "blocked" });
+  }
+  const storedModeration = moderationStorage(moderation);
   if (isMediaPlatformV21Enabled() && !mediaProcessingQueue) {
     return res.status(503).json({
       error: "Media processing is not available. Please try again shortly.",
@@ -713,8 +756,16 @@ router.post("/community/hubs/:hubId/posts/:postId/media", requireAuth, community
         ))
         .limit(1)
         .for("share");
-      if (!lockedPost || lockedPost.moderation_status !== "approved") {
+      if (!lockedPost || !["approved", "held"].includes(lockedPost.moderation_status)) {
         return { kind: "unavailable" as const };
+      }
+      if (storedModeration.moderation_status === "held" && lockedPost.moderation_status !== "held") {
+        await tx.update(hubCommunityPostsTable)
+          .set({
+            moderation_status: "held",
+            moderation_reason: storedModeration.moderation_reason,
+          })
+          .where(eq(hubCommunityPostsTable.id, postId));
       }
       let mediaAssetId: number | null = null;
       let processingJob: { id: number; mediaType: string } | null = null;
@@ -766,6 +817,13 @@ router.post("/community/hubs/:hubId/posts/:postId/media", requireAuth, community
       });
     }
     committed = true;
+    await recordContentModerationEvent({
+      contentType: "community_post",
+      contentId: postId,
+      actorUserId: req.authenticatedUserId!,
+      decision: moderation.decision,
+      reason: storedModeration.moderation_reason,
+    });
     if (result.processingJob) {
       try {
         await enqueueMediaAssetProcessing(result.processingJob.id, result.processingJob.mediaType);
@@ -991,14 +1049,31 @@ router.post("/community/hubs/:hubId/posts/:postId/comments", requireAuth, commun
     .limit(1);
   if (!post) return res.status(404).json({ error: "Community post not found." });
   const moderation = moderatePostText(parsed.data.body);
+  if (moderation.blocked) {
+    await recordContentModerationEvent({
+      contentType: "community_comment",
+      actorUserId: req.authenticatedUserId!,
+      decision: "blocked",
+      reason: moderation.reason,
+    });
+    return res.status(422).json({ error: "This comment cannot be accepted.", moderation_status: "blocked" });
+  }
+  const storedModeration = moderationStorage(moderation);
   const [comment] = await db.insert(hubCommunityPostCommentsTable).values({
     post_id: postId,
     author_id: req.authenticatedUserId!,
     body: parsed.data.body,
-    moderation_status: moderation.status,
-    moderation_reason: moderation.reason,
+    moderation_status: storedModeration.moderation_status,
+    moderation_reason: storedModeration.moderation_reason,
   }).returning();
   if (!comment) return res.status(500).json({ error: "Comment could not be saved." });
+  await recordContentModerationEvent({
+    contentType: "community_comment",
+    contentId: comment.id,
+    actorUserId: req.authenticatedUserId!,
+    decision: moderation.decision,
+    reason: storedModeration.moderation_reason,
+  });
   if (comment.moderation_status === "approved") {
     void broadcast({
       type: "hub_community_post_updated",

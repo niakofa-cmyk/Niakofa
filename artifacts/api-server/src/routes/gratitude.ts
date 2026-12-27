@@ -6,6 +6,8 @@ import { requireApproved, requireAuth } from "../middlewares/auth";
 import { communityPostLimiter } from "../middlewares/rate-limit";
 import { CreateGratitudeBody, resolveGratitudeAttribution } from "../lib/gratitude-attribution";
 import { logger } from "../lib/logger";
+import { moderatePostText, moderationStorage } from "../lib/post-moderation";
+import { recordContentModerationEvent } from "../lib/content-moderation-audit";
 
 const router = Router();
 
@@ -34,8 +36,17 @@ router.get("/gratitude", requireAuth, requireApproved, async (req, res) => {
       eq(requestsTable.requester_id, gratitudePostsTable.author_id),
       eq(requestsTable.helper_id, gratitudePostsTable.helper_id),
       or(
-        eq(gratitudePostsTable.author_id, userId),
-        eq(gratitudePostsTable.helper_id, userId),
+        and(
+          eq(gratitudePostsTable.moderation_status, "approved"),
+          or(
+            eq(gratitudePostsTable.author_id, userId),
+            eq(gratitudePostsTable.helper_id, userId),
+          ),
+        ),
+        and(
+          eq(gratitudePostsTable.moderation_status, "held"),
+          eq(gratitudePostsTable.author_id, userId),
+        ),
       ),
     ))
     .orderBy(desc(gratitudePostsTable.created_at))
@@ -50,6 +61,17 @@ router.post("/gratitude", requireAuth, requireApproved, communityPostLimiter, as
   }
 
   const authorId = req.authenticatedUserId!;
+  const moderation = moderatePostText(parsed.data.message);
+  if (moderation.blocked) {
+    await recordContentModerationEvent({
+      contentType: "gratitude",
+      actorUserId: authorId,
+      decision: "blocked",
+      reason: moderation.reason,
+    });
+    return res.status(422).json({ error: "This thank-you cannot be accepted.", moderation_status: "blocked" });
+  }
+  const storedModeration = moderationStorage(moderation);
   const [author] = await db
     .select({
       name: usersTable.name,
@@ -120,10 +142,17 @@ router.post("/gratitude", requireAuth, requireApproved, communityPostLimiter, as
       author_id: authorId,
       author_name: author.name,
       author_avatar: author.avatar_url,
-      moderation_status: "approved",
-      moderation_reason: null,
+      moderation_status: storedModeration.moderation_status,
+      moderation_reason: storedModeration.moderation_reason,
     })
     .returning();
+  await recordContentModerationEvent({
+    contentType: "gratitude",
+    contentId: post.id,
+    actorUserId: authorId,
+    decision: moderation.decision,
+    reason: storedModeration.moderation_reason,
+  });
 
   const privatePost = {
     id: post.id,
@@ -138,7 +167,7 @@ router.post("/gratitude", requireAuth, requireApproved, communityPostLimiter, as
     && helperRow.is_suspended === false
     && (helperRow.trust_score == null || helperRow.trust_score > -1)
     && helperRow.deletion_status === "active";
-  if (helperMayReceiveNow) {
+  if (helperMayReceiveNow && moderation.decision !== "held") {
     try {
       await sendToUser(attribution.helper_id, {
         type: "new_gratitude",
@@ -150,6 +179,9 @@ router.post("/gratitude", requireAuth, requireApproved, communityPostLimiter, as
         "gratitude: private recipient delivery failed",
       );
     }
+  }
+  if (moderation.decision === "held") {
+    return res.status(202).json({ ...privatePost, moderation_status: "held" });
   }
   return res.status(201).json(privatePost);
 });

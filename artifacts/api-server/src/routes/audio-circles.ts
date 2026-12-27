@@ -32,7 +32,7 @@ import {
   cityNeighborhoodsTable,
   usersTable,
 } from "@workspace/db";
-import { eq, and, isNull, desc, asc, inArray, sql } from "drizzle-orm";
+import { eq, and, isNull, desc, asc, inArray, sql, or } from "drizzle-orm";
 import { requireAuth, requireApproved } from "../middlewares/auth";
 import { generalApiLimiter } from "../middlewares/rate-limit";
 import { normalizeCityKey, ensureNeighborhoodsForCity } from "./community-neighborhoods";
@@ -45,6 +45,8 @@ import {
   clearCircleSession,
 } from "../lib/ws-hub";
 import { logger } from "../lib/logger";
+import { moderatePostText, moderationStorage } from "../lib/post-moderation";
+import { recordContentModerationEvent } from "../lib/content-moderation-audit";
 import { CircleStartLocationBody } from "../lib/circleLocationPolicy";
 import { requestCircleSummary } from "./nia-proxy";
 import {
@@ -1096,9 +1098,13 @@ const ChatBody = z.object({ body: z.string().trim().min(1).max(MAX_CHAT_LEN) });
 const CHAT_HISTORY_LIMIT = 200;
 
 // GET /audio-circle-sessions/:id/chat — fetch the last N messages.
-router.get("/audio-circle-sessions/:id/chat", requireAuth, generalApiLimiter, async (req, res) => {
+router.get("/audio-circle-sessions/:id/chat", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const sessionId = parseInt(String(req.params.id ?? ""), 10);
   if (isNaN(sessionId)) return res.status(400).json({ error: "Invalid id" });
+  const userId = req.authenticatedUserId!;
+  const { session, participant } = await requireActiveParticipant(sessionId, userId);
+  if (!session) return res.status(404).json({ error: "Session not live" });
+  if (!participant) return res.status(403).json({ error: "You're not in this session" });
 
   const rows = await db
     .select({
@@ -1106,12 +1112,19 @@ router.get("/audio-circle-sessions/:id/chat", requireAuth, generalApiLimiter, as
       body:       audioCircleMessagesTable.body,
       sent_at:    audioCircleMessagesTable.sent_at,
       sender_id:  audioCircleMessagesTable.sender_id,
+      moderation_status: audioCircleMessagesTable.moderation_status,
       name:       usersTable.name,
       avatar_url: usersTable.avatar_url,
     })
     .from(audioCircleMessagesTable)
     .leftJoin(usersTable, eq(usersTable.id, audioCircleMessagesTable.sender_id))
-    .where(eq(audioCircleMessagesTable.session_id, sessionId))
+    .where(and(
+      eq(audioCircleMessagesTable.session_id, sessionId),
+      or(
+        eq(audioCircleMessagesTable.moderation_status, "approved"),
+        eq(audioCircleMessagesTable.sender_id, userId),
+      ),
+    ))
     .orderBy(desc(audioCircleMessagesTable.sent_at))
     .limit(CHAT_HISTORY_LIMIT);
 
@@ -1121,6 +1134,7 @@ router.get("/audio-circle-sessions/:id/chat", requireAuth, generalApiLimiter, as
     name:       r.name ?? "Deleted user",
     avatar_url: r.avatar_url ?? null,
     body:       r.body,
+    moderation_status: r.moderation_status,
     created_at: r.sent_at.toISOString(),
   }));
 
@@ -1129,13 +1143,24 @@ router.get("/audio-circle-sessions/:id/chat", requireAuth, generalApiLimiter, as
 
 // POST /audio-circle-sessions/:id/chat — any active participant sends a chat message.
 // Enforces chat_enabled setting — returns 403 if the host has disabled chat.
-router.post("/audio-circle-sessions/:id/chat", requireAuth, generalApiLimiter, async (req, res) => {
+router.post("/audio-circle-sessions/:id/chat", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const sessionId = parseInt(String(req.params.id ?? ""), 10);
   if (isNaN(sessionId)) return res.status(400).json({ error: "Invalid id" });
   const parsed = ChatBody.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: `body is required and must be ≤ ${MAX_CHAT_LEN} characters` });
 
   const userId = req.authenticatedUserId!;
+  const moderation = moderatePostText(parsed.data.body);
+  if (moderation.blocked) {
+    await recordContentModerationEvent({
+      contentType: "circle_message",
+      actorUserId: userId,
+      decision: "blocked",
+      reason: moderation.reason,
+    });
+    return res.status(422).json({ error: "This message cannot be accepted.", moderation_status: "blocked" });
+  }
+  const storedModeration = moderationStorage(moderation);
   const { session, participant } = await requireActiveParticipant(sessionId, userId);
   if (!session) return res.status(404).json({ error: "Session not live" });
   if (!participant) return res.status(403).json({ error: "You're not in this session" });
@@ -1153,11 +1178,27 @@ router.post("/audio-circle-sessions/:id/chat", requireAuth, generalApiLimiter, a
 
   const [saved] = await db
     .insert(audioCircleMessagesTable)
-    .values({ session_id: sessionId, sender_id: userId, body: parsed.data.body })
+    .values({
+      session_id: sessionId,
+      sender_id: userId,
+      body: parsed.data.body,
+      moderation_status: storedModeration.moderation_status,
+      moderation_reason: storedModeration.moderation_reason,
+    })
     .returning({ id: audioCircleMessagesTable.id, sent_at: audioCircleMessagesTable.sent_at });
 
   const activeParticipants = await getActiveParticipants(sessionId);
-  sendToCircleParticipants(activeParticipants.map(p => p.user_id), {
+  await recordContentModerationEvent({
+    contentType: "circle_message",
+    contentId: saved.id,
+    actorUserId: userId,
+    decision: moderation.decision,
+    reason: storedModeration.moderation_reason,
+  });
+  const recipients = moderation.decision === "held"
+    ? [userId]
+    : activeParticipants.map((p) => p.user_id);
+  sendToCircleParticipants(recipients, {
     type: "circle_chat_message",
     payload: {
       session_id: sessionId,
@@ -1166,6 +1207,7 @@ router.post("/audio-circle-sessions/:id/chat", requireAuth, generalApiLimiter, a
       name:       user?.name ?? "Someone",
       avatar_url: user?.avatar_url ?? null,
       body:       parsed.data.body,
+      moderation_status: storedModeration.moderation_status,
       created_at: saved.sent_at.toISOString(),
     },
   });

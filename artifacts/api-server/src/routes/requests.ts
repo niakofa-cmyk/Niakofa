@@ -6,7 +6,7 @@ import { requireAdmin } from "../middlewares/authz";
 import { logHandledFailure } from "../lib/handled-failure";
 import { db, requestsTable, usersTable, transactionsTable, stripeAccountsTable, paymentTransactionsTable, requestHelpersTable, userSettingsTable, businessesTable, businessMembersTable, systemSettingsTable, communityPoolLedgerTable, ratingsTable, hubCommunityLeadersTable, chatMessagesTable, reportsTable } from "@workspace/db";
 import { scheduledPaymentsTable, mediaAssetsTable, requestMessageAttachmentsTable } from "@workspace/db/schema";
-import { eq, and, isNull, sql, inArray, desc } from "drizzle-orm";
+import { eq, and, isNull, sql, inArray, desc, or, isNotNull } from "drizzle-orm";
 import {
   GetRequestsQueryParams,
   GetRequestParams,
@@ -49,7 +49,8 @@ import { isCompletedActivityHidden } from "../lib/activity-sharing";
 import { TipWalletBody, isExactCentAmount } from "../lib/money-amounts";
 import { CURRENT_TOS_VERSION } from "../lib/tos-waiver";
 import { sendReceipt } from "../lib/mailer";
-import { moderateRequestText, isHeldRequestModeration } from "../lib/post-moderation";
+import { moderatePostText, moderateRequestText, moderationStorage, isHeldRequestModeration } from "../lib/post-moderation";
+import { recordContentModerationEvent } from "../lib/content-moderation-audit";
 import { validateRequestCreateFields } from "../lib/request-create-validation";
 import Stripe from "stripe";
 import type { repaymentPlansTable as RepaymentPlansTable } from "@workspace/db";
@@ -306,8 +307,7 @@ router.get("/requests/nearby", async (req, res) => {
       SELECT hr.*
       FROM help_requests hr
       WHERE hr.status = 'open'
-        AND hr.moderation_status <> 'held'
-        AND NOT (hr.moderation_status = 'pending' AND hr.moderation_reason IN ('possible illegal service request', 'matched blocked content pattern'))
+        AND hr.moderation_status = 'approved'
         AND hr.geog IS NOT NULL
         AND ST_DWithin(
           ST_MakePoint(${lng}, ${lat})::geography,
@@ -332,7 +332,10 @@ router.get("/requests/nearby", async (req, res) => {
       { error_type: geoErr instanceof Error ? geoErr.name : typeof geoErr },
       "nearby: PostGIS unavailable, falling back to Haversine",
     );
-    const allOpen = (await db.select().from(requestsTable).where(eq(requestsTable.status, "open"))).filter((r) => !isHeldRequestModeration(r));
+    const allOpen = (await db.select().from(requestsTable).where(and(
+      eq(requestsTable.status, "open"),
+      eq(requestsTable.moderation_status, "approved"),
+    )));
     nearby = allOpen
       .filter(r => distanceMiles(lat, lng, r.lat, r.lng) <= candidateRadiusMeters / 1609.344)
       .sort((a, b) => {
@@ -458,9 +461,11 @@ router.get("/requests", requireAuth, async (req, res) => {
     conditions.push(eq(requestsTable.category, params.data.category));
   }
   if (!callerIsAdmin) {
-    // Held (severe moderation) requests are visible only to their
-    // requester and assigned helper until an admin approves them.
-    conditions.push(sql`NOT ((${requestsTable.moderation_status} = 'held' OR (${requestsTable.moderation_status} = 'pending' AND ${requestsTable.moderation_reason} IN ('possible illegal service request', 'matched blocked content pattern'))) AND ${requestsTable.requester_id} <> ${callerId} AND (${requestsTable.helper_id} IS NULL OR ${requestsTable.helper_id} <> ${callerId}))`);
+    conditions.push(or(
+      eq(requestsTable.moderation_status, "approved"),
+      eq(requestsTable.requester_id, callerId),
+      eq(requestsTable.helper_id, callerId),
+    ));
   }
   if (helperId !== null) conditions.push(eq(requestsTable.helper_id, helperId));
   if (requesterId !== null) conditions.push(eq(requestsTable.requester_id, requesterId));
@@ -891,19 +896,24 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
     estimatedHours = Math.round(rawEstimatedHours * 10) / 10; // round to 1 decimal
   }
 
-  const isEmergencyUrgency = parsed.data.urgency === "emergency";
-  let modStatus: "approved" | "pending" | "held" = "approved";
-  let modReason: string | null = null;
-  if (!isEmergencyUrgency) {
-    const modResult = moderateRequestText(parsed.data.title, parsed.data.description ?? "");
-    modStatus = modResult.hold ? "held" : modResult.status;
-    modReason = modResult.reason;
-    if (modStatus !== "approved") {
-      logger.warn(
-        { requester_id: req.authenticatedUserId, title: parsed.data.title, reason: modReason },
-        "help request flagged for moderation review",
-      );
-    }
+  const modResult = moderateRequestText(parsed.data.title, parsed.data.description ?? "");
+  if (modResult.blocked) {
+    await recordContentModerationEvent({
+      contentType: "request",
+      actorUserId: req.authenticatedUserId!,
+      decision: "blocked",
+      reason: modResult.reason,
+    });
+    return res.status(422).json({ error: "This request cannot be accepted.", moderation_status: "blocked" });
+  }
+  const storedModeration = moderationStorage(modResult);
+  const modStatus = storedModeration.moderation_status;
+  const modReason = storedModeration.moderation_reason;
+  if (modResult.decision !== "live") {
+    logger.warn(
+      { requester_id: req.authenticatedUserId, decision: modResult.decision, reason: modReason },
+      "help request moderation decision recorded",
+    );
   }
 
   const insertRequest = (executor: Pick<typeof db, "insert">) => executor.insert(requestsTable).values({
@@ -972,6 +982,13 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
     });
   }
   const [request] = inserted.rows;
+  await recordContentModerationEvent({
+    contentType: "request",
+    contentId: request.id,
+    actorUserId: req.authenticatedUserId!,
+    decision: modResult.decision,
+    reason: modReason,
+  });
 
   // ── Livable-wage floor transparency ────────────────────────────────────────
   // Compute the expected pool-backed floor for this request so the frontend
@@ -1130,17 +1147,28 @@ router.patch("/requests/:id", requireAuth, async (req, res) => {
     updates.description = bParsed.data.description != null ? stripTags(bParsed.data.description) : null;
   }
   if (bParsed.data.urgency !== undefined) updates.urgency = bParsed.data.urgency;
-  // Editing the description re-runs moderation: an approved request must
-  // not be edited into an illegal/blocked one that stays live, and a held
-  // request stays held until an admin clears it (no self-clearing by edit).
-  if (bParsed.data.description !== undefined && request.urgency !== "emergency") {
+  // Every request uses the same server-side moderation policy, including
+  // emergency requests. A user edit cannot clear an existing hold.
+  let moderationEvent: { decision: "blocked" | "held" | "live_flagged" | "live"; reason: string | null } | null = null;
+  if (bParsed.data.description !== undefined) {
     const mod = moderateRequestText(request.title, (updates.description as string | null) ?? "");
-    if (mod.hold) {
-      updates.moderation_status = "held";
-      updates.moderation_reason = mod.reason;
-    } else if (!isHeldRequestModeration(request)) {
-      updates.moderation_status = mod.status;
-      updates.moderation_reason = mod.reason;
+    if (mod.blocked) {
+      await recordContentModerationEvent({
+        contentType: "request",
+        contentId: request.id,
+        actorUserId: req.authenticatedUserId!,
+        decision: "blocked",
+        reason: mod.reason,
+      });
+      return res.status(422).json({ error: "This edit cannot be accepted.", moderation_status: "blocked" });
+    }
+    const stored = moderationStorage(mod);
+    if (!isHeldRequestModeration(request) || stored.moderation_status === "held") {
+      updates.moderation_status = stored.moderation_status;
+      updates.moderation_reason = stored.moderation_reason;
+      moderationEvent = { decision: mod.decision, reason: stored.moderation_reason };
+    } else {
+      moderationEvent = { decision: "held", reason: request.moderation_reason ?? "existing_review_required" };
     }
   }
   if (Object.keys(updates).length === 0) {
@@ -1150,6 +1178,15 @@ router.patch("/requests/:id", requireAuth, async (req, res) => {
   }
   const [updatedRequest] = await db.update(requestsTable).set(updates).where(eq(requestsTable.id, pParsed.data.id)).returning();
   if (!updatedRequest) return res.status(404).json({ error: "Not found" });
+  if (moderationEvent) {
+    await recordContentModerationEvent({
+      contentType: "request",
+      contentId: updatedRequest.id,
+      actorUserId: req.authenticatedUserId!,
+      decision: moderationEvent.decision,
+      reason: moderationEvent.reason,
+    });
+  }
   const enriched = { ...updatedRequest, requester_name: null, requester_avatar: null, helper_name: null, distance_miles: null, estimated_duration_min: null };
   if (!isHeldRequestModeration(updatedRequest)) {
     broadcast({ type: "request_updated", payload: enriched });
@@ -1311,7 +1348,11 @@ router.post("/requests/:id/claim", requireAuth, requireApproved, requestClaimLim
   const request = await db.transaction(async (tx) => {
     const [claimed] = await tx.update(requestsTable)
       .set({ status: "claimed", helper_id: helperId, claimed_at: new Date(), rematch_deadline: null })
-      .where(and(eq(requestsTable.id, pParsed.data.id), eq(requestsTable.status, "open"), sql`${requestsTable.moderation_status} <> 'held'`))
+      .where(and(
+        eq(requestsTable.id, pParsed.data.id),
+        eq(requestsTable.status, "open"),
+        eq(requestsTable.moderation_status, "approved"),
+      ))
       .returning();
     if (!claimed) return null;
 
@@ -2770,7 +2811,13 @@ router.get("/admin/requests/flagged", requireAuth, requireAdmin(), adminLimiter,
     })
     .from(requestsTable)
     .leftJoin(usersTable, eq(usersTable.id, requestsTable.requester_id))
-    .where(inArray(requestsTable.moderation_status, ["pending", "held"]))
+    .where(or(
+      inArray(requestsTable.moderation_status, ["pending", "held"]),
+      and(
+        eq(requestsTable.moderation_status, "approved"),
+        isNotNull(requestsTable.moderation_reason),
+      ),
+    ))
     .orderBy(requestsTable.created_at);
 
   return res.json(flagged);
@@ -2779,7 +2826,7 @@ router.get("/admin/requests/flagged", requireAuth, requireAdmin(), adminLimiter,
 // POST /admin/requests/:id/moderate — approve or reject a flagged request
 // action: 'approve' → set moderation_status='approved' (request stays live)
 // action: 'reject'  → set moderation_status='rejected' + cancel the request
-// Only operates on rows where moderation_status is 'pending' or 'held'.
+  // Also accepts live-flagged rows (approved with a retained reason).
 router.post("/admin/requests/:id/moderate", requireAuth, requireAdmin(), adminLimiter, async (req, res) => {
   const adminId = req.authenticatedUserId!;
   const requestId = parseInt(String(req.params.id), 10);
@@ -2808,10 +2855,16 @@ router.post("/admin/requests/:id/moderate", requireAuth, requireAdmin(), adminLi
   //   - For reject: also restrict to open/pending_owner_approval (cannot cancel completed work)
   const whereClause =
     action === "approve"
-      ? and(eq(requestsTable.id, requestId), inArray(requestsTable.moderation_status, ["pending", "held"]))
+      ? and(eq(requestsTable.id, requestId), or(
+          inArray(requestsTable.moderation_status, ["pending", "held"]),
+          and(eq(requestsTable.moderation_status, "approved"), isNotNull(requestsTable.moderation_reason)),
+        ))
       : and(
           eq(requestsTable.id, requestId),
-          inArray(requestsTable.moderation_status, ["pending", "held"]),
+          or(
+            inArray(requestsTable.moderation_status, ["pending", "held"]),
+            and(eq(requestsTable.moderation_status, "approved"), isNotNull(requestsTable.moderation_reason)),
+          ),
           inArray(requestsTable.status, ["open", "pending_owner_approval", "pending_payment"]),
         );
 
@@ -2831,12 +2884,17 @@ router.post("/admin/requests/:id/moderate", requireAuth, requireAdmin(), adminLi
   if (!updated) {
     // Distinguish: already completed vs. not found vs. wrong moderation state
     const [check] = await db
-      .select({ status: requestsTable.status, moderation_status: requestsTable.moderation_status })
+      .select({
+        status: requestsTable.status,
+        moderation_status: requestsTable.moderation_status,
+        moderation_reason: requestsTable.moderation_reason,
+      })
       .from(requestsTable)
       .where(eq(requestsTable.id, requestId))
       .limit(1);
     if (!check) return res.status(404).json({ error: "Request not found." });
-    if (check.moderation_status !== "pending" && check.moderation_status !== "held") {
+    if (check.moderation_status !== "pending" && check.moderation_status !== "held"
+      && !(check.moderation_status === "approved" && check.moderation_reason !== null)) {
       return res.status(409).json({ error: "Request is not in pending moderation state.", moderation_status: check.moderation_status });
     }
     // reject attempted on a claimed/completed request
@@ -2849,8 +2907,16 @@ router.post("/admin/requests/:id/moderate", requireAuth, requireAdmin(), adminLi
     });
   }
 
+  await recordContentModerationEvent({
+    contentType: "request",
+    contentId: requestId,
+    actorUserId: adminId,
+    decision: action === "approve" ? "approved" : "rejected",
+    reason: action === "approve" ? "admin_review_approved" : "admin_review_rejected",
+    source: "admin",
+  });
   logger.info(
-    { request_id: requestId, action, admin_id: adminId, title: updated.title },
+    { request_id: requestId, action, admin_id: adminId },
     `Admin ${action === "approve" ? "approved" : "rejected"} flagged request`,
   );
   // A held request was never dispatched; approving it while open sends it
@@ -3496,6 +3562,7 @@ router.get("/requests/:id/messages", requireAuth, async (req, res) => {
       request_id: chatMessagesTable.request_id,
       sender_id: chatMessagesTable.sender_id,
       content: chatMessagesTable.content,
+      moderation_status: chatMessagesTable.moderation_status,
       sent_at: chatMessagesTable.sent_at,
       read_at: chatMessagesTable.read_at,
       sender_name: usersTable.name,
@@ -3503,7 +3570,15 @@ router.get("/requests/:id/messages", requireAuth, async (req, res) => {
     })
     .from(chatMessagesTable)
     .leftJoin(usersTable, eq(usersTable.id, chatMessagesTable.sender_id))
-    .where(eq(chatMessagesTable.request_id, requestId))
+    .where(caller?.is_admin
+      ? eq(chatMessagesTable.request_id, requestId)
+      : and(
+          eq(chatMessagesTable.request_id, requestId),
+          or(
+            eq(chatMessagesTable.moderation_status, "approved"),
+            eq(chatMessagesTable.sender_id, callerId),
+          ),
+        ))
     .orderBy(desc(chatMessagesTable.sent_at))
     .limit(100);
 
@@ -3542,6 +3617,7 @@ router.get("/requests/:id/messages", requireAuth, async (req, res) => {
     sender_name: m.sender_name,
     sender_avatar: m.sender_avatar,
     body: m.content,
+    moderation_status: m.moderation_status,
     created_at: m.sent_at?.toISOString() ?? new Date().toISOString(),
     read: m.read_at != null,
     attachments: (attachmentsByMessage.get(m.id) ?? []).map((attachment) => ({
@@ -3591,6 +3667,17 @@ router.post("/requests/:id/messages/attachments", requireAuth, async (req, res) 
   if ("error" in decoded) return res.status(400).json({ error: decoded.error });
   const body = typeof req.body?.content === "string" ? req.body.content.trim() : "";
   if (body.length > 2_000) return res.status(400).json({ error: "Message content is too long." });
+  const moderation = moderatePostText([body, decoded.originalName ?? "", decoded.altText ?? ""].filter(Boolean).join("\n"));
+  if (moderation.blocked) {
+    await recordContentModerationEvent({
+      contentType: "request_message",
+      actorUserId: callerId,
+      decision: "blocked",
+      reason: moderation.reason,
+    });
+    return res.status(422).json({ error: "This message cannot be accepted.", moderation_status: "blocked" });
+  }
+  const storedModeration = moderationStorage(moderation);
   if (isMediaPlatformV21Enabled() && !mediaProcessingQueue) {
     return res.status(503).json({
       error: "Media processing is not available. Please try again shortly.",
@@ -3609,6 +3696,8 @@ router.post("/requests/:id/messages/attachments", requireAuth, async (req, res) 
         request_id: requestId,
         sender_id: callerId,
         content: body || "Sent an attachment",
+        moderation_status: storedModeration.moderation_status,
+        moderation_reason: storedModeration.moderation_reason,
       }).returning();
       if (!saved) throw new Error("Failed to save message");
 
@@ -3645,6 +3734,13 @@ router.post("/requests/:id/messages/attachments", requireAuth, async (req, res) 
       return { saved, attachment, mediaAssetId, processingJob };
     });
     committed = true;
+    await recordContentModerationEvent({
+      contentType: "request_message",
+      contentId: result.saved.id,
+      actorUserId: callerId,
+      decision: moderation.decision,
+      reason: storedModeration.moderation_reason,
+    });
 
     if (result.processingJob) {
       try {
@@ -3670,6 +3766,7 @@ router.post("/requests/:id/messages/attachments", requireAuth, async (req, res) 
       sender_name: sender?.name ?? "Unknown",
       sender_avatar: sender?.avatar_url ?? null,
       body: result.saved.content,
+      moderation_status: storedModeration.moderation_status,
       created_at: result.saved.sent_at?.toISOString() ?? new Date().toISOString(),
       attachments: [{
         id: result.attachment.id,
@@ -3682,10 +3779,17 @@ router.post("/requests/:id/messages/attachments", requireAuth, async (req, res) 
         media_url: `/api/requests/${requestId}/messages/attachments/${result.attachment.id}`,
       }],
     };
-    sendToRequestParticipants(request.requester_id, request.helper_id, {
-      type: "chat_message",
-      payload: { message: messagePayload, request_id: requestId },
-    });
+    if (moderation.decision === "held") {
+      sendToUser(callerId, {
+        type: "chat_message",
+        payload: { message: messagePayload, request_id: requestId },
+      });
+    } else {
+      sendToRequestParticipants(request.requester_id, request.helper_id, {
+        type: "chat_message",
+        payload: { message: messagePayload, request_id: requestId },
+      });
+    }
     return res.status(201).json({ message: messagePayload });
   } catch (error) {
     if (!committed) await deleteAsset(storageKey);
@@ -3708,6 +3812,8 @@ router.get("/requests/:id/messages/attachments/:attachmentId", requireAuth, asyn
       media_type: mediaAssetsTable.media_type,
       requester_id: requestsTable.requester_id,
       helper_id: requestsTable.helper_id,
+      sender_id: chatMessagesTable.sender_id,
+      moderation_status: chatMessagesTable.moderation_status,
     })
     .from(requestMessageAttachmentsTable)
     .innerJoin(chatMessagesTable, eq(chatMessagesTable.id, requestMessageAttachmentsTable.message_id))
@@ -3725,6 +3831,9 @@ router.get("/requests/:id/messages/attachments/:attachmentId", requireAuth, asyn
     .where(eq(usersTable.id, callerId))
     .limit(1);
   if (row.requester_id !== callerId && row.helper_id !== callerId && !caller?.is_admin) {
+    return res.status(404).json({ error: "Attachment not found." });
+  }
+  if (row.moderation_status !== "approved" && row.sender_id !== callerId && !caller?.is_admin) {
     return res.status(404).json({ error: "Attachment not found." });
   }
   if (row.media_asset_id !== null && row.media_type !== "audio" && !row.variant_key) return res.status(404).json({ error: "Attachment not found." });
@@ -3899,6 +4008,17 @@ router.post("/requests/:id/messages", requireAuth, async (req, res) => {
   const { content } = req.body as { content?: string };
   if (!content?.trim()) return res.status(400).json({ error: "Message content required" });
   const body = content.trim().slice(0, 2000);
+  const moderation = moderatePostText(body);
+  if (moderation.blocked) {
+    await recordContentModerationEvent({
+      contentType: "request_message",
+      actorUserId: callerId,
+      decision: "blocked",
+      reason: moderation.reason,
+    });
+    return res.status(422).json({ error: "This message cannot be accepted.", moderation_status: "blocked" });
+  }
+  const storedModeration = moderationStorage(moderation);
 
   // Verify the caller is a participant
   const [request] = await db
@@ -3916,10 +4036,23 @@ router.post("/requests/:id/messages", requireAuth, async (req, res) => {
 
   const [saved] = await db
     .insert(chatMessagesTable)
-    .values({ request_id: requestId, sender_id: callerId, content: body })
+    .values({
+      request_id: requestId,
+      sender_id: callerId,
+      content: body,
+      moderation_status: storedModeration.moderation_status,
+      moderation_reason: storedModeration.moderation_reason,
+    })
     .returning();
 
   if (!saved) return res.status(500).json({ error: "Failed to save message" });
+  await recordContentModerationEvent({
+    contentType: "request_message",
+    contentId: saved.id,
+    actorUserId: callerId,
+    decision: moderation.decision,
+    reason: storedModeration.moderation_reason,
+  });
 
   const messagePayload = {
     id: String(saved.id),
@@ -3928,14 +4061,21 @@ router.post("/requests/:id/messages", requireAuth, async (req, res) => {
     sender_name: sender?.name ?? "Unknown",
     sender_avatar: sender?.avatar_url ?? null,
     body,
+    moderation_status: storedModeration.moderation_status,
     created_at: saved.sent_at?.toISOString() ?? new Date().toISOString(),
   };
 
-  // Route to both participants via WS
-  sendToRequestParticipants(request.requester_id, request.helper_id, {
-    type: "chat_message",
-    payload: { message: messagePayload, request_id: requestId },
-  });
+  if (moderation.decision === "held") {
+    sendToUser(callerId, {
+      type: "chat_message",
+      payload: { message: messagePayload, request_id: requestId },
+    });
+  } else {
+    sendToRequestParticipants(request.requester_id, request.helper_id, {
+      type: "chat_message",
+      payload: { message: messagePayload, request_id: requestId },
+    });
+  }
 
   return res.status(201).json({ message: messagePayload });
 });

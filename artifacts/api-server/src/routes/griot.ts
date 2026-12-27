@@ -22,7 +22,8 @@ import { requireAdmin } from "../middlewares/authz";
 import { generalApiLimiter, paymentLimiter } from "../middlewares/rate-limit";
 import { eq, and, desc, sql, gte, isNotNull, isNull, lte, or } from "drizzle-orm";
 import { z } from "zod";
-import { moderatePostText } from "../lib/post-moderation";
+import { moderatePostText, moderationStorage } from "../lib/post-moderation";
+import { recordContentModerationEvent } from "../lib/content-moderation-audit";
 import { broadcast } from "../lib/ws-hub";
 import { logger } from "../lib/logger";
 import { getStripeSecretKey } from "../lib/stripe-config";
@@ -84,6 +85,7 @@ router.get("/griot/stories", generalApiLimiter, async (req, res) => {
   // Public feed: only published AND public-visibility stories
   const conditions = [
     eq(griotStoriesTable.status, "published"),
+    eq(griotStoriesTable.moderation_status, "approved"),
     eq(griotStoriesTable.visibility, "public"),
     isNull(griotStoriesTable.gratitude_post_id),
   ];
@@ -153,15 +155,17 @@ router.post("/griot/stories", requireAuth, generalApiLimiter, async (req, res) =
     storyHubLocation ??= hub.name;
   }
 
-  if (data.text_content) {
-    const moderation = moderatePostText(data.text_content);
-    if (moderation.status === "pending") {
-      logger.warn(
-        { author_id: userId, reason: moderation.reason },
-        "griot: story text flagged by moderation heuristic on creation (will be re-checked at publish time)"
-      );
-    }
+  const moderation = moderatePostText([data.title ?? "", data.prompt ?? "", data.text_content ?? ""].join("\n"));
+  if (moderation.blocked) {
+    await recordContentModerationEvent({
+      contentType: "griot_story",
+      actorUserId: userId,
+      decision: "blocked",
+      reason: moderation.reason,
+    });
+    return res.status(422).json({ error: "This story cannot be accepted.", moderation_status: "blocked" });
   }
+  const storedModeration = moderationStorage(moderation);
 
   const [story] = await db
     .insert(griotStoriesTable)
@@ -181,8 +185,17 @@ router.post("/griot/stories", requireAuth, generalApiLimiter, async (req, res) =
       release_at:        data.release_at ? new Date(data.release_at) : undefined,
       duration_seconds:  data.duration_seconds,
       status:            "recorded",
+      moderation_status: storedModeration.moderation_status,
+      moderation_reason: storedModeration.moderation_reason,
     })
     .returning();
+  await recordContentModerationEvent({
+    contentType: "griot_story",
+    contentId: story.id,
+    actorUserId: userId,
+    decision: moderation.decision,
+    reason: storedModeration.moderation_reason,
+  });
 
   // Enqueue the transcription/translation pipeline whenever there's
   // something for griot-transcription-worker to do — audio needing a
@@ -194,7 +207,7 @@ router.post("/griot/stories", requireAuth, generalApiLimiter, async (req, res) =
     await db.insert(griotTranscriptionJobsTable).values({ story_id: story.id });
   }
 
-  res.status(201).json({ story });
+  return res.status(201).json({ story });
 });
 
 // ── GET /griot/stories/:id ─────────────────────────────────────────────────
@@ -226,6 +239,10 @@ router.get("/griot/stories/:id", generalApiLimiter, async (req, res) => {
     res.status(404).json({ error: "Story not found" });
     return;
   }
+  if (story.moderation_status !== "approved" && !isAuthor) {
+    res.status(404).json({ error: "Story not found" });
+    return;
+  }
   if (story.status !== "published" && !isAuthor) {
     res.status(403).json({ error: "Forbidden" });
     return;
@@ -254,7 +271,7 @@ router.patch("/griot/stories/:id", requireAuth, generalApiLimiter, async (req, r
   }
 
   const [existing] = await db
-    .select({ author_id: griotStoriesTable.author_id })
+    .select()
     .from(griotStoriesTable)
     .where(eq(griotStoriesTable.id, id));
 
@@ -272,6 +289,23 @@ router.patch("/griot/stories/:id", requireAuth, generalApiLimiter, async (req, r
     res.status(400).json({ error: "Invalid update data", issues: parsed.error.issues });
     return;
   }
+  const nextTitle = parsed.data.title ?? existing.title ?? "";
+  const moderation = moderatePostText([
+    nextTitle,
+    existing.prompt ?? "",
+    existing.text_content ?? "",
+  ].join("\n"));
+  if (moderation.blocked) {
+    await recordContentModerationEvent({
+      contentType: "griot_story",
+      contentId: id,
+      actorUserId: userId,
+      decision: "blocked",
+      reason: moderation.reason,
+    });
+    return res.status(422).json({ error: "This edit cannot be accepted.", moderation_status: "blocked" });
+  }
+  const storedModeration = moderationStorage(moderation);
 
   const updates: Partial<typeof griotStoriesTable.$inferInsert> = {
     updated_at: new Date(),
@@ -300,14 +334,27 @@ router.patch("/griot/stories/:id", requireAuth, generalApiLimiter, async (req, r
   if ("release_at" in parsed.data) {
     updates.release_at = parsed.data.release_at ? new Date(parsed.data.release_at!) : null;
   }
+  if (existing.moderation_status !== "held" || moderation.hold) {
+    updates.moderation_status = storedModeration.moderation_status;
+    updates.moderation_reason = storedModeration.moderation_reason;
+  }
 
   const [updated] = await db
     .update(griotStoriesTable)
     .set(updates)
     .where(eq(griotStoriesTable.id, id))
     .returning();
+  await recordContentModerationEvent({
+    contentType: "griot_story",
+    contentId: id,
+    actorUserId: userId,
+    decision: existing.moderation_status === "held" && moderation.decision === "live"
+      ? "held"
+      : moderation.decision,
+    reason: updated?.moderation_reason ?? moderation.reason,
+  });
 
-  res.json({ story: updated });
+  return res.json({ story: updated });
 });
 
 // ── POST /griot/stories/:id/publish — recorder releases story ─────────────
@@ -337,19 +384,43 @@ router.post("/griot/stories/:id/publish", requireAuth, generalApiLimiter, async 
   // Re-screen text content at the moment of publish (not just creation) —
   // this is the actual gate against public UGC going live unmoderated.
   // A story with an open, unresolved report against it is also blocked.
-  if (existing.text_content) {
-    const moderation = moderatePostText(existing.text_content);
-    if (moderation.status === "pending") {
-      logger.warn(
-        { story_id: id, author_id: userId, reason: moderation.reason },
-        "griot: publish blocked by moderation heuristic"
-      );
-      res.status(409).json({
-        error: "This story was flagged by our content screen and cannot be published yet. Contact support if you believe this is a mistake.",
-      });
-      return;
-    }
+  const moderation = moderatePostText([
+    existing.title ?? "",
+    existing.prompt ?? "",
+    existing.text_content ?? "",
+  ].join("\n"));
+  if (moderation.blocked) {
+    await recordContentModerationEvent({
+      contentType: "griot_story",
+      contentId: id,
+      actorUserId: userId,
+      decision: "blocked",
+      reason: moderation.reason,
+    });
+    return res.status(422).json({ error: "This story cannot be published.", moderation_status: "blocked" });
   }
+  if (existing.moderation_status === "held" || moderation.hold) {
+    await db.update(griotStoriesTable).set({
+      status: "pending_review",
+      moderation_status: "held",
+      moderation_reason: existing.moderation_status === "held"
+        ? existing.moderation_reason
+        : moderation.reason,
+      updated_at: new Date(),
+    }).where(eq(griotStoriesTable.id, id));
+    await recordContentModerationEvent({
+      contentType: "griot_story",
+      contentId: id,
+      actorUserId: userId,
+      decision: "held",
+      reason: existing.moderation_status === "held" ? existing.moderation_reason : moderation.reason,
+    });
+    return res.status(202).json({
+      error: "This story is saved for moderator review before publication.",
+      moderation_status: "held",
+    });
+  }
+  const storedModeration = moderationStorage(moderation);
 
   const [openReport] = await db
     .select({ id: reportsTable.id })
@@ -372,20 +443,45 @@ router.post("/griot/stories/:id/publish", requireAuth, generalApiLimiter, async 
     // Scheduled for the future — mark ready but don't publish yet
     const [updated] = await db
       .update(griotStoriesTable)
-      .set({ status: "ready", updated_at: now })
+      .set({
+        status: "ready",
+        moderation_status: storedModeration.moderation_status,
+        moderation_reason: storedModeration.moderation_reason,
+        updated_at: now,
+      })
       .where(eq(griotStoriesTable.id, id))
       .returning();
-    res.json({ story: updated, scheduled: true, release_at: releaseAt });
+    await recordContentModerationEvent({
+      contentType: "griot_story",
+      contentId: id,
+      actorUserId: userId,
+      decision: moderation.decision,
+      reason: storedModeration.moderation_reason,
+    });
+    return res.json({ story: updated, scheduled: true, release_at: releaseAt });
     return;
   }
 
   const [updated] = await db
     .update(griotStoriesTable)
-    .set({ status: "published", published_at: now, updated_at: now })
+    .set({
+      status: "published",
+      moderation_status: storedModeration.moderation_status,
+      moderation_reason: storedModeration.moderation_reason,
+      published_at: now,
+      updated_at: now,
+    })
     .where(eq(griotStoriesTable.id, id))
     .returning();
 
-  res.json({ story: updated });
+  await recordContentModerationEvent({
+    contentType: "griot_story",
+    contentId: id,
+    actorUserId: userId,
+    decision: moderation.decision,
+    reason: storedModeration.moderation_reason,
+  });
+  return res.json({ story: updated });
 });
 
 // ── GET /griot/stories/:id/translations ───────────────────────────────────
@@ -575,6 +671,7 @@ router.get("/griot/hubs", requireAuth, generalApiLimiter, async (_req, res) => {
         .where(and(
           eq(griotStoriesTable.hub_id, hub.id),
           eq(griotStoriesTable.status, "published"),
+          eq(griotStoriesTable.moderation_status, "approved"),
           isNull(griotStoriesTable.gratitude_post_id),
         ));
 

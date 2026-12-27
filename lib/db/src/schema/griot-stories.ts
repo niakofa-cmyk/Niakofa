@@ -48,6 +48,8 @@ export const griotStoriesTable = pgTable("griot_stories", {
   lat:              doublePrecision("lat"),
   lng:              doublePrecision("lng"),
   status:           griotStoryStatusEnum("status").notNull().default("recorded"),
+  moderation_status: text("moderation_status").notNull().default("approved"),
+  moderation_reason: text("moderation_reason"),
   visibility:       griotStoryVisibilityEnum("visibility").notNull().default("public"),
   release_at:       timestamp("release_at", { withTimezone: true }),
   published_at:     timestamp("published_at", { withTimezone: true }),

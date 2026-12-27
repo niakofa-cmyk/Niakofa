@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, or } from "drizzle-orm";
 import {
   db,
   directConversationMembersTable,
@@ -47,7 +47,13 @@ router.get("/messages/direct/:conversationId/media", requireAuth, requireApprove
     created_at: directMessagesTable.created_at,
   }).from(directMessageAttachmentsTable)
     .innerJoin(directMessagesTable, eq(directMessagesTable.id, directMessageAttachmentsTable.message_id))
-    .where(eq(directMessagesTable.conversation_id, conversationId))
+    .where(and(
+      eq(directMessagesTable.conversation_id, conversationId),
+      or(
+        eq(directMessagesTable.moderation_status, "approved"),
+        eq(directMessagesTable.sender_id, userId),
+      ),
+    ))
     .orderBy(asc(directMessagesTable.created_at), asc(directMessageAttachmentsTable.id));
 
   const media = rows.map((row) => ({

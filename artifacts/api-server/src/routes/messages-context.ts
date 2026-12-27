@@ -63,6 +63,7 @@ router.post("/messages/requests/:requestId/read", requireAuth, requireApproved, 
     .where(and(
       eq(chatMessagesTable.request_id, requestId),
       ne(chatMessagesTable.sender_id, userId),
+      eq(chatMessagesTable.moderation_status, "approved"),
     ))
     .orderBy(desc(chatMessagesTable.id))
     .limit(1);
@@ -88,6 +89,7 @@ router.post("/messages/requests/:requestId/read", requireAuth, requireApproved, 
     .where(and(
       eq(chatMessagesTable.request_id, requestId),
       ne(chatMessagesTable.sender_id, userId),
+      eq(chatMessagesTable.moderation_status, "approved"),
       isNull(chatMessagesTable.read_at),
     ));
 
@@ -108,6 +110,7 @@ router.post("/messages/hubs/:conversationId/read", requireAuth, requireApproved,
     .where(and(
       eq(diasporaHubMessagesTable.conversation_id, conversationId),
       ne(diasporaHubMessagesTable.sender_user_id, userId),
+      eq(diasporaHubMessagesTable.moderation_status, "approved"),
     ))
     .orderBy(desc(diasporaHubMessagesTable.id))
     .limit(1);
@@ -131,6 +134,7 @@ router.post("/messages/hubs/:conversationId/read", requireAuth, requireApproved,
     .where(and(
       eq(diasporaHubMessagesTable.conversation_id, conversationId),
       ne(diasporaHubMessagesTable.sender_user_id, userId),
+      eq(diasporaHubMessagesTable.moderation_status, "approved"),
       isNull(diasporaHubMessagesTable.read_at),
     ));
 

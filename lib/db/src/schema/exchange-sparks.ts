@@ -18,6 +18,7 @@ export const exchangeSparksTable = pgTable("exchange_sparks", {
   community_id: integer("community_id").references(() => communitiesTable.id, { onDelete: "set null" }),
   caption: text("caption"),
   status: text("status").notNull().default("draft"),
+  moderation_status: text("moderation_status").notNull().default("approved"),
   moderation_reason: text("moderation_reason"),
   moderation_reviewed_by: integer("moderation_reviewed_by").references(() => usersTable.id, { onDelete: "restrict" }),
   moderation_reviewed_at: timestamp("moderation_reviewed_at", { withTimezone: true }),

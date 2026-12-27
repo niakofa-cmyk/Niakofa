@@ -18,7 +18,8 @@ import {
 } from "@workspace/db";
 import { requireApproved, requireAuth } from "../middlewares/auth";
 import { communityPostLimiter } from "../middlewares/rate-limit";
-import { moderatePostText } from "../lib/post-moderation";
+import { moderatePostText, moderationStorage } from "../lib/post-moderation";
+import { recordContentModerationEvent } from "../lib/content-moderation-audit";
 import { deleteAsset, deleteAssetStrict, putAsset, streamAssetRange, streamAssetSameOrigin } from "../lib/storage";
 import { hasExpectedSignature, inspectMedia } from "../lib/media-validation";
 import { createMessageNotification } from "../lib/message-notifications";
@@ -1595,7 +1596,26 @@ router.post("/community/stories", requireAuth, requireApproved, communityPostLim
       return res.status(400).json({ error: "Background music is available for video Community and Hub Moments, not Exchange Sparks or photo-only Moments." });
     }
   }
-  const moderation = moderatePostText(caption ?? "");
+  const moderationText = [
+    caption ?? "",
+    ...tags,
+    ...[...parsed.data.media, ...mediaAccessibility].flatMap((item) => [
+      item.alt_text ?? "",
+      item.captions_vtt ?? "",
+    ]),
+    JSON.stringify(parsed.data.elements),
+  ].filter(Boolean).join("\n");
+  const moderation = moderatePostText(moderationText);
+  if (moderation.blocked) {
+    await recordContentModerationEvent({
+      contentType: "community_story",
+      actorUserId: userId,
+      decision: "blocked",
+      reason: moderation.reason,
+    });
+    return res.status(422).json({ error: "This Moment cannot be accepted.", moderation_status: "blocked" });
+  }
+  const storedModeration = moderationStorage(moderation);
   if (parsed.data.archive_enabled && moderation.status !== "approved") {
     return res.status(409).json({
       error: "A Moment can be saved to your private archive after moderation approval.",
@@ -1725,7 +1745,9 @@ router.post("/community/stories", requireAuth, requireApproved, communityPostLim
         caption,
         tags,
         audience: parsed.data.audience,
-        status: moderation.status === "approved" ? "published" : "pending",
+        status: storedModeration.moderation_status === "approved" ? "published" : "pending",
+        moderation_status: storedModeration.moderation_status,
+        moderation_reason: storedModeration.moderation_reason,
         reply_enabled: parsed.data.reply_enabled,
         archive_enabled: parsed.data.archive_enabled,
         remix_enabled: parsed.data.remix_enabled,
@@ -1873,6 +1895,13 @@ router.post("/community/stories", requireAuth, requireApproved, communityPostLim
     });
     if (result.kind === "invalid_cover_time") return res.status(400).json({ error: "Each video cover time must be within the probed video duration." });
     if (result.kind === "media_not_ready") return res.status(409).json({ error: "Moment media is still processing. Retry after every file is ready.", error_code: "MOMENT_MEDIA_NOT_READY" });
+    await recordContentModerationEvent({
+      contentType: "community_story",
+      contentId: result.story.id,
+      actorUserId: userId,
+      decision: moderation.decision,
+      reason: storedModeration.moderation_reason,
+    });
     logger.info(buildCommunityStoryAuditEvent({
       action: "created",
       actorUserId: userId,

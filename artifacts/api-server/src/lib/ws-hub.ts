@@ -20,6 +20,8 @@ import { logger } from "./logger";
 import { logHandledFailure } from "./handled-failure";
 import { verifyToken } from "../middlewares/auth";
 import { db, chatMessagesTable, requestsTable, usersTable, directConversationMembersTable, directConversationsTable, directMessageBlocksTable } from "@workspace/db";
+import { moderatePostText, moderationStorage } from "./post-moderation";
+import { recordContentModerationEvent } from "./content-moderation-audit";
 import { and, eq, or } from "drizzle-orm";
 import { buildWsOriginAllowlist, isWsOriginAllowed } from "./ws-origin";
 import { sanitizeRealtimeBroadcastPayload, sanitizeTargetedRealtimePayload } from "./helper-tracking";
@@ -68,6 +70,7 @@ export type WsEventType =
   | "new_report"
   | "report_reviewed"
   | "chat_message"
+  | "chat_moderation"
    | "direct_message"
   | "community_story_created"
   | "community_story_expired"
@@ -909,6 +912,21 @@ export function initWebSocketServer(server: HttpServer): WebSocketServer {
               const isParticipant =
                 request.requester_id === senderId || request.helper_id === senderId;
               if (!isParticipant) return;
+              const moderation = moderatePostText(safeBody);
+              if (moderation.blocked) {
+                await recordContentModerationEvent({
+                  contentType: "request_message",
+                  actorUserId: senderId,
+                  decision: "blocked",
+                  reason: moderation.reason,
+                });
+                sendToUser(senderId, {
+                  type: "chat_moderation",
+                  payload: { temp_id, moderation_status: "blocked" },
+                });
+                return;
+              }
+              const storedModeration = moderationStorage(moderation);
 
               const [sender] = await db
                 .select({ name: usersTable.name, avatar_url: usersTable.avatar_url })
@@ -918,9 +936,22 @@ export function initWebSocketServer(server: HttpServer): WebSocketServer {
 
               const [saved] = await db
                 .insert(chatMessagesTable)
-                .values({ request_id, sender_id: senderId, content: safeBody })
+                .values({
+                  request_id,
+                  sender_id: senderId,
+                  content: safeBody,
+                  moderation_status: storedModeration.moderation_status,
+                  moderation_reason: storedModeration.moderation_reason,
+                })
                 .returning();
               if (!saved) return;
+              await recordContentModerationEvent({
+                contentType: "request_message",
+                contentId: saved.id,
+                actorUserId: senderId,
+                decision: moderation.decision,
+                reason: storedModeration.moderation_reason,
+              });
 
               const messagePayload = {
                 id: String(saved.id),
@@ -929,20 +960,31 @@ export function initWebSocketServer(server: HttpServer): WebSocketServer {
                 sender_name: sender?.name ?? "Unknown",
                 sender_avatar: sender?.avatar_url ?? null,
                 body: safeBody,
+                moderation_status: storedModeration.moderation_status,
                 created_at: saved.sent_at?.toISOString() ?? new Date().toISOString(),
               };
 
-              // Route to both participants — each gets the same chat_message event
-              sendToRequestParticipants(request.requester_id, request.helper_id, {
-                type: "chat_message",
-                payload: { message: messagePayload, request_id, temp_id },
-              });
+              if (moderation.decision === "held") {
+                sendToUser(senderId, {
+                  type: "chat_message",
+                  payload: { message: messagePayload, request_id, temp_id },
+                });
+              } else {
+                sendToRequestParticipants(request.requester_id, request.helper_id, {
+                  type: "chat_message",
+                  payload: { message: messagePayload, request_id, temp_id },
+                });
+              }
 
               // Send read-receipt prompt back to sender so InAppChat knows it was saved
               // (the echo above already replaces the optimistic message via temp_id match)
               logger.debug({ request_id, senderId, msgId: saved.id }, "WS chat_message saved + routed");
             } catch (err) {
-              logger.warn({ err, senderId, request_id }, "WS chat_message: DB error");
+              logger.warn({
+                errorName: err instanceof Error ? err.name : typeof err,
+                senderId,
+                request_id,
+              }, "WS chat_message: DB error");
             }
           })();
           return;

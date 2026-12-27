@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 import {
   db,
   diasporaHubsTable,
@@ -12,6 +12,8 @@ import { requireAuth } from "../middlewares/auth";
 import { generalApiLimiter } from "../middlewares/rate-limit";
 import { sendToUsers } from "../lib/ws-hub";
 import { createMessageNotification } from "../lib/message-notifications";
+import { moderatePostText, moderationStorage } from "../lib/post-moderation";
+import { recordContentModerationEvent } from "../lib/content-moderation-audit";
 
 const router = Router();
 
@@ -47,6 +49,7 @@ async function canRepresentHub(userId: number, hubId: number): Promise<boolean> 
       eq(hubMembershipsTable.status, "approved"),
       eq(diasporaHubsTable.status, "approved"),
       eq(usersTable.approval_status, "approved"),
+      eq(usersTable.is_suspended, false),
     ))
     .limit(1);
   return rows.length === 1;
@@ -72,6 +75,7 @@ function serializeMessage(message: {
   sender_user_id: number | null;
   sender_hub_id: number;
   body: string;
+  moderation_status: string;
   created_at: Date;
   sender_name: string | null;
   sender_hub_name: string | null;
@@ -84,6 +88,7 @@ function serializeMessage(message: {
     sender_hub_name: message.sender_hub_name ?? "Diaspora Hub",
     sender_name: message.sender_name ?? "Hub member",
     body: message.body,
+    moderation_status: message.moderation_status,
     created_at: message.created_at.toISOString(),
   };
 }
@@ -149,9 +154,10 @@ router.get("/diaspora/hub-messages/conversations", requireAuth, generalApiLimite
       b.name AS hub_b_name,
       b.display_name AS hub_b_display_name,
       (
-        SELECT m.body
+       SELECT m.body
         FROM diaspora_hub_messages m
         WHERE m.conversation_id = c.id
+         AND m.moderation_status = 'approved'
         ORDER BY m.created_at DESC
         LIMIT 1
       ) AS last_message
@@ -165,6 +171,7 @@ router.get("/diaspora/hub-messages/conversations", requireAuth, generalApiLimite
       WHERE hm.user_id = ${userId}
         AND hm.status = 'approved'
         AND viewer.approval_status = 'approved'
+        AND viewer.is_suspended = false
         AND hm.hub_id IN (c.hub_a_id, c.hub_b_id)
     )
     ORDER BY COALESCE(c.last_message_at, c.created_at) DESC, c.id DESC
@@ -237,6 +244,7 @@ router.get("/diaspora/hub-messages/conversations/:id", requireAuth, generalApiLi
       sender_user_id: diasporaHubMessagesTable.sender_user_id,
       sender_hub_id: diasporaHubMessagesTable.sender_hub_id,
       body: diasporaHubMessagesTable.body,
+      moderation_status: diasporaHubMessagesTable.moderation_status,
       created_at: diasporaHubMessagesTable.created_at,
       sender_name: usersTable.name,
       sender_hub_name: diasporaHubsTable.display_name,
@@ -244,7 +252,13 @@ router.get("/diaspora/hub-messages/conversations/:id", requireAuth, generalApiLi
       .from(diasporaHubMessagesTable)
       .leftJoin(usersTable, eq(usersTable.id, diasporaHubMessagesTable.sender_user_id))
       .leftJoin(diasporaHubsTable, eq(diasporaHubsTable.id, diasporaHubMessagesTable.sender_hub_id))
-      .where(eq(diasporaHubMessagesTable.conversation_id, conversationId))
+      .where(and(
+        eq(diasporaHubMessagesTable.conversation_id, conversationId),
+        or(
+          eq(diasporaHubMessagesTable.moderation_status, "approved"),
+          eq(diasporaHubMessagesTable.sender_user_id, userId),
+        ),
+      ))
       .orderBy(diasporaHubMessagesTable.created_at)
       .limit(100),
   ]);
@@ -261,6 +275,17 @@ router.post("/diaspora/hub-messages/conversations/:id/messages", requireAuth, ge
   const senderHubId = parsePositiveId(req.body?.sender_hub_id);
   const body = typeof req.body?.body === "string" ? req.body.body.trim().slice(0, 2000) : "";
   if (!conversationId || !senderHubId || !body) return res.status(400).json({ error: "A Hub and message are required." });
+  const moderation = moderatePostText(body);
+  if (moderation.blocked) {
+    await recordContentModerationEvent({
+      contentType: "hub_message",
+      actorUserId: userId,
+      decision: "blocked",
+      reason: moderation.reason,
+    });
+    return res.status(422).json({ error: "This message cannot be accepted.", moderation_status: "blocked" });
+  }
+  const storedModeration = moderationStorage(moderation);
   const [conversation] = await db
     .select()
     .from(diasporaHubConversationsTable)
@@ -283,6 +308,8 @@ router.post("/diaspora/hub-messages/conversations/:id/messages", requireAuth, ge
       sender_user_id: userId,
       sender_hub_id: senderHubId,
       body,
+      moderation_status: storedModeration.moderation_status,
+      moderation_reason: storedModeration.moderation_reason,
     }).returning();
     await tx.update(diasporaHubConversationsTable)
       .set({ last_message_at: message?.created_at ?? new Date() })
@@ -290,6 +317,13 @@ router.post("/diaspora/hub-messages/conversations/:id/messages", requireAuth, ge
     return [message];
   });
   if (!saved) return res.status(500).json({ error: "Message could not be saved." });
+  await recordContentModerationEvent({
+    contentType: "hub_message",
+    contentId: saved.id,
+    actorUserId: userId,
+    decision: moderation.decision,
+    reason: storedModeration.moderation_reason,
+  });
   const recipientRows = await db.execute<{ user_id: number }>(sql`
     SELECT DISTINCT hm.user_id
     FROM hub_memberships hm
@@ -306,6 +340,7 @@ router.post("/diaspora/hub-messages/conversations/:id/messages", requireAuth, ge
     sender_user_id: diasporaHubMessagesTable.sender_user_id,
     sender_hub_id: diasporaHubMessagesTable.sender_hub_id,
     body: diasporaHubMessagesTable.body,
+    moderation_status: diasporaHubMessagesTable.moderation_status,
     created_at: diasporaHubMessagesTable.created_at,
     sender_name: usersTable.name,
     sender_hub_name: diasporaHubsTable.display_name,
@@ -316,11 +351,13 @@ router.post("/diaspora/hub-messages/conversations/:id/messages", requireAuth, ge
     .limit(1);
   const serialized = sender ? serializeMessage(sender) : null;
   if (serialized) {
-    sendToUsers(recipientUserIds, {
+    sendToUsers(moderation.decision === "held" ? [userId] : recipientUserIds, {
       type: "hub_message",
       payload: { conversation_id: conversationId, message: serialized },
     });
-    const notificationRecipients = recipientUserIds.filter((id) => id !== userId);
+    const notificationRecipients = moderation.decision === "held"
+      ? []
+      : recipientUserIds.filter((id) => id !== userId);
     await Promise.all(notificationRecipients.map((recipientId) =>
       createMessageNotification({
         userId: recipientId,

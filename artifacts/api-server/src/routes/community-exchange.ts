@@ -21,6 +21,8 @@ import { z } from "zod";
 import { requireApproved, requireAuth } from "../middlewares/auth";
 import { generalApiLimiter, communityPostLimiter } from "../middlewares/rate-limit";
 import { moderatePostText } from "../lib/post-moderation";
+import { moderationStorage } from "../lib/post-moderation";
+import { recordContentModerationEvent } from "../lib/content-moderation-audit";
 import { logger } from "../lib/logger";
 import { deleteAssetStrict } from "../lib/storage";
 import { isMediaPlatformV21Enabled } from "../lib/media-platform";
@@ -792,6 +794,16 @@ router.post("/community/exchange/listings", requireAuth, requireApproved, commun
     return res.status(503).json({ error: "Photo and video uploads are not available in this environment.", error_code: "MEDIA_PLATFORM_DISABLED" });
   }
   const moderation = moderatePostText(`${data.title}\n${data.description}\n${data.pickup_notes}`);
+  if (moderation.blocked) {
+    await recordContentModerationEvent({
+      contentType: "exchange_listing",
+      actorUserId: req.authenticatedUserId!,
+      decision: "blocked",
+      reason: moderation.reason,
+    });
+    return res.status(422).json({ error: "This listing cannot be accepted.", moderation_status: "blocked" });
+  }
+  const storedModeration = moderationStorage(moderation);
   const sellerLocation = await getExchangeMatchingLocation(req.authenticatedUserId!);
   const result = await db.transaction(async (tx) => {
     await lockExchangeAccounts(tx, [req.authenticatedUserId!]);
@@ -835,8 +847,8 @@ router.post("/community/exchange/listings", requireAuth, requireApproved, commun
       pickup_notes: data.pickup_notes || null,
       latitude: sellerLocation?.lat ?? null,
       longitude: sellerLocation?.lng ?? null,
-      moderation_status: moderation.status,
-      moderation_reason: moderation.reason,
+      moderation_status: storedModeration.moderation_status,
+      moderation_reason: storedModeration.moderation_reason,
     }).returning();
     if (!created) return { kind: "account-unavailable" as const };
     if (data.media_asset_ids.length > 0) {
@@ -858,14 +870,21 @@ router.post("/community/exchange/listings", requireAuth, requireApproved, commun
   }
   if (result.kind === "invalid-media") return res.status(400).json({ error: result.error });
   const listing = result.listing;
-  if (moderation.status === "approved") {
+  await recordContentModerationEvent({
+    contentType: "exchange_listing",
+    contentId: listing.id,
+    actorUserId: req.authenticatedUserId!,
+    decision: moderation.decision,
+    reason: storedModeration.moderation_reason,
+  });
+  if (storedModeration.moderation_status === "approved") {
     void notifyExchangeActivity(listing).catch((error) => {
       logger.warn({ errorName: error instanceof Error ? error.name : typeof error }, "community exchange: activity notification failed");
     });
   }
   return res.status(201).json({
     listing: await serializeListingWithMedia(listing, req.authenticatedUserId!),
-    message: moderation.status === "approved"
+    message: storedModeration.moderation_status === "approved"
       ? "Listing published."
       : "Listing saved for safety review before it appears publicly.",
   });
@@ -959,6 +978,8 @@ router.patch("/community/exchange/listings/:id", requireAuth, requireApproved, c
     const nextDescription = data.description ?? current.description;
     const nextPickupNotes = data.pickup_notes ?? current.pickup_notes ?? "";
     const moderation = moderatePostText(`${nextTitle}\n${nextDescription}\n${nextPickupNotes}`);
+    if (moderation.blocked) return { kind: "blocked" as const, moderation };
+    const stored = moderationStorage(moderation);
     const updates = Object.fromEntries(
       Object.entries(data).filter(([key, value]) => key !== "media_asset_ids" && value !== undefined),
     ) as Partial<typeof exchangeListingsTable.$inferInsert>;
@@ -967,8 +988,8 @@ router.patch("/community/exchange/listings/:id", requireAuth, requireApproved, c
       .set({
         ...updates,
         pickup_notes: data.pickup_notes === undefined ? undefined : data.pickup_notes || null,
-        moderation_status: moderation.status,
-        moderation_reason: moderation.reason,
+        moderation_status: stored.moderation_status,
+        moderation_reason: stored.moderation_reason,
         updated_at: now,
       })
       .where(and(
@@ -1034,17 +1055,35 @@ router.patch("/community/exchange/listings/:id", requireAuth, requireApproved, c
     return res.status(503).json({ error: "Photo and video uploads are not available in this environment.", error_code: "MEDIA_PLATFORM_DISABLED" });
   }
   if (result.kind === "invalid-media") return res.status(400).json({ error: result.error });
+  if (result.kind === "blocked") {
+    await recordContentModerationEvent({
+      contentType: "exchange_listing",
+      contentId: id,
+      actorUserId: req.authenticatedUserId!,
+      decision: "blocked",
+      reason: result.moderation.reason,
+    });
+    return res.status(422).json({ error: "This edit cannot be accepted.", moderation_status: "blocked" });
+  }
   const updated = result.listing;
   const moderation = result.moderation;
+  const storedModeration = moderationStorage(moderation);
+  await recordContentModerationEvent({
+    contentType: "exchange_listing",
+    contentId: updated.id,
+    actorUserId: req.authenticatedUserId!,
+    decision: moderation.decision,
+    reason: storedModeration.moderation_reason,
+  });
   await cleanupDeletedListingMedia(result.removedAssetIds);
 
-  const activeRequests = await db.select({
+  const activeRequests = storedModeration.moderation_status === "approved" ? await db.select({
     id: exchangePickupRequestsTable.id,
     buyer_id: exchangePickupRequestsTable.buyer_id,
   }).from(exchangePickupRequestsTable).where(and(
     eq(exchangePickupRequestsTable.listing_id, id),
     eq(exchangePickupRequestsTable.status, "requested"),
-  ));
+  )) : [];
   void Promise.allSettled(activeRequests.map((request) => notifyExchangeParticipant({
     recipientId: request.buyer_id,
     actorUserId: req.authenticatedUserId!,
@@ -1057,7 +1096,7 @@ router.patch("/community/exchange/listings/:id", requireAuth, requireApproved, c
 
   return res.json({
     listing: await serializeListingWithMedia(updated, req.authenticatedUserId!),
-    message: moderation.status === "approved"
+    message: storedModeration.moderation_status === "approved"
       ? "Listing updated."
       : "Listing updated and held for safety review.",
   });

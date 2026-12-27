@@ -188,6 +188,8 @@ export const audioCircleMessagesTable = pgTable("audio_circle_messages", {
   session_id: integer("session_id").notNull().references(() => audioCircleSessionsTable.id, { onDelete: "cascade" }),
   sender_id:  integer("sender_id").references(() => usersTable.id, { onDelete: "set null" }),
   body:       text("body").notNull(),
+  moderation_status: text("moderation_status").notNull().default("approved"),
+  moderation_reason: text("moderation_reason"),
   sent_at:    timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   index("audio_circle_messages_session_idx").on(t.session_id),

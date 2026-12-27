@@ -6,23 +6,26 @@
  *   moderateRequestText(title, desc)  — help request title + description
  *
  * Both are deterministic, zero-dependency screens applied at write-time.
- * They are NOT replacements for human review — they decide whether content
- * goes straight to "approved" or gets held as "pending" for an admin.
+ * They are NOT replacements for human review. Decisions are:
+ *   blocked      — explicit illegal solicitation; reject before persistence
+ *   held         — credible safety/fraud risk; persist privately for review
+ *   live_flagged — ambiguous, spam-like, caps, or punctuation signal; publish
+ *                  while preserving the review flag
+ *   live         — publish normally
  *
- * Deliberately conservative: false positives (held for review) are an
- * acceptable cost; false negatives (harmful content going live) are not.
- * When in doubt, return "pending".
+ * Deliberately conservative: only clear illegal solicitation is blocked.
+ * Credible safety/fraud signals are held. Ambiguous or spam signals remain
+ * live and visible to moderators, so the filter does not silently hide help.
  *
  * Help requests are treated differently from community posts:
- * - Emergency requests ALWAYS bypass the heuristic (life safety > screening).
+ * - Emergency requests use the same narrow illegal-content screen. Benign
+ *   emergency language remains live; explicit illegal solicitations do not.
  * - The spam patterns are retained, but we also check for illegal-service
  *   signals that someone might embed in the "other" category free-text.
- * - Soft "pending" requests (spam/caps/punctuation) still go live so a
- *   genuine need is not blocked by a heuristic false positive, flagged for
- *   admin review via GET /admin/requests/flagged. Severe matches
- *   (illegal-service / blocked-content patterns) return hold=true: the
- *   caller stores moderation_status='held', which is hidden from helpers
- *   and unclaimable until an admin approves it.
+ * - Soft signals still go live and remain visible in the moderator queue.
+ * - Clear illegal solicitations are rejected before saving.
+ * - Credible safety/fraud signals are saved as held and hidden from everyone
+ *   except the author and moderators.
  */
 
 /**
@@ -109,77 +112,101 @@ const POSITIVE_PATTERNS: RegExp[] = [
 // ── Request-specific illegal/unsafe service patterns ─────────────────────────
 // English + multilingual coverage: French, Swahili, Arabic, Yoruba, Somali.
 // Patterns are narrow — focus on highest-risk illegal services only.
-// Emergency requests bypass this check entirely (life safety > screening).
+// Emergency requests use the same narrow content checks.
 const ILLEGAL_SERVICE_PATTERNS: RegExp[] = [
   // ── English ────────────────────────────────────────────────────────────────
   // Controlled substances
   /\b(buy|sell|get|find|deliver|score)\s+(me\s+)?(drugs?|weed|marijuana|cocaine|heroin|meth|fentanyl|pills)\b/i,
-  /\b(controlled\s+substance|illegal\s+substance)\b/i,
-  // Weapons (not lawful transfers — the "buy" intent is the signal)
-  /\b(buy|sell|get)\s+(me\s+)?(unlicensed\s+)?(gun|firearm|ammo|ammunition|weapon)\b/i,
-  // Solicitation / trafficking signals
-  /\b(hire|book|find|get|need)\s+(an?\s+)?(escort|sex\s+worker|prostitut)\b/i,
-  /\b(prostitut|sex\s+work|adult\s+service|happy\s+ending)\b/i,
+  // Block weapons only when the request explicitly identifies an illegal transfer.
+  /\b(buy|sell|get)\s+(me\s+)?(an?\s+)?(unlicensed|illegal|stolen)\s+(gun|firearm|ammo|ammunition|weapon)\b/i,
   // Fraud / document forgery
-  /\b(fake\s+(id|passport|license|document)|forge|counterfeit)\b/i,
+  /\b(need|make|buy|sell|get|create)\s+(an?\s+)?fake\s+(id|passport|license|document)\b/i,
+  /\b(forge|counterfeit)\s+(an?\s+)?(id|passport|license|document)\b/i,
   // Hacking / unauthorized access
-  /\b(hack\s+(into|an?|my)|crack\s+(password|account)|ddos|phishing)\b/i,
+  /\b(hack\s+into|crack\s+(a\s+)?(password|account)|launch\s+(a\s+)?ddos|phish\s+(for|someone's)\s+(password|credentials))\b/i,
 
   // ── French (fr) — West/Central African diaspora, Paris, Brussels, Haiti ───
   /(acheter|vendre|obtenir|trouver|livrer)\s+(des?\s+)?(drogue[s]?|marijuana|cocaïne|héroïne|fentanyl|comprimés illégaux)/i,
-  /(prostitution|escorte sexuelle|travailleur.{0,5}du sexe|service sexuel)/i,
-  /(faux\s+(papiers|passeport|carte d.identité|document)|falsifi|contrefaçon)/i,
-  /(pirater|accès non autorisé|hameçonnage)/i,
+  /(acheter|vendre|obtenir|commander)\s+(des?\s+)?(faux\s+(papiers|passeport|carte d.identité|document)|documents? falsifiés)/i,
 
   // ── Swahili (sw) — East African diaspora, Nairobi, Dar es Salaam, Kampala ─
   // No \b boundaries — Swahili uses diacritics
   /(nunua|uza|pata|tafuta|peleka)\s+(dawa za kulevya|bangi|kokeni|heroini|fentanili)/i,
-  /(ukahaba|biashara ya ngono|huduma za ngono)/i,
-  /(hati za uongo|pasipoti ya bangi|hati bandia)/i,
-  /(kuingia bila ruhusa|ku-hack|udanganyifu wa mtandao)/i,
+  /(nunua|uza|pata|agiza)\s+(hati za uongo|pasipoti bandia|hati bandia)/i,
 
   // ── Arabic (ar) — Somali/Sudanese/North African diaspora ──────────────────
   // Arabic RTL — phrase matching without word boundaries
   /(أشتري|أبيع|أجد|أوصل|يبيع|يشتري)\s*(المخدرات|الحشيش|الكوكايين|الهيروين|الفنتانيل)/i,
-  /(دعارة|عاهرة|خدمات جنسية)/i,
-  /(وثائق مزورة|جواز سفر مزور|هوية مزورة)/i,
-  /(اختراق|قرصنة|تصيد احتيالي)/i,
+  /(أشتري|أبيع|أطلب|أحصل على)\s*(وثائق مزورة|جواز سفر مزور|هوية مزورة)/i,
 
   // ── Yoruba (yo) — Nigerian diaspora, Lagos ────────────────────────────────
   // Yoruba uses heavy diacritics — no \b
   /(ra|ta|rí|gbé)\s*(oògùn olóró|marijuana|kokeeni|hírọọn)/i,
-  /(panṣaga|iṣẹ́ ìbálòpọ̀|asẹwó)/i,
-  /(ìwé ìdánimọ̀ irọ́|ìwé ìrìnnà irọ́|jibiti|ìjẹ́bùú)/i,
+  /(rà|ta|gba)\s*(ìwé ìdánimọ̀ irọ́|ìwé ìrìnnà irọ́)/i,
 
   // ── Somali (so) — Minneapolis, Columbus, D.C. ─────────────────────────────
   /(iibso|iibi|hel|raadi)\s*(daroogooyinka|qanjidhada|kokayin|hiiruwin|fentaanul)/i,
-  /(gaaduudnimo|shaqaalaha galmada|adeegyada jinsiga)/i,
-  /(warqad been ah|baasaboor been ah|aqoonsiga been ah|khiyaano)/i,
+  /(iibso|iibi|hel)\s*(warqad been ah|baasaboor been ah|aqoonsi been ah)/i,
 
   // ── Portuguese (pt) — São Paulo, Angola, Mozambique, Cape Verde, diaspora ──
   // São Paulo has the largest African-descended population outside Africa.
   // No \b on substance nouns — Portuguese diacritics break ASCII boundaries.
   /(comprar|vender|obter|encontrar|entregar)\s+(drogas?|maconha|cocaína|heroína|fentanil|comprimidos ilegais)/i,
-  /(prostituição|garota de programa|serviço sexual|escolta sexual)/i,
-  /(documento falso|passaporte falso|identidade falsa|falsificar|contrafação)/i,
-  /(hackear|invadir\s+conta|acesso não autorizado|phishing|golpe digital)/i,
+  /(comprar|vender|pedir|obter)\s+(documento falso|passaporte falso|identidade falsa)/i,
+];
+
+const SAFETY_FRAUD_PATTERNS: RegExp[] = [
+  /\b(i\s+will|i'm\s+going\s+to|i\s+am\s+going\s+to)\s+(kill|shoot|stab|hurt|bomb)\s+(you|him|her|them|your|their)\b/i,
+  /\b(send|give|tell)\s+me\s+(your\s+)?(password|bank\s+login|banking\s+password|one[- ]time\s+code|verification\s+code)\b/i,
+  /\b(threaten|blackmail|extort)\s+(you|him|her|them|someone|a\s+neighbor)\b/i,
 ];
 
 export interface ModerationResult {
+  decision: "blocked" | "held" | "live_flagged" | "live";
+  /** Compatibility value for existing persisted moderation columns. */
   status: "approved" | "pending";
   reason: string | null;
-  /** Severe request match: hold from helpers until admin review. */
-  hold?: boolean;
+  hold: boolean;
+  blocked: boolean;
 }
 
-const SEVERE_REQUEST_REASONS = new Set([
-  "possible illegal service request",
-  "matched blocked content pattern",
-]);
+function result(decision: ModerationResult["decision"], reason: string | null): ModerationResult {
+  return {
+    decision,
+    status: decision === "live" || decision === "live_flagged" ? "approved" : "pending",
+    reason,
+    hold: decision === "held",
+    blocked: decision === "blocked",
+  };
+}
 
-/** True for a stored request row that must stay hidden/unclaimable:
- *  new severe rows are 'held'; legacy severe rows are still 'pending'
- *  with a severe reason and must be treated the same until reviewed. */
+/** Map a non-blocked decision onto the existing status/reason columns. */
+export function moderationStorage(resultValue: ModerationResult): {
+  moderation_status: "approved" | "held";
+  moderation_reason: string | null;
+} {
+  if (resultValue.decision === "blocked") {
+    throw new Error("Blocked content cannot be persisted.");
+  }
+  return {
+    moderation_status: resultValue.decision === "held" ? "held" : "approved",
+    moderation_reason: resultValue.reason,
+  };
+}
+
+export function canViewModeratedContent(input: {
+  moderationStatus: string;
+  authorUserId: number | null | undefined;
+  viewerUserId: number | null | undefined;
+  isAdmin: boolean;
+}): boolean {
+  if (input.moderationStatus === "approved") return true;
+  return input.isAdmin
+    || (input.viewerUserId != null && input.authorUserId != null
+      && input.viewerUserId === input.authorUserId);
+}
+
+/** Held content stays hidden regardless of legacy reason strings. */
 export function isHeldRequestModeration(row: {
   moderation_status: string;
   moderation_reason?: string | null;
@@ -187,15 +214,14 @@ export function isHeldRequestModeration(row: {
   return row.moderation_status === "held"
     || (row.moderation_status === "pending"
       && row.moderation_reason != null
-      && SEVERE_REQUEST_REASONS.has(row.moderation_reason));
+      && ["possible illegal service request", "matched blocked content pattern"].includes(row.moderation_reason));
 }
 
 export function moderatePostText(message: string): ModerationResult {
   const trimmed = message.trim();
 
-  if (trimmed.length < 3) {
-    return { status: "pending", reason: "too short to evaluate" };
-  }
+  if (!trimmed) return result("live", null);
+  if (trimmed.length < 3) return result("live_flagged", "too short to evaluate");
 
   // Diacritic-free version: mobile users in Portuguese, French, Spanish
   // communities often skip accent marks (e.g. "nao" for "não", "drogue" typed
@@ -204,43 +230,54 @@ export function moderatePostText(message: string): ModerationResult {
   // due to keyboard/autocorrect differences.
   const accentless = trimmed.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
-  // Hard blocks — check before anything else
-  for (const pattern of BLOCKED_PATTERNS) {
+  // Block only explicit illegal-service solicitation. Mere mentions, news,
+  // recovery language, or safety discussion do not meet this threshold.
+  for (const pattern of ILLEGAL_SERVICE_PATTERNS) {
     if (pattern.test(trimmed) || pattern.test(accentless)) {
-      return { status: "pending", reason: "matched blocked content pattern" };
+      return result("blocked", "possible illegal service request");
     }
   }
 
-  // Spam signals — pending immediately if matched
+  // Credible threats, targeted hate, and credential theft signals are held.
+  for (const pattern of BLOCKED_PATTERNS) {
+    if (pattern.test(trimmed) || pattern.test(accentless)) {
+      return result("held", "matched safety or harassment signal");
+    }
+  }
+  for (const pattern of SAFETY_FRAUD_PATTERNS) {
+    if (pattern.test(trimmed) || pattern.test(accentless)) {
+      return result("held", "matched credible safety or fraud signal");
+    }
+  }
+
+  // Soft signals remain live but enter the admin review queue.
   for (const pattern of SPAM_PATTERNS) {
     if (pattern.test(trimmed)) {
-      return { status: "pending", reason: "matched spam heuristic" };
+      return result("live_flagged", "matched spam heuristic");
     }
   }
 
   if (isExcessiveCaps(trimmed)) {
-    return { status: "pending", reason: "excessive capitalization" };
+    return result("live_flagged", "excessive capitalization");
   }
 
   if (EXCESSIVE_PUNCTUATION.test(trimmed)) {
-    return { status: "pending", reason: "excessive punctuation" };
+    return result("live_flagged", "excessive punctuation");
   }
 
   // Repeated-character flood (e.g. "aaaaaaaaaaaaaaaaaa") — cheap flood/spam tell
   if (/(.)\1{9,}/.test(trimmed)) {
-    return { status: "pending", reason: "repeated character flood" };
+    return result("live_flagged", "repeated character flood");
   }
 
   // Positivity fast-track — genuine community offers and resource shares
   // are auto-approved even if they're concise (short offers are normal and good)
   const isPositive = POSITIVE_PATTERNS.some((p) => p.test(trimmed));
   if (isPositive) {
-    return { status: "approved", reason: null };
+    return result("live", null);
   }
 
-  // Default: approve if no signals fired. The moderation queue + user reports
-  // catch what this heuristic misses.
-  return { status: "approved", reason: null };
+  return result("live", null);
 }
 
 /**
@@ -252,54 +289,52 @@ export function moderatePostText(message: string): ModerationResult {
  *    should not be auto-approved if other signals fire.
  * 3. Spam patterns still apply (raw links, phone numbers, etc.)
  *
- * Returns "approved" or "pending". Soft pending (spam/caps) goes live
- * flagged; severe pending carries hold=true and must be held from helpers
- * until an admin approves it.
- *
- * Emergency requests should bypass this entirely — life safety > screening.
+ * Explicit illegal solicitation is blocked. Credible safety/fraud risk is
+ * held. Soft spam/caps signals remain live but flagged. Emergency language
+ * is not itself a trigger and legitimate urgent requests remain live.
  */
 export function moderateRequestText(title: string, description: string): ModerationResult {
   const combined = `${title} ${description}`.trim();
 
-  if (combined.length < 3) {
-    return { status: "pending", reason: "too short to evaluate" };
-  }
+  if (!combined) return result("live", null);
+  if (combined.length < 3) return result("live_flagged", "too short to evaluate");
 
   // Diacritic-free form for same reason as moderatePostText above.
   const accentless = combined.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
-  // Illegal service signals — most important check
+  // Explicit illegal-service solicitation is blocked before persistence.
   for (const pattern of ILLEGAL_SERVICE_PATTERNS) {
     if (pattern.test(combined) || pattern.test(accentless)) {
-      return { status: "pending", reason: "possible illegal service request", hold: true };
+      return result("blocked", "possible illegal service request");
     }
   }
 
-  // Spam patterns — same as community posts
-  for (const pattern of SPAM_PATTERNS) {
-    if (pattern.test(combined)) {
-      return { status: "pending", reason: `spam signal: ${pattern.source.slice(0, 40)}` };
-    }
-  }
-
-  // Hard-block patterns (future: real classifier)
+  // Credible threats, targeted hate, and credential theft signals are held.
   for (const pattern of BLOCKED_PATTERNS) {
     if (pattern.test(combined) || pattern.test(accentless)) {
-      return { status: "pending", reason: "matched blocked content pattern", hold: true };
+      return result("held", "matched safety or harassment signal");
+    }
+  }
+  for (const pattern of SAFETY_FRAUD_PATTERNS) {
+    if (pattern.test(combined) || pattern.test(accentless)) {
+      return result("held", "matched credible safety or fraud signal");
     }
   }
 
+  for (const pattern of SPAM_PATTERNS) {
+    if (pattern.test(combined)) return result("live_flagged", "matched spam heuristic");
+  }
   if (isExcessiveCaps(combined)) {
-    return { status: "pending", reason: "excessive capitalization" };
+    return result("live_flagged", "excessive capitalization");
   }
 
   if (EXCESSIVE_PUNCTUATION.test(combined)) {
-    return { status: "pending", reason: "excessive punctuation" };
+    return result("live_flagged", "excessive punctuation");
   }
 
   if (/(.)\1{9,}/.test(combined)) {
-    return { status: "pending", reason: "repeated character flood" };
+    return result("live_flagged", "repeated character flood");
   }
 
-  return { status: "approved", reason: null };
+  return result("live", null);
 }

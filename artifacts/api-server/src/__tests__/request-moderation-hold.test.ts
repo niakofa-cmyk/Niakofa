@@ -1,23 +1,50 @@
-import { moderateRequestText, isHeldRequestModeration } from "../lib/post-moderation";
+import {
+  canViewModeratedContent,
+  isHeldRequestModeration,
+  moderatePostText,
+  moderateRequestText,
+  moderationStorage,
+} from "../lib/post-moderation";
 
-describe("request moderation hold", () => {
-  it("holds illegal-service requests", () => {
+describe("content moderation decisions", () => {
+  it("blocks explicit illegal-service requests before persistence", () => {
     const r = moderateRequestText("Need help", "please buy me drugs tonight");
+    expect(r.decision).toBe("blocked");
     expect(r.status).toBe("pending");
-    expect(r.hold).toBe(true);
+    expect(r.blocked).toBe(true);
+    expect(r.hold).toBe(false);
   });
 
-  it("soft-flags spam/caps without holding", () => {
-    expect(moderateRequestText("Groceries", "call me 555-123-4567").hold).toBeFalsy();
-    expect(moderateRequestText("PLEASE HELP ME MOVE MY COUCH TODAY", "").hold).toBeFalsy();
+  it("holds credible threats and targeted harassment", () => {
+    expect(moderateRequestText("Need help", "I will hurt you tonight").decision).toBe("held");
+    expect(moderatePostText("Go back to your country").decision).toBe("held");
   });
 
-  it("approves ordinary requests", () => {
-    expect(moderateRequestText("Help moving a couch", "Saturday morning, two people"))
-      .toEqual({ status: "approved", reason: null });
+  it("publishes soft flags with a durable review reason", () => {
+    const phone = moderateRequestText("Groceries", "call me 555-123-4567");
+    const caps = moderateRequestText("PLEASE HELP ME MOVE MY COUCH TODAY", "");
+    expect(phone.decision).toBe("live_flagged");
+    expect(caps.decision).toBe("live_flagged");
+    expect(moderationStorage(phone)).toEqual({
+      moderation_status: "approved",
+      moderation_reason: "matched spam heuristic",
+    });
   });
 
-  it("treats held and legacy severe-pending rows as held", () => {
+  it("publishes normal requests immediately", () => {
+    expect(moderateRequestText("Help moving a couch", "Saturday morning, two people").decision).toBe("live");
+    expect(moderatePostText("Thanks for helping the neighborhood").decision).toBe("live");
+  });
+
+  it("keeps held content visible only to its author and admins", () => {
+    const held = { moderationStatus: "held", authorUserId: 10 };
+    expect(canViewModeratedContent({ ...held, viewerUserId: 10, isAdmin: false })).toBe(true);
+    expect(canViewModeratedContent({ ...held, viewerUserId: 11, isAdmin: false })).toBe(false);
+    expect(canViewModeratedContent({ ...held, viewerUserId: null, isAdmin: false })).toBe(false);
+    expect(canViewModeratedContent({ ...held, viewerUserId: 11, isAdmin: true })).toBe(true);
+  });
+
+  it("treats held and legacy severe-pending requests as private", () => {
     expect(isHeldRequestModeration({ moderation_status: "held", moderation_reason: "x" })).toBe(true);
     expect(isHeldRequestModeration({ moderation_status: "pending", moderation_reason: "possible illegal service request" })).toBe(true);
     expect(isHeldRequestModeration({ moderation_status: "pending", moderation_reason: "matched blocked content pattern" })).toBe(true);

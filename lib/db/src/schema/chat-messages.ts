@@ -15,6 +15,8 @@ export const chatMessagesTable = pgTable("chat_messages", {
   // request itself is deleted.
   sender_id: integer("sender_id").references(() => usersTable.id, { onDelete: "set null" }),
   content: text("content").notNull(),
+  moderation_status: text("moderation_status").notNull().default("approved"),
+  moderation_reason: text("moderation_reason"),
   sent_at: timestamp("sent_at").defaultNow().notNull(),
   read_at: timestamp("read_at"),
 }, (t) => [

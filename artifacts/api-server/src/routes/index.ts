@@ -70,6 +70,7 @@ import mediaAssetsV21Router from "./media-assets-v21";
 import communityExchangeRouter from "./community-exchange";
 import communityExchangeSparkDraftsRouter from "./community-exchange-spark-drafts";
 import adminExchangeSparksRouter from "./admin-exchange-sparks";
+import contentModerationRouter from "./content-moderation";
 import { stampLocationUpdatedAt } from "../middlewares/stamp-location-updated-at";
 import { messageActivityAudit } from "../middlewares/message-activity-audit";
 import { launchGate } from "../middlewares/launch-gate";
@@ -165,5 +166,6 @@ router.use(realtimeEventsRouter);
   router.use(communityExchangeRouter);
   router.use(communityExchangeSparkDraftsRouter);
   router.use(adminExchangeSparksRouter);
+  router.use(contentModerationRouter);
 
 export default router;

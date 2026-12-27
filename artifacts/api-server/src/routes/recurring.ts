@@ -19,7 +19,8 @@ import { isSensitiveCategory } from "@workspace/trust-tiers";
 import { computeNextFireAt, TIME_OF_DAY_PATTERN } from "../lib/recurring-schedule";
 import { RecurringPayAmount } from "../lib/money-amounts";
 import { CURRENT_TOS_VERSION } from "../lib/tos-waiver";
-import { moderateRequestText, isHeldRequestModeration } from "../lib/post-moderation";
+import { moderateRequestText, moderationStorage, isHeldRequestModeration } from "../lib/post-moderation";
+import { recordContentModerationEvent } from "../lib/content-moderation-audit";
 
 export { computeNextFireAt };
 import { z } from "zod";
@@ -95,6 +96,17 @@ router.post("/recurring", requireAuth, requireApproved, async (req, res) => {
   }
 
   const data = parsed.data;
+  const moderation = moderateRequestText(data.title, data.description ?? "");
+  if (moderation.blocked) {
+    await recordContentModerationEvent({
+      contentType: "recurring_request",
+      actorUserId: userId,
+      decision: "blocked",
+      reason: moderation.reason,
+    });
+    return res.status(422).json({ error: "This recurring request cannot be accepted.", moderation_status: "blocked" });
+  }
+  const storedModeration = moderationStorage(moderation);
 
   // Paid recurring types must carry an amount: pay_it_forward_amount doubles
   // as the amount due (same convention as POST /requests). Without it an
@@ -142,6 +154,8 @@ router.post("/recurring", requireAuth, requireApproved, async (req, res) => {
       user_id: userId,
       title: data.title,
       description: data.description ?? null,
+      moderation_status: storedModeration.moderation_status,
+      moderation_reason: storedModeration.moderation_reason,
       category: data.category,
       payment_type: data.payment_type,
       pay_it_forward_amount: data.payment_type === "goodwill" ? null : data.pay_it_forward_amount ?? null,
@@ -155,6 +169,13 @@ router.post("/recurring", requireAuth, requireApproved, async (req, res) => {
       active: true,
     }).returning();
 
+    await recordContentModerationEvent({
+      contentType: "recurring_request",
+      contentId: row.id,
+      actorUserId: userId,
+      decision: moderation.decision,
+      reason: storedModeration.moderation_reason,
+    });
     logger.info({ id: row?.id, userId, recurrence: data.recurrence }, "recurring: created");
     return res.status(201).json(row);
   } catch (err) {
@@ -189,6 +210,27 @@ router.patch("/recurring/:id", requireAuth, async (req, res) => {
     if (active !== undefined) updates.active = active;
     if (title !== undefined) updates.title = title;
     if (description !== undefined) updates.description = description;
+    if (title !== undefined || description !== undefined) {
+      const moderation = moderateRequestText(
+        title ?? existing.title,
+        description ?? existing.description ?? "",
+      );
+      if (moderation.blocked) {
+        await recordContentModerationEvent({
+          contentType: "recurring_request",
+          contentId: existing.id,
+          actorUserId: userId,
+          decision: "blocked",
+          reason: moderation.reason,
+        });
+        return res.status(422).json({ error: "This edit cannot be accepted.", moderation_status: "blocked" });
+      }
+      if (!isHeldRequestModeration(existing) || moderation.hold) {
+        const stored = moderationStorage(moderation);
+        updates.moderation_status = stored.moderation_status;
+        updates.moderation_reason = stored.moderation_reason;
+      }
+    }
     if (recurrence !== undefined) updates.recurrence = recurrence;
     if (day_of_week !== undefined) updates.day_of_week = day_of_week;
     if (time_of_day !== undefined) updates.time_of_day = time_of_day;
@@ -207,6 +249,21 @@ router.patch("/recurring/:id", requireAuth, async (req, res) => {
       .where(and(eq(recurringRequestsTable.id, id), eq(recurringRequestsTable.user_id, userId)))
       .returning();
 
+    if (title !== undefined || description !== undefined) {
+      const moderation = moderateRequestText(
+        title ?? existing.title,
+        description ?? existing.description ?? "",
+      );
+      await recordContentModerationEvent({
+        contentType: "recurring_request",
+        contentId: existing.id,
+        actorUserId: userId,
+        decision: isHeldRequestModeration(existing) && moderation.decision === "live"
+          ? "held"
+          : moderation.decision,
+        reason: updated?.moderation_reason ?? moderation.reason,
+      });
+    }
     logger.info({ id, userId }, "recurring: updated");
     return res.json(updated);
   } catch (err) {
@@ -468,6 +525,13 @@ export async function processRecurringRequests(): Promise<void> {
 
   for (const sub of due) {
     try {
+      if (isHeldRequestModeration(sub) || sub.moderation_status !== "approved") {
+        const nextFire = computeNextFireAt(sub.recurrence, sub.day_of_week, sub.time_of_day, now);
+        await db.update(recurringRequestsTable).set({ next_fire_at: nextFire })
+          .where(eq(recurringRequestsTable.id, sub.id));
+        logger.info({ recurringId: sub.id }, "recurring-worker: held content skipped pending moderation");
+        continue;
+      }
       // Legacy paid subscriptions created before amounts were required:
       // an immediate/PIF occurrence with no amount cannot be charged or
       // reserve-checked, so firing it would dispatch helpers on an empty
@@ -515,10 +579,25 @@ export async function processRecurringRequests(): Promise<void> {
 
       // Same moderation screen as POST /requests: severe matches are held
       // from helpers until admin review; soft flags go live flagged.
-      const occurrenceMod = moderateRequestText(sub.title, sub.description ?? "");
+       const occurrenceMod = moderateRequestText(sub.title, sub.description ?? "");
+       if (occurrenceMod.blocked) {
+         await recordContentModerationEvent({
+           contentType: "recurring_request",
+           contentId: sub.id,
+           actorUserId: sub.user_id,
+           decision: "blocked",
+           reason: occurrenceMod.reason,
+         });
+         await db.update(recurringRequestsTable)
+           .set({ moderation_status: "held", moderation_reason: "blocked_content_requires_admin_review" })
+           .where(eq(recurringRequestsTable.id, sub.id));
+         logger.warn({ recurringId: sub.id }, "recurring-worker: unsafe content paused pending review");
+         continue;
+       }
+       const occurrenceStorage = moderationStorage(occurrenceMod);
       const insertOccurrence = (executor: Pick<typeof db, "insert">) => executor.insert(requestsTable).values({
-        moderation_status: occurrenceMod.hold ? "held" : occurrenceMod.status,
-        moderation_reason: occurrenceMod.reason,
+         moderation_status: occurrenceStorage.moderation_status,
+         moderation_reason: occurrenceStorage.moderation_reason,
         title: sub.title,
         description: sub.description ?? undefined,
         category: sub.category as "groceries" | "transportation" | "errands" | "home_repair" | "medical" | "emergency" | "other" | "stock_shelves" | "event_setup" | "delivery_run" | "tech_support" | "local_farm" | "food_pantry" | "moving_labor" | "pet_care" | "childcare" | "senior_care" | "yard_work" | "tutoring" | "cleaning" | "meal_prep" | "paperwork" | "business_services" | "legal_aid" | "financial_coaching" | "job_assistance" | "language_help" | "mental_health_peer" | "technology_help",
@@ -593,6 +672,13 @@ export async function processRecurringRequests(): Promise<void> {
         continue;
       }
       const [newReq] = inserted.rows;
+       await recordContentModerationEvent({
+         contentType: "request",
+         contentId: newReq.id,
+         actorUserId: sub.user_id,
+         decision: occurrenceMod.decision,
+         reason: occurrenceStorage.moderation_reason,
+       });
 
       const nextFire = computeNextFireAt(sub.recurrence, sub.day_of_week, sub.time_of_day, now);
       await db.update(recurringRequestsTable).set({

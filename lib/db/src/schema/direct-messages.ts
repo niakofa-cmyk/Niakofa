@@ -31,6 +31,8 @@ export const directMessagesTable = pgTable("direct_messages", {
     .notNull()
     .references(() => usersTable.id, { onDelete: "restrict" }),
   body: text("body").notNull(),
+  moderation_status: text("moderation_status").notNull().default("approved"),
+  moderation_reason: text("moderation_reason"),
   created_at: timestamp("created_at", { withTimezone: true }).notNull().default(sql`NOW()`),
   read_at: timestamp("read_at", { withTimezone: true }),
 }, (table) => [

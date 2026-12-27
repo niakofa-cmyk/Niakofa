@@ -3397,12 +3397,13 @@ function ExchangeReportsSection({ authed, refreshTick = 0 }: { authed: boolean; 
 
 // ── Reports Tab — 3-section moderation hub ────────────────────────────────────
 function ReportsTab({ authed, refreshTick = 0 }: { authed: boolean; refreshTick?: number }) {
-  const [section, setSection] = useState<"user-reports" | "exchange" | "flagged" | "exchange-sparks">("user-reports");
+  const [section, setSection] = useState<"user-reports" | "exchange" | "flagged" | "exchange-sparks" | "content">("user-reports");
 
   const SECTIONS = [
     { key: "user-reports", label: "User Reports", icon: Flag },
     { key: "exchange",     label: "Exchange Safety", icon: ShieldAlert },
     { key: "exchange-sparks", label: "Exchange Sparks", icon: Sparkles },
+    { key: "content", label: "Content moderation", icon: ShieldAlert },
     { key: "flagged",      label: "Flagged Requests", icon: ShieldAlert },
   ] as const;
 
@@ -3420,9 +3421,134 @@ function ReportsTab({ authed, refreshTick = 0 }: { authed: boolean; refreshTick?
       {section === "user-reports" && <UserReportsSection authed={authed} refreshTick={refreshTick} />}
       {section === "exchange"    && <ExchangeReportsSection authed={authed} refreshTick={refreshTick} />}
       {section === "exchange-sparks" && <HeldExchangeSparksSection />}
+      {section === "content" && <ContentModerationSection />}
       {section === "flagged"      && <FlaggedRequestsSection />}
     </div>
   );
+}
+
+type ContentModerationItem = {
+  content_type: string;
+  content_id: number;
+  author_user_id: number | null;
+  content_preview: string;
+  moderation_status: string;
+  moderation_reason: string | null;
+  created_at: string;
+};
+
+function ContentModerationSection() {
+  const [items, setItems] = useState<ContentModerationItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [processing, setProcessing] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoadError(null);
+    try {
+      const response = await fetch(`${BASE}/api/admin/content-moderation/queue`, {
+        headers: { Authorization: `Bearer ${getToken() ?? ""}` },
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({})) as { error?: string };
+        setLoadError(body.error ?? `Error ${response.status}`);
+        return;
+      }
+      const body = await response.json() as { items?: ContentModerationItem[] };
+      setItems(Array.isArray(body.items) ? body.items : []);
+    } catch {
+      setLoadError("Could not reach server.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const decide = async (item: ContentModerationItem, decision: "approve" | "reject") => {
+    const key = `${item.content_type}:${item.content_id}`;
+    setProcessing(key);
+    try {
+      const response = await fetch(
+        `${BASE}/api/admin/content-moderation/${encodeURIComponent(item.content_type)}/${item.content_id}/resolve`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${getToken() ?? ""}`,
+          },
+          body: JSON.stringify({ decision }),
+        },
+      );
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({})) as { error?: string };
+        toast({ title: body.error ?? "Moderation action failed", variant: "destructive" });
+        return;
+      }
+      setItems((current) => current.filter((candidate) => `${candidate.content_type}:${candidate.content_id}` !== key));
+      toast({ title: decision === "approve" ? "Content approved" : "Content rejected" });
+    } catch {
+      toast({ title: "Network error", variant: "destructive" });
+    } finally {
+      setProcessing(null);
+    }
+  };
+
+  if (loading && items.length === 0) {
+    return <div className="flex justify-center py-10"><RefreshCw className="w-5 h-5 animate-spin text-muted-foreground" /></div>;
+  }
+  if (loadError && items.length === 0) {
+    return <div className="flex items-center justify-center gap-2 py-6 text-sm text-destructive">
+      <AlertCircle className="w-4 h-4" />{loadError}<button onClick={() => void load()} className="underline">Retry</button>
+    </div>;
+  }
+  if (items.length === 0) {
+    return <div className="py-14 text-center">
+      <ShieldCheck className="mx-auto mb-3 h-10 w-10 text-green-400/40" />
+      <div className="text-sm font-bold text-muted-foreground">No content needs review</div>
+      <div className="mt-1 text-xs text-muted-foreground/60">Held content stays private until a moderator resolves it.</div>
+    </div>;
+  }
+
+  return <div className="space-y-3">
+    <div className="flex justify-end">
+      <button onClick={() => void load()} disabled={loading} className="min-h-11 px-3 text-xs font-bold text-muted-foreground">
+        <RefreshCw className={`mr-1 inline h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />Refresh
+      </button>
+    </div>
+    {items.map((item) => {
+      const key = `${item.content_type}:${item.content_id}`;
+      const held = item.moderation_status !== "approved";
+      return <article key={key} className="rounded-2xl border border-border bg-card p-4">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="text-xs font-black uppercase tracking-wide text-muted-foreground">
+            {item.content_type.replaceAll("_", " ")} · #{item.content_id}
+          </div>
+          <span className={`rounded-full px-2.5 py-1 text-[10px] font-black ${held ? "bg-amber-500/15 text-amber-700" : "bg-blue-500/15 text-blue-700"}`}>
+            {held ? "Held from public" : "Live, flagged"}
+          </span>
+        </div>
+        <p className="whitespace-pre-wrap break-words text-sm leading-6">{item.content_preview || "(No text supplied)"}</p>
+        <div className="mt-2 text-[11px] text-muted-foreground">
+          {item.moderation_reason ?? "Manual review"}
+          {" · "}
+          {new Date(item.created_at).toLocaleString()}
+        </div>
+        <div className="mt-4 flex gap-2">
+          <button
+            onClick={() => void decide(item, "approve")}
+            disabled={processing === key}
+            className="min-h-11 flex-1 rounded-xl bg-primary px-3 text-xs font-black text-primary-foreground disabled:opacity-50"
+          >Approve</button>
+          <button
+            onClick={() => void decide(item, "reject")}
+            disabled={processing === key}
+            className="min-h-11 flex-1 rounded-xl border border-destructive/40 px-3 text-xs font-black text-destructive disabled:opacity-50"
+          >Reject</button>
+        </div>
+      </article>;
+    })}
+  </div>;
 }
 
 

@@ -37,6 +37,8 @@ export const communityStoriesTable = pgTable("community_stories", {
   tags: text("tags").array().notNull().default(sql`ARRAY[]::text[]`),
   audience: text("audience").notNull().default("community"),
   status: text("status").notNull().default("published"),
+  moderation_status: text("moderation_status").notNull().default("approved"),
+  moderation_reason: text("moderation_reason"),
   reply_enabled: boolean("reply_enabled").notNull().default(true),
   archive_enabled: boolean("archive_enabled").notNull().default(false),
   remix_enabled: boolean("remix_enabled").notNull().default(false),
@@ -164,7 +166,8 @@ export const communityStoryCommentsTable = pgTable("community_story_comments", {
   story_id: integer("story_id").notNull().references(() => communityStoriesTable.id, { onDelete: "cascade" }),
   author_user_id: integer("author_user_id").references(() => usersTable.id, { onDelete: "set null" }),
   body: text("body").notNull(),
-  moderation_status: text("moderation_status").notNull().default("pending"),
+  moderation_status: text("moderation_status").notNull().default("approved"),
+  moderation_reason: text("moderation_reason"),
   created_at: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   index("community_story_comments_story_created_idx").on(table.story_id, table.created_at),

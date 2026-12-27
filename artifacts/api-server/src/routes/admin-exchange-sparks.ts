@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import {
   db,
   exchangeListingsTable,
@@ -12,6 +12,7 @@ import { requireAuth } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/authz";
 import { adminLimiter } from "../middlewares/rate-limit";
 import { moderatePostText } from "../lib/post-moderation";
+import { recordContentModerationEvent } from "../lib/content-moderation-audit";
 
 const router = Router();
 
@@ -40,6 +41,7 @@ router.get("/admin/exchange/sparks/held", requireAuth, requireAdmin(), adminLimi
     listing_id: exchangeSparksTable.listing_id,
     caption: exchangeSparksTable.caption,
     status: exchangeSparksTable.status,
+    moderation_status: exchangeSparksTable.moderation_status,
     moderation_reason: exchangeSparksTable.moderation_reason,
     created_at: exchangeSparksTable.created_at,
     author_user_id: exchangeSparksTable.author_user_id,
@@ -48,7 +50,10 @@ router.get("/admin/exchange/sparks/held", requireAuth, requireAdmin(), adminLimi
   }).from(exchangeSparksTable)
     .innerJoin(usersTable, eq(usersTable.id, exchangeSparksTable.author_user_id))
     .innerJoin(exchangeListingsTable, eq(exchangeListingsTable.id, exchangeSparksTable.listing_id))
-    .where(eq(exchangeSparksTable.status, "pending"))
+    .where(sql`(${exchangeSparksTable.status} = 'pending'
+      OR (${exchangeSparksTable.status} = 'published'
+        AND ${exchangeSparksTable.moderation_status} = 'approved'
+        AND ${exchangeSparksTable.moderation_reason} IS NOT NULL))`)
     .orderBy(desc(exchangeSparksTable.created_at), desc(exchangeSparksTable.id))
     .limit(100);
 
@@ -78,23 +83,31 @@ router.post("/admin/exchange/sparks/:id/resolve", requireAuth, requireAdmin(), a
     const [spark] = await tx.select({
       id: exchangeSparksTable.id,
       status: exchangeSparksTable.status,
+      moderation_status: exchangeSparksTable.moderation_status,
+      moderation_reason: exchangeSparksTable.moderation_reason,
     }).from(exchangeSparksTable)
       .where(eq(exchangeSparksTable.id, sparkId))
       .for("update")
       .limit(1);
     if (!spark) return { kind: "not-found" as const };
-    if (spark.status !== "pending") return { kind: "already-resolved" as const };
+    const isReviewable = spark.status === "pending"
+      || spark.status === "published" && spark.moderation_status === "approved" && spark.moderation_reason !== null;
+    if (!isReviewable) return { kind: "already-resolved" as const };
 
     const now = new Date();
     const [updated] = await tx.update(exchangeSparksTable).set({
       status: nextStatus,
+      moderation_status: decision === "approve" ? "approved" : "rejected",
       moderation_reason: decision === "reject" ? reason : null,
       moderation_reviewed_by: moderatorId,
       moderation_reviewed_at: now,
       updated_at: now,
     }).where(and(
       eq(exchangeSparksTable.id, sparkId),
-      eq(exchangeSparksTable.status, "pending"),
+      sql`(${exchangeSparksTable.status} = 'pending'
+        OR (${exchangeSparksTable.status} = 'published'
+          AND ${exchangeSparksTable.moderation_status} = 'approved'
+          AND ${exchangeSparksTable.moderation_reason} IS NOT NULL))`,
     )).returning({ id: exchangeSparksTable.id, status: exchangeSparksTable.status });
     if (!updated) return { kind: "already-resolved" as const };
 
@@ -113,6 +126,14 @@ router.post("/admin/exchange/sparks/:id/resolve", requireAuth, requireAdmin(), a
   if (result.kind === "already-resolved") {
     return res.status(409).json({ error: "This Spark is no longer awaiting moderation." });
   }
+  await recordContentModerationEvent({
+    contentType: "exchange_spark",
+    contentId: sparkId,
+    actorUserId: moderatorId,
+    decision: decision === "approve" ? "approved" : "rejected",
+    reason: decision === "approve" ? "admin_review_approved" : "admin_review_rejected",
+    source: "admin",
+  });
   return res.json({ ok: true, spark_id: sparkId, decision, status: result.spark.status });
 });
 

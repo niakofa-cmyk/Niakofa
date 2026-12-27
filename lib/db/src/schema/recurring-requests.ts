@@ -8,6 +8,8 @@ export const recurringRequestsTable = pgTable("recurring_requests", {
   user_id: integer("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
   title: text("title").notNull(),
   description: text("description"),
+  moderation_status: text("moderation_status").notNull().default("approved"),
+  moderation_reason: text("moderation_reason"),
   category: text("category").notNull().default("other"),
   payment_type: text("payment_type").notNull().default("goodwill"),
   pay_it_forward_amount: numeric("pay_it_forward_amount", { precision: 10, scale: 2, mode: "number" }),

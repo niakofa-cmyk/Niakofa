@@ -27,6 +27,8 @@ export const diasporaHubMessagesTable = pgTable("diaspora_hub_messages", {
   sender_user_id: integer("sender_user_id").references(() => usersTable.id, { onDelete: "set null" }),
   sender_hub_id: integer("sender_hub_id").notNull().references(() => diasporaHubsTable.id, { onDelete: "cascade" }),
   body: text("body").notNull(),
+  moderation_status: text("moderation_status").notNull().default("approved"),
+  moderation_reason: text("moderation_reason"),
   created_at: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   read_at: timestamp("read_at", { withTimezone: true }),
 }, (t) => [
