@@ -50,7 +50,10 @@ if (strictLocalRuntime || communityMediaRuntime) {
   }
   if (authorizationMatrixRuntime) process.env.MEDIA_PLATFORM_V21 = "0";
   if (contentModerationRuntime) process.env.MEDIA_PLATFORM_V21 = "0";
-  if (communityMediaRuntime) process.env.MEDIA_PLATFORM_V21 = "0";
+  // Browser acceptance runs the real media platform (the regression script
+  // exports MEDIA_PLATFORM_V21=1); forcing it off hides the pending-review
+  // Spark surface the browser spec asserts on.
+  if (communityMediaRuntime && !realLocalMediaRuntime) process.env.MEDIA_PLATFORM_V21 = "0";
 } else if (realLocalMediaRuntime) {
   const localDatabaseUrl = process.env.FAMILY_STORY_RUNTIME_TEST_DATABASE_URL;
   const databaseUrl = localDatabaseUrl ? new URL(localDatabaseUrl) : null;
