@@ -173,18 +173,37 @@ function CapEditor({ businessId, member, onSaved }: { businessId: number; member
   );
 }
 
+// A failed load must never render as an empty list (or, for /businesses/mine,
+// as the application form): the user would act on state that is not real.
+function LoadFailed({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div role="alert" className="text-center py-4 space-y-3">
+      <div className="text-xs text-muted-foreground">{message}</div>
+      <Button variant="outline" onClick={onRetry} className="min-h-11 text-xs font-black uppercase">
+        <RefreshCw className="w-3.5 h-3.5 mr-1.5" /> Try again
+      </Button>
+    </div>
+  );
+}
+
 // ── Member List ────────────────────────────────────────────────────────────────
 function MemberList({ businessId, isOwner }: { businessId: number; isOwner: boolean }) {
   const [members, setMembers] = useState<Member[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
 
   const load = useCallback(() => {
     setLoading(true);
+    setLoadFailed(false);
     fetch(`${BASE}/api/businesses/${businessId}/members`, { headers: (getToken() ? { Authorization: `Bearer ${getToken()}` } : {}) })
-      .then(r => r.ok ? r.json() : [])
-      .then((data: Member[]) => { if (Array.isArray(data)) setMembers(data); setLoading(false); })
-      .catch(() => setLoading(false));
+      .then(r => { if (!r.ok) throw new Error("Failed to load members"); return r.json(); })
+      .then((data: Member[]) => {
+        if (!Array.isArray(data)) throw new Error("Failed to load members");
+        setMembers(data);
+        setLoading(false);
+      })
+      .catch(() => { setLoadFailed(true); setLoading(false); });
   }, [businessId]);
 
   useEffect(() => { load(); }, [load]);
@@ -223,6 +242,8 @@ function MemberList({ businessId, isOwner }: { businessId: number; isOwner: bool
         <div className="flex items-center gap-2 text-muted-foreground text-sm py-4 justify-center">
           <RefreshCw className="w-4 h-4 animate-spin" /> Loading…
         </div>
+      ) : loadFailed ? (
+        <LoadFailed message="Couldn't load your team members. Your team is unchanged." onRetry={load} />
       ) : members.length === 0 ? (
         <div className="text-xs text-muted-foreground text-center py-4">No members yet</div>
       ) : (
@@ -245,7 +266,8 @@ function MemberList({ businessId, isOwner }: { businessId: number; isOwner: bool
                 {isOwner && m.role !== "owner" && (
                   <button
                     onClick={() => remove(m.user_id)}
-                    className="shrink-0 p-1.5 rounded-lg border border-destructive/30 bg-destructive/10 text-destructive"
+                    aria-label={`Remove ${m.name ?? `user ${m.user_id}`} from the team`}
+                    className="shrink-0 min-h-11 min-w-11 flex items-center justify-center rounded-lg border border-destructive/30 bg-destructive/10 text-destructive"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -272,7 +294,7 @@ function MemberList({ businessId, isOwner }: { businessId: number; isOwner: bool
 
 // ── Business Requests Dashboard ────────────────────────────────────────────────
 function BusinessRequestsDashboard({ businessId, isOwner: _isOwner }: { businessId: number; isOwner: boolean }) {
-  const { data: requests, isLoading } = useGetBusinessRequests(businessId);
+  const { data: requests, isLoading, isError, refetch } = useGetBusinessRequests(businessId);
   const total = (requests ?? []).reduce((sum, r) => sum + (r.pay_it_forward_amount ?? 0), 0);
 
   return (
@@ -287,6 +309,8 @@ function BusinessRequestsDashboard({ businessId, isOwner: _isOwner }: { business
         <div className="flex items-center gap-2 text-muted-foreground text-sm py-4 justify-center">
           <RefreshCw className="w-4 h-4 animate-spin" /> Loading…
         </div>
+      ) : isError ? (
+        <LoadFailed message="Couldn't load business requests." onRetry={() => void refetch()} />
       ) : (requests ?? []).length === 0 ? (
         <div className="text-xs text-muted-foreground text-center py-4">No business requests yet</div>
       ) : (
@@ -314,7 +338,7 @@ function BusinessRequestsDashboard({ businessId, isOwner: _isOwner }: { business
 
 // ── Pending Approval Queue ─────────────────────────────────────────────────────
 function PendingApprovalQueue({ businessId }: { businessId: number }) {
-  const { data: pending, isLoading, refetch } = useGetBusinessPendingRequests(businessId);
+  const { data: pending, isLoading, isError, refetch } = useGetBusinessPendingRequests(businessId);
   const { mutate: decide, isPending } = useApproveBusinessRequest();
 
   const act = (requestId: number, action: "approve" | "reject") => {
@@ -336,6 +360,8 @@ function PendingApprovalQueue({ businessId }: { businessId: number }) {
         <div className="flex items-center gap-2 text-muted-foreground text-sm py-4 justify-center">
           <RefreshCw className="w-4 h-4 animate-spin" /> Loading…
         </div>
+      ) : isError ? (
+        <LoadFailed message="Couldn't load pending requests. Nothing was approved or rejected." onRetry={() => void refetch()} />
       ) : (pending ?? []).length === 0 ? (
         <div className="text-xs text-muted-foreground text-center py-4">No pending requests</div>
       ) : (
@@ -386,21 +412,28 @@ export default function BusinessApplyScreen() {
   // After submit: my businesses
   const [myBusiness, setMyBusiness] = useState<Business | null>(null);
   const [loadingBusiness, setLoadingBusiness] = useState(true);
+  const [businessLoadFailed, setBusinessLoadFailed] = useState(false);
 
-  // Fetch existing business on mount
-  useEffect(() => {
+  // Fetch existing business on mount. A failed load must not fall through
+  // to the application form: an existing owner could submit a duplicate.
+  const loadBusiness = useCallback(() => {
     if (!currentUser) { setLoadingBusiness(false); return; }
+    setLoadingBusiness(true);
+    setBusinessLoadFailed(false);
     fetch(`${BASE}/api/businesses/mine`, { headers: (getToken() ? { Authorization: `Bearer ${getToken()}` } : {}) })
-      .then(r => r.ok ? r.json() : [])
+      .then(r => { if (!r.ok) throw new Error("Failed to load your business"); return r.json(); })
       .then((data: Business[]) => {
-        if (Array.isArray(data) && data.length > 0) {
+        if (!Array.isArray(data)) throw new Error("Failed to load your business");
+        if (data.length > 0) {
           // Show the first (most recently created) business
           setMyBusiness(data[0]);
         }
         setLoadingBusiness(false);
       })
-      .catch(() => setLoadingBusiness(false));
+      .catch(() => { setBusinessLoadFailed(true); setLoadingBusiness(false); });
   }, [currentUser]);
+
+  useEffect(() => { loadBusiness(); }, [loadBusiness]);
 
   const handleApply = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -459,6 +492,13 @@ export default function BusinessApplyScreen() {
           <div className="flex items-center justify-center py-16 gap-2 text-muted-foreground">
             <RefreshCw className="w-5 h-5 animate-spin" />
             <span className="text-sm">Loading…</span>
+          </div>
+        ) : businessLoadFailed ? (
+          <div className="bg-card border border-border rounded-2xl p-4">
+            <LoadFailed
+              message="Couldn't load your business account. If you already applied, your application is unchanged — please try again before submitting a new one."
+              onRetry={loadBusiness}
+            />
           </div>
         ) : myBusiness ? (
           /* ── Existing business dashboard ─────────────────────────────────── */
