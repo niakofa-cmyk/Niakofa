@@ -33,6 +33,7 @@ import { executeHelperPayout } from "../lib/payout-service";
 import { releaseHeldPayout } from "../lib/held-payout";
 import { refundImmediatePaymentForRequest } from "../lib/request-refund";
 import { logHandledFailure } from "../lib/handled-failure";
+import { isExactCentAmount } from "../lib/money-amounts";
 import {
   recordGovernmentConnectedPayout,
   recordGovernmentFundingTransfer,
@@ -1206,7 +1207,7 @@ router.post("/stripe/payment-intent", requireAuth, requireApproved, requireOwner
 
   const parsedBody = z.object({
     requestId: z.number().int().positive(),
-    amount: z.number().finite().min(0.5).max(10000),
+    amount: z.number().finite().min(0.5).max(10000).refine(isExactCentAmount, "amount must be an exact cent amount"),
     helperId: z.number().int().positive().optional(),
     paymentType: z.enum(["immediate", "pay_it_forward", "tip"]).optional(),
     operationId: z.string().uuid().optional(),

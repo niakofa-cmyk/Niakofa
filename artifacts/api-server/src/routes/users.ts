@@ -38,6 +38,7 @@ import {
   MAX_TRAVEL_MILES,
 } from "../lib/settings-validation";
 import { normalizeHelperSkills } from "../lib/helper-skills";
+import { isExactCentAmount } from "../lib/money-amounts";
 import {
   normalizeHelperProfile,
   normalizeHelperQualifications,
@@ -605,6 +606,11 @@ router.post("/users/:id/scheduled-payments/:spId/pay-from-wallet", requireAuth, 
   if (sp.status !== "pending") {
     return res.status(409).json({ error: "This payment has already been fulfilled or cancelled." });
   }
+  // Rows stored before amount validation could be negative/fractional-cent;
+  // debiting a negative amount would credit the wallet instead.
+  if (!(sp.amount > 0) || !isExactCentAmount(sp.amount)) {
+    return res.status(409).json({ error: "This scheduled payment has an invalid amount. Cancel it and schedule a new one." });
+  }
 
   // Check wallet balance
   const [user] = await db
@@ -923,6 +929,15 @@ router.post("/users/:id/scheduled-payment", requireAuth, requireApproved, requir
   const bParsed = CreateScheduledPaymentBody.safeParse(req.body);
   if (!pParsed.success || !bParsed.success) return res.status(400).json({ error: "Invalid request" });
   const { request_id, amount, scheduled_date, note } = bParsed.data;
+  // Generated schema checks types only: a negative amount stored here would
+  // later credit the wallet in pay-from-wallet, and a fractional-cent amount
+  // would debit sub-cent residue. Bound it like other money inputs.
+  if (!(amount > 0) || amount > 10000 || !isExactCentAmount(amount)) {
+    return res.status(400).json({ error: "amount must be a positive exact-cent amount up to $10,000" });
+  }
+  if (Number.isNaN(new Date(scheduled_date).getTime())) {
+    return res.status(400).json({ error: "scheduled_date must be a valid date" });
+  }
   const userId = pParsed.data.id;
   const [user] = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
   if (!user) return res.status(404).json({ error: "User not found" });

@@ -2957,8 +2957,8 @@ router.post("/requests/:id/repayment-plan", requireAuth, requestCreationLimiter,
   if (!period || !(period in PERIOD_DAYS)) {
     return res.status(400).json({ error: "period must be one of: days_2, weeks_2, months_2, years_2" });
   }
-  if (!total_amount || total_amount <= 0) {
-    return res.status(400).json({ error: "total_amount must be a positive number" });
+  if (!total_amount || total_amount <= 0 || !isExactCentAmount(total_amount)) {
+    return res.status(400).json({ error: "total_amount must be a positive exact-cent amount" });
   }
   if (!start_date) {
     return res.status(400).json({ error: "start_date is required" });

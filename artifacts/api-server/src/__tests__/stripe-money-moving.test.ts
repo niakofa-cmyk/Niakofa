@@ -292,6 +292,16 @@ describe("POST /api/stripe/payment-intent", () => {
     expect(stripePaymentIntentCreate).not.toHaveBeenCalled();
   });
 
+  it("rejects fractional-cent amounts before reading the request or calling Stripe", async () => {
+    const response = await request(app)
+      .post("/api/stripe/payment-intent")
+      .send({ requestId: 1, amount: 10.005, paymentType: "tip", helperId: 7 });
+
+    expect(response.status).toBe(400);
+    expect(db.select).not.toHaveBeenCalled();
+    expect(stripePaymentIntentCreate).not.toHaveBeenCalled();
+  });
+
   it("keeps immediate payments on the platform for one completion payout", async () => {
     db.limit.mockResolvedValueOnce([{
       id: 1,
