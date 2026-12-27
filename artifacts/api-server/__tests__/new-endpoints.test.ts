@@ -243,6 +243,12 @@ jest.unstable_mockModule("@workspace/trust-tiers", () => ({
   TIER_RANK:           { new: 0, trusted: 1, elite: 2, anchor: 3 },
   tierAtLeast:         jest.fn().mockReturnValue(false),
   isSensitiveCategory: jest.fn().mockReturnValue(false),
+  evaluateSensitiveHelperGate: jest.fn().mockReturnValue({
+    allowed: false,
+    tier: "new",
+    identity_cleared: false,
+    missing: ["test trust gate is closed"],
+  }),
   getHubLeadershipTrustBonus: jest.fn().mockReturnValue(0),
 }));
 
