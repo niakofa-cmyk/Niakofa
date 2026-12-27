@@ -29,7 +29,8 @@ import { payHelperFromPool, payHelpersFromPool, getGuaranteedMinimum, getUnrestr
 import { checkPifReserve } from "../lib/pool-reserve";
 import { withPifReserveLock } from "../lib/pif-reserve-lock";
 import { broadcastLeaderboardUpdate } from "./leaderboard";
-import { getTrustTier, meetsQualityGate, TIER_RANK, isSensitiveCategory, evaluateSensitiveHelperGate, getHubLeadershipTrustBonus } from "@workspace/trust-tiers";
+import { getTrustTier, meetsQualityGate, TIER_RANK, isSensitiveCategory, evaluateSensitiveHelperGate } from "@workspace/trust-tiers";
+import { activeHubLeadershipBonus } from "../lib/launch-flags";
 import type { TrustTier } from "@workspace/trust-tiers";
 import { stripTags } from "../lib/sanitize";
 import { logger } from "../lib/logger";
@@ -1866,7 +1867,7 @@ router.post("/requests/:id/complete", requireAuth, requireApproved, async (req, 
           .where(and(eq(hubCommunityLeadersTable.user_id, helperId), eq(hubCommunityLeadersTable.approved, true)))
           .limit(1);
         if (leaderRecord) {
-          leadershipBonus = getHubLeadershipTrustBonus(leaderRecord.approved_at, leaderRecord.approved);
+          leadershipBonus = activeHubLeadershipBonus(leaderRecord.approved_at, leaderRecord.approved);
         }
       } catch (error) {
         logHandledFailure("requests.optional-leadership-bonus", error);

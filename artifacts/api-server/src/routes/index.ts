@@ -72,6 +72,7 @@ import communityExchangeSparkDraftsRouter from "./community-exchange-spark-draft
 import adminExchangeSparksRouter from "./admin-exchange-sparks";
 import { stampLocationUpdatedAt } from "../middlewares/stamp-location-updated-at";
 import { messageActivityAudit } from "../middlewares/message-activity-audit";
+import { launchGate } from "../middlewares/launch-gate";
 
 const router: IRouter = Router();
 
@@ -85,6 +86,7 @@ router.use((req, _res, next) => {
   next();
 });
 
+router.use(launchGate);
 router.use(healthRouter);
 router.use(mediaCertProbeRouter);
 router.use(verificationRouter);

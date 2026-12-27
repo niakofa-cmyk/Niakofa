@@ -1,0 +1,47 @@
+import type { Request, Response, NextFunction } from "express";
+import { eq } from "drizzle-orm";
+import { db, usersTable } from "@workspace/db";
+import { requireAuth } from "./auth";
+import { isFeatureEnabled, type ServerFeature } from "../lib/launch-flags";
+
+interface DeferredRule {
+  feature: ServerFeature;
+  paths: RegExp;
+  /** Privacy removals a person may still make on their own data. */
+  ownerDeletes?: RegExp;
+}
+
+// Express routing is case-insensitive, so these must be too.
+const RULES: DeferredRule[] = [
+  {
+    feature: "DIASPORA",
+    paths: /^\/(griot|diaspora|admin\/griot)(\/|$)/i,
+    ownerDeletes: /^\/diaspora\/dna\/connections\/[^/]+\/?$/i,
+  },
+];
+
+function deny(res: Response): void {
+  res.status(403).json({ error: "This part of Niakofa is coming later.", error_code: "FEATURE_DEFERRED" });
+}
+
+/**
+ * Rejects deferred areas before any route runs, so no record or balance is
+ * touched. Administrators keep read access for audit. Stripe webhooks are not
+ * gated: money already authorized must still be recorded.
+ */
+export async function launchGate(req: Request, res: Response, next: NextFunction): Promise<void> {
+  const rule = RULES.find((r) => r.paths.test(req.path));
+  if (!rule || isFeatureEnabled(rule.feature)) return next();
+  if (req.method === "OPTIONS") return next();
+  if (req.method === "DELETE" && rule.ownerDeletes?.test(req.path)) return next();
+  if ((req.method !== "GET" && req.method !== "HEAD") || !req.authenticatedUserId) return deny(res);
+
+  await requireAuth(req, res, () => {
+    void db.select({ is_admin: usersTable.is_admin })
+      .from(usersTable)
+      .where(eq(usersTable.id, req.authenticatedUserId!))
+      .limit(1)
+      .then(([user]) => (user?.is_admin ? next() : deny(res)))
+      .catch(() => deny(res));
+  });
+}

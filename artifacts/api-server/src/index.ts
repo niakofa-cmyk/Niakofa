@@ -26,6 +26,7 @@ import { startCleanupWorker, startCleanupWorkerLegacy } from "./workers/cleanup-
 import { startNotificationWorker } from "./workers/notification-worker";
 import { startAnomalyDetectionWorker } from "./workers/anomaly-worker";
 import { startNiaCheckinWorker } from "./workers/nia-checkin-worker";
+import { isFeatureEnabled } from "./lib/launch-flags";
 import { startGriotTranscriptionWorker } from "./workers/griot-transcription-worker";
 import { startNiaPushQueueWorker } from "./workers/nia-push-queue-worker";
 import { startPoolMinimumsWorker } from "./workers/pool-minimums-worker";
@@ -227,7 +228,9 @@ server.listen(port, async () => {
   // Griot transcription/translation pipeline — moves stories through
   // recorded → transcribing → pending_review (see griot-transcription-worker.ts
   // for the honest caveat on the audio-transcription step)
-  startGriotTranscriptionWorker(); workerStarted("griot-transcription", "Griot Transcription", false);
+  if (isFeatureEnabled("DIASPORA")) {
+    startGriotTranscriptionWorker(); workerStarted("griot-transcription", "Griot Transcription", false);
+  }
   // Nia push queue consumer — drains push_notification_queue written by nia-service
   // ambient-presence and general-checkin workers; delivers via sendPushToUser every 5 min
   startNiaPushQueueWorker(); workerStarted("nia-push-queue", "Nia Push Queue", false);

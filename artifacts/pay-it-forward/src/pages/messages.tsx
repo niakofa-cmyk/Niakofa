@@ -1,3 +1,4 @@
+import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { reportClientSideEffectFailure } from "@/lib/client-error-reporting";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -255,6 +256,7 @@ export default function MessagesPage() {
   }, [markLiveConversationRead]);
 
   const loadHubConversations = useCallback(async () => {
+    if (!isLaunchFeatureEnabled("diaspora")) return;
     const response = await fetch("/api/diaspora/hub-messages/conversations", { headers: authHeaders() });
     if (!response.ok) throw new Error(await readError(response, "Could not load Hub conversations."));
     const data = await response.json() as { conversations?: HubConversation[] };
