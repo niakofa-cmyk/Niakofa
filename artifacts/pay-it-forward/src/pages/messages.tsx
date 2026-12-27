@@ -99,9 +99,13 @@ function modeFromLocation(location: string): MessageMode {
   const [pathname, query] = location.split("?");
   const params = new URLSearchParams(query ?? "");
   const mode = params.get("mode");
-  if (mode === "direct" || mode === "hub" || mode === "requests") return mode;
+  // Hub conversations are deferred with Diaspora; hub deep links land on
+  // the core inbox instead of a panel whose API now rejects the reads.
+  const hubMode = isLaunchFeatureEnabled("diaspora");
+  if (mode === "direct" || mode === "requests") return mode;
+  if (mode === "hub" && hubMode) return mode;
   if (mode === "request") return "requests";
-  if (params.has("sourceHub") || params.has("targetHub")) return "hub";
+  if (hubMode && (params.has("sourceHub") || params.has("targetHub"))) return "hub";
   if (pathname === "/diaspora/messages") return "all";
   return "all";
 }

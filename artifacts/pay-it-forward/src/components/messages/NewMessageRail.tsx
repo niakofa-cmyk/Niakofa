@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Building2, Loader2, Search } from "lucide-react";
 import { authHeaders } from "@/lib/auth";
+import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { MessageAvatar } from "./MessageAvatar";
 
 type Person = { id: number; name: string; avatar_url: string | null };
@@ -30,7 +31,9 @@ export function NewMessageRail({
     let cancelled = false;
     setLoading(true);
     Promise.all([
-      fetch("/api/diaspora/hub-messages/options", { headers: authHeaders() }),
+      isLaunchFeatureEnabled("diaspora")
+        ? fetch("/api/diaspora/hub-messages/options", { headers: authHeaders() })
+        : Promise.resolve(new Response(JSON.stringify({ source_hubs: [], target_hubs: [] }), { status: 200, headers: { "Content-Type": "application/json" } })),
       fetch("/api/communities", { headers: authHeaders() }),
     ]).then(async ([hubResponse, communityResponse]) => {
       const hubData = await hubResponse.json().catch(() => ({})) as { source_hubs?: Hub[]; target_hubs?: Hub[] };
@@ -61,13 +64,14 @@ export function NewMessageRail({
     <aside className="hidden min-h-0 w-[15rem] shrink-0 flex-col border-l border-border bg-card xl:flex">
       <div className="border-b border-border px-4 py-4">
         <h2 className="text-base font-black">New Message</h2>
-        <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">Connect with people, Hubs, and communities.</p>
+        <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{isLaunchFeatureEnabled("diaspora") ? "Connect with people, Hubs, and communities." : "Connect with people and communities."}</p>
       </div>
       <div className="border-b border-border px-3 pt-3">
-        <div className="grid grid-cols-3 gap-1 rounded-2xl bg-background p-1">
+        <div className={`grid ${isLaunchFeatureEnabled("diaspora") ? "grid-cols-3" : "grid-cols-2"} gap-1 rounded-2xl bg-background p-1`}>
           {([
             ["people", "Contacts"],
-            ["hubs", "Hubs"],
+            // Griot Hubs are deferred for launch; the Hubs tab returns with them.
+            ...(isLaunchFeatureEnabled("diaspora") ? [["hubs", "Hubs"]] as const : []),
             ["communities", "Groups"],
           ] as const).map(([value, label]) => (
             <button key={value} type="button" onClick={() => { setTab(value); setQuery(""); }}

@@ -81,4 +81,15 @@ describe("launch deferral flags", () => {
     assert.match(page, /Coming later/);
     assert.doesNotMatch(page, /<form|Play Now|type="file"/);
   });
+
+  test("core Messages hides Hub surfaces while Diaspora is deferred", () => {
+    for (const surface of [
+      "../../components/messages/MessageTypeTabs.tsx",
+      "../../components/messages/NewMessageDialog.tsx",
+      "../../components/messages/NewMessageRail.tsx",
+      "../../pages/messages.tsx",
+    ]) {
+      assert.match(source(surface), /isLaunchFeatureEnabled\("diaspora"\)/, surface);
+    }
+  });
 });

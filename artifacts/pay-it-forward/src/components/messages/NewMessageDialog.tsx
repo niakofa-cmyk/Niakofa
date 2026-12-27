@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Building2, Loader2, Search, Users, X } from "lucide-react";
 import { authHeaders } from "@/lib/auth";
+import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { MessageAvatar } from "./MessageAvatar";
 
 type Person = { id: number; name: string; avatar_url: string | null };
@@ -32,7 +33,9 @@ export function NewMessageDialog({
     let cancelled = false;
     setLoading(true);
     Promise.all([
-      fetch("/api/diaspora/hub-messages/options", { headers: authHeaders() }),
+      isLaunchFeatureEnabled("diaspora")
+        ? fetch("/api/diaspora/hub-messages/options", { headers: authHeaders() })
+        : Promise.resolve(new Response(JSON.stringify({ source_hubs: [], target_hubs: [] }), { status: 200, headers: { "Content-Type": "application/json" } })),
       fetch("/api/communities", { headers: authHeaders() }),
     ]).then(async ([hubResponse, communityResponse]) => {
       const hubData = await hubResponse.json().catch(() => ({})) as { source_hubs?: Hub[]; target_hubs?: Hub[] };
@@ -67,7 +70,10 @@ export function NewMessageDialog({
 
   const tabs: Array<{ value: Tab; label: string; icon: typeof Users }> = [
     { value: "people", label: "People", icon: Users },
-    { value: "hubs", label: "Hubs", icon: Building2 },
+    // Griot Hubs are deferred for launch; the Hubs tab returns with them.
+    ...(isLaunchFeatureEnabled("diaspora")
+      ? [{ value: "hubs" as Tab, label: "Hubs", icon: Building2 }]
+      : []),
     { value: "communities", label: "Communities", icon: Users },
   ];
 
@@ -75,7 +81,7 @@ export function NewMessageDialog({
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="new-message-title">
       <div className="flex max-h-[min(42rem,calc(100dvh-1.5rem))] w-full max-w-lg flex-col overflow-hidden rounded-[2rem] border border-border bg-card shadow-2xl">
         <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
-          <div><p className="text-[10px] font-black uppercase tracking-[0.18em] text-primary">Messages</p><h2 id="new-message-title" className="mt-1 text-xl font-black">New Message</h2><p className="mt-1 text-xs text-muted-foreground">Start with an approved person, Hub, or community.</p></div>
+          <div><p className="text-[10px] font-black uppercase tracking-[0.18em] text-primary">Messages</p><h2 id="new-message-title" className="mt-1 text-xl font-black">New Message</h2><p className="mt-1 text-xs text-muted-foreground">{isLaunchFeatureEnabled("diaspora") ? "Start with an approved person, Hub, or community." : "Start with an approved person or community."}</p></div>
           <button type="button" onClick={onClose} data-testid="button-close-new-message" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl hover:bg-muted" aria-label="Close new message"><X className="h-5 w-5" /></button>
         </div>
         <div className="border-b border-border px-5 pt-3">

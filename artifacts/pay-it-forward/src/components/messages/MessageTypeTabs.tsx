@@ -1,5 +1,6 @@
 import { Inbox, MessageCircle, Radio, Users } from "lucide-react";
 import type { MessageMode } from "@/lib/messageRoutes";
+import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { UnreadBadge } from "./UnreadBadge";
 
 type Counts = { all: number; direct: number; requests: number; hubs: number };
@@ -7,7 +8,10 @@ const tabs: Array<{ mode: MessageMode; label: string; icon: React.ReactNode }> =
   { mode: "all", label: "All", icon: <Inbox className="h-4 w-4" /> },
   { mode: "direct", label: "Direct", icon: <MessageCircle className="h-4 w-4" /> },
   { mode: "requests", label: "Requests", icon: <Users className="h-4 w-4" /> },
-  { mode: "hub", label: "Hubs", icon: <Radio className="h-4 w-4" /> },
+  // Griot Hubs are deferred for launch; the Hubs filter returns with them.
+  ...(isLaunchFeatureEnabled("diaspora")
+    ? [{ mode: "hub" as MessageMode, label: "Hubs", icon: <Radio className="h-4 w-4" /> }]
+    : []),
 ];
 
 export function MessageTypeTabs({
