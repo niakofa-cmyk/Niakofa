@@ -3,7 +3,7 @@ import { distanceMiles, estimateEtaMinutes } from "../lib/geo.js";
 import { db, usersTable, requestsTable, userSettingsTable, helperAvailabilityTable } from "@workspace/db";
 import { requireAuth } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/authz";
-import { eq, and, sql, inArray } from "drizzle-orm";
+import { eq, and, sql, inArray, ne } from "drizzle-orm";
 import { GetOnlineHelpersQueryParams } from "@workspace/api-zod";
 import { computeMatchScore } from "../lib/matching";
 
@@ -200,9 +200,16 @@ router.post("/helpers/auto-assign/:requestId", requireAuth, requireAdmin(), asyn
   const latDelta = radius / 69;
   const lngDelta = radius / (69 * Math.cos(request.lat * Math.PI / 180));
 
+  // Eligibility mirrors going online (users.ts helper-mode): approved and
+  // not suspended. helper_mode_active alone is not enough — a helper
+  // suspended after going online keeps the flag, and the requester must
+  // never be suggested for their own request.
   const helpers = await db.select().from(usersTable).where(
     and(
       eq(usersTable.helper_mode_active, true),
+      eq(usersTable.helper_status, "approved"),
+      eq(usersTable.is_suspended, false),
+      ne(usersTable.id, request.requester_id),
       sql`${usersTable.lat} BETWEEN ${request.lat - latDelta} AND ${request.lat + latDelta}`,
       sql`${usersTable.lng} BETWEEN ${request.lng - lngDelta} AND ${request.lng + lngDelta}`
     )
@@ -221,20 +228,47 @@ router.post("/helpers/auto-assign/:requestId", requireAuth, requireAdmin(), asyn
     (windowsByHelper[w.user_id] ??= []).push(w);
   }
 
+  // Dispatch signals (matching.ts): service radius from settings, current
+  // active workload, and reliability from completed vs no-show history.
+  // Previously none were passed, so trust/workload/reliability/local-first
+  // never influenced the suggestion.
+  const settingsRows = helperIds.length > 0
+    ? await db.select({ user_id: userSettingsTable.user_id, service_radius_miles: userSettingsTable.service_radius_miles })
+        .from(userSettingsTable).where(inArray(userSettingsTable.user_id, helperIds))
+    : [];
+  const radiusByHelper = new Map(settingsRows.map(r => [r.user_id, r.service_radius_miles]));
+  const workloadRows = helperIds.length > 0
+    ? await db.select({ helper_id: requestsTable.helper_id, active: sql<number>`count(*)::int` })
+        .from(requestsTable)
+        .where(and(
+          inArray(requestsTable.helper_id, helperIds),
+          inArray(requestsTable.status, ["claimed", "en_route", "arrived"])
+        ))
+        .groupBy(requestsTable.helper_id)
+    : [];
+  const workloadByHelper = new Map(workloadRows.map(r => [r.helper_id, r.active]));
+
   const now = new Date();
   const scored = helpers
     .filter(h => h.lat != null && h.lng != null)
     .map(h => {
       const dist = distanceMiles(request.lat, request.lng, h.lat!, h.lng!);
-      const { score } = computeMatchScore(
+      const history = (h.help_count ?? 0) + (h.no_show_count ?? 0);
+      const { score, reasons } = computeMatchScore(
         { helper_skills: h.helper_skills, specialties: h.specialties },
         request.category,
         request.urgency,
         dist,
         windowsByHelper[h.id] ?? [],
-        now
+        now,
+        {
+          trustScore: h.trust_score ?? undefined,
+          activeWorkload: workloadByHelper.get(h.id) ?? 0,
+          reliabilityRatio: history > 0 ? (h.help_count ?? 0) / history : undefined,
+          serviceRadiusMiles: radiusByHelper.get(h.id),
+        }
       );
-      return { ...h, dist, score };
+      return { ...h, dist, score, reasons };
     })
     // Higher score wins; distance breaks ties among equal scores
     .sort((a, b) => b.score !== a.score ? b.score - a.score : a.dist - b.dist);
@@ -248,6 +282,7 @@ router.post("/helpers/auto-assign/:requestId", requireAuth, requireAdmin(), asyn
     distance_miles: nearest.dist,
     eta_minutes: estimateEtaMinutes(nearest.dist),
     match_score: nearest.score,
+    match_reasons: nearest.reasons,
   });
 });
 
