@@ -1,0 +1,174 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign In — Niakofa</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'deep-navy': '#08182B',
+        'cyan-accent': '#00CFFF',
+        'amber-accent': '#FFB703',
+        'coral-accent': '#FF5A5F',
+        'primary': '#00CFFF',
+        'on-primary': '#08182B',
+        'primary-container': '#003544',
+        'on-primary-container': '#B8EAFF',
+        'secondary': '#FFB703',
+        'on-secondary': '#08182B',
+        'secondary-container': '#422C00',
+        'on-secondary-container': '#FFDEA9',
+        'tertiary': '#FF5A5F',
+        'on-tertiary': '#08182B',
+        'tertiary-container': '#680010',
+        'on-tertiary-container': '#FFDAD8',
+        'surface': '#08182B',
+        'surface-container-low': '#0D1C2F',
+        'surface-container': '#13263E',
+        'surface-container-high': '#233145',
+        'on-surface': '#EBF1FF',
+        'on-surface-variant': '#9DACC5',
+        'outline': '#39485D',
+        'outline-variant': '#233145',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '18px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '20px',
+        'section': '24px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Fraunces"', 'sans-serif'],
+        'headline': ['"Fraunces"', 'sans-serif'],
+        'title': ['"Figtree"', 'sans-serif'],
+        'body': ['"Figtree"', 'sans-serif'],
+        'label': ['"Figtree"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.8px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+        'shimmer': '1600ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'shimmer': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'shimmer': 'ease-in-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-[390px] mx-auto bg-surface flex flex-col justify-between px-page-margin py-gutter-xl" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top Brand + Welcome Back Header -->
+    <header class="flex flex-col gap-gutter-md pt-gutter-md">
+      <div class="w-full h-32 rounded-xl bg-surface-container-low border border-outline-variant overflow-hidden">
+        <svg viewBox="0 0 350 128" class="w-full h-full" role="img" aria-label="Warm front porch lantern illustration">
+          <rect width="350" height="128" fill="#0D1C2F"></rect>
+          <circle cx="175" cy="56" r="56" fill="#FFB703" opacity="0.14"></circle>
+          <circle cx="175" cy="56" r="32" fill="#00CFFF" opacity="0.16"></circle>
+          <path d="M95 106 L175 42 L255 106" fill="none" stroke="#FFB703" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+          <rect x="161" y="58" width="28" height="32" rx="6" fill="#13263E" stroke="#00CFFF" stroke-width="2"></rect>
+          <circle cx="175" cy="74" r="6" fill="#FFB703"></circle>
+          <path d="M40 106 L310 106" stroke="#233145" stroke-width="2" stroke-linecap="round"></path>
+        </svg>
+      </div>
+
+      <div class="flex flex-col gap-gutter-xs">
+        <span class="font-label text-label-sm text-secondary uppercase" data-design-text-token="label-sm">NIAKOFA · FRONT PORCH</span>
+        <h1 class="font-headline text-display-lg-mobile text-on-surface text-balance" data-design-text-token="display-lg-mobile">Welcome back to the porch</h1>
+        <p class="font-body text-body-md text-on-surface-variant text-pretty" data-design-text-token="body-md">
+          Solidarity, not charity — sign in to check in with your neighborhood circle.
+        </p>
+      </div>
+    </header>
+
+    <!-- Login Form (Empty / Mock Fields Only) -->
+    <main class="flex flex-col gap-gutter-lg py-gutter-lg">
+      <form class="flex flex-col gap-gutter-md" onsubmit="return false;">
+        <div class="flex flex-col gap-gutter-xs">
+          <label for="login-email" class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Email</label>
+          <input id="login-email" type="email" autocomplete="off" placeholder="you@example.com" class="w-full min-h-[44px] px-gutter-lg py-gutter-sm rounded-xl bg-surface-container text-on-surface placeholder:text-on-surface-variant border border-outline-variant focus:border-primary focus:ring-1 focus:ring-primary font-body text-body-md">
+        </div>
+
+        <div class="flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <label for="login-password" class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Password</label>
+            <a href="../auth-pending/PendingApproval.html" class="inline-flex items-center min-h-[44px] font-label text-label-md text-primary hover:underline underline-offset-4">
+              <span data-design-text-token="label-md">Forgot password?</span>
+            </a>
+          </div>
+          <input id="login-password" type="password" autocomplete="off" placeholder="Enter your password" class="w-full min-h-[44px] px-gutter-lg py-gutter-sm rounded-xl bg-surface-container text-on-surface placeholder:text-on-surface-variant border border-outline-variant focus:border-primary focus:ring-1 focus:ring-primary font-body text-body-md">
+        </div>
+
+        <a href="../moments-feed/MomentsFeed.html" class="w-full inline-flex items-center justify-center gap-gutter-xs min-h-[48px] px-gutter-xl py-gutter-md mt-gutter-xs rounded-full bg-primary text-on-primary shadow-[0_0_24px_rgba(0,207,255,0.22)] hover:brightness-110 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-transform duration-state-change ease-state-change">
+          <span class="font-label text-label-lg" data-design-text-token="label-lg">Sign in</span>
+        </a>
+      </form>
+    </main>
+
+    <!-- Footer Create Account Link -->
+    <footer class="flex flex-col items-center gap-gutter-sm pt-gutter-md border-t border-outline-variant/60">
+      <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">New to the neighborhood?</p>
+      <a href="../auth-signup/SignUp.html" class="w-full inline-flex items-center justify-center min-h-[44px] px-gutter-xl py-gutter-sm rounded-full bg-surface-container text-on-surface border border-outline-variant hover:bg-surface-container-high transition-colors duration-state-change">
+        <span class="font-label text-label-lg" data-design-text-token="label-lg">Create account</span>
+      </a>
+    </footer>
+
+  </div>
+
+
+</body></html>
