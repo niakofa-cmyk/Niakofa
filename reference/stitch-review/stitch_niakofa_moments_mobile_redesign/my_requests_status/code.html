@@ -1,0 +1,298 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Requests &amp; Status — Niakofa</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'deep-navy': '#08182B',
+        'cyan-accent': '#00CFFF',
+        'amber-accent': '#FFB703',
+        'coral-accent': '#FF5A5F',
+        'primary': '#00CFFF',
+        'on-primary': '#08182B',
+        'primary-container': '#003544',
+        'on-primary-container': '#B8EAFF',
+        'secondary': '#FFB703',
+        'on-secondary': '#08182B',
+        'secondary-container': '#422C00',
+        'on-secondary-container': '#FFDEA9',
+        'tertiary': '#FF5A5F',
+        'on-tertiary': '#08182B',
+        'tertiary-container': '#680010',
+        'on-tertiary-container': '#FFDAD8',
+        'surface': '#08182B',
+        'surface-container-low': '#0D1C2F',
+        'surface-container': '#13263E',
+        'surface-container-high': '#233145',
+        'on-surface': '#EBF1FF',
+        'on-surface-variant': '#9DACC5',
+        'outline': '#39485D',
+        'outline-variant': '#233145',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '18px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '20px',
+        'section': '24px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Fraunces"', 'sans-serif'],
+        'headline': ['"Fraunces"', 'sans-serif'],
+        'title': ['"Figtree"', 'sans-serif'],
+        'body': ['"Figtree"', 'sans-serif'],
+        'label': ['"Figtree"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.8px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+        'shimmer': '1600ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'shimmer': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'shimmer': 'ease-in-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-[390px] mx-auto bg-surface flex flex-col relative pb-28" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- App Header -->
+    <header class="sticky top-0 z-20 bg-surface/95 px-page-margin pt-gutter-xl pb-gutter-md border-b border-outline-variant/60">
+      <div class="flex items-end justify-between gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-sm text-secondary uppercase" data-design-text-token="label-sm">NIAKOFA</span>
+          <h1 class="font-headline text-display-lg-mobile text-on-surface" data-design-text-token="display-lg-mobile">My Requests</h1>
+          <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Your porch asks &amp; offers</p>
+        </div>
+        <a href="../exchange-discovery/ExchangeDiscovery.html" class="inline-flex items-center justify-center gap-gutter-xs min-h-[44px] px-gutter-md py-gutter-sm rounded-full bg-surface-container text-on-surface border border-outline-variant hover:bg-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-state-change shrink-0">
+          <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">explore</span>
+          <span class="font-label text-label-md" data-design-text-token="label-md">Browse</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col gap-gutter-lg px-page-margin pt-gutter-lg">
+
+      <!-- Item 1: In Progress (Ask) -->
+      <article class="flex flex-col gap-gutter-md p-gutter-lg rounded-xl bg-surface-container border border-secondary/35">
+        <header class="flex items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-secondary-container text-on-secondary-container border border-secondary/30">
+              <span class="font-label text-label-sm uppercase" data-design-text-token="label-sm">ASK</span>
+            </span>
+            <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-primary-container text-on-primary-container">
+              <span class="font-label text-label-sm" data-design-text-token="label-sm">In progress</span>
+            </span>
+          </div>
+          <span class="font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">Updated 25m ago</span>
+        </header>
+
+        <div class="flex flex-col gap-gutter-xs">
+          <h2 class="font-headline text-headline-md text-on-surface text-balance" data-design-text-token="headline-md">
+            Borrow a hand truck for moving planters
+          </h2>
+          <p class="font-body text-body-sm text-on-surface-variant text-pretty" data-design-text-token="body-sm">
+            Matched with <strong class="text-on-surface font-semibold">Devon L.</strong> — pickup window set for today at 4:30 PM.
+          </p>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">Step 2 of 3 · Handoff</span>
+            <span class="font-label text-label-sm text-primary tabular-nums" data-design-text-token="label-sm">66%</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-surface-container-low overflow-hidden">
+            <div class="w-2/3 h-full rounded-full bg-primary"></div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm pt-gutter-xs">
+          <button type="button" class="flex-1 inline-flex items-center justify-center gap-gutter-xs min-h-[44px] px-gutter-md py-gutter-sm rounded-full bg-primary text-on-primary hover:brightness-110 transition-all duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">task_alt</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Mark fulfilled</span>
+          </button>
+          <button type="button" class="inline-flex items-center justify-center min-h-[44px] px-gutter-md py-gutter-sm rounded-full bg-surface-container-high text-on-surface hover:brightness-110 transition-all duration-state-change">
+            <span class="font-label text-label-md" data-design-text-token="label-md">Edit</span>
+          </button>
+        </div>
+      </article>
+
+      <!-- Item 2: Open (Offer) -->
+      <article class="flex flex-col gap-gutter-md p-gutter-lg rounded-xl bg-surface-container border border-primary/35">
+        <header class="flex items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-primary-container text-on-primary-container border border-primary/30">
+              <span class="font-label text-label-sm uppercase" data-design-text-token="label-sm">OFFER</span>
+            </span>
+            <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-primary-container/60 text-on-primary-container">
+              <span class="font-label text-label-sm" data-design-text-token="label-sm">Open</span>
+            </span>
+          </div>
+          <span class="font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">Posted 1d ago</span>
+        </header>
+
+        <div class="flex flex-col gap-gutter-xs">
+          <h2 class="font-headline text-headline-md text-on-surface text-balance" data-design-text-token="headline-md">
+            Fresh mint &amp; rosemary cuttings
+          </h2>
+          <p class="font-body text-body-sm text-on-surface-variant text-pretty" data-design-text-token="body-sm">
+            Next step: Waiting for a neighbor to request a bundle.
+          </p>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm pt-gutter-xs">
+          <button type="button" class="flex-1 inline-flex items-center justify-center min-h-[44px] px-gutter-md py-gutter-sm rounded-full bg-surface-container-high text-on-surface hover:brightness-110 transition-all duration-state-change">
+            <span class="font-label text-label-md" data-design-text-token="label-md">Edit offer</span>
+          </button>
+          <button type="button" class="inline-flex items-center justify-center min-h-[44px] px-gutter-md py-gutter-sm rounded-full text-on-surface-variant hover:text-tertiary hover:bg-tertiary-container/30 transition-colors duration-state-change">
+            <span class="font-label text-label-md" data-design-text-token="label-md">Close</span>
+          </button>
+        </div>
+      </article>
+
+      <!-- Item 3: Fulfilled (Ask) -->
+      <article class="flex flex-col gap-gutter-sm p-gutter-lg rounded-xl bg-surface-container-low border border-outline-variant">
+        <header class="flex items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-secondary-container/70 text-on-secondary-container">
+              <span class="font-label text-label-sm uppercase" data-design-text-token="label-sm">ASK</span>
+            </span>
+            <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-surface-container-high text-on-surface">
+              <span class="material-symbols-outlined text-[14px] text-primary" aria-hidden="true">check_circle</span>
+              <span class="font-label text-label-sm" data-design-text-token="label-sm">Fulfilled</span>
+            </span>
+          </div>
+          <span class="font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">4d ago</span>
+        </header>
+
+        <h2 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">
+          Jump-start cables for morning errand
+        </h2>
+        <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">
+          Completed with Maya R. — thank-you note sent.
+        </p>
+      </article>
+
+      <!-- Item 4: Expired (Offer) -->
+      <article class="flex flex-col gap-gutter-sm p-gutter-lg rounded-xl bg-surface-container-low border border-outline-variant">
+        <header class="flex items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-primary-container/50 text-on-primary-container">
+              <span class="font-label text-label-sm uppercase" data-design-text-token="label-sm">OFFER</span>
+            </span>
+            <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-surface-container-high text-on-surface-variant">
+              <span class="font-label text-label-sm" data-design-text-token="label-sm">Expired</span>
+            </span>
+          </div>
+          <span class="font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">2w ago</span>
+        </header>
+
+        <h2 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">
+          Spare moving boxes (medium)
+        </h2>
+        <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">
+          Time window ended. Repost anytime if still available.
+        </p>
+      </article>
+
+    </main>
+
+    <!-- Bottom Navigation Bar (Exchange active, cyan) -->
+    <nav aria-label="Primary navigation" class="fixed bottom-0 inset-x-0 z-30 max-w-[390px] mx-auto bg-surface-container-low/95 border-t border-outline-variant px-gutter-sm py-gutter-xs">
+      <ul class="grid grid-cols-5 items-center">
+        <li>
+          <a href="#" class="flex flex-col items-center justify-center gap-gutter-xs min-h-[52px] rounded-md text-on-surface-variant hover:text-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">home</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Home</span>
+          </a>
+        </li>
+        <li>
+          <a href="../moments-feed/MomentsFeed.html" class="flex flex-col items-center justify-center gap-gutter-xs min-h-[52px] rounded-md text-on-surface-variant hover:text-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">auto_awesome</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Moments</span>
+          </a>
+        </li>
+        <li>
+          <a href="#" class="flex flex-col items-center justify-center gap-gutter-xs min-h-[52px] rounded-md text-on-surface-variant hover:text-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">group</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">People</span>
+          </a>
+        </li>
+        <li>
+          <a href="../exchange-discovery/ExchangeDiscovery.html" aria-current="page" class="flex flex-col items-center justify-center gap-gutter-xs min-h-[52px] rounded-md text-primary bg-primary-container/40 shadow-[0_0_16px_rgba(0,207,255,0.14)]">
+            <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">swap_horiz</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Exchange</span>
+          </a>
+        </li>
+        <li>
+          <a href="#" class="flex flex-col items-center justify-center gap-gutter-xs min-h-[52px] rounded-md text-on-surface-variant hover:text-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">person</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Profile</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+
+  </div>
+
+
+</body></html>

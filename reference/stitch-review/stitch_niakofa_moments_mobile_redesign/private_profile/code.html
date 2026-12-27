@@ -1,0 +1,212 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Private Profile — Niakofa</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'deep-navy': '#08182B',
+        'cyan-accent': '#00CFFF',
+        'amber-accent': '#FFB703',
+        'coral-accent': '#FF5A5F',
+        'primary': '#00CFFF',
+        'on-primary': '#08182B',
+        'primary-container': '#003544',
+        'on-primary-container': '#B8EAFF',
+        'secondary': '#FFB703',
+        'on-secondary': '#08182B',
+        'secondary-container': '#422C00',
+        'on-secondary-container': '#FFDEA9',
+        'tertiary': '#FF5A5F',
+        'on-tertiary': '#08182B',
+        'tertiary-container': '#680010',
+        'on-tertiary-container': '#FFDAD8',
+        'surface': '#08182B',
+        'surface-container-low': '#0D1C2F',
+        'surface-container': '#13263E',
+        'surface-container-high': '#233145',
+        'on-surface': '#EBF1FF',
+        'on-surface-variant': '#9DACC5',
+        'outline': '#39485D',
+        'outline-variant': '#233145',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '18px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '20px',
+        'section': '24px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Fraunces"', 'sans-serif'],
+        'headline': ['"Fraunces"', 'sans-serif'],
+        'title': ['"Figtree"', 'sans-serif'],
+        'body': ['"Figtree"', 'sans-serif'],
+        'label': ['"Figtree"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.8px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+        'shimmer': '1600ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'shimmer': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'shimmer': 'ease-in-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-[390px] mx-auto bg-surface flex flex-col relative pb-28" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Contextual Header -->
+    <header class="sticky top-0 z-20 bg-surface/95 px-page-margin pt-gutter-lg pb-gutter-md border-b border-outline-variant/60">
+      <div class="flex items-center justify-between gap-gutter-sm">
+        <a href="../people-discovery/PeopleDiscovery.html" class="inline-flex items-center gap-gutter-xs min-h-[44px] pr-gutter-md rounded-full text-on-surface hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+          <span class="font-label text-label-lg" data-design-text-token="label-lg">People</span>
+        </a>
+        <span class="font-label text-label-sm text-secondary uppercase" data-design-text-token="label-sm">NIAKOFA</span>
+      </div>
+    </header>
+
+    <!-- Main Private Profile State -->
+    <main class="flex-1 flex flex-col items-center justify-center px-page-margin py-section">
+      <section aria-label="Private porch profile" class="w-full flex flex-col items-center text-center gap-gutter-xl p-gutter-xl rounded-xl bg-surface-container border border-outline-variant">
+
+        <!-- Generic Quiet Porch Illustration -->
+        <div class="w-44 h-36 rounded-lg bg-surface-container-low flex items-center justify-center overflow-hidden">
+          <svg viewBox="0 0 200 144" class="w-full h-full" role="img" aria-label="Quiet private front porch illustration">
+            <rect width="200" height="144" fill="#0D1C2F"></rect>
+            <path d="M48 124 L48 64 A52 52 0 0 1 152 64 L152 124" fill="none" stroke="#00CFFF" stroke-width="2.5" opacity="0.35"></path>
+            <rect x="38" y="124" width="124" height="6" rx="3" fill="#233145"></rect>
+            <circle cx="100" cy="68" r="24" fill="#00CFFF" opacity="0.12"></circle>
+            <rect x="88" y="54" width="24" height="28" rx="12" fill="#13263E" stroke="#FFB703" stroke-width="2" opacity="0.85"></rect>
+            <circle cx="100" cy="68" r="5" fill="#FFB703" opacity="0.8"></circle>
+          </svg>
+        </div>
+
+        <div class="flex flex-col items-center gap-gutter-sm">
+          <h1 class="font-headline text-headline-lg text-on-surface text-balance" data-design-text-token="headline-lg">This porch is private</h1>
+          <p class="font-body text-body-md text-on-surface-variant text-pretty max-w-[268px]" data-design-text-token="body-md">
+            This neighbor chooses not to appear in People discovery or share their approximate area, moments, or exchange activity.
+          </p>
+        </div>
+
+        <!-- Privacy Respect Notice -->
+        <div class="w-full flex items-start gap-gutter-sm text-left p-gutter-md rounded-lg bg-surface-container-low border border-outline-variant">
+          <span class="material-symbols-outlined text-[18px] text-primary shrink-0 mt-0.5" aria-hidden="true">lock</span>
+          <p class="font-body text-body-sm text-on-surface-variant text-pretty" data-design-text-token="body-sm">
+            Hidden profiles cannot be revealed or previewed. You can send a connection request, which they may choose to ignore.
+          </p>
+        </div>
+
+        <!-- Actions -->
+        <div class="w-full flex flex-col items-center gap-gutter-sm">
+          <button type="button" class="w-full inline-flex items-center justify-center gap-gutter-xs min-h-[44px] px-gutter-xl py-gutter-md rounded-full bg-primary text-on-primary shadow-[0_0_24px_rgba(0,207,255,0.22)] hover:brightness-110 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-transform duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person_add</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Request to connect</span>
+          </button>
+
+          <a href="../people-discovery/PeopleDiscovery.html" class="inline-flex items-center justify-center min-h-[44px] px-gutter-lg py-gutter-sm rounded-full text-primary hover:bg-primary-container/40 transition-colors duration-state-change">
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Back to People</span>
+          </a>
+        </div>
+
+      </section>
+    </main>
+
+    <!-- Bottom Navigation Bar (People active, cyan) -->
+    <nav aria-label="Primary navigation" class="fixed bottom-0 inset-x-0 z-30 max-w-[390px] mx-auto bg-surface-container-low/95 border-t border-outline-variant px-gutter-sm py-gutter-xs">
+      <ul class="grid grid-cols-5 items-center">
+        <li>
+          <a href="#" class="flex flex-col items-center justify-center gap-gutter-xs min-h-[52px] rounded-md text-on-surface-variant hover:text-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">home</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Home</span>
+          </a>
+        </li>
+        <li>
+          <a href="../moments-feed/MomentsFeed.html" class="flex flex-col items-center justify-center gap-gutter-xs min-h-[52px] rounded-md text-on-surface-variant hover:text-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">auto_awesome</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Moments</span>
+          </a>
+        </li>
+        <li>
+          <a href="../people-discovery/PeopleDiscovery.html" aria-current="page" class="flex flex-col items-center justify-center gap-gutter-xs min-h-[52px] rounded-md text-primary bg-primary-container/40 shadow-[0_0_16px_rgba(0,207,255,0.14)]">
+            <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">group</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">People</span>
+          </a>
+        </li>
+        <li>
+          <a href="../exchange-discovery/ExchangeDiscovery.html" class="flex flex-col items-center justify-center gap-gutter-xs min-h-[52px] rounded-md text-on-surface-variant hover:text-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">swap_horiz</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Exchange</span>
+          </a>
+        </li>
+        <li>
+          <a href="#" class="flex flex-col items-center justify-center gap-gutter-xs min-h-[52px] rounded-md text-on-surface-variant hover:text-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">person</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Profile</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+
+  </div>
+
+
+</body></html>
