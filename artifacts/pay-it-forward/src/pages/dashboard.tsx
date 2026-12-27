@@ -98,7 +98,7 @@ export default function DashboardPage() {
     { label: tx("Trust Score"), value: `${(currentUser.trust_score ?? 0).toFixed(0)}%`, icon: Sparkles, onClick: undefined as (() => void) | undefined },
     { label: tx("People Helped"), value: `${currentUser.help_count ?? 0}`, icon: Heart, onClick: undefined as (() => void) | undefined },
     { label: tx("Goodwill"), value: `${currentUser.goodwill_score ?? 0}`, icon: Sparkles, onClick: undefined as (() => void) | undefined },
-  ];
+  ].filter(({ label }) => isLaunchFeatureEnabled("rewards") || (label !== tx("Trust Score") && label !== tx("Goodwill")));
 
   const quickLinks = [
     { key: "community", label: tx("Community"), desc: tx("Feed, heroes, resources & more"), icon: Users, href: "/community" },

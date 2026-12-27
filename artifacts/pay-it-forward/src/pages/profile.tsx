@@ -1,3 +1,4 @@
+import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { reportClientSideEffectFailure } from "@/lib/client-error-reporting";
 
 import { clearSessionLanguage } from "@/i18n";
@@ -1357,22 +1358,22 @@ export default function ProfileScreen() {
             </div>
 
             {/* Stats */}
-            <div className="grid grid-cols-3 gap-3" aria-label="Your Community activity">
-              <div className="nia-profile__stat p-4 flex flex-col items-center text-center">
+            <div className={`grid gap-3 ${isLaunchFeatureEnabled("rewards") ? "grid-cols-3" : "grid-cols-1"}`} aria-label="Your Community activity">
+              {isLaunchFeatureEnabled("rewards") && <div className="nia-profile__stat p-4 flex flex-col items-center text-center">
                 <Shield className="w-4 h-4 text-blue-500 mb-1.5" />
                 <div className="nia-profile__stat-value text-xl font-black" data-testid="text-profile-trust">{currentUser.trust_score != null ? `${currentUser.trust_score.toFixed(0)}%` : "—"}</div>
                 <div className="text-[10px] text-muted-foreground uppercase tracking-wider">Trust</div>
-              </div>
+              </div>}
               <div className="nia-profile__stat p-4 flex flex-col items-center text-center">
                 <Heart className="w-4 h-4 text-primary mb-1.5" />
                 <div className="nia-profile__stat-value text-xl font-black" data-testid="text-profile-help-count">{currentUser.help_count}</div>
                 <div className="text-[10px] text-muted-foreground uppercase tracking-wider">Helped</div>
               </div>
-              <div className="nia-profile__stat p-4 flex flex-col items-center text-center">
+              {isLaunchFeatureEnabled("rewards") && <div className="nia-profile__stat p-4 flex flex-col items-center text-center">
                 <Star className="w-4 h-4 text-amber-500 mb-1.5" />
                 <div className="nia-profile__stat-value text-xl font-black" data-testid="text-profile-goodwill">{goodwill}</div>
                 <div className="text-[10px] text-muted-foreground uppercase tracking-wider">Goodwill</div>
-              </div>
+              </div>}
             </div>
 
             <section
@@ -1490,7 +1491,7 @@ export default function ProfileScreen() {
                 gs >= 10  && { id: "goodwill", label: "Goodwill Hero",    desc: "10+ goodwill points earned" },
                 currentUser.is_helper && { id: "helper", label: "Helper",  desc: "Registered community helper" },
               ].filter(Boolean) as { id: string; label: string; desc: string }[];
-              if (earned.length === 0) return null;
+              if (!isLaunchFeatureEnabled("rewards") || earned.length === 0) return null;
               return (
                 <div className="bg-card border border-border rounded-2xl p-4">
                   <h3 className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-3 flex items-center gap-1.5">
@@ -1586,7 +1587,7 @@ export default function ProfileScreen() {
                 </h3>
 
                 {/* Anchor Helper badge — 50+ helps, 97%+ trust score */}
-                {(currentUser.help_count ?? 0) >= 50 && (currentUser.trust_score ?? 0) >= 97 && (
+                {isLaunchFeatureEnabled("rewards") && (currentUser.help_count ?? 0) >= 50 && (currentUser.trust_score ?? 0) >= 97 && (
                   <div className="mb-3 flex items-center gap-2 bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2">
                     <Anchor className="w-5 h-5 text-amber-500" aria-hidden="true" />
                     <div className="flex-1">
@@ -1601,21 +1602,21 @@ export default function ProfileScreen() {
                     <div className="text-xl font-black">{currentUser.help_count ?? 0}</div>
                     <div className="text-[10px] text-muted-foreground uppercase tracking-wider mt-0.5">Completed</div>
                   </div>
-                  <div className="bg-muted/40 rounded-xl p-3 text-center">
+                  {isLaunchFeatureEnabled("rewards") && <div className="bg-muted/40 rounded-xl p-3 text-center">
                     <div className="text-xl font-black text-primary">{(currentUser.trust_score ?? 0).toFixed(0)}%</div>
                     <div className="text-[10px] text-muted-foreground uppercase tracking-wider mt-0.5">Trust Score</div>
-                  </div>
-                  <div className="bg-muted/40 rounded-xl p-3 text-center">
+                  </div>}
+                  {isLaunchFeatureEnabled("rewards") && <div className="bg-muted/40 rounded-xl p-3 text-center">
                     <div className="text-xl font-black text-yellow-400">{currentUser.goodwill_score ?? 0}</div>
                     <div className="text-[10px] text-muted-foreground uppercase tracking-wider mt-0.5">Goodwill Pts</div>
-                  </div>
+                  </div>}
                   <div className="bg-muted/40 rounded-xl p-3 text-center">
                     <div className="text-xl font-black text-green-400">${(currentUser.benevolence_wallet ?? 0).toFixed(0)}</div>
                     <div className="text-[10px] text-muted-foreground uppercase tracking-wider mt-0.5">Earned</div>
                   </div>
                 </div>
                 {/* Trust tier progress */}
-                {(() => {
+                {isLaunchFeatureEnabled("rewards") && (() => {
                   const hc = currentUser.help_count ?? 0;
                   const milestones = [5, 25, 100, 250];
                   const next = milestones.find(m => m > hc);

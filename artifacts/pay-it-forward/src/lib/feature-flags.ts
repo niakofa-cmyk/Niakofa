@@ -17,6 +17,8 @@ export const LAUNCH_FEATURES = {
   familyLegacy: false,
   /** Nia AI assistant entry points. */
   nia: false,
+  /** Leaderboards, scores, points, streaks and badges. No rewards pilot. */
+  rewards: false,
 } as const;
 
 export type LaunchFeature = keyof typeof LAUNCH_FEATURES;

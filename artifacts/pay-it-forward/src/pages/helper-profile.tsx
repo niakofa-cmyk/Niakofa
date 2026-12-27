@@ -1,3 +1,4 @@
+import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { useState, useEffect } from "react";
 import { useRoute, useLocation } from "wouter";
 import { motion } from "framer-motion";
@@ -138,7 +139,7 @@ export default function HelperProfileScreen() {
             { label: "Helps", value: helper.help_count ?? 0, color: "text-primary", icon: Heart },
             { label: "Trust", value: `${(helper.trust_score ?? 0).toFixed(0)}%`, color: "text-green-400", icon: Star },
             { label: "Goodwill", value: helper.goodwill_score ?? 0, color: "text-purple-400", icon: Gift },
-          ].map(({ label, value, color, icon: Icon }) => (
+          ].filter(({ label }) => label === "Helps" || isLaunchFeatureEnabled("rewards")).map(({ label, value, color, icon: Icon }) => (
             <div key={label} className="bg-card border border-border rounded-2xl p-3 text-center">
               <Icon className={`w-4 h-4 ${color} mx-auto mb-1`} />
               <div className={`text-xl font-black ${color}`}>{value}</div>

@@ -30,7 +30,7 @@ import { checkPifReserve } from "../lib/pool-reserve";
 import { withPifReserveLock } from "../lib/pif-reserve-lock";
 import { broadcastLeaderboardUpdate } from "./leaderboard";
 import { getTrustTier, meetsQualityGate, TIER_RANK, isSensitiveCategory, evaluateSensitiveHelperGate } from "@workspace/trust-tiers";
-import { activeHubLeadershipBonus } from "../lib/launch-flags";
+import { activeHubLeadershipBonus, isFeatureEnabled } from "../lib/launch-flags";
 import type { TrustTier } from "@workspace/trust-tiers";
 import { stripTags } from "../lib/sanitize";
 import { logger } from "../lib/logger";
@@ -998,7 +998,7 @@ router.get("/requests/:id", requireAuth, async (req, res) => {
     lng,
     requester_name: requester?.name ?? null,
     requester_avatar: requester?.avatar_url ?? null,
-    requester_goodwill_score: requester?.goodwill_score ?? 100,
+    requester_goodwill_score: isFeatureEnabled("REWARDS") ? requester?.goodwill_score ?? 100 : null,
     helper_name: helperName,
     distance_miles: null,
     estimated_duration_min: null,

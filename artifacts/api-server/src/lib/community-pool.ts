@@ -1,3 +1,4 @@
+import { isFeatureEnabled } from "./launch-flags";
 import {
   db,
   communityPoolLedgerTable,
@@ -362,7 +363,8 @@ export async function getGuaranteedMinimum(
             helperRow.help_count ?? 0,
             await tierHistoryWithoutLeaderBonus(helperId, helperRow.highest_tier_reached),
           );
-          const tierMultiplier = getTierWageMultiplier(tier);
+          // With rewards off, a tier (legacy or current) never changes pay.
+          const tierMultiplier = isFeatureEnabled("REWARDS") ? getTierWageMultiplier(tier) : 1;
 
           // Community pool-health ratio
           // balance / target_reserve_amount, clamped to [0.5, 1.0]

@@ -13,6 +13,7 @@ interface DeferredRule {
 
 // Express routing is case-insensitive, so these must be too.
 const RULES: DeferredRule[] = [
+  { feature: "REWARDS", paths: /^\/(leaderboard|audio-circles\/community-stats)(\/|$)/i },
   {
     feature: "DIASPORA",
     paths: /^\/(griot|diaspora|admin\/griot)(\/|$)/i,

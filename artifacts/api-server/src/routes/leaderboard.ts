@@ -1,3 +1,4 @@
+import { isFeatureEnabled } from "../lib/launch-flags";
 import { Router } from "express";
 import { db, usersTable, requestsTable, gratitudePostsTable, userSettingsTable } from "@workspace/db";
 import { eq, sql, and, gte, inArray } from "drizzle-orm";
@@ -144,6 +145,7 @@ export async function broadcastLeaderboardUpdate(
   prevHelpCount: number,
   prevTrustScore: number
 ): Promise<void> {
+  if (!isFeatureEnabled("REWARDS")) return;
   const [[updatedUser], entries, [changedSettings]] = await Promise.all([
     db.select().from(usersTable).where(eq(usersTable.id, changedUserId)).limit(1),
     fetchLeaderboard(),

@@ -11,7 +11,8 @@ export type ServerFeature =
   | "FAMILY_LEGACY"
   | "FAMILY_LEGACY_UPLOADS"
   | "NIA_GENERAL"
-  | "NIA_CORE_ASSIST";
+  | "NIA_CORE_ASSIST"
+  | "REWARDS";
 
 export function isFeatureEnabled(feature: ServerFeature): boolean {
   return process.env[`FEATURE_${feature}`] === "true";

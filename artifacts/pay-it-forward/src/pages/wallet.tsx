@@ -1,3 +1,4 @@
+import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Wallet, TrendingUp, Heart, DollarSign, Gift, Clock, X, ArrowUpRight, ArrowDownLeft, Loader2, Calendar, CheckCircle, CreditCard, ExternalLink, Play, BanknoteIcon, LifeBuoy, RotateCcw } from "lucide-react";
@@ -647,11 +648,11 @@ export default function WalletScreen() {
 
         {/* Emotional Wallet — KindnessImpactRing */}
         <div className="bg-gradient-to-br from-primary/20 via-primary/5 to-background border border-primary/30 rounded-3xl p-6 shadow-[0_0_40px_rgba(0,212,255,0.1)] flex flex-col items-center gap-4">
-          <KindnessImpactRing
+          {isLaunchFeatureEnabled("rewards") && <KindnessImpactRing
             helpCount={helpCount}
             trustScore={trustScore}
             size={160}
-          />
+          />}
           <div className="text-center">
             <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-1">Goodwill Fund</div>
             <div className="text-4xl font-black text-primary">${wallet.toFixed(2)}</div>

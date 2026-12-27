@@ -16,6 +16,7 @@ describe("launch deferral flags", () => {
       diaspora: false,
       familyLegacy: false,
       nia: false,
+      rewards: false,
     });
     assert.strictEqual(isLaunchFeatureEnabled("kids"), false);
     assert.strictEqual(isLaunchFeatureEnabled("diaspora"), false);

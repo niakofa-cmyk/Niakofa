@@ -1,3 +1,4 @@
+import { isFeatureEnabled } from "../lib/launch-flags";
 import { Router, type Response } from "express";
 import { tierHistoryWithoutLeaderBonus } from "../lib/leader-tier";
 import { prepareExchangeAccountDeletion } from "../lib/exchange-account-lifecycle";
@@ -558,6 +559,8 @@ router.get("/users/:id/public", requireAuth, resolveMeParam, async (req, res) =>
   }
   // Return only public-safe fields — never email, password, lat/lng, tokens,
   // or any admin/moderation field.
+  // With rewards off, scores and tiers are private to their owner.
+  const showScores = isFeatureEnabled("REWARDS") || callerId === id;
   return res.json({
     id: user.id,
     name: user.name,
@@ -565,13 +568,13 @@ router.get("/users/:id/public", requireAuth, resolveMeParam, async (req, res) =>
     is_helper: user.is_helper,
     neighborhood: user.neighborhood,
     city: user.city,
-    trust_score: user.trust_score,
+    trust_score: showScores ? user.trust_score : null,
     help_count: user.help_count,
-    goodwill_score: user.goodwill_score,
+    goodwill_score: showScores ? user.goodwill_score : null,
     // Reliability signals — exposed so requesters can make informed choices
     no_show_count: user.no_show_count ?? 0,
     // Tier + verification
-    highest_tier_reached: await tierHistoryWithoutLeaderBonus(user.id, user.highest_tier_reached),
+    highest_tier_reached: showScores ? await tierHistoryWithoutLeaderBonus(user.id, user.highest_tier_reached) : null,
     identity_verified: user.identity_verified,
     background_check_status: user.background_check_status,
     helper_languages: user.helper_languages,

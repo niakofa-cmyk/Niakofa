@@ -1,3 +1,4 @@
+import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { useState, useCallback, useRef, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useAppContext } from "@/lib/AppContext";
@@ -202,7 +203,8 @@ export default function HelperDashboardScreen() {
     ? openNearby.filter(r => (r.distance_miles ?? 99) < 2)
     : openNearby;
 
-  const isAnchor = (currentUser.help_count ?? 0) >= 50 && (currentUser.trust_score ?? 0) >= 97;
+  const showRewards = isLaunchFeatureEnabled("rewards");
+  const isAnchor = showRewards && (currentUser.help_count ?? 0) >= 50 && (currentUser.trust_score ?? 0) >= 97;
   const helpCount = currentUser.help_count ?? 0;
   const trustScore = currentUser.trust_score ?? 0;
 
@@ -374,11 +376,11 @@ export default function HelperDashboardScreen() {
             <div className="text-2xl font-black text-primary tabular-nums">{helpCount}</div>
             <div className="text-[10px] text-muted-foreground uppercase tracking-wider">Completed</div>
           </div>
-          <div className="bg-card border border-border rounded-2xl p-4 flex flex-col items-center text-center">
+          {showRewards && <div className="bg-card border border-border rounded-2xl p-4 flex flex-col items-center text-center">
             <Star className="w-4 h-4 text-yellow-400 mb-1" />
             <div className="text-2xl font-black text-yellow-400 tabular-nums">{trustScore.toFixed(0)}%</div>
             <div className="text-[10px] text-muted-foreground uppercase tracking-wider">Trust</div>
-          </div>
+          </div>}
           <div className="bg-card border border-border rounded-2xl p-4 flex flex-col items-center text-center">
             <Activity className="w-4 h-4 text-green-400 mb-1" />
             <div className="text-2xl font-black text-green-400 tabular-nums">${(currentUser.benevolence_wallet ?? 0).toFixed(0)}</div>
@@ -456,14 +458,14 @@ export default function HelperDashboardScreen() {
                 {wageInfo.hourly_rate_is_county_override
                   ? `${wageInfo.name ?? "Your county"} set this rate for timed tasks`
                   : "Platform-wide rate — your county hasn't set its own floor yet"}
-                {" "}· based on a single-adult cost-of-living estimate. Tenure and pool health can raise this further.
+                {" "}· based on a single-adult cost-of-living estimate. Pool health can affect the amount.
               </div>
             </div>
           </div>
         )}
 
         {/* Streak & Rewards */}
-        <div className="flex gap-3">
+        {showRewards && <div className="flex gap-3">
           <div className={`flex-1 rounded-2xl p-4 border flex flex-col items-center text-center ${
             streak > 0 ? "bg-orange-500/15 border-orange-500/30" : "bg-card border-border"
           }`}>
@@ -478,7 +480,7 @@ export default function HelperDashboardScreen() {
             <div className="text-2xl font-black text-purple-400 tabular-nums">{helpCount + (currentUser.goodwill_score ?? 0)}</div>
             <div className="text-[10px] text-muted-foreground uppercase tracking-wider">Lives Touched</div>
           </div>
-        </div>
+        </div>}
 
         {/* Benevolence Impact Feed */}
         {recentImpact.length > 0 && (
@@ -704,7 +706,7 @@ export default function HelperDashboardScreen() {
         </div>
 
         {/* Anchor Program progress */}
-        {isAnchor ? (
+        {!showRewards ? null : isAnchor ? (
           <div className="bg-gradient-to-br from-amber-500/20 to-background border border-amber-500/30 rounded-2xl p-4">
             <div className="flex items-center gap-2 mb-2">
               <span className="text-2xl">⚓</span>

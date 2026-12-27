@@ -1,3 +1,4 @@
+import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { getTrustTier as getTrustTierShared, type TrustTier } from "@workspace/trust-tiers";
 
 export type { TrustTier };
@@ -104,6 +105,7 @@ export function TrustTierBadge({
   size = "sm",
   showProgress = false,
 }: TrustTierBadgeProps) {
+  if (!isLaunchFeatureEnabled("rewards")) return null;
   const tier = getTrustTier(trustScore, helpCount);
   const config = TIER_CONFIG[tier];
   const { pct, nextLabel } = tierProgress(trustScore, helpCount);

@@ -1,3 +1,4 @@
+import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { motion } from "framer-motion";
 import { Heart, Shield, Star, Zap, Award, Crown } from "lucide-react";
 import { getBadgeForUser, type BadgeRole, type TrustTier } from "@workspace/trust-tiers";
@@ -90,6 +91,7 @@ export function PayItForwardBadge({ user, compact = false }: PayItForwardBadgePr
   const helpCount = user.help_count ?? 0;
   const trustScore = user.trust_score ?? 0;
   const suppressed = useIsAnimationSuppressed();
+  if (!isLaunchFeatureEnabled("rewards")) return null;
 
   if (compact) {
     return (

@@ -1,3 +1,4 @@
+import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { reportClientSideEffectFailure } from "@/lib/client-error-reporting";
 
 import { useRef, useState } from "react";
@@ -241,7 +242,7 @@ export default function RequestDetailScreen() {
               {/* Requester reputation tier — based on goodwill_score (pledge-fulfillment track) */}
               {(() => {
                 const gs = (request as typeof request & { requester_goodwill_score?: number }).requester_goodwill_score;
-                if (gs == null) return null;
+                if (gs == null || !isLaunchFeatureEnabled("rewards")) return null;
                 const tier = getRequesterTier(gs);
                 return (
                   <div className="flex items-center gap-1 mt-0.5">
