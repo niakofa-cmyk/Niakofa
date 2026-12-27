@@ -300,7 +300,7 @@ export default function HelperOnboardingScreen() {
         </h1>
         <p className="text-sm text-muted-foreground max-w-xs leading-relaxed">
           {helperStatus === "approved"
-            ? "Your helper profile is active. You can update your availability in Settings → Helper Settings."
+            ? "Your helper profile is active. You can update your bio, languages, vehicle, skills, and availability in Settings → Helper Settings."
             : "Your helper application is under review. We'll notify you once it's approved — usually within 1–2 business days."
           }
         </p>
