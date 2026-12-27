@@ -41,6 +41,7 @@ import {
   MAX_TRAVEL_MILES,
 } from "../lib/settings-validation";
 import { normalizeHelperSkills } from "../lib/helper-skills";
+import { isProfileLookupHidden } from "../lib/profile-visibility";
 import { isExactCentAmount, isValidPledgePaymentAmount } from "../lib/money-amounts";
 import { toParticipantRequest } from "../lib/request-participant-public";
 import { CURRENT_TOS_VERSION, validateTosAcceptance } from "../lib/tos-waiver";
@@ -547,18 +548,11 @@ router.get("/users/:id/public", requireAuth, resolveMeParam, async (req, res) =>
   // A hidden profile reads as not-found to everyone except the owner and
   // admins (same 404 as a missing user, so existence isn't confirmed).
   const callerId = req.authenticatedUserId;
-  if (callerId !== id) {
-    const [settings] = await db
-      .select({ privacy_profile_visible: userSettingsTable.privacy_profile_visible })
-      .from(userSettingsTable)
-      .where(eq(userSettingsTable.user_id, id))
-      .limit(1);
-    if (settings?.privacy_profile_visible === false) {
-      const [caller] = callerId
-        ? await db.select({ is_admin: usersTable.is_admin }).from(usersTable).where(eq(usersTable.id, callerId)).limit(1)
-        : [undefined];
-      if (!caller?.is_admin) return res.status(404).json({ error: "User not found" });
-    }
+  // Same guard also withholds pending/denied, suspended, and
+  // pending-deletion accounts from other users (admins bypass only the
+  // discoverability toggle; owner always resolves).
+  if (await isProfileLookupHidden({ target: user, callerId })) {
+    return res.status(404).json({ error: "User not found" });
   }
   // Return only public-safe fields — never email, password, lat/lng, tokens,
   // or any admin/moderation field.
@@ -732,9 +726,19 @@ router.get("/users/handle/:username", requireAuth, async (req, res) => {
     avatar_url: usersTable.avatar_url,
     city: usersTable.city,
     neighborhood: usersTable.neighborhood,
+    approval_status: usersTable.approval_status,
+    is_suspended: usersTable.is_suspended,
+    deletion_status: usersTable.deletion_status,
   }).from(usersTable).where(sql`lower(${usersTable.username}) = ${username}`).limit(1);
-  if (!user) return res.status(404).json({ error: "No Niakofa account uses that username." });
-  return res.json(user);
+  // A handle must not resolve a hidden, pending/denied, suspended, or
+  // pending-deletion account to another user — same generic 404 as an
+  // unused username, so existence isn't confirmed. The owner still
+  // resolves their own handle (profile-save check in profile.tsx).
+  if (!user || await isProfileLookupHidden({ target: user, callerId: req.authenticatedUserId })) {
+    return res.status(404).json({ error: "No Niakofa account uses that username." });
+  }
+  const { approval_status: _approval, is_suspended: _suspended, deletion_status: _deletion, ...publicUser } = user;
+  return res.json(publicUser);
 });
 
 router.get("/users/:id", requireAuth, resolveMeParam, requireOwnership(), async (req, res) => {

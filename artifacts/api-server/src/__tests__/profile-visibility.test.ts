@@ -1,4 +1,4 @@
-import { shouldHideHelperProfile } from "../lib/profile-visibility";
+import { shouldHideHelperProfile, shouldHideProfileLookup } from "../lib/profile-visibility";
 
 const base = {
   helperId: 42,
@@ -22,5 +22,51 @@ describe("shouldHideHelperProfile", () => {
   it("never hides the helper's own profile or an admin's view", () => {
     expect(shouldHideHelperProfile({ ...base, callerId: 42 })).toBe(false);
     expect(shouldHideHelperProfile({ ...base, callerIsAdmin: true })).toBe(false);
+  });
+});
+
+describe("shouldHideProfileLookup", () => {
+  const live = {
+    id: 42,
+    approval_status: "approved" as string | null,
+    is_suspended: false,
+    deletion_status: "active" as string | null,
+  };
+  const lookup = {
+    target: live,
+    callerId: 7 as number | undefined,
+    callerIsAdmin: false,
+    profileVisible: true as boolean | null | undefined,
+  };
+
+  it("resolves a live approved member, and the owner always", () => {
+    expect(shouldHideProfileLookup(lookup)).toBe(false);
+    expect(shouldHideProfileLookup({ ...lookup, callerId: 42 })).toBe(false);
+    expect(shouldHideProfileLookup({
+      ...lookup,
+      callerId: 42,
+      target: { ...live, approval_status: "pending", is_suspended: true, deletion_status: "pending_purge" },
+      profileVisible: false,
+    })).toBe(false);
+  });
+
+  it("hides pending/denied, suspended, and pending-deletion accounts, even from admins", () => {
+    for (const target of [
+      { ...live, approval_status: "pending" },
+      { ...live, approval_status: "denied" },
+      { ...live, approval_status: null },
+      { ...live, is_suspended: true },
+      { ...live, deletion_status: "pending_purge" },
+      { ...live, deletion_status: null },
+    ]) {
+      expect(shouldHideProfileLookup({ ...lookup, target })).toBe(true);
+      expect(shouldHideProfileLookup({ ...lookup, target, callerIsAdmin: true })).toBe(true);
+    }
+  });
+
+  it("admins bypass only the discoverability toggle", () => {
+    expect(shouldHideProfileLookup({ ...lookup, profileVisible: false })).toBe(true);
+    expect(shouldHideProfileLookup({ ...lookup, profileVisible: false, callerIsAdmin: true })).toBe(false);
+    expect(shouldHideProfileLookup({ ...lookup, profileVisible: null })).toBe(false);
   });
 });
