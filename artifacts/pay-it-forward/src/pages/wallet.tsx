@@ -97,6 +97,7 @@ export default function WalletScreen() {
   const [txOffset, setTxOffset] = useState(0);
   const [txHasMore, setTxHasMore] = useState(false);
   const [txLoadingMore, setTxLoadingMore] = useState(false);
+  const [txLoadFailed, setTxLoadFailed] = useState(false);
   const txLoadedRef = useRef(false);
   const TX_PAGE_SIZE = 50;
 
@@ -117,13 +118,19 @@ export default function WalletScreen() {
         `/api/users/${userId}/transactions?limit=${TX_PAGE_SIZE}&offset=${offset}`,
         { headers: authHeaders() }
       );
-      if (!res.ok) return;
+      // A failed history load is not "No transactions yet" — balances and
+      // earnings derived from this list would read as zero.
+      if (!res.ok) { setTxLoadFailed(true); return; }
       const data = (await res.json()) as Transaction[];
+      if (!Array.isArray(data)) { setTxLoadFailed(true); return; }
+      setTxLoadFailed(false);
       const hasMore = res.headers.get("X-Has-More") === "true";
       setTransactions(prev => append ? [...prev, ...data] : data);
       setTxHasMore(hasMore);
       setTxOffset(offset + data.length);
       txLoadedRef.current = true;
+    } catch {
+      setTxLoadFailed(true);
     } finally {
       setTxLoading(false);
       setTxLoadingMore(false);
@@ -138,7 +145,7 @@ export default function WalletScreen() {
     fetchTransactions(0, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
-  const { data: outstandingPledges = [] } = useGetUserOutstandingPledges(userId, {
+  const { data: outstandingPledges = [], isError: pledgesLoadFailed, refetch: refetchPledges } = useGetUserOutstandingPledges(userId, {
     query: { enabled: !!userId, queryKey: getGetUserOutstandingPledgesQueryKey(userId), placeholderData: keepPreviousData }
   });
 
@@ -180,7 +187,7 @@ export default function WalletScreen() {
       window.history.replaceState({}, "", window.location.pathname);
     }
   }, [outstandingPledges]);
-  const { data: scheduledPayments = [] } = useGetScheduledPayments(userId, {
+  const { data: scheduledPayments = [], isError: scheduledLoadFailed, refetch: refetchScheduled } = useGetScheduledPayments(userId, {
     query: { enabled: !!userId, queryKey: getGetScheduledPaymentsQueryKey(userId), staleTime: 60000, placeholderData: keepPreviousData }
   });
 
@@ -806,6 +813,14 @@ export default function WalletScreen() {
           </button>
         </div>
 
+        {(pledgesLoadFailed || scheduledLoadFailed) && (
+          <div role="alert" className="rounded-2xl border border-border bg-card p-4 text-sm">
+            <p className="font-bold">Couldn't load {pledgesLoadFailed && scheduledLoadFailed ? "your pledges and scheduled payments" : pledgesLoadFailed ? "your outstanding pledges" : "your scheduled payments"}</p>
+            <p className="text-muted-foreground mt-1">Nothing was paid, cancelled, or forgiven — any balance or scheduled payment you have is unchanged.</p>
+            <button type="button" onClick={() => { if (pledgesLoadFailed) void refetchPledges(); if (scheduledLoadFailed) void refetchScheduled(); }} className="mt-3 min-h-11 px-4 rounded-xl border border-border font-bold">Try again</button>
+          </div>
+        )}
+
         {/* Scheduled Payments — real records from DB with cancel button */}
         {pendingScheduled.length > 0 && (
           <div>
@@ -1183,7 +1198,20 @@ export default function WalletScreen() {
                 <span className="text-sm">Loading history...</span>
               </div>
             )}
-            {!txLoading && transactions.length === 0 && (
+            {!txLoading && txLoadFailed && transactions.length === 0 && (
+              <div role="alert" className="text-center py-8 text-sm">
+                <p className="font-bold">Couldn't load your activity history</p>
+                <p className="text-muted-foreground mt-1">This doesn't mean you have no transactions or earnings — your balance is unchanged.</p>
+                <button type="button" onClick={() => void fetchTransactions(0, false)} className="mt-3 min-h-11 px-4 rounded-xl border border-border font-bold">Try again</button>
+              </div>
+            )}
+            {!txLoading && txLoadFailed && transactions.length > 0 && (
+              <div role="alert" className="mb-2 rounded-xl border border-border bg-card p-3 text-sm">
+                Couldn't refresh your activity — showing your last loaded history.{" "}
+                <button type="button" onClick={() => void fetchTransactions(0, false)} className="min-h-11 font-bold underline underline-offset-4">Try again</button>
+              </div>
+            )}
+            {!txLoading && !txLoadFailed && transactions.length === 0 && (
               <div className="text-center py-8 text-muted-foreground text-sm">
                 No transactions yet. Complete a job to see earnings here.
               </div>
@@ -1384,6 +1412,12 @@ export default function WalletScreen() {
                       );
                     })}
                   </div>
+                </div>
+              ) : pledgesLoadFailed ? (
+                <div role="alert" className="bg-muted/50 rounded-xl p-4 text-center text-sm">
+                  <p className="font-bold">Couldn't load your outstanding pledges</p>
+                  <p className="text-muted-foreground mt-1">This doesn't mean you owe nothing — any balance you have is unchanged.</p>
+                  <button type="button" onClick={() => void refetchPledges()} className="mt-3 min-h-11 px-4 rounded-xl border border-border font-bold">Try again</button>
                 </div>
               ) : (
                 <div className="bg-muted/50 rounded-xl p-4 text-center text-sm text-muted-foreground">
