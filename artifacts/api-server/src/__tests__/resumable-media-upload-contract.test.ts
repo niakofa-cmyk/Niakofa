@@ -7,6 +7,7 @@ const migrationPath = new URL("../../../../lib/db/migrations/0189_resumable_medi
 describe("V21 resumable media upload wiring", () => {
   it("keeps session creation, status, and chunk writes behind V21 and authenticated ownership", async () => {
     const route = await fs.readFile(routePath, "utf8");
+    expect(route).toMatch(/router\.post\("\/media-assets\/uploads", requireAuth, requireApproved, mediaUploadLimiter/);
     expect(route).toMatch(/router\.get\("\/media-assets\/:id\/upload-session", requireAuth, requireApproved, generalApiLimiter/);
     expect(route).toMatch(/router\.put\([\s\S]*?"\/media-assets\/:id\/upload\/chunks"[\s\S]*?requireAuth,[\s\S]*?requireApproved,[\s\S]*?express\.raw/);
     const chunkRoute = route.slice(route.indexOf('"/media-assets/:id/upload/chunks"'), route.indexOf('router.put("/media-assets/:id/upload"'));
@@ -19,6 +20,16 @@ describe("V21 resumable media upload wiring", () => {
     expect(chunkRoute.match(/jsonb_build_array\(\$\{objectKey\}::text\)/g)).toHaveLength(2);
     expect(chunkRoute).toMatch(/mediaUploadSessionsTable/);
     expect(chunkRoute.indexOf("cleanup_keys:")).toBeLessThan(chunkRoute.lastIndexOf("await putAsset"));
+  });
+
+  it("fails closed on upload-session limits and leaves resumable chunk retries independent", async () => {
+    const route = await fs.readFile(routePath, "utf8");
+    const limiter = await fs.readFile(new URL("../middlewares/rate-limit.ts", import.meta.url), "utf8");
+    expect(limiter).toMatch(/MEDIA_UPLOAD_WINDOW_MS = 60 \* 60 \* 1000/);
+    expect(limiter).toMatch(/MEDIA_UPLOAD_LIMIT = 30/);
+    expect(limiter).toMatch(/createMediaUploadLimiter[\s\S]*?failClosed: true/);
+    const chunkRoute = route.slice(route.indexOf('"/media-assets/:id/upload/chunks"'), route.indexOf('router.put("/media-assets/:id/upload"'));
+    expect(chunkRoute).not.toContain("mediaUploadLimiter");
   });
 
   it("does not complete until durable offsets equal the declared byte size and reuses media validation", async () => {

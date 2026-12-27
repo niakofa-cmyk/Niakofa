@@ -6,6 +6,9 @@ export async function validateStudioFile(file: File): Promise<void> {
     throw new Error("Choose a media file between 1 byte and 64 MiB.");
   }
   const mime = file.type.split(";", 1)[0].trim().toLowerCase();
+  if (mime === "video/quicktime" || file.name.trim().toLowerCase().endsWith(".mov")) {
+    throw new Error("MOV videos are not supported. Choose an MP4 or WebM video.");
+  }
   const bytes = new Uint8Array(await file.slice(0, 16).arrayBuffer());
   const text = (start: number, end: number) => String.fromCharCode(...bytes.slice(start, end));
   const matches: Record<string, boolean> = {

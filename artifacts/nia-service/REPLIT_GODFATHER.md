@@ -1169,3 +1169,18 @@ evidence.
 See `docs/exchange-reliability-followup-2026-10-16.md` for verification results
 and remaining production/device gates. Local passing results and a repository
 push do not, by themselves, certify production end to end.
+
+---
+
+### Session: December 27, 2026 — Media Studio upload safety
+
+- Studio now rejects QuickTime/MOV uploads with a clear MP4/WebM alternative;
+  the API enforces the same rejection before creating an upload session.
+- New upload sessions are limited to 30 per approved user per hour. Production
+  fails closed if the shared counter is unavailable; resumable chunk retries
+  remain outside the limit.
+- No video conversion, migration, storage change, production flag change, or
+  production data mutation was made. The production health surface reported
+  Media Platform V21 enabled before this code release.
+- Focused MOV and limiter tests, the isolated Community media runtime tests,
+  API suites, typecheck, lint, and build passed locally.

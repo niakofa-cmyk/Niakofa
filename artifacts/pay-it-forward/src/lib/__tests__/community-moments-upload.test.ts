@@ -28,6 +28,17 @@ test("Moments reject unsupported media, empty uploads, and files above the serve
   assert.match(validateCommunityMomentFile({ type: "image/jpeg", size: COMMUNITY_MOMENTS_MAX_BYTES + 1 }) ?? "", /between 1 byte and 64 MiB/);
 });
 
+test("Moment uploads explain that MOV is unsupported and list supported video formats", () => {
+  assert.match(
+    validateCommunityMomentFile({ type: "video/quicktime", size: 10, name: "clip.mov" }) ?? "",
+    /MOV videos are not supported\. Choose an MP4 or WebM video\./,
+  );
+  assert.match(
+    validateCommunityMomentFile({ type: "video/mp4", size: 10, name: "renamed.mov" }) ?? "",
+    /MOV videos are not supported\. Choose an MP4 or WebM video\./,
+  );
+});
+
 test("draft and media helpers remain separate from Exchange Spark upload contracts", async () => {
   const source = await import("../community-moments-upload");
   assert.equal(typeof source.uploadCommunityMomentMedia, "function");

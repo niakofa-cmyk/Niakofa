@@ -19,7 +19,7 @@ import {
   usersTable,
 } from "@workspace/db";
 import { requireApproved, requireAuth } from "../middlewares/auth";
-import { generalApiLimiter } from "../middlewares/rate-limit";
+import { generalApiLimiter, mediaUploadLimiter } from "../middlewares/rate-limit";
 import { deleteAssetStrict, getAssetBuffer, getAssetInfo, putAsset, streamAssetRange } from "../lib/storage";
 import { buildMomentMusicRightsMetadata, isMediaPlatformV21Enabled, isMomentMusicAsset } from "../lib/media-platform";
 import { enqueueMediaAssetProcessing } from "../lib/mediaProcessingQueue";
@@ -396,8 +396,27 @@ function extensionForMime(mimeType: string): string {
   return value === "jpeg" ? "jpg" : value || "bin";
 }
 
-router.post("/media-assets/uploads", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
+function isRejectedMovUpload(value: unknown): boolean {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const input = value as Record<string, unknown>;
+  if (input.mediaType !== "video") return false;
+  const mimeType = typeof input.mimeType === "string"
+    ? normalizeMediaMimeType(input.mimeType)
+    : "";
+  const originalName = typeof input.originalName === "string"
+    ? input.originalName.trim()
+    : "";
+  return mimeType === "video/quicktime" || /\.mov$/i.test(originalName);
+}
+
+router.post("/media-assets/uploads", requireAuth, requireApproved, mediaUploadLimiter, async (req, res) => {
   if (!isMediaPlatformV21Enabled()) return disabled(res);
+  if (isRejectedMovUpload(req.body)) {
+    return res.status(415).json({
+      error: "MOV videos are not supported. Choose an MP4 or WebM video.",
+      error_code: "MEDIA_TYPE_NOT_SUPPORTED",
+    });
+  }
   const parsed = uploadRequestSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Invalid media upload metadata." });
   const input = parsed.data;

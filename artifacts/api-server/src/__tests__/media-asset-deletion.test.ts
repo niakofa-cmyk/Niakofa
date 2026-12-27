@@ -36,7 +36,11 @@ describe("V21 media asset deletion safety", () => {
       const start = route.indexOf(declaration);
       expect(start).toBeGreaterThanOrEqual(0);
       const line = route.slice(start, route.indexOf("\n", start));
-      expect(line).toMatch(/requireAuth, requireApproved, generalApiLimiter/);
+      if (declaration === 'router.post("/media-assets/uploads"') {
+        expect(line).toMatch(/requireAuth, requireApproved, mediaUploadLimiter/);
+      } else {
+        expect(line).toMatch(/requireAuth, requireApproved, generalApiLimiter/);
+      }
     }
     const playback = route.slice(route.indexOf('router.get("/media-assets/:id/play"'));
     expect(playback).toMatch(/verifyExchangeSparkPlaybackGrant/);

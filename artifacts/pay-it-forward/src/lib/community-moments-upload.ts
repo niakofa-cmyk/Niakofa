@@ -28,7 +28,13 @@ export type CommunityMomentDraft = {
   updatedAt: number;
 };
 
-export function validateCommunityMomentFile(file: Pick<File, "type" | "size">): string | null {
+export function validateCommunityMomentFile(
+  file: Pick<File, "type" | "size"> & Partial<Pick<File, "name">>,
+): string | null {
+  if (file.type.split(";", 1)[0].trim().toLowerCase() === "video/quicktime"
+    || file.name?.trim().toLowerCase().endsWith(".mov")) {
+    return "MOV videos are not supported. Choose an MP4 or WebM video.";
+  }
   if (!COMMUNITY_MOMENTS_ALLOWED_TYPES.has(file.type)) {
     return "Choose a JPEG, PNG, WebP, GIF, MP4, WebM, MP3, OGG, or WAV file.";
   }

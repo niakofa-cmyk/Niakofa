@@ -9,6 +9,17 @@ test("Studio rejects disguised or empty files before entering review", async () 
   await assert.rejects(validateStudioFile(new File(["text"], "file.txt", { type: "text/plain" })), /Choose a JPEG/);
 });
 
+test("Studio clearly rejects QuickTime and .mov videos with supported alternatives", async () => {
+  await assert.rejects(
+    validateStudioFile(new File(["video"], "clip.mov", { type: "video/mp4" })),
+    /MOV videos are not supported\. Choose an MP4 or WebM video\./,
+  );
+  await assert.rejects(
+    validateStudioFile(new File(["video"], "clip.bin", { type: "video/quicktime" })),
+    /MOV videos are not supported\. Choose an MP4 or WebM video\./,
+  );
+});
+
 test("Studio accepts supported signatures and recorder MIME codec parameters", async () => {
   const fixtures: Array<[string, number[]]> = [
     ["image/jpeg", [0xff, 0xd8, 0xff]],

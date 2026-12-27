@@ -9,7 +9,7 @@
  * Today: IP-based and userId-based limits that are generous but enforceable.
  */
 import type { NextFunction, Request, Response } from "express";
-import { makeLimiter, skipLocalhostInDev } from "../lib/rateLimitStore";
+import { makeLimiter, skipLocalhostInDev, userOrIpKey } from "../lib/rateLimitStore";
 
 export { skipLocalhostInDev };
 
@@ -134,6 +134,35 @@ export const generalApiLimiter = (
   _res: Response,
   next: NextFunction,
 ) => next();
+
+// Upload-session creation is bounded separately from chunk writes so normal
+// resumable transfers and retries are not interrupted after they begin.
+export const MEDIA_UPLOAD_WINDOW_MS = 60 * 60 * 1000;
+export const MEDIA_UPLOAD_LIMIT = 30;
+
+export function createMediaUploadLimiter(overrides: {
+  windowMs?: number;
+  limit?: number;
+  prefix?: string;
+  skip?: (req: Request) => boolean | Promise<boolean>;
+} = {}) {
+  const prefix = overrides.prefix ?? "media-upload";
+  return makeLimiter({
+    windowMs: overrides.windowMs ?? MEDIA_UPLOAD_WINDOW_MS,
+    limit: overrides.limit ?? MEDIA_UPLOAD_LIMIT,
+    prefix,
+    failClosed: true,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    skip: overrides.skip ?? skipLocalhostInDev,
+    keyGenerator: (req) => userOrIpKey(req, prefix),
+    message: {
+      error: "You've started several uploads recently. Please wait before trying again.",
+    },
+  });
+}
+
+export const mediaUploadLimiter = createMediaUploadLimiter();
 
 // ── 6. Chat Messages (30 / min per user) ─────────────────────────────────────
 // Key on the authenticated userId (set by parseAuth before this runs).

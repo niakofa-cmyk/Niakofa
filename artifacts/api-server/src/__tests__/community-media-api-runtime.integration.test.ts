@@ -724,6 +724,27 @@ suite("isolated cross-community content and media access matrix", () => {
     expect(forbiddenMediaUpload.status).toBe(404);
     expect(forbiddenMediaUpload.body.error).toBe("Media context not found.");
 
+    for (const movUpload of [
+      { mimeType: "video/quicktime", originalName: "clip.mov" },
+      { mimeType: "video/mp4", originalName: "renamed.mov" },
+    ]) {
+      const rejectedMovUpload = await withMediaPlatformEnabled(() => request(app)
+        .post("/media-assets/uploads")
+        .set("Authorization", `Bearer ${authorToken}`)
+        .send({
+          contextKind: "story",
+          contextId: communityStoryId,
+          mediaType: "video",
+          byteSize: 1,
+          ...movUpload,
+        }));
+      expect(rejectedMovUpload.status).toBe(415);
+      expect(rejectedMovUpload.body).toMatchObject({
+        error: "MOV videos are not supported. Choose an MP4 or WebM video.",
+        error_code: "MEDIA_TYPE_NOT_SUPPORTED",
+      });
+    }
+
     const { rows: listings } = await pool.query<{ id: number }>(
       `INSERT INTO exchange_listings (seller_id, title, description, neighborhood)
        VALUES ($1, 'Isolated Spark fixture', 'Metadata-only listing for visibility checks', $2)
