@@ -55,6 +55,34 @@ describe("mergeHubsForGlobeDisplay", () => {
     expect(result[0].id).toBe(11);
   });
 
+  it("keeps nested local Hubs attached to their canonical root", () => {
+    const hubs = [
+      hub({ id: 1, name: "Ghana", member_count: 10 }),
+      hub({ id: 2, name: "Accra", primary_hub_id: 1, member_count: 20 }),
+      hub({ id: 3, name: "Osu", primary_hub_id: 2, member_count: 30 }),
+    ];
+
+    const result = mergeHubsForGlobeDisplay(hubs);
+
+    expect(result.map((item) => item.id)).toEqual([1]);
+    expect(result[0].member_count).toBe(60);
+    expect(result[0].local_hubs?.map((item) => item.hub_id)).toEqual([1, 2, 3]);
+  });
+
+  it("keeps cyclic Hub groups visible under the lowest-id representative", () => {
+    const hubs = [
+      hub({ id: 11, name: "Recife", primary_hub_id: 5, member_count: 40 }),
+      hub({ id: 5, name: "Salvador", primary_hub_id: 11, member_count: 100 }),
+      hub({ id: 12, name: "São Paulo", primary_hub_id: 11, member_count: 300 }),
+    ];
+
+    const result = mergeHubsForGlobeDisplay(hubs);
+
+    expect(result.map((item) => item.id)).toEqual([5]);
+    expect(result[0].member_count).toBe(440);
+    expect(result[0].local_hubs?.map((item) => item.hub_id)).toEqual([5, 11, 12]);
+  });
+
   it("sums activity metrics (active_helpers, requests_fulfilled, pool_balance) across merged children", () => {
     const hubs = [
       hub({ id: 5, name: "Salvador, Brazil", activity: { active_helpers: 2, requests_fulfilled: 1, pool_balance: 100 } }),

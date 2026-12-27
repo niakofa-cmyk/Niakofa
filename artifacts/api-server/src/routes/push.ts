@@ -312,7 +312,8 @@ async function userAllowsNotif(
  *   • VAPID keys are not configured, OR
  *   • the user has no active push subscriptions
  * Respects the user's notif_* preferences from user_settings.
- * Emergency type bypasses all preference gates.
+ * Emergency, essential task coordination, and Nia check-in types bypass
+ * optional preference gates.
  */
 export async function sendPushToUser(
   userId: number,

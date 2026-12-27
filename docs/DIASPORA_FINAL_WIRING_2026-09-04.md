@@ -37,11 +37,11 @@ Added `e2e/diaspora-final-wiring-live.spec.ts` covering real authenticated API +
 
 Because these scenarios intentionally write to a real database, they are gated behind `ALLOW_MUTATING_E2E=1` and require `USER_A_STATE`. The Research evidence test intentionally leaves an evidence row because the current API has no evidence-delete endpoint. DNA ends revoked. Preserve repeat scanning leaves one pending idempotent scan row.
 
-### 4. Heritage metric semantics
+### 4. Heritage metric compatibility
 
-The existing value `9` remains the curated Heritage catalog size. The dashboard now labels the metric **Curated heritage catalog** rather than implying that it is a user's contributed-content count.
+The API keeps `heritage_collections` derived from the curated culture-card catalog for compatibility. The current Globe-first landing page intentionally does not render that legacy dashboard metric; its contract keeps the Globe as the primary doorway. Do not restore the old tile or caption without an updated product decision.
 
-This is deliberately clearer than pretending the catalog is a database-derived user metric.
+This also avoids presenting a curated catalog size as a user's contributed-content count.
 
 ### 5. Provider-grade DNA boundary preserved
 

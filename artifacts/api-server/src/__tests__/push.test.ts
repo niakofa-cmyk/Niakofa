@@ -240,6 +240,37 @@ describe("web-push subscription cleanup", () => {
     expect(sendNotification).toHaveBeenCalledTimes(1);
   });
 
+  it("delivers essential task coordination notices despite optional notification preferences", async () => {
+    const endpoint = "https://push.example/task-coordination";
+    selectFrom.mockImplementation((table: unknown) => {
+      if (table === pushSubscriptionsTable) {
+        return {
+          where: jest.fn(() =>
+            Promise.resolve([{ user_id: 37, subscription: { endpoint } }]),
+          ),
+        };
+      }
+      return {
+        where: jest.fn(() => ({
+          limit: jest.fn().mockResolvedValue([{
+            notif_task_accepted: false,
+            notif_optional_paused: true,
+          }]),
+        })),
+      };
+    });
+    sendNotification.mockResolvedValue(undefined);
+
+    const result = await sendPushToUser(37, {
+      title: "Your request is live",
+      body: "A helper can now respond",
+      notifType: "task_accepted",
+    });
+
+    expect(result.status).toBe("delivered");
+    expect(sendNotification).toHaveBeenCalledTimes(1);
+  });
+
   it("honors the helper service radius for non-emergency nearby alerts", () => {
     expect(withinServiceRadius(0.5, 1, false)).toBe(true);
     expect(withinServiceRadius(4.9, 1, false)).toBe(false);

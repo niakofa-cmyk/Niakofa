@@ -28,9 +28,10 @@ test("Preserve scan context has durable browser handoff and recorder association
   assert.match(familySpaces, /preserve_scan_id/);
 });
 
-test("Dashboard labels and derives the curated Heritage catalog metric", () => {
+test("Globe-first dashboard keeps the catalog metric out of the landing page", () => {
   const page = read("../artifacts/pay-it-forward/src/pages/diaspora-dashboard.tsx");
   const api = read("../artifacts/api-server/src/routes/diaspora-completion.ts");
+  assert.match(page, /<DiasporaGlobeFirst hubs=\{hubs\} loading=\{loading\}/);
   assert.doesNotMatch(page, /Curated heritage catalog/);
   assert.doesNotMatch(page, /heritage_collections/);
   assert.match(api, /const heritageCatalogCount = CULTURE_CARDS\.length/);

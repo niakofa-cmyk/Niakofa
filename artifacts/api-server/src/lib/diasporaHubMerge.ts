@@ -9,9 +9,8 @@
  * Safety invariants:
  * - A child is hidden only when its declared primary Hub is present.
  * - Dangling primary_hub_id values remain visible instead of disappearing.
- * - Cycles cannot hide every Hub; only an actual parent present in the input
- *   can suppress a child.
- * - Metrics are aggregated exactly once per direct child.
+ * - Cycles stay visible under a deterministic representative Hub.
+ * - Metrics are aggregated exactly once per descendant.
  */
 
 export type MergeableHub = {
@@ -90,24 +89,68 @@ export function mergeHubsForGlobeDisplay<T extends MergeableHub>(hubs: T[]): Mer
 
   const byId = new Map(hubs.map((hub) => [hub.id, hub]));
   const childrenByPrimary = new Map<number, T[]>();
+  const rootIds = new Set<number>();
 
   for (const hub of hubs) {
-    if (hub.primary_hub_id == null || !byId.has(hub.primary_hub_id)) continue;
+    if (hub.primary_hub_id == null || !byId.has(hub.primary_hub_id)) {
+      rootIds.add(hub.id);
+      continue;
+    }
     const children = childrenByPrimary.get(hub.primary_hub_id) ?? [];
     children.push(hub);
     childrenByPrimary.set(hub.primary_hub_id, children);
   }
 
+  // A parent cycle has no natural root. Choose the lowest ID in each cycle so
+  // its Hubs remain reachable without making every cycle member a marker.
+  for (const start of hubs) {
+    const path: number[] = [];
+    const pathPositions = new Map<number, number>();
+    let current: T | undefined = start;
+
+    while (current) {
+      const cycleStart = pathPositions.get(current.id);
+      if (cycleStart !== undefined) {
+        const representativeId = path
+          .slice(cycleStart)
+          .reduce((lowest, id) => Math.min(lowest, id), Number.POSITIVE_INFINITY);
+        rootIds.add(representativeId);
+        break;
+      }
+
+      pathPositions.set(current.id, path.length);
+      path.push(current.id);
+      current = current.primary_hub_id == null
+        ? undefined
+        : byId.get(current.primary_hub_id);
+    }
+  }
+
   return hubs
-    .filter((hub) => hub.primary_hub_id == null || !byId.has(hub.primary_hub_id))
+    .filter((hub) => rootIds.has(hub.id))
     .map((hub) => {
-      const children = childrenByPrimary.get(hub.id);
-      if (!children?.length) return hub;
+      const pending = [...(childrenByPrimary.get(hub.id) ?? [])].reverse();
+      const visited = new Set([hub.id]);
+      const descendants: T[] = [];
+
+      while (pending.length > 0) {
+        const child = pending.pop()!;
+        if (visited.has(child.id)) continue;
+        visited.add(child.id);
+        descendants.push(child);
+
+        const children = childrenByPrimary.get(child.id) ?? [];
+        for (let index = children.length - 1; index >= 0; index -= 1) {
+          pending.push(children[index]);
+        }
+      }
+
+      if (descendants.length === 0) return hub;
 
       // The accumulator is deliberately MergeableHub rather than T: the
       // merged metrics are a new value and are not guaranteed to preserve
       // arbitrary fields added by a caller's subtype.
-      const mergedMetrics = children.reduce<MergeableHub>(
+      const mergedMetrics = descendants.reduce<MergeableHub>(
         (acc, child) => addMetrics(acc, child),
         hub,
       );
@@ -128,7 +171,7 @@ export function mergeHubsForGlobeDisplay<T extends MergeableHub>(hubs: T[]): Mer
             member_count: hub.member_count,
             story_count: hub.story_count,
           },
-          ...children.map((child) => ({
+          ...descendants.map((child) => ({
             hub_id: child.id,
             name: child.anchor_city ?? child.name,
             member_count: child.member_count,
