@@ -233,7 +233,7 @@ export default function DashboardPage() {
 
               {pool && (
                 <button
-                  onClick={() => setLocation("/community?tab=pool")}
+                  onClick={() => setLocation("/community/pool")}
                   className="w-full flex items-center justify-between gap-3 p-4 bg-gradient-to-br from-primary/15 to-background border border-primary/30 rounded-2xl text-left hover:border-primary/50 transition-colors"
                 >
                   <div>

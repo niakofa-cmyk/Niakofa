@@ -7,6 +7,7 @@ import {
   Clapperboard,
   BriefcaseBusiness,
   Globe2,
+  HeartHandshake,
   House,
   Image as ImageIcon,
   MessageCircle,
@@ -37,7 +38,8 @@ export type CommunityNavKey =
   | "services"
   | "circles"
   | "media"
-  | "resources";
+  | "resources"
+  | "pool";
 
 interface CommunitySocialShellProps {
   active: CommunityNavKey;
@@ -62,6 +64,7 @@ const menuItems = [
   { href: "/notifications", label: "Notifications", description: "What needs your attention", icon: Bell },
   { href: "/community/hubs", label: "Hubs", description: "Your local and diaspora communities", icon: Globe2 },
   { href: "/community/requests", label: "Requests", description: "Give or receive help", icon: BriefcaseBusiness },
+  { href: "/community/pool", label: "Community Pool", description: "Fund pay-it-forward help", icon: HeartHandshake },
   { href: "/community/services", label: "Services", description: "Skills and offers", icon: Wrench },
   { href: "/community/spirals", label: "Spirals", description: "Live community conversations", icon: UsersRound },
   { href: "/community/media", label: "Media", description: "Photos and shared moments", icon: ImageIcon },

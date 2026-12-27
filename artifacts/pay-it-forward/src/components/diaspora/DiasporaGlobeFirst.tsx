@@ -327,7 +327,7 @@ export function DiasporaGlobeFirst({ hubs, loading = false }: Props) {
         )}
         <details className="mt-3 rounded-xl border border-white/10 bg-white/[0.025]">
           <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 py-2.5 text-[11px] font-bold text-white/55"><span>More from {hubLabel(selectedHub)}</span><ChevronDown className="h-3.5 w-3.5" /></summary>
-         <div className="grid grid-cols-3 gap-2 border-t border-white/10 p-3"><HubAction icon={BookHeart} label="Stories" onClick={() => navigate(`/diaspora?hub=${selectedHub.id}&view=stories`)} /><HubAction icon={Users} label="Family" onClick={() => navigate(`/diaspora/family?hubId=${selectedHub.id}`)} /><HubAction icon={WalletCards} label="Pool" onClick={() => navigate(`/community?hubId=${selectedHub.id}&tab=pool`)} /></div>
+         <div className="grid grid-cols-3 gap-2 border-t border-white/10 p-3"><HubAction icon={BookHeart} label="Stories" onClick={() => navigate(`/diaspora?hub=${selectedHub.id}&view=stories`)} /><HubAction icon={Users} label="Family" onClick={() => navigate(`/diaspora/family?hubId=${selectedHub.id}`)} /><HubAction icon={WalletCards} label="Pool" onClick={() => navigate("/community/pool")} /></div>
            {selectedHub.local_hubs && selectedHub.local_hubs.length > 0 && (
              <div className="border-t border-white/10 px-3 py-3">
                <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-white/30">Local communities</p>
