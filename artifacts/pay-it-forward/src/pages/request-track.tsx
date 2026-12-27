@@ -22,6 +22,7 @@ import { RequestLifecycleTimeline } from "@/components/RequestLifecycleTimeline"
 import { ArrivalState } from "@/components/request/ArrivalState";
 import { NavigationContext } from "@/components/request/NavigationContext";
 import { lineStringToFeatureCollection } from "@/lib/map-geojson";
+import { PaymentPrompt } from "@/components/request/PaymentPrompt";
 
 function distanceMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const R = 6371000;
@@ -386,6 +387,8 @@ export default function RequesterTrackingScreen() {
             <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-0.5">Your Request</div>
             <div className="font-bold text-sm truncate">{request.title}</div>
           </div>
+
+          <PaymentPrompt request={request} userId={currentUser?.id} />
 
           {/* Action buttons */}
           <div className="flex gap-2">
