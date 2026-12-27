@@ -99,11 +99,15 @@ function NotificationPreferences({ userId }: { userId: number }) {
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  // If the saved settings fail to load, the form still holds defaults;
+  // saving then would overwrite the member's real preferences with them.
+  const [loadFailed, setLoadFailed] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
 
   useEffect(() => {
     fetchSettings(userId)
       .then((data) => {
+        if (!data) setLoadFailed(true);
         if (data)
           setPrefs({
             notif_nearby_requests: data.notif_nearby_requests ?? true,
@@ -121,6 +125,7 @@ function NotificationPreferences({ userId }: { userId: number }) {
           });
           setUpdatedAt(typeof data.updated_at === "string" ? data.updated_at : null);
       })
+      .catch(() => setLoadFailed(true))
       .finally(() => setLoading(false));
   }, [userId]);
 
@@ -199,7 +204,7 @@ function NotificationPreferences({ userId }: { userId: number }) {
                 <Switch
                   checked={prefs[key]}
                   onCheckedChange={() => toggle(key)}
-                   disabled={saving}
+                   disabled={saving || loadFailed}
                 />
               </div>
             ))}
@@ -219,9 +224,9 @@ function NotificationPreferences({ userId }: { userId: number }) {
           <Button
             className="w-full mt-2"
             onClick={handleSave}
-            disabled={saving}
+            disabled={saving || loadFailed}
           >
-            {saving ? "Saving…" : "Save Preferences"}
+            {saving ? "Saving…" : loadFailed ? "Couldn't load settings — reload to retry" : "Save Preferences"}
           </Button>
         </div>
       )}
@@ -600,16 +605,21 @@ function NiaMissionSettings({ userId }: { userId: number }) {
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  // If the saved settings fail to load, the form still holds defaults;
+  // saving then would overwrite the member's real preferences with them.
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
     fetchSettings(userId)
       .then((data) => {
+        if (!data) setLoadFailed(true);
         if (data)
           setPrefs({
             privacy_anonymous_giving: data.privacy_anonymous_giving ?? false,
             notif_pledge_reminders: data.notif_pledge_reminders ?? true,
           });
       })
+      .catch(() => setLoadFailed(true))
       .finally(() => setLoading(false));
   }, [userId]);
 
@@ -671,9 +681,9 @@ function NiaMissionSettings({ userId }: { userId: number }) {
           <Button
             className="w-full mt-2"
             onClick={handleSave}
-            disabled={saving}
+            disabled={saving || loadFailed}
           >
-            {saving ? "Saving…" : "Save Preferences"}
+            {saving ? "Saving…" : loadFailed ? "Couldn't load settings — reload to retry" : "Save Preferences"}
           </Button>
         </div>
       )}
@@ -689,10 +699,14 @@ function AccountPrivacy({ userId }: { userId: number }) {
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  // If the saved settings fail to load, the form still holds defaults;
+  // saving then would overwrite the member's real preferences with them.
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
     fetchSettings(userId)
       .then((data) => {
+        if (!data) setLoadFailed(true);
         if (data)
           setPrefs({
             privacy_profile_visible: data.privacy_profile_visible ?? true,
@@ -700,6 +714,7 @@ function AccountPrivacy({ userId }: { userId: number }) {
             privacy_activity_sharing: data.privacy_activity_sharing ?? true,
           });
       })
+      .catch(() => setLoadFailed(true))
       .finally(() => setLoading(false));
   }, [userId]);
 
@@ -763,9 +778,9 @@ function AccountPrivacy({ userId }: { userId: number }) {
           <Button
             className="w-full mt-2"
             onClick={handleSave}
-            disabled={saving}
+            disabled={saving || loadFailed}
           >
-            {saving ? "Saving…" : "Save Preferences"}
+            {saving ? "Saving…" : loadFailed ? "Couldn't load settings — reload to retry" : "Save Preferences"}
           </Button>
         </div>
       )}
@@ -914,16 +929,21 @@ function HelperSettings({ userId }: { userId: number }) {
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  // If the saved settings fail to load, the form still holds defaults;
+  // saving then would overwrite the member's real preferences with them.
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
     fetchSettings(userId)
       .then((data) => {
+        if (!data) setLoadFailed(true);
         if (data)
           setPrefs({
             service_radius_miles: data.service_radius_miles ?? 5,
             max_travel_miles: data.max_travel_miles ?? 10,
           });
       })
+      .catch(() => setLoadFailed(true))
       .finally(() => setLoading(false));
   }, [userId]);
 
@@ -997,9 +1017,9 @@ function HelperSettings({ userId }: { userId: number }) {
           <Button
             className="w-full mt-2"
             onClick={handleSave}
-            disabled={saving}
+            disabled={saving || loadFailed}
           >
-            {saving ? "Saving…" : "Save Helper Settings"}
+            {saving ? "Saving…" : loadFailed ? "Couldn't load settings — reload to retry" : "Save Helper Settings"}
           </Button>
         </div>
       )}

@@ -281,16 +281,21 @@ function NotificationPrefsDialog({ onClose, userId }: { onClose: () => void; use
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  // If the saved settings fail to load, the form still holds defaults;
+  // saving then would overwrite the member's real preferences with them.
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
     fetchSettings(userId).then(data => {
+      if (!data) setLoadFailed(true);
       if (data) setPrefs({
         notif_nearby_requests: data.notif_nearby_requests ?? true,
         notif_wallet_updates: data.notif_wallet_updates ?? true,
         notif_community_activity: data.notif_community_activity ?? false,
         notif_pledge_reminders: data.notif_pledge_reminders ?? true,
       });
-    }).finally(() => setLoading(false));
+    }).catch(() => setLoadFailed(true))
+      .finally(() => setLoading(false));
   }, [userId]);
 
   const toggle = (key: keyof typeof prefs) => setPrefs(p => ({ ...p, [key]: !p[key] }));
@@ -346,8 +351,8 @@ function NotificationPrefsDialog({ onClose, userId }: { onClose: () => void; use
               <Switch checked disabled aria-label="Emergency alerts, task updates and messages (always on)" />
             </div>
           </div>
-          <Button className="w-full mt-2" onClick={handleSave} disabled={saving}>
-            {saving ? "Saving…" : "Save Preferences"}
+          <Button className="w-full mt-2" onClick={handleSave} disabled={saving || loadFailed}>
+            {saving ? "Saving…" : loadFailed ? "Couldn't load settings — reload to retry" : "Save Preferences"}
           </Button>
         </div>
       )}
@@ -364,16 +369,21 @@ function AccountPrivacyDialog({ onClose, userId }: { onClose: () => void; userId
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  // If the saved settings fail to load, the form still holds defaults;
+  // saving then would overwrite the member's real preferences with them.
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
     fetchSettings(userId).then(data => {
+      if (!data) setLoadFailed(true);
       if (data) setPrefs({
         privacy_profile_visible: data.privacy_profile_visible ?? true,
         privacy_live_location: data.privacy_live_location ?? false,
         privacy_activity_sharing: data.privacy_activity_sharing ?? true,
         privacy_anonymous_giving: data.privacy_anonymous_giving ?? false,
       });
-    }).finally(() => setLoading(false));
+    }).catch(() => setLoadFailed(true))
+      .finally(() => setLoading(false));
   }, [userId]);
 
   const toggle = (key: keyof typeof prefs) => setPrefs(p => ({ ...p, [key]: !p[key] }));
@@ -415,8 +425,8 @@ function AccountPrivacyDialog({ onClose, userId }: { onClose: () => void; userId
               <p className="text-[11px] text-muted-foreground">{item.desc}</p>
             </div>
           ))}
-          <Button className="w-full mt-2" onClick={handleSave} disabled={saving}>
-            {saving ? "Saving…" : "Save Settings"}
+          <Button className="w-full mt-2" onClick={handleSave} disabled={saving || loadFailed}>
+            {saving ? "Saving…" : loadFailed ? "Couldn't load settings — reload to retry" : "Save Settings"}
           </Button>
         </div>
       )}
@@ -664,14 +674,19 @@ function HelperSettingsDialog({ onClose, userId }: { onClose: () => void; userId
   const [specialties, setSpecialties] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  // If the saved settings fail to load, the form still holds defaults;
+  // saving then would overwrite the member's real preferences with them.
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
     fetchSettings(userId).then(data => {
+      if (!data) setLoadFailed(true);
       if (data) {
         setRadius(data.service_radius_miles ?? 5);
         try { setSpecialties(JSON.parse(data.specialties ?? "[]")); } catch { setSpecialties([]); }
       }
-    }).finally(() => setLoading(false));
+    }).catch(() => setLoadFailed(true))
+      .finally(() => setLoading(false));
   }, [userId]);
 
   const toggleSpecialty = (id: string) =>
@@ -732,8 +747,8 @@ function HelperSettingsDialog({ onClose, userId }: { onClose: () => void; userId
               Requesters can filter helpers by specialty. Select all that apply.
             </p>
           </div>
-          <Button className="w-full" onClick={handleSave} disabled={saving}>
-            {saving ? "Saving…" : "Save Helper Settings"}
+          <Button className="w-full" onClick={handleSave} disabled={saving || loadFailed}>
+            {saving ? "Saving…" : loadFailed ? "Couldn't load settings — reload to retry" : "Save Helper Settings"}
           </Button>
         </div>
       )}
