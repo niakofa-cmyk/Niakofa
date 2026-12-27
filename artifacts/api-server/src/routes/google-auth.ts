@@ -22,12 +22,13 @@
  */
 import { Router, type Request, type Response } from "express";
 import { OAuth2Client } from "google-auth-library";
-import { db, usersTable } from "@workspace/db";
+import { db, usersTable, userSettingsTable } from "@workspace/db";
 import { eq, sql } from "drizzle-orm";
 import { signTokenById } from "../middlewares/auth";
 import { authLimiter } from "../middlewares/rate-limit";
 import { logger } from "../lib/logger";
 import { broadcast } from "../lib/ws-hub";
+import { withSpiritAnimal } from "../lib/spirit-animal";
 import {
   getDefaultCommunityId,
   resolveCommunityFromFreshLocation,
@@ -294,7 +295,12 @@ router.post("/auth/google", authLimiter, async (req: Request, res: Response) => 
     ...safeUser
   } = user;
 
-  return res.json({ user: safeUser, token, created, linked });
+  const [settings] = await db
+    .select({ spirit_animal: userSettingsTable.spirit_animal })
+    .from(userSettingsTable)
+    .where(eq(userSettingsTable.user_id, user.id))
+    .limit(1);
+  return res.json({ user: withSpiritAnimal(safeUser, settings?.spirit_animal), token, created, linked });
 });
 
 export default router;

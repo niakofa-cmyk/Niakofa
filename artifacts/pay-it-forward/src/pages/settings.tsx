@@ -230,6 +230,7 @@ function NotificationPreferences({ userId }: { userId: number }) {
 }
 
 function SpiritAnimalSettings({ userId }: { userId: number }) {
+  const { currentUser, setCurrentUser } = useAppContext();
   const [selected, setSelected] = useState<SpiritAnimalId>("sankofa_bird");
   const [markerStyle, setMarkerStyle] = useState<LocationMarkerStyle>("puck");
   const [loading, setLoading] = useState(true);
@@ -256,6 +257,14 @@ function SpiritAnimalSettings({ userId }: { userId: number }) {
     setSaving(true);
     try {
       await saveSettings(userId, { spirit_animal: id });
+      // Theme the app immediately: SpiritEnvironmentProvider reads
+      // currentUser.spirit_animal, so update the session (and its stored
+      // copy) instead of waiting for the next sign-in/refresh.
+      if (currentUser) {
+        const nextUser = { ...currentUser, spirit_animal: id };
+        setCurrentUser(nextUser);
+        safeStorage.local.setItem("niakofa_user", JSON.stringify(nextUser));
+      }
       toast({ title: `${SPIRIT_ANIMAL_LABELS[id]} is now your companion` });
     } catch {
       setSelected(previous);
