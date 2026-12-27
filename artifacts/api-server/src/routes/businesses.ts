@@ -463,7 +463,7 @@ router.patch("/businesses/:id/requests/:requestId/approve", requireAuth, general
     body: needsPayment
       ? `The owner approved "${request.title}". Complete payment from the request page to send it to helpers.`
       : `The owner approved "${request.title}" and it is now live for helpers.`,
-    notifType: "wallet",
+    notifType: "task_accepted",
     requestId,
   }).catch((err) =>
     logger.warn({ err, request_id: requestId }, "business approval push failed"),
