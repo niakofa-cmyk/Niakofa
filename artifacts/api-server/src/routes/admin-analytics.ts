@@ -15,6 +15,7 @@ import { broadcast } from "../lib/ws-hub";
 import { getSystemSettings, setSystemSettings, getUserById } from "../lib/db-helpers";
 import { cacheGet, cacheSet } from "../lib/cache";
 import { requestNia } from "../lib/nia-client";
+import { isValidPoolGuaranteedMinimum, isValidPoolMinimumHourlyRate } from "../lib/money-amounts";
 
 const router = Router();
 
@@ -800,10 +801,14 @@ router.get("/admin/pool-settings", requireAuth, requireAdmin(), adminLimiter, as
       "pool_minimum_hourly_rate",
       "pool_guaranteed_minimum",
     ]);
+    const hourlyRate = parseFloat(map["pool_minimum_hourly_rate"] ?? "");
+    const flatMinimum = parseFloat(map["pool_guaranteed_minimum"] ?? "");
     return res.json({
       pool_enabled: map["pool_enabled"] !== "false",
-      pool_minimum_hourly_rate: parseFloat(map["pool_minimum_hourly_rate"] ?? "15") || 15,
-      pool_guaranteed_minimum: parseFloat(map["pool_guaranteed_minimum"] ?? "20") || 20,
+      pool_minimum_hourly_rate: Number.isFinite(hourlyRate) && hourlyRate > 0 ? hourlyRate : 15,
+      // 0 is a valid stored flat minimum (hourly-only floor) — the old
+      // `|| 20` reported it back to admins as $20.
+      pool_guaranteed_minimum: Number.isFinite(flatMinimum) && flatMinimum >= 0 ? flatMinimum : 20,
     });
   } catch (err) {
     logger.error({ err }, "admin: failed to read pool settings");
@@ -824,14 +829,14 @@ router.patch("/admin/pool-settings", requireAuth, requireAdmin(), adminLimiter, 
     updates.push({ key: "pool_enabled", value: body.pool_enabled ? "true" : "false" });
   }
   if (typeof body.pool_minimum_hourly_rate === "number") {
-    if (!Number.isFinite(body.pool_minimum_hourly_rate) || body.pool_minimum_hourly_rate <= 0 || body.pool_minimum_hourly_rate > 999) {
-      return res.status(400).json({ error: "pool_minimum_hourly_rate must be a positive number ≤ 999" });
+    if (!isValidPoolMinimumHourlyRate(body.pool_minimum_hourly_rate)) {
+      return res.status(400).json({ error: "pool_minimum_hourly_rate must be a positive whole-cent amount ≤ 999" });
     }
     updates.push({ key: "pool_minimum_hourly_rate", value: String(body.pool_minimum_hourly_rate) });
   }
   if (typeof body.pool_guaranteed_minimum === "number") {
-    if (!Number.isFinite(body.pool_guaranteed_minimum) || body.pool_guaranteed_minimum < 0 || body.pool_guaranteed_minimum > 9999) {
-      return res.status(400).json({ error: "pool_guaranteed_minimum must be ≥ 0 and ≤ 9999" });
+    if (!isValidPoolGuaranteedMinimum(body.pool_guaranteed_minimum)) {
+      return res.status(400).json({ error: "pool_guaranteed_minimum must be a whole-cent amount ≥ 0 and ≤ 9999" });
     }
     updates.push({ key: "pool_guaranteed_minimum", value: String(body.pool_guaranteed_minimum) });
   }

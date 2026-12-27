@@ -5572,12 +5572,12 @@ function SettingsTab({ onNavigate }: { onNavigate?: (tab: string) => void }) {
   const handleSave = async () => {
     const hourlyRate = parseFloat(form.pool_minimum_hourly_rate);
     const flatMin = parseFloat(form.pool_guaranteed_minimum);
-    if (!Number.isFinite(hourlyRate) || hourlyRate <= 0) {
-      toast({ title: "Invalid hourly rate", description: "Must be a positive number.", variant: "destructive" });
+    if (!Number.isFinite(hourlyRate) || hourlyRate <= 0 || hourlyRate > 999 || Math.abs(hourlyRate * 100 - Math.round(hourlyRate * 100)) > 1e-6) {
+      toast({ title: "Invalid hourly rate", description: "Must be a positive whole-cent amount up to $999.", variant: "destructive" });
       return;
     }
-    if (!Number.isFinite(flatMin) || flatMin < 0) {
-      toast({ title: "Invalid flat minimum", description: "Must be 0 or greater.", variant: "destructive" });
+    if (!Number.isFinite(flatMin) || flatMin < 0 || flatMin > 9999 || Math.abs(flatMin * 100 - Math.round(flatMin * 100)) > 1e-6) {
+      toast({ title: "Invalid flat minimum", description: "Must be a whole-cent amount from $0 to $9,999.", variant: "destructive" });
       return;
     }
     setSaving(true);
@@ -5686,7 +5686,7 @@ function SettingsTab({ onNavigate }: { onNavigate?: (tab: string) => void }) {
               type="number"
               min="1"
               max="999"
-              step="0.25"
+              step="0.01"
               value={form.pool_minimum_hourly_rate}
               onChange={(e) => setForm((f) => ({ ...f, pool_minimum_hourly_rate: e.target.value }))}
               className="flex-1 px-4 py-2.5 rounded-xl border border-border bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
@@ -5707,7 +5707,7 @@ function SettingsTab({ onNavigate }: { onNavigate?: (tab: string) => void }) {
               type="number"
               min="0"
               max="9999"
-              step="1"
+              step="0.01"
               value={form.pool_guaranteed_minimum}
               onChange={(e) => setForm((f) => ({ ...f, pool_guaranteed_minimum: e.target.value }))}
               className="flex-1 px-4 py-2.5 rounded-xl border border-border bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"

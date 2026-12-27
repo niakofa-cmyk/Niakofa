@@ -1,4 +1,4 @@
-import { HubPledgeBody, RecurringPayAmount, TipWalletBody, isExactCentAmount, isNonNegativeExactCentAmount, isValidCommunityHourlyRate, isValidCommunityTargetReserve } from "../lib/money-amounts";
+import { HubPledgeBody, RecurringPayAmount, TipWalletBody, isExactCentAmount, isNonNegativeExactCentAmount, isValidCommunityHourlyRate, isValidCommunityTargetReserve, isValidPoolGuaranteedMinimum, isValidPoolMinimumHourlyRate } from "../lib/money-amounts";
 
 describe("TipWalletBody", () => {
   it("accepts whole cents in range", () => {
@@ -105,5 +105,28 @@ describe("community pool settings", () => {
     expect(isValidCommunityTargetReserve(1e308)).toBe(false);
     expect(isValidCommunityTargetReserve(Number.POSITIVE_INFINITY)).toBe(false);
     expect(isValidCommunityTargetReserve("10000")).toBe(false);
+  });
+});
+
+describe("global pool settings", () => {
+  it("accepts exact-cent wage floors in range, including a zero flat minimum", () => {
+    expect(isValidPoolMinimumHourlyRate(15)).toBe(true);
+    expect(isValidPoolMinimumHourlyRate(22.5)).toBe(true);
+    expect(isValidPoolMinimumHourlyRate(999)).toBe(true);
+    expect(isValidPoolGuaranteedMinimum(0)).toBe(true);
+    expect(isValidPoolGuaranteedMinimum(20.25)).toBe(true);
+    expect(isValidPoolGuaranteedMinimum(9999)).toBe(true);
+  });
+
+  it("rejects sub-cent, non-finite, and out-of-range wage floors", () => {
+    expect(isValidPoolMinimumHourlyRate(15.005)).toBe(false);
+    expect(isValidPoolMinimumHourlyRate(0)).toBe(false);
+    expect(isValidPoolMinimumHourlyRate(999.01)).toBe(false);
+    expect(isValidPoolMinimumHourlyRate(Number.NaN)).toBe(false);
+    expect(isValidPoolGuaranteedMinimum(20.005)).toBe(false);
+    expect(isValidPoolGuaranteedMinimum(-0.01)).toBe(false);
+    expect(isValidPoolGuaranteedMinimum(9999.01)).toBe(false);
+    expect(isValidPoolGuaranteedMinimum(Number.POSITIVE_INFINITY)).toBe(false);
+    expect(isValidPoolGuaranteedMinimum("20")).toBe(false);
   });
 });

@@ -65,3 +65,19 @@ export function isValidCommunityHourlyRate(amount: unknown): amount is number {
 export function isValidCommunityTargetReserve(amount: unknown): amount is number {
   return isExactCentAmount(amount) && amount > 0 && amount <= COMMUNITY_TARGET_RESERVE_MAX;
 }
+
+// Global pool settings (PATCH /admin/pool-settings). pool_minimum_hourly_rate
+// is the platform wage floor behind every guaranteed-minimum payout and
+// pool_guaranteed_minimum is the flat floor; both were capped but accepted
+// sub-cent values (15.005), drifting every payout computed from them. The
+// flat minimum may legitimately be 0 (hourly-only floor).
+export const POOL_MINIMUM_HOURLY_RATE_MAX = 999;
+export const POOL_GUARANTEED_MINIMUM_MAX = 9999;
+
+export function isValidPoolMinimumHourlyRate(amount: unknown): amount is number {
+  return isExactCentAmount(amount) && amount > 0 && amount <= POOL_MINIMUM_HOURLY_RATE_MAX;
+}
+
+export function isValidPoolGuaranteedMinimum(amount: unknown): amount is number {
+  return isNonNegativeExactCentAmount(amount, POOL_GUARANTEED_MINIMUM_MAX);
+}
