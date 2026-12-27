@@ -1,4 +1,5 @@
 import { db, messageNotificationsTable } from "@workspace/db";
+import { logger } from "./logger";
 import { sendToUser } from "./ws-hub";
 
 export type MessageNotificationType =
@@ -12,6 +13,31 @@ export type MessageNotificationType =
   | "community"
   | "exchange"
   | "system";
+
+/**
+ * Direct/hub messages and incoming calls must also go out as web push:
+ * the in-app row + WebSocket only reach a member who already has the app
+ * open, so a closed app meant no alert at all (an incoming call was
+ * simply missed). Other types keep their existing channels — Exchange
+ * coordination already pushes separately, story/community activity is
+ * opt-in discovery — so they must not double-push from here.
+ */
+export function messageNotificationPush(input: {
+  type: MessageNotificationType;
+  title: string;
+  body: string;
+  actionUrl?: string | null;
+}): { title: string; body: string; url?: string; urgency: string; notifType: "messages" } | null {
+  if (input.type !== "chat" && input.type !== "hub_message" && input.type !== "call") return null;
+  return {
+    title: input.title.slice(0, 160),
+    body: input.body.slice(0, 160),
+    // Service worker only accepts root-relative paths.
+    url: input.actionUrl?.startsWith("/") ? input.actionUrl : undefined,
+    urgency: input.type === "call" ? "high" : "normal",
+    notifType: "messages",
+  };
+}
 
 export async function createMessageNotification(input: {
   userId: number;
@@ -57,4 +83,16 @@ export async function createMessageNotification(input: {
       read_at: null,
     },
   });
+
+  const push = messageNotificationPush(input);
+  if (push) {
+    // Lazy import avoids a circular dependency (routes/push imports lib
+    // modules), same as community-pool. Fire-and-forget: a push failure
+    // must never fail the message/call that created the notification.
+    void import("../routes/push")
+      .then(({ sendPushToUser }) => sendPushToUser(input.userId, push))
+      .catch((err) => {
+        logger.warn({ err, user_id: input.userId, type: input.type }, "message notification push failed — in-app notification still delivered");
+      });
+  }
 }

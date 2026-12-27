@@ -88,6 +88,9 @@ export type PushPayload = {
   //   "exchange_digest"    → notif_exchange_digest
   //   "emergency"          → notif_emergency (emergencies always bypass gate)
   //   "nia_checkin" → not gated (always send)
+  //   "messages" → direct/hub messages + incoming calls, not gated
+  //     (no settings toggle exists; like task coordination, a member
+  //     must be reachable when the app is closed)
   // Required so an omitted classification cannot bypass notification preferences.
   notifType: NotificationType;
   // Optional Exchange discovery dimensions. These are ignored for essential
@@ -139,7 +142,7 @@ export function nearbyRequestAlert(request: {
 
 function pushOptions(urgency?: string): webpush.RequestOptions {
   return {
-    urgency: urgency === "emergency" ? "high" : "normal",
+    urgency: urgency === "emergency" || urgency === "high" ? "high" : "normal",
     TTL: 86400,
   };
 }
@@ -244,7 +247,7 @@ async function userAllowsNotif(
     return false;
   }
   // These types are never gated
-  if (notifType === "emergency" || notifType === "task_accepted" || notifType === "nia_checkin") return true;
+  if (notifType === "emergency" || notifType === "task_accepted" || notifType === "nia_checkin" || notifType === "messages") return true;
 
   const rows = await db
     .select({
