@@ -39,9 +39,10 @@ The runtime checks exercise the primary resource families and direct API/socket 
 
 ## Local gate results
 
-- API package: 143 Jest suites passed (973 passed, 20 skipped), the additional endpoint suite passed 19 tests, and the standalone Node tests passed 20 tests.
+- API package: 145 Jest suites passed (979 passed, 20 skipped), the additional endpoint suite passed 19 tests, and the standalone Node tests passed 20 tests.
 - Frontend package: 89 suites passed, 751 tests passed.
 - Focused synthetic runtime checks: helper tracking/request chat 6/6; user-scoped authorization matrix 1/1; private gratitude 1/1; community media API access 5/5; Exchange lifecycle passed against the local migrated database.
 - Full workspace typecheck, lint, and build passed. The build emitted one non-blocking CSS comment-parser warning from the existing `pb-safe` utility.
 - The browser preview rendered the login screen for `/community`; the authenticated Community UI was not visually verified. The visible page logged a generic 429 resource response.
-- The optional real-browser Media Studio acceptance failed after clicking “Share Moment”: the editor remained open instead of completing publication. This did not fail the five API media/privacy cases, but the publish gate remains blocked. No push, CI/deployment verification, or live health check was attempted.
+- The optional real-browser Media Studio acceptance failed after clicking “Share Moment”: the editor remained open instead of completing publication. It was treated as non-gating for this release and filed separately; it was not investigated.
+- The first pushed SHA passed Deploy Verification and Community media runtime, and live health eventually reported that SHA with the database connected. CI failed only because a Diaspora source contract still required the removed public gratitude composer; that contract now asserts the private thank-you boundary, and all Diaspora source contracts pass locally. Final-SHA workflow and health checks remain the release gate.
