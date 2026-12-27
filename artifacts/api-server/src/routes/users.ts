@@ -37,6 +37,7 @@ import {
   MAX_TRAVEL_MILES,
 } from "../lib/settings-validation";
 import { normalizeHelperSkills } from "../lib/helper-skills";
+import { normalizeHelperProfile } from "../lib/helper-profile";
 
 const RESERVED_USERNAMES = new Set(["admin", "niakofa", "support", "help", "root", "system"]);
 
@@ -1729,6 +1730,49 @@ router.put("/users/:id/helper-skills", requireAuth, resolveMeParam, requireOwner
     .set({ helper_skills, updated_at: new Date() })
     .where(eq(usersTable.id, id))
     .returning({ helper_skills: usersTable.helper_skills, helper_status: usersTable.helper_status });
+  if (!updated) return res.status(404).json({ error: "User not found" });
+  return res.json(updated);
+});
+
+// PUT /users/:id/helper-profile — an existing helper updates their own
+// bio/languages/vehicle after onboarding. Same rationale as helper-skills
+// above: PATCH helper-application resets helper_status to "pending" (and
+// onboarding re-submit wipes languages/vehicle), so a profile tweak must
+// not demote an approved helper. This preserves status and all else.
+router.put("/users/:id/helper-profile", requireAuth, resolveMeParam, requireOwnership(), async (req, res) => {
+  const id = parseInt(String(req.params.id));
+  if (isNaN(id)) return res.status(400).json({ error: "Invalid user id" });
+
+  const profile = normalizeHelperProfile(req.body);
+  if (!profile) {
+    return res.status(400).json({
+      error: "Bio must be 500 characters or fewer, with up to 16 languages and a valid transportation option.",
+    });
+  }
+
+  const [existing] = await db
+    .select({ helper_status: usersTable.helper_status, is_suspended: usersTable.is_suspended })
+    .from(usersTable)
+    .where(eq(usersTable.id, id))
+    .limit(1);
+  if (!existing) return res.status(404).json({ error: "User not found" });
+  if (existing.is_suspended) {
+    return res.status(403).json({ error: "Account suspended — contact support" });
+  }
+  if (existing.helper_status !== "approved" && existing.helper_status !== "pending") {
+    return res.status(403).json({ error: "Submit a helper application before updating your helper profile." });
+  }
+
+  const [updated] = await db
+    .update(usersTable)
+    .set({ ...profile, updated_at: new Date() })
+    .where(eq(usersTable.id, id))
+    .returning({
+      helper_bio: usersTable.helper_bio,
+      helper_languages: usersTable.helper_languages,
+      helper_vehicle: usersTable.helper_vehicle,
+      helper_status: usersTable.helper_status,
+    });
   if (!updated) return res.status(404).json({ error: "User not found" });
   return res.json(updated);
 });

@@ -959,6 +959,23 @@ const HELPER_SKILL_LABELS: Record<string, string> = {
   translation: "Translation", tutoring: "Tutoring", tech_support: "Tech Support",
 };
 
+// Same language/transportation vocabulary as helper signup. Bio, languages,
+// and vehicle were likewise uneditable after onboarding (re-applying would
+// reset approved status and wipe languages/vehicle).
+const HELPER_LANGUAGES = [
+  "English", "Spanish", "Vietnamese", "Arabic", "Somali", "Swahili",
+  "French", "Mandarin", "Hindi", "Urdu", "Tagalog", "Portuguese",
+  "Amharic", "Korean", "Japanese", "Russian",
+];
+const HELPER_VEHICLE_OPTIONS = [
+  { id: "car", label: "Has a car" },
+  { id: "truck", label: "Drives a truck" },
+  { id: "van", label: "Has a van/SUV" },
+  { id: "motorcycle", label: "Motorcycle" },
+  { id: "bicycle", label: "Bicycle/E-bike" },
+  { id: "none", label: "No vehicle" },
+];
+
 function HelperSettings({ userId }: { userId: number }) {
   const [prefs, setPrefs] = useState({
     service_radius_miles: 5,
@@ -969,6 +986,9 @@ function HelperSettings({ userId }: { userId: number }) {
   // existed after onboarding, so windows could never be changed.
   const [availability, setAvailability] = useState<AvailabilityWindow[]>([]);
   const [skills, setSkills] = useState<string[]>([]);
+  const [bio, setBio] = useState("");
+  const [languages, setLanguages] = useState<string[]>([]);
+  const [vehicle, setVehicle] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   // If the saved settings fail to load, the form still holds defaults;
@@ -989,6 +1009,9 @@ function HelperSettings({ userId }: { userId: number }) {
       .then(([data, windows, profile]) => {
         if (!data || !Array.isArray(windows) || !profile) setLoadFailed(true);
         if (Array.isArray(profile?.helper_skills)) setSkills(profile.helper_skills);
+        if (typeof profile?.helper_bio === "string") setBio(profile.helper_bio);
+        if (Array.isArray(profile?.helper_languages)) setLanguages(profile.helper_languages);
+        if (typeof profile?.helper_vehicle === "string") setVehicle(profile.helper_vehicle);
         if (data)
           setPrefs({
             service_radius_miles: data.service_radius_miles ?? 5,
@@ -1013,6 +1036,13 @@ function HelperSettings({ userId }: { userId: number }) {
 
   const toggleSkill = (skill: string) =>
     setSkills((prev) => (prev.includes(skill) ? prev.filter((x) => x !== skill) : [...prev, skill]));
+
+  const toggleLanguage = (language: string) =>
+    setLanguages((prev) =>
+      prev.some((x) => x.toLowerCase() === language.toLowerCase())
+        ? prev.filter((x) => x.toLowerCase() !== language.toLowerCase())
+        : [...prev, language],
+    );
 
   const handleSave = async () => {
     if (skills.length === 0) {
@@ -1039,6 +1069,16 @@ function HelperSettings({ userId }: { userId: number }) {
         body: JSON.stringify({ helper_skills: skills }),
       });
       if (!skillsRes.ok) throw new Error("skills");
+      const profileRes = await fetch(`${base}/api/users/${userId}/helper-profile`, {
+        method: "PUT",
+        headers: { ...authHeaders(), "Content-Type": "application/json" },
+        body: JSON.stringify({
+          helper_bio: bio.trim() || null,
+          helper_languages: languages,
+          helper_vehicle: vehicle || null,
+        }),
+      });
+      if (!profileRes.ok) throw new Error("profile");
       toast({ title: "Helper settings saved" });
     } catch {
       toast({ title: "Failed to save", variant: "destructive" });
@@ -1203,6 +1243,82 @@ function HelperSettings({ userId }: { userId: number }) {
                 ? "No skills selected — choose at least one."
                 : `${skills.length} skill${skills.length !== 1 ? "s" : ""} selected.`}
             </p>
+          </div>
+          <div className="p-3 bg-background rounded-xl border border-border mb-2">
+            <label htmlFor="helper_bio" className="text-sm font-semibold">Your Bio</label>
+            <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
+              A short bio helps requesters feel comfortable asking for your help.
+              Updating it does not affect your approved helper status.
+            </p>
+            <textarea
+              id="helper_bio"
+              value={bio}
+              maxLength={500}
+              disabled={saving || loadFailed}
+              onChange={(e) => setBio(e.target.value)}
+              placeholder="e.g. I'm a retired teacher with a truck. Happy to help with groceries, rides, or home repairs."
+              className="w-full h-28 bg-muted border border-border rounded-xl p-3 text-sm outline-none focus:ring-1 focus:ring-primary transition-all mt-2 resize-none"
+              style={{ fontSize: "16px" }}
+            />
+            <p className="text-[11px] text-muted-foreground mt-1 text-right">{bio.length}/500</p>
+            <div className="text-sm font-semibold mt-3">Languages Spoken</div>
+            <div className="flex flex-wrap gap-2 mt-2">
+              {[...HELPER_LANGUAGES, ...languages.filter(
+                (x) => !HELPER_LANGUAGES.some((y) => y.toLowerCase() === x.toLowerCase()),
+              )].map((language) => {
+                const active = languages.some((x) => x.toLowerCase() === language.toLowerCase());
+                return (
+                  <button
+                    key={language}
+                    type="button"
+                    aria-pressed={active}
+                    disabled={saving || loadFailed}
+                    onClick={() => toggleLanguage(language)}
+                    className={`min-h-11 text-xs px-3 py-1.5 rounded-full border font-semibold transition-all ${
+                      active
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-card border-border text-muted-foreground hover:border-primary/50"
+                    }`}
+                  >
+                    {language}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="text-sm font-semibold mt-4">Transportation</div>
+            <div className="flex flex-wrap gap-2 mt-2">
+              {HELPER_VEHICLE_OPTIONS.map((option) => {
+                const active = vehicle === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    aria-pressed={active}
+                    disabled={saving || loadFailed}
+                    onClick={() => setVehicle(active ? "" : option.id)}
+                    className={`min-h-11 text-xs px-3 py-1.5 rounded-full border font-semibold transition-all ${
+                      active
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-card border-border text-muted-foreground hover:border-primary/50"
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+              {vehicle && !HELPER_VEHICLE_OPTIONS.some((x) => x.id === vehicle) && (
+                <button
+                  type="button"
+                  aria-pressed={true}
+                  aria-label={`${vehicle} selected — tap to clear`}
+                  disabled={saving || loadFailed}
+                  onClick={() => setVehicle("")}
+                  className="min-h-11 text-xs px-3 py-1.5 rounded-full border font-semibold bg-primary text-primary-foreground border-primary"
+                >
+                  {vehicle}
+                </button>
+              )}
+            </div>
           </div>
           <Button
             className="w-full mt-2"
@@ -1477,7 +1593,7 @@ export default function SettingsPage() {
         title: "Helper Settings",
         icon: Sliders,
         component: HelperSettings,
-        description: "Skills, service radius, travel distance & availability",
+        description: "Bio, languages, vehicle, skills, radius & availability",
         group: "helper",
       },
       {
