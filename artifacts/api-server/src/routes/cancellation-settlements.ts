@@ -6,6 +6,7 @@ import { requireAuth } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/authz";
 import { addCancellationBusinessDays } from "../lib/business-days";
 import { holdCancellationDispute, resolveCancellationDispute, resolveHeldSettlement } from "../lib/cancellation-settlement";
+import { toParticipantCancellationSettlement } from "../lib/cancellation-settlement-public";
 import { sendPushToUser } from "./push";
 
 const router = Router();
@@ -21,7 +22,9 @@ router.get("/requests/:id/cancellation-settlement", requireAuth, async (req, res
   if (settlement.requester_id !== req.authenticatedUserId && settlement.helper_id !== req.authenticatedUserId) {
     return res.status(403).json({ error: "Only the request participants can view this review." });
   }
-  return res.json(settlement);
+  // Participants get amounts/deadlines only — never Stripe ids, the
+  // settlement key, admin/other-party notes, or exact arrival coords.
+  return res.json(toParticipantCancellationSettlement(settlement));
 });
 
 router.get("/admin/cancellation-settlements", requireAuth, requireAdmin(), async (_req, res) => {
