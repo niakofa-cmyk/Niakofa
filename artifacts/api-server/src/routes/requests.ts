@@ -36,7 +36,7 @@ import { logger } from "../lib/logger";
 import { getStripeSecretKey } from "../lib/stripe-config";
 import { refundImmediatePaymentForRequest } from "../lib/request-refund";
 import { isCompletedActivityHidden } from "../lib/activity-sharing";
-import { TipWalletBody } from "../lib/money-amounts";
+import { TipWalletBody, isExactCentAmount } from "../lib/money-amounts";
 import { sendReceipt } from "../lib/mailer";
 import { moderateRequestText } from "../lib/post-moderation";
 import { validateRequestCreateFields } from "../lib/request-create-validation";
@@ -2469,6 +2469,9 @@ router.post("/requests/:id/pledge-repay", requireAuth, async (req, res) => {
   const amountNum = typeof amount === "number" ? amount : parseFloat(String(amount ?? ""));
   if (!amountNum || isNaN(amountNum) || amountNum <= 0) {
     return res.status(400).json({ error: "amount must be a positive number" });
+  }
+  if (!isExactCentAmount(amountNum)) {
+    return res.status(400).json({ error: "amount must be a whole number of cents" });
   }
 
   const [request] = await db

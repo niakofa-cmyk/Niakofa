@@ -20,6 +20,7 @@ import { logger } from "../lib/logger";
 import { adminLimiter, generalApiLimiter } from "../middlewares/rate-limit";
 import { recordPoolContribution, processPendingMinimums, getPoolBalance } from "../lib/community-pool";
 import { broadcast } from "../lib/ws-hub";
+import { isExactCentAmount } from "../lib/money-amounts";
 
 const router = Router();
 
@@ -160,6 +161,9 @@ router.post(
     if (!Number.isFinite(amount) || amount <= 0) {
       return res.status(400).json({ error: "amount must be a positive number (dollars)." });
     }
+    if (!isExactCentAmount(amount)) {
+      return res.status(400).json({ error: "amount must be a whole number of cents." });
+    }
 
     const [sponsor] = await db
       .select({
@@ -257,6 +261,9 @@ router.post(
 
     const rawAmount = (req.body as { amount?: unknown }).amount;
     const customNotes = (req.body as { notes?: string }).notes?.trim();
+    if (typeof rawAmount === "number" && rawAmount > 0 && !isExactCentAmount(rawAmount)) {
+      return res.status(400).json({ error: "amount must be a whole number of cents." });
+    }
 
     // Validate the sponsor is approved before doing anything
     const [sponsor] = await db

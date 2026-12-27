@@ -26,6 +26,7 @@ import {
   roundMoney,
 } from "../lib/community-pool";
 import Stripe from "stripe";
+import { isExactCentAmount } from "../lib/money-amounts";
 
 const _STRIPE_SK = getStripeSecretKey();
 const _stripe = _STRIPE_SK
@@ -407,6 +408,9 @@ router.post("/pool/contribute", requireAuth, paymentLimiter, async (req, res) =>
   if (!Number.isFinite(amount) || amount < 1 || amount > 10000) {
     return res.status(400).json({ error: "amount must be between $1 and $10,000" });
   }
+  if (!isExactCentAmount(amount)) {
+    return res.status(400).json({ error: "amount must be a whole number of cents" });
+  }
 
   try {
     // Keep the contributor's geographic attribution on the PaymentIntent so
@@ -483,6 +487,9 @@ router.post("/pool/donate", paymentLimiter, async (req, res) => {
 
   if (!Number.isFinite(amount) || amount < 1 || amount > 10000) {
     return res.status(400).json({ error: "amount must be between $1 and $10,000" });
+  }
+  if (!isExactCentAmount(amount)) {
+    return res.status(400).json({ error: "amount must be a whole number of cents" });
   }
 
   if (!_stripe) {
