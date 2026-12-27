@@ -12,7 +12,7 @@ jobs:
     name: Verify Production Deployment
     runs-on: ubuntu-latest
     env:
-      PRODUCTION_URL: https://niakofa.com
+      PRODUCTION_URL: https://www.niakofa.com
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
