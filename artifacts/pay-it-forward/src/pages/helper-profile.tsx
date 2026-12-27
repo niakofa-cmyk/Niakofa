@@ -94,7 +94,7 @@ export default function HelperProfileScreen() {
     <div className="min-h-[100dvh] bg-background">
       {/* Header */}
       <div className="sticky top-0 z-10 bg-background/90 backdrop-blur-md border-b border-border px-4 py-3 flex items-center gap-3">
-        <Button variant="ghost" size="icon" onClick={() => window.history.back()} className="rounded-full shrink-0">
+        <Button variant="ghost" size="icon" aria-label="Back" onClick={() => window.history.back()} className="rounded-full shrink-0">
           <ChevronLeft className="w-5 h-5" />
         </Button>
         <span className="font-black text-base truncate">{helper.name}</span>
@@ -133,8 +133,10 @@ export default function HelperProfileScreen() {
           )}
         </motion.div>
 
-        {/* Stats row */}
-        <div className="grid grid-cols-3 gap-3">
+        {/* Stats row — Trust/Goodwill hide while rewards are deferred, so
+            the grid collapses to the single Helps card instead of leaving
+            it stranded at one-third width. */}
+        <div className={`grid gap-3 ${isLaunchFeatureEnabled("rewards") ? "grid-cols-3" : "grid-cols-1"}`}>
           {[
             { label: "Helps", value: helper.help_count ?? 0, color: "text-primary", icon: Heart },
             { label: "Trust", value: `${(helper.trust_score ?? 0).toFixed(0)}%`, color: "text-green-400", icon: Star },
@@ -287,15 +289,19 @@ export default function HelperProfileScreen() {
           </div>
         )}
 
-        {/* Trust score explanation */}
-        <div className="bg-muted/30 border border-border rounded-2xl p-4">
-          <div className="flex items-start gap-3">
-            <Shield className="w-4 h-4 text-primary mt-0.5 shrink-0" />
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Trust scores are calculated from community ratings, completion rate, and response time. Scores above 90% qualify for emergency requests.
-            </p>
+        {/* Trust score explanation — only while scores are shown; during
+            the no-rewards pilot the Verification card above carries the
+            factual status instead of a public score. */}
+        {isLaunchFeatureEnabled("rewards") && (
+          <div className="bg-muted/30 border border-border rounded-2xl p-4">
+            <div className="flex items-start gap-3">
+              <Shield className="w-4 h-4 text-primary mt-0.5 shrink-0" />
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Trust scores are calculated from community ratings, completion rate, and response time. Scores above 90% qualify for emergency requests.
+              </p>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* CTA — only show if viewing another user's profile */}
         {currentUser && currentUser.id !== helperId && (

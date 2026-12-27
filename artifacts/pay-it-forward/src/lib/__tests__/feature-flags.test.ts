@@ -105,6 +105,22 @@ describe("launch deferral flags", () => {
     );
   });
 
+  test("helper profile hides trust-score copy and collapses its stats grid while rewards are deferred", () => {
+    const profile = source("../../pages/helper-profile.tsx");
+    // Stats grid must not strand the single Helps card at one-third width
+    // after Trust/Goodwill are filtered out.
+    assert.match(
+      profile,
+      /isLaunchFeatureEnabled\("rewards"\) \? "grid-cols-3" : "grid-cols-1"/,
+    );
+    // The trust-score explanation only renders with the scores themselves;
+    // factual Verification status carries the pilot.
+    assert.match(
+      profile,
+      /\{isLaunchFeatureEnabled\("rewards"\) && \(\s*<div className="bg-muted\/30/,
+    );
+  });
+
   test("core Messages hides Hub surfaces while Diaspora is deferred", () => {
     for (const surface of [
       "../../components/messages/MessageTypeTabs.tsx",
