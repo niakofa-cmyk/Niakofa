@@ -128,6 +128,14 @@ export default function CivicNeedsPage() {
   const [claimedNeeds, setClaimedNeeds] = usePersistedState<CivicNeed[]>("niakofa_civic_claimed_needs", []);
   const [myPosted, setMyPosted] = usePersistedState<CivicNeed[]>("niakofa_civic_my_posted_needs", []);
   const [loading, setLoading] = useState(false);
+  // A failed load must not render as an empty list: helpers would walk
+  // away from real open needs, and a sponsor would think their posted
+  // needs (or sponsor approval) vanished. Cached lists stay visible
+  // behind a stale-data warning instead.
+  const [openLoadFailed, setOpenLoadFailed] = useState(false);
+  const [claimedLoadFailed, setClaimedLoadFailed] = useState(false);
+  const [mineLoadFailed, setMineLoadFailed] = useState(false);
+  const [sponsorLoadFailed, setSponsorLoadFailed] = useState(false);
 
   const [form, setForm] = useState({ ...BLANK_FORM });
   const [submitting, setSubmitting] = useState(false);
@@ -135,6 +143,7 @@ export default function CivicNeedsPage() {
   const [invoicesFor, setInvoicesFor] = useState<CivicNeed | null>(null);
   const [invoices, setInvoices] = useState<CivicInvoice[]>([]);
   const [loadingInvoices, setLoadingInvoices] = useState(false);
+  const [invoicesLoadFailed, setInvoicesLoadFailed] = useState(false);
 
   const [completing, setCompleting] = useState<CivicNeed | null>(null);
   const [finalCost, setFinalCost] = useState("");
@@ -150,15 +159,30 @@ export default function CivicNeedsPage() {
   });
   const needCardRefs = useState(() => new Map<number, HTMLDivElement>())[0];
 
-  // Check for an approved gov-sponsor record so we know whether to show "Post"
-  useEffect(() => {
+  // Check for an approved gov-sponsor record so we know whether to show "Post".
+  // A failed check is NOT "no sponsor record" — telling an approved sponsor
+  // to apply again because the request failed is the same false-empty bug
+  // as the lists below, so failure gets its own retry state.
+  const loadSponsor = useCallback(() => {
     if (!currentUser) { setLoadingSponsor(false); return; }
+    setLoadingSponsor(true);
     fetch(`${BASE}/api/gov-sponsors/mine`, { headers: authHeaders() })
-      .then(r => r.ok ? r.json() as Promise<GovSponsorApp[]> : [])
-      .then((apps) => setSponsor(apps.find(a => a.approval_status === "approved") ?? null))
-      .catch(reportClientSideEffectFailure("pages.civic-needs.sponsor"))
+      .then(r => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json() as Promise<GovSponsorApp[]>;
+      })
+      .then((apps) => {
+        setSponsor(apps.find(a => a.approval_status === "approved") ?? null);
+        setSponsorLoadFailed(false);
+      })
+      .catch((err) => {
+        setSponsorLoadFailed(true);
+        reportClientSideEffectFailure("pages.civic-needs.sponsor")(err);
+      })
       .finally(() => setLoadingSponsor(false));
   }, [currentUser]);
+
+  useEffect(() => { loadSponsor(); }, [loadSponsor]);
 
   const hasOpenLoadedRef = useRef(false);
   const hasClaimedLoadedRef = useRef(false);
@@ -168,7 +192,12 @@ export default function CivicNeedsPage() {
     if (!hasOpenLoadedRef.current) setLoading(true);
     try {
       const res = await fetch(`${BASE}/api/civic/needs?status=open`, { headers: authHeaders() });
-      if (res.ok) { setOpenNeeds(await res.json()); hasOpenLoadedRef.current = true; }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      setOpenNeeds(await res.json());
+      hasOpenLoadedRef.current = true;
+      setOpenLoadFailed(false);
+    } catch {
+      setOpenLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -179,11 +208,13 @@ export default function CivicNeedsPage() {
     if (!hasClaimedLoadedRef.current) setLoading(true);
     try {
       const res = await fetch(`${BASE}/api/civic/needs?status=claimed`, { headers: authHeaders() });
-      if (res.ok) {
-        const all: CivicNeed[] = await res.json();
-        setClaimedNeeds(all.filter(n => n.claimed_by_user_id === currentUser.id));
-        hasClaimedLoadedRef.current = true;
-      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const all: CivicNeed[] = await res.json();
+      setClaimedNeeds(all.filter(n => n.claimed_by_user_id === currentUser.id));
+      hasClaimedLoadedRef.current = true;
+      setClaimedLoadFailed(false);
+    } catch {
+      setClaimedLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -194,7 +225,12 @@ export default function CivicNeedsPage() {
     if (!hasMineLoadedRef.current) setLoading(true);
     try {
       const res = await fetch(`${BASE}/api/civic/needs/mine`, { headers: authHeaders() });
-      if (res.ok) { setMyPosted(await res.json()); hasMineLoadedRef.current = true; }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      setMyPosted(await res.json());
+      hasMineLoadedRef.current = true;
+      setMineLoadFailed(false);
+    } catch {
+      setMineLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -320,8 +356,13 @@ export default function CivicNeedsPage() {
       // "setXxx([]) on any failure" anti-pattern already fixed for the
       // Spirals list and admin civic-requests loader). Leaving the
       // prior list in place on failure means a flaky retry doesn't look
-      // like the invoices vanished.
-      if (res.ok) setInvoices(await res.json());
+      // like the invoices vanished — but failure must still be shown,
+      // not rendered as "No invoices yet."
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      setInvoices(await res.json());
+      setInvoicesLoadFailed(false);
+    } catch {
+      setInvoicesLoadFailed(true);
     } finally {
       setLoadingInvoices(false);
     }
@@ -390,7 +431,7 @@ export default function CivicNeedsPage() {
       <div className="sticky top-0 z-10 bg-card/95 backdrop-blur-xl border-b border-border px-4 pb-4 pt-[calc(1rem+env(safe-area-inset-top,0px))]">
         <button
           onClick={() => setLocation("/community")}
-          className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors mb-2"
+          className="flex min-h-11 items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors mb-2"
         >
           <ChevronLeft className="w-3.5 h-3.5" /> Back
         </button>
@@ -404,7 +445,7 @@ export default function CivicNeedsPage() {
             <button
               key={t.key}
               onClick={() => setMainTab(t.key)}
-              style={{ touchAction: "manipulation", minHeight: "40px" }}
+              style={{ touchAction: "manipulation", minHeight: "44px" }}
               className={`shrink-0 flex items-center justify-center py-2 px-4 rounded-2xl text-[11px] font-black uppercase tracking-wider transition-all active:scale-95 whitespace-nowrap ${
                 mainTab === t.key
                   ? "bg-primary text-primary-foreground shadow-[0_0_14px_rgba(0,212,255,0.35)]"
@@ -422,6 +463,16 @@ export default function CivicNeedsPage() {
         {/* BROWSE TAB */}
         {mainTab === "browse" && (
           <div className="space-y-4">
+            {claimedLoadFailed && (
+              <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-2 text-sm text-foreground">
+                <span>{claimedNeeds.length > 0
+                  ? "Couldn't refresh your claimed needs — showing the last loaded list."
+                  : "Couldn't load your claimed needs — needs you've taken on may not be showing."}</span>
+                <button onClick={fetchClaimed} className="inline-flex min-h-11 shrink-0 items-center font-bold text-primary">
+                  Try again
+                </button>
+              </div>
+            )}
             {claimedNeeds.length > 0 && (
               <div className="space-y-2">
                 <p className="text-[11px] uppercase tracking-widest text-muted-foreground font-bold">Your claimed needs</p>
@@ -461,16 +512,36 @@ export default function CivicNeedsPage() {
 
             <div className="flex items-center justify-between">
               <p className="text-[11px] uppercase tracking-widest text-muted-foreground font-bold">Open needs</p>
-              <button onClick={fetchOpen} className="text-[11px] text-primary flex items-center gap-1 active:opacity-60">
+              <button onClick={fetchOpen} className="inline-flex min-h-11 items-center text-[11px] text-primary gap-1 active:opacity-60">
                 <RefreshCw className="w-3 h-3" /> Refresh
               </button>
             </div>
+
+            {openLoadFailed && openNeeds.length > 0 && (
+              <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-2 text-sm text-foreground">
+                <span>Couldn&rsquo;t refresh — showing the last loaded open needs.</span>
+                <button onClick={fetchOpen} className="inline-flex min-h-11 shrink-0 items-center font-bold text-primary">
+                  Try again
+                </button>
+              </div>
+            )}
 
             {loading && openNeeds.length === 0 && (
               <div className="text-center py-10 text-muted-foreground text-[13px]">Loading needs…</div>
             )}
 
-            {!loading && openNeeds.length === 0 && (
+            {!loading && openLoadFailed && openNeeds.length === 0 && (
+              <div className="bg-card border border-destructive/40 rounded-2xl p-6 text-center" role="alert">
+                <AlertCircle className="w-8 h-8 text-destructive mx-auto mb-2" />
+                <p className="text-[13px] font-bold text-foreground mb-1">Couldn&rsquo;t load open needs</p>
+                <p className="text-[13px] text-muted-foreground">
+                  County needs may still be waiting — this isn&rsquo;t an empty list. Check your connection and try again.
+                </p>
+                <Button size="sm" className="mt-3 min-h-11" onClick={fetchOpen}>Try again</Button>
+              </div>
+            )}
+
+            {!loading && !openLoadFailed && openNeeds.length === 0 && (
               <div className="bg-card border border-border rounded-2xl p-6 text-center">
                 <ClipboardList className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
                 <p className="text-[13px] text-muted-foreground">No open needs right now. Check back soon.</p>
@@ -519,6 +590,16 @@ export default function CivicNeedsPage() {
           <div className="space-y-3">
             {loadingSponsor ? (
               <div className="text-center py-10 text-muted-foreground text-[13px]">Loading…</div>
+            ) : sponsorLoadFailed && !sponsor ? (
+              <div className="bg-card border border-destructive/40 rounded-2xl p-6 text-center space-y-3" role="alert">
+                <AlertCircle className="w-10 h-10 text-destructive mx-auto" />
+                <p className="text-[13px] text-muted-foreground">
+                  Couldn&rsquo;t check your sponsor account — if you&rsquo;re already approved, this doesn&rsquo;t mean that changed.
+                </p>
+                <Button variant="outline" className="min-h-11" onClick={loadSponsor}>
+                  Try again
+                </Button>
+              </div>
             ) : !sponsor ? (
               <div className="bg-card border border-border rounded-2xl p-6 text-center space-y-3">
                 <Landmark className="w-10 h-10 text-muted-foreground mx-auto" />
@@ -531,6 +612,15 @@ export default function CivicNeedsPage() {
               </div>
             ) : loading && myPosted.length === 0 ? (
               <div className="text-center py-10 text-muted-foreground text-[13px]">Loading…</div>
+            ) : mineLoadFailed && myPosted.length === 0 ? (
+              <div className="bg-card border border-destructive/40 rounded-2xl p-6 text-center" role="alert">
+                <AlertCircle className="w-8 h-8 text-destructive mx-auto mb-2" />
+                <p className="text-[13px] font-bold text-foreground mb-1">Couldn&rsquo;t load your posted needs</p>
+                <p className="text-[13px] text-muted-foreground">
+                  Your needs haven&rsquo;t vanished — this isn&rsquo;t an empty list. Check your connection and try again.
+                </p>
+                <Button size="sm" className="mt-3 min-h-11" onClick={fetchMine}>Try again</Button>
+              </div>
             ) : myPosted.length === 0 ? (
               <div className="bg-card border border-border rounded-2xl p-6 text-center">
                 <p className="text-[13px] text-muted-foreground">You haven't posted any needs yet.</p>
@@ -539,7 +629,16 @@ export default function CivicNeedsPage() {
                 </Button>
               </div>
             ) : (
-              myPosted.map(n => (
+              <>
+              {mineLoadFailed && (
+                <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-2 text-sm text-foreground">
+                  <span>Couldn&rsquo;t refresh — showing your last loaded posted needs.</span>
+                  <button onClick={fetchMine} className="inline-flex min-h-11 shrink-0 items-center font-bold text-primary">
+                    Try again
+                  </button>
+                </div>
+              )}
+              {myPosted.map(n => (
                 <div key={n.id} className="bg-card border border-border rounded-2xl p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex-1 min-w-0">
@@ -569,7 +668,8 @@ export default function CivicNeedsPage() {
                     )}
                   </div>
                 </div>
-              ))
+              ))}
+              </>
             )}
           </div>
         )}
@@ -579,6 +679,16 @@ export default function CivicNeedsPage() {
           <>
             {loadingSponsor ? (
               <div className="text-center py-10 text-muted-foreground text-[13px]">Loading…</div>
+            ) : sponsorLoadFailed && !sponsor ? (
+              <div className="bg-card border border-destructive/40 rounded-2xl p-6 text-center space-y-3" role="alert">
+                <AlertCircle className="w-10 h-10 text-destructive mx-auto" />
+                <p className="text-[13px] text-muted-foreground">
+                  Couldn&rsquo;t check your sponsor account — if you&rsquo;re already approved, this doesn&rsquo;t mean that changed.
+                </p>
+                <Button variant="outline" className="min-h-11" onClick={loadSponsor}>
+                  Try again
+                </Button>
+              </div>
             ) : !sponsor ? (
               <div className="bg-card border border-border rounded-2xl p-6 text-center space-y-3">
                 <AlertCircle className="w-10 h-10 text-amber-400 mx-auto" />
@@ -691,14 +801,26 @@ export default function CivicNeedsPage() {
           <div className="bg-card border border-border rounded-2xl p-4 w-full max-w-sm" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-3">
               <p className="text-[15px] font-black">Invoices — {invoicesFor.title}</p>
-              <button onClick={() => setInvoicesFor(null)} className="p-1 rounded-lg hover:bg-muted"><X className="w-4 h-4" /></button>
+              <button onClick={() => setInvoicesFor(null)} aria-label="Close invoices" className="flex min-h-11 min-w-11 items-center justify-center rounded-lg hover:bg-muted"><X className="w-4 h-4" /></button>
             </div>
             {loadingInvoices ? (
               <p className="text-[13px] text-muted-foreground text-center py-4">Loading…</p>
+            ) : invoicesLoadFailed && invoices.length === 0 ? (
+              <div className="text-center py-4" role="alert">
+                <p className="text-[13px] text-muted-foreground">
+                  Couldn&rsquo;t load invoices — this doesn&rsquo;t mean there are none.
+                </p>
+                <Button size="sm" className="mt-3 min-h-11" onClick={() => viewInvoices(invoicesFor)}>Try again</Button>
+              </div>
             ) : invoices.length === 0 ? (
               <p className="text-[13px] text-muted-foreground text-center py-4">No invoices yet.</p>
             ) : (
               <div className="space-y-2">
+                {invoicesLoadFailed && (
+                  <p role="alert" className="text-[12px] text-destructive text-center">
+                    Couldn&rsquo;t refresh — showing the last loaded invoices.
+                  </p>
+                )}
                 {invoices.map(inv => (
                   <div key={inv.id} className="flex items-center justify-between p-3 bg-muted/40 rounded-xl">
                     <div>
