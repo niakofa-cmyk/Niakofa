@@ -516,7 +516,7 @@ export default function LoginScreen() {
                 helper_qualifications: selectedQuals,
                 helper_bio: bio.trim() || undefined,
                 helper_vehicle: vehicle || undefined,
-                helper_social_links: socialLinks.trim() || undefined,
+                helper_social_links: socialLinks.trim() ? [socialLinks.trim()] : undefined,
               }),
             });
             if (appRes.ok) {
@@ -765,7 +765,7 @@ export default function LoginScreen() {
               helper_qualifications: selectedQuals,
               helper_bio: bio.trim() || undefined,
               helper_vehicle: vehicle || undefined,
-              helper_social_links: socialLinks.trim() || undefined,
+              helper_social_links: socialLinks.trim() ? [socialLinks.trim()] : undefined,
             }),
           });
           if (appRes.ok) {

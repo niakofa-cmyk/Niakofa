@@ -967,6 +967,24 @@ const HELPER_LANGUAGES = [
   "French", "Mandarin", "Hindi", "Urdu", "Tagalog", "Portuguese",
   "Amharic", "Korean", "Japanese", "Russian",
 ];
+// Same qualification vocabulary as helper signup. Qualifications and
+// social links were likewise uneditable after onboarding.
+const HELPER_QUALIFICATIONS = [
+  "Background check completed",
+  "CPR/First Aid certified",
+  "Licensed contractor",
+  "Licensed electrician",
+  "Licensed plumber",
+  "Certified EMT/Paramedic",
+  "Certified teacher/tutor",
+  "Food handler certified",
+  "Commercial driver (CDL)",
+  "Professional caregiver",
+  "Fluent bilingual",
+  "Military/Veteran",
+  "Community volunteer experience",
+  "Social work background",
+];
 const HELPER_VEHICLE_OPTIONS = [
   { id: "car", label: "Has a car" },
   { id: "truck", label: "Drives a truck" },
@@ -989,6 +1007,8 @@ function HelperSettings({ userId }: { userId: number }) {
   const [bio, setBio] = useState("");
   const [languages, setLanguages] = useState<string[]>([]);
   const [vehicle, setVehicle] = useState("");
+  const [qualifications, setQualifications] = useState<string[]>([]);
+  const [socialLinks, setSocialLinks] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   // If the saved settings fail to load, the form still holds defaults;
@@ -1012,6 +1032,12 @@ function HelperSettings({ userId }: { userId: number }) {
         if (typeof profile?.helper_bio === "string") setBio(profile.helper_bio);
         if (Array.isArray(profile?.helper_languages)) setLanguages(profile.helper_languages);
         if (typeof profile?.helper_vehicle === "string") setVehicle(profile.helper_vehicle);
+        if (Array.isArray(profile?.helper_qualifications))
+          setQualifications(profile.helper_qualifications.filter((x: unknown) => typeof x === "string"));
+        if (Array.isArray(profile?.helper_social_links))
+          setSocialLinks(profile.helper_social_links.filter((x: unknown) => typeof x === "string").join(", "));
+        else if (typeof profile?.helper_social_links === "string")
+          setSocialLinks(profile.helper_social_links);
         if (data)
           setPrefs({
             service_radius_miles: data.service_radius_miles ?? 5,
@@ -1042,6 +1068,13 @@ function HelperSettings({ userId }: { userId: number }) {
       prev.some((x) => x.toLowerCase() === language.toLowerCase())
         ? prev.filter((x) => x.toLowerCase() !== language.toLowerCase())
         : [...prev, language],
+    );
+
+  const toggleQualification = (qualification: string) =>
+    setQualifications((prev) =>
+      prev.includes(qualification)
+        ? prev.filter((x) => x !== qualification)
+        : [...prev, qualification],
     );
 
   const handleSave = async () => {
@@ -1076,6 +1109,8 @@ function HelperSettings({ userId }: { userId: number }) {
           helper_bio: bio.trim() || null,
           helper_languages: languages,
           helper_vehicle: vehicle || null,
+          helper_qualifications: qualifications,
+          helper_social_links: socialLinks.trim() ? [socialLinks.trim()] : null,
         }),
       });
       if (!profileRes.ok) throw new Error("profile");
@@ -1319,6 +1354,46 @@ function HelperSettings({ userId }: { userId: number }) {
                 </button>
               )}
             </div>
+            <div className="text-sm font-semibold mt-4">Certifications &amp; Qualifications</div>
+            <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
+              Only pick qualifications you actually hold — requesters see these
+              on your helper profile.
+            </p>
+            <div className="flex flex-wrap gap-2 mt-2">
+              {HELPER_QUALIFICATIONS.map((qualification) => {
+                const active = qualifications.includes(qualification);
+                return (
+                  <button
+                    key={qualification}
+                    type="button"
+                    aria-pressed={active}
+                    disabled={saving || loadFailed}
+                    onClick={() => toggleQualification(qualification)}
+                    className={`min-h-11 text-xs px-3 py-1.5 rounded-full border font-semibold transition-all ${
+                      active
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-card border-border text-muted-foreground hover:border-primary/50"
+                    }`}
+                  >
+                    {qualification}
+                  </button>
+                );
+              })}
+            </div>
+            <label htmlFor="helper_social_links" className="text-sm font-semibold block mt-4">
+              Social Media (optional)
+            </label>
+            <input
+              id="helper_social_links"
+              type="text"
+              value={socialLinks}
+              maxLength={200}
+              disabled={saving || loadFailed}
+              onChange={(e) => setSocialLinks(e.target.value)}
+              placeholder="@instagram, Facebook profile, LinkedIn…"
+              className="w-full bg-muted border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-1 focus:ring-primary transition-all mt-2"
+              style={{ fontSize: "16px" }}
+            />
           </div>
           <Button
             className="w-full mt-2"

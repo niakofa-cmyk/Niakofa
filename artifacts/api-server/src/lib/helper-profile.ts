@@ -15,18 +15,91 @@ export const HELPER_VEHICLES = [
   "none",
 ] as const;
 
+// Same qualification vocabulary as helper signup (login.tsx
+// HELPER_QUALIFICATIONS). These are trust claims ("Licensed plumber",
+// "Background check completed"), so only known values are accepted —
+// arbitrary strings would let anyone invent a credential.
+export const HELPER_QUALIFICATIONS = [
+  "Background check completed",
+  "CPR/First Aid certified",
+  "Licensed contractor",
+  "Licensed electrician",
+  "Licensed plumber",
+  "Certified EMT/Paramedic",
+  "Certified teacher/tutor",
+  "Food handler certified",
+  "Commercial driver (CDL)",
+  "Professional caregiver",
+  "Fluent bilingual",
+  "Military/Veteran",
+  "Community volunteer experience",
+  "Social work background",
+] as const;
+
+export const MAX_HELPER_SOCIAL_LINK_LENGTH = 200;
+export const MAX_HELPER_SOCIAL_LINKS = 5;
+
+/** Known qualifications only, deduped; null when malformed. */
+export function normalizeHelperQualifications(input: unknown): string[] | null {
+  if (!Array.isArray(input)) return null;
+  const out: string[] = [];
+  for (const raw of input) {
+    if (typeof raw !== "string") return null;
+    const value = raw.trim();
+    if (!(HELPER_QUALIFICATIONS as readonly string[]).includes(value)) return null;
+    if (!out.includes(value)) out.push(value);
+  }
+  return out;
+}
+
+/**
+ * Social links are a text[] column, but helper signup sends one free-text
+ * string ("@instagram, Facebook profile…"). Accept both shapes and always
+ * return an array (or null when empty) so the string form can never reach
+ * Postgres as a malformed array literal and fail the whole application.
+ */
+export function normalizeHelperSocialLinks(
+  input: unknown,
+): string[] | null | undefined {
+  if (input === undefined) return undefined;
+  const entries = typeof input === "string" ? [input] : input;
+  if (!Array.isArray(entries)) return undefined;
+  const out: string[] = [];
+  for (const raw of entries) {
+    if (typeof raw !== "string") return undefined;
+    const value = raw.trim().replace(/\s+/g, " ");
+    if (!value) continue;
+    if (value.length > MAX_HELPER_SOCIAL_LINK_LENGTH) return undefined;
+    if (/[<>"'`\\]/.test(value)) return undefined;
+    if (!out.includes(value)) out.push(value);
+  }
+  if (out.length > MAX_HELPER_SOCIAL_LINKS) return undefined;
+  return out.length ? out : null;
+}
+
 export interface HelperProfileUpdate {
   helper_bio: string | null;
   helper_languages: string[];
   helper_vehicle: string | null;
+  // Optional so an older client that doesn't send them can't wipe them.
+  helper_qualifications?: string[];
+  helper_social_links?: string[] | null;
 }
 
 export function normalizeHelperProfile(input: unknown): HelperProfileUpdate | null {
   if (!input || typeof input !== "object") return null;
-  const { helper_bio, helper_languages, helper_vehicle } = input as {
+  const {
+    helper_bio,
+    helper_languages,
+    helper_vehicle,
+    helper_qualifications,
+    helper_social_links,
+  } = input as {
     helper_bio?: unknown;
     helper_languages?: unknown;
     helper_vehicle?: unknown;
+    helper_qualifications?: unknown;
+    helper_social_links?: unknown;
   };
 
   let bio: string | null = null;
@@ -62,5 +135,28 @@ export function normalizeHelperProfile(input: unknown): HelperProfileUpdate | nu
     vehicle = helper_vehicle;
   }
 
-  return { helper_bio: bio, helper_languages: languages, helper_vehicle: vehicle };
+  const update: HelperProfileUpdate = {
+    helper_bio: bio,
+    helper_languages: languages,
+    helper_vehicle: vehicle,
+  };
+
+  if (helper_qualifications !== undefined) {
+    const qualifications = normalizeHelperQualifications(helper_qualifications);
+    if (!qualifications) return null;
+    update.helper_qualifications = qualifications;
+  }
+
+  if (helper_social_links !== undefined) {
+    // Present but undefined-normalizing means invalid; null/empty clears.
+    if (helper_social_links === null) {
+      update.helper_social_links = null;
+    } else {
+      const socialLinks = normalizeHelperSocialLinks(helper_social_links);
+      if (socialLinks === undefined) return null;
+      update.helper_social_links = socialLinks;
+    }
+  }
+
+  return update;
 }

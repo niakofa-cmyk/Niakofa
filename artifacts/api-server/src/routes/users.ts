@@ -37,7 +37,11 @@ import {
   MAX_TRAVEL_MILES,
 } from "../lib/settings-validation";
 import { normalizeHelperSkills } from "../lib/helper-skills";
-import { normalizeHelperProfile } from "../lib/helper-profile";
+import {
+  normalizeHelperProfile,
+  normalizeHelperQualifications,
+  normalizeHelperSocialLinks,
+} from "../lib/helper-profile";
 
 const RESERVED_USERNAMES = new Set(["admin", "niakofa", "support", "help", "root", "system"]);
 
@@ -1662,15 +1666,31 @@ router.patch("/users/:id/helper-application", requireAuth, async (req, res) => {
     return res.status(400).json({ error: "At least one skill is required" });
   }
 
+  // Signup sends social links as one free-text string while the column is
+  // text[]; normalize both shapes so a filled-in social field can't fail
+  // the whole application insert. Qualifications are trust claims, so
+  // only the known signup vocabulary is stored.
+  const normalizedQualifications =
+    helper_qualifications === undefined
+      ? []
+      : normalizeHelperQualifications(helper_qualifications);
+  if (!normalizedQualifications) {
+    return res.status(400).json({ error: "Invalid qualifications" });
+  }
+  const normalizedSocialLinks = normalizeHelperSocialLinks(helper_social_links);
+  if (helper_social_links !== undefined && normalizedSocialLinks === undefined) {
+    return res.status(400).json({ error: "Invalid social links" });
+  }
+
   const [updated] = await db
     .update(usersTable)
     .set({
       helper_skills,
       helper_languages: helper_languages ?? [],
-      helper_qualifications: helper_qualifications ?? [],
+      helper_qualifications: normalizedQualifications,
       helper_bio: helper_bio ?? null,
       helper_vehicle: helper_vehicle ?? null,
-      helper_social_links: helper_social_links ?? null,
+      helper_social_links: normalizedSocialLinks ?? null,
       helper_status: "pending",
       updated_at: new Date(),
     })
@@ -1746,7 +1766,7 @@ router.put("/users/:id/helper-profile", requireAuth, resolveMeParam, requireOwne
   const profile = normalizeHelperProfile(req.body);
   if (!profile) {
     return res.status(400).json({
-      error: "Bio must be 500 characters or fewer, with up to 16 languages and a valid transportation option.",
+      error: "Bio must be 500 characters or fewer, with up to 16 languages, a valid transportation option, known qualifications, and valid social links.",
     });
   }
 
@@ -1771,6 +1791,8 @@ router.put("/users/:id/helper-profile", requireAuth, resolveMeParam, requireOwne
       helper_bio: usersTable.helper_bio,
       helper_languages: usersTable.helper_languages,
       helper_vehicle: usersTable.helper_vehicle,
+      helper_qualifications: usersTable.helper_qualifications,
+      helper_social_links: usersTable.helper_social_links,
       helper_status: usersTable.helper_status,
     });
   if (!updated) return res.status(404).json({ error: "User not found" });
