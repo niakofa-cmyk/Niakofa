@@ -1,3 +1,4 @@
+import { EXCHANGE_SERVICE_CATEGORIES } from "@workspace/trust-tiers";
 import { Router } from "express";
 import { exchangeAccountsAreActive, lockExchangeAccounts } from "../lib/exchange-account-lifecycle";
 import { and, asc, desc, eq, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
@@ -38,10 +39,12 @@ import { requireAdmin } from "../middlewares/authz";
 
 const router = Router();
 
-// Goods categories plus non-sensitive service categories mirroring the help-request
-// taxonomy. Waiver-gated help categories (childcare, moving, home repair, tutoring,
-// senior/medical/legal care, pet care) stay in the help flow, not the Exchange board.
-const CATEGORY_VALUES = ["household", "clothing", "food", "books", "electronics", "children", "yard_work", "cleaning", "errands", "transportation", "meal_prep", "technology_help", "paperwork", "language_help", "job_assistance", "urgent_aid", "other"] as const;
+// Goods categories plus the shared help taxonomy. Sensitive and emergency help
+// stays in the help flow, where the helper gates and waivers are enforced.
+const CATEGORY_VALUES = [
+  "household", "clothing", "food", "books", "electronics", "children", "urgent_aid",
+  ...EXCHANGE_SERVICE_CATEGORIES,
+] as [string, ...string[]];
 const CONDITION_VALUES = ["new", "like_new", "good", "well_loved"] as const;
 const LISTING_TYPE_VALUES = ["offer", "need"] as const;
 const RESOURCE_TYPE_VALUES = ["goods", "services"] as const;
@@ -692,7 +695,7 @@ router.get("/community/exchange/listings", requireAuth, requireApproved, general
     ? req.query.resource_type
     : undefined;
   const neighborhood = typeof req.query.neighborhood === "string" ? req.query.neighborhood.trim().slice(0, 80) : "";
-  const category = typeof req.query.category === "string" && CATEGORY_VALUES.includes(req.query.category as typeof CATEGORY_VALUES[number])
+  const category = typeof req.query.category === "string" && CATEGORY_VALUES.includes(req.query.category)
     ? req.query.category
     : undefined;
   const query = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 80) : "";

@@ -198,7 +198,7 @@ export default function NewRequestScreen() {
     defaultValues: {
       title: prefillTitle,
       description: prefillNeighborhood ? `Inspired by the ${prefillNeighborhood} diaspora community.` : "",
-      category: "other",
+      category: CATEGORIES.find((c) => c.value === urlParams?.get("category"))?.value ?? "other",
       urgency: "medium",
     },
   });

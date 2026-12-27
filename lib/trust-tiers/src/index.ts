@@ -323,3 +323,47 @@ export function getBadgeForUser(user: {
   const requesterTier = getRequesterTier(user.goodwill_score ?? 100);
   return { role: "member", tier: "member", label: REQUESTER_TIER_LABEL[requesterTier] };
 }
+
+/** The 29 help categories, shared by help requests and the Exchange. */
+export const HELP_CATEGORY_LABELS = {
+  groceries: "Groceries",
+  transportation: "Rides / transportation",
+  errands: "Errands",
+  home_repair: "Home repair",
+  medical: "Medical",
+  emergency: "Emergency",
+  moving_labor: "Moving & labor",
+  pet_care: "Pet care",
+  childcare: "Childcare",
+  senior_care: "Senior care",
+  yard_work: "Yard work / grass",
+  tutoring: "Tutoring",
+  cleaning: "Cleaning / house help",
+  meal_prep: "Meal prep",
+  paperwork: "Paperwork",
+  local_farm: "Local farm",
+  food_pantry: "Food pantry",
+  legal_aid: "Legal aid",
+  financial_coaching: "Financial help",
+  job_assistance: "Job assistance",
+  language_help: "Language help",
+  mental_health_peer: "Peer support",
+  technology_help: "Technology help",
+  stock_shelves: "Stock shelves",
+  event_setup: "Event setup",
+  delivery_run: "Delivery run",
+  tech_support: "Tech support",
+  business_services: "Business services",
+  other: "Other",
+} as const;
+export type HelpCategory = keyof typeof HELP_CATEGORY_LABELS;
+export const HELP_CATEGORIES = Object.keys(HELP_CATEGORY_LABELS) as HelpCategory[];
+
+/**
+ * Categories the Exchange must hand to the help flow: it has no helper
+ * identity gate, waiver, or emergency handling.
+ */
+export function requiresHelpFlow(category: string): boolean {
+  return category === "emergency" || isSensitiveCategory(category);
+}
+export const EXCHANGE_SERVICE_CATEGORIES = HELP_CATEGORIES.filter((c) => !requiresHelpFlow(c));

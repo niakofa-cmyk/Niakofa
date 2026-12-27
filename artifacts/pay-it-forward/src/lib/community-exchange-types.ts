@@ -1,10 +1,10 @@
+import type { HelpCategory } from "@workspace/trust-tiers";
+
 export type ExchangeListingType = "offer" | "need";
 export type ExchangeResourceType = "goods" | "services";
 export type ExchangeCategory =
   | "household" | "clothing" | "food" | "books" | "electronics" | "children"
-  | "yard_work" | "cleaning" | "errands" | "transportation" | "meal_prep"
-  | "technology_help" | "paperwork" | "language_help" | "job_assistance"
-  | "urgent_aid" | "other";
+  | "urgent_aid" | HelpCategory;
 export type ExchangeCondition = "new" | "like_new" | "good" | "well_loved";
 export type ExchangePickupLocationType = "public_place" | "community_center" | "library" | "park" | "business_parking" | "other_public";
 export type PickupStatus = "requested" | "accepted" | "declined" | "cancelled" | "expired" | "completed" | "disputed";
