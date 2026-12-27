@@ -939,7 +939,10 @@ export async function processMediaJob(job: Job<MediaJobData>): Promise<void> {
           : null;
         failureStage = "transcode_ffmpeg";
         await runFfmpeg([
-          "-y", "-i", input, "-c:v", "libx264", "-preset", "veryfast",
+          "-y", "-i", input,
+          // Phone videos carry GPS tags; viewers must never receive them.
+          "-map_metadata", "-1", "-map_chapters", "-1",
+          "-c:v", "libx264", "-preset", "veryfast",
           "-crf", "23", "-pix_fmt", "yuv420p",
           ...(filter ? ["-vf", filter] : []),
           "-c:a", "aac",

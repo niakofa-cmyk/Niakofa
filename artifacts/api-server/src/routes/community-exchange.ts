@@ -229,7 +229,8 @@ function serialize(value: unknown): unknown {
 function serializeListing(listing: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(listing)
-      .filter(([key]) => key !== "latitude" && key !== "longitude")
+      // geog is the same point as latitude/longitude in PostGIS form.
+      .filter(([key]) => key !== "latitude" && key !== "longitude" && key !== "geog")
       .map(([key, value]) => [key, serialize(value)]),
   );
 }
