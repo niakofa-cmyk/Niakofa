@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { Camera, ImagePlus, Loader2, Video, X } from "lucide-react";
+import { StoryCameraRecorder } from "./StoryCameraRecorder";
 import { getExchangeListings } from "@/lib/community-exchange-client";
 import type { ExchangeListing } from "@/lib/community-exchange-types";
 import {
@@ -60,7 +61,7 @@ export function CommunityExchangeSparkComposer({ onPublished }: { onPublished: (
   const [error, setError] = useState("");
   const [unavailable, setUnavailable] = useState("");
   const [uploadAttempt, setUploadAttempt] = useState(0);
-  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const galleryInputRef = useRef<HTMLInputElement>(null);
   const metadataControllerRef = useRef<AbortController | null>(null);
   const requestControllerRef = useRef<AbortController | null>(null);
@@ -200,7 +201,7 @@ export function CommunityExchangeSparkComposer({ onPublished }: { onPublished: (
     requestControllerRef.current?.abort();
   }, []);
 
-  const selectFile = (nextFile: File | null) => {
+  const selectFile = (nextFile: File | null, measuredSeconds?: number) => {
     metadataControllerRef.current?.abort();
     setFile(nextFile);
     setDurationSeconds(null);
@@ -212,6 +213,12 @@ export function CommunityExchangeSparkComposer({ onPublished }: { onPublished: (
     const basicError = validateExchangeSparkVideo({ mimeType: nextFile.type, byteSize: nextFile.size });
     if (basicError && !basicError.includes("Wait for video details")) {
       setFileError(basicError);
+      return;
+    }
+    // Browser recordings often omit duration metadata, so use the measured time.
+    if (measuredSeconds !== undefined) {
+      setDurationSeconds(measuredSeconds);
+      setFileError(validateExchangeSparkVideo({ mimeType: nextFile.type, byteSize: nextFile.size, durationSeconds: measuredSeconds }) ?? "");
       return;
     }
     const controller = new AbortController();
@@ -440,10 +447,20 @@ export function CommunityExchangeSparkComposer({ onPublished }: { onPublished: (
               <input value={caption} onChange={(event) => setCaption(event.target.value)} maxLength={1000} disabled={busy} className="min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm font-normal" placeholder="What should neighbors know?" data-testid="input-exchange-spark-caption" />
             </label>
           </div>
-          <input ref={cameraInputRef} type="file" accept="video/mp4,video/webm" capture="environment" className="sr-only" data-testid="input-exchange-spark-camera" onChange={(event) => { selectFile(event.target.files?.[0] ?? null); event.target.value = ""; }} />
+          {cameraOpen && <StoryCameraRecorder
+            singleVideo
+            allowText={false}
+            onText={() => {}}
+            onCancel={() => setCameraOpen(false)}
+            onGallery={() => { setCameraOpen(false); galleryInputRef.current?.click(); }}
+            onUse={([clip], videoMs) => {
+              setCameraOpen(false);
+              if (clip) selectFile(new File([clip], clip.name, { type: clip.type.split(";")[0] }), videoMs / 1000);
+            }}
+          />}
           <input ref={galleryInputRef} type="file" accept="video/mp4,video/webm" className="sr-only" data-testid="input-exchange-spark-video" onChange={(event) => { selectFile(event.target.files?.[0] ?? null); event.target.value = ""; }} />
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => cameraInputRef.current?.click()} disabled={busy} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-xs font-bold disabled:opacity-60" data-testid="button-record-exchange-spark"><Camera className="h-4 w-4 text-primary" aria-hidden="true" /> Record video</button>
+            <button type="button" onClick={() => setCameraOpen(true)} disabled={busy} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-xs font-bold disabled:opacity-60" data-testid="button-record-exchange-spark"><Camera className="h-4 w-4 text-primary" aria-hidden="true" /> Record video</button>
             <button type="button" onClick={() => galleryInputRef.current?.click()} disabled={busy} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-xs font-bold disabled:opacity-60" data-testid="button-choose-exchange-spark"><ImagePlus className="h-4 w-4 text-primary" aria-hidden="true" /> Choose video</button>
             {file && <div className="flex min-h-10 items-center rounded-xl bg-muted px-3 text-xs" data-testid="text-exchange-spark-file">{file.name} · {formatBytes(file.size)}{durationSeconds !== null ? ` · ${Math.ceil(durationSeconds)} sec` : ""}</div>}
             {draftId && draftMedia?.status === "pending" && !file && <p className="text-xs text-muted-foreground" role="status">Your upload draft is saved. Select the original video again to resume its secure upload.</p>}

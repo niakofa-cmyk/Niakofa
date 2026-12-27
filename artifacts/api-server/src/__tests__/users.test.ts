@@ -54,6 +54,7 @@ jest.unstable_mockModule("../lib/exchange-account-lifecycle.js", () => ({
 }));
 
 jest.unstable_mockModule("@workspace/db", () => ({
+  hubCommunityLeadersTable: {},
   db: mockDb,
   exchangeSparksTable: { id: "id", author_user_id: "author_user_id", status: "status", draft_expires_at: "draft_expires_at" },
   usersTable: {

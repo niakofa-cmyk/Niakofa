@@ -104,6 +104,7 @@ const loggerMock = {
 };
 
 jest.unstable_mockModule("@workspace/db", () => ({
+  hubCommunityLeadersTable: {},
   db: dbMock,
   communitiesTable: { id: "id", name: "name", hourly_rate: "hourly_rate", target_reserve_amount: "target_reserve_amount" },
   communityPoolLedgerTable,

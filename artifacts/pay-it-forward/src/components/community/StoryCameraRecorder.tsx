@@ -13,7 +13,8 @@ import {
 } from "./story-camera-utils";
 
 const MAX_RECORDING_MS = STORY_CAMERA_MAX_RECORDING_MS;
-const CLIP_MAX_MS = STORY_CAMERA_CLIP_MAX_MS;
+// Stop half a second early so encoder overrun never exceeds the server's cap.
+const CLIP_MAX_MS = STORY_CAMERA_CLIP_MAX_MS - 500;
 const MAX_ITEMS = STORY_CAMERA_MAX_ITEMS;
 
 function recorderMimeType(hasAudio: boolean) {
@@ -33,13 +34,17 @@ function isDocumentHidden() {
   return document.visibilityState === "hidden";
 }
 
-export function StoryCameraRecorder({ onUse, onCancel, onGallery, onText, allowText }: {
-  onUse: (files: File[]) => void;
+export function StoryCameraRecorder({ onUse, onCancel, onGallery, onText, allowText, singleVideo = false }: {
+  onUse: (files: File[], videoMs: number) => void;
+  /** One video clip only, as an Exchange Spark needs. */
+  singleVideo?: boolean;
   onCancel: () => void;
   onGallery: () => void;
   onText: () => void;
   allowText: boolean;
 }) {
+  const maxItems = singleVideo ? 1 : MAX_ITEMS;
+  const maxRecordingMs = singleVideo ? CLIP_MAX_MS : MAX_RECORDING_MS;
   const videoRef = useRef<HTMLVideoElement>(null);
   const previewVideoRef = useRef<HTMLVideoElement>(null);
   const cameraSetupContinueRef = useRef<HTMLButtonElement>(null);
@@ -111,7 +116,7 @@ export function StoryCameraRecorder({ onUse, onCancel, onGallery, onText, allowT
     if (videoRef.current) videoRef.current.srcObject = null;
   };
   const updateRecordedVideoMs = (amount: number) => {
-    recordedVideoMsRef.current = Math.min(MAX_RECORDING_MS, recordedVideoMsRef.current + amount);
+    recordedVideoMsRef.current = Math.min(maxRecordingMs, recordedVideoMsRef.current + amount);
     setRecordedVideoMs(recordedVideoMsRef.current);
   };
   const requestRecorderStop = (recorder: MediaRecorder) => {
@@ -204,7 +209,7 @@ export function StoryCameraRecorder({ onUse, onCancel, onGallery, onText, allowT
   }, [file]);
 
   const activeElapsed = () => elapsedRef.current + (Date.now() - startedAtRef.current);
-  const clipRoom = () => Math.min(CLIP_MAX_MS, Math.max(0, MAX_RECORDING_MS - recordedVideoMsRef.current));
+  const clipRoom = () => Math.min(CLIP_MAX_MS, Math.max(0, maxRecordingMs - recordedVideoMsRef.current));
   const tick = () => {
     const remaining = clipRoom();
     const next = Math.min(activeElapsed(), remaining);
@@ -333,11 +338,11 @@ export function StoryCameraRecorder({ onUse, onCancel, onGallery, onText, allowT
   const beginRecording = async () => {
     const stream = streamRef.current;
     const requestId = requestIdRef.current;
-    if (clipsRef.current.length >= MAX_ITEMS) {
+    if (clipsRef.current.length >= maxItems) {
       setError("A Spark can contain up to six clips. Add the clips you have or remove one first.");
       return;
     }
-    if (recordedVideoMsRef.current >= MAX_RECORDING_MS) {
+    if (recordedVideoMsRef.current >= maxRecordingMs) {
       setError("A Spark can hold up to 3 minutes of video, in clips of 60 seconds. Add the clips you have or retake one.");
       return;
     }
@@ -468,7 +473,7 @@ export function StoryCameraRecorder({ onUse, onCancel, onGallery, onText, allowT
   };
 
   const capturePhoto = () => {
-    if (clipsRef.current.length >= MAX_ITEMS) {
+    if (clipsRef.current.length >= maxItems) {
       setError("A Spark can contain up to six clips. Add the clips you have or remove one first.");
       return;
     }
@@ -529,7 +534,7 @@ export function StoryCameraRecorder({ onUse, onCancel, onGallery, onText, allowT
   const resume = () => {
     const recorder = recorderRef.current;
     if (!recorder || recorder.state !== "paused") return;
-    if (elapsedRef.current >= CLIP_MAX_MS || recordedVideoMsRef.current + elapsedRef.current >= MAX_RECORDING_MS) {
+    if (elapsedRef.current >= CLIP_MAX_MS || recordedVideoMsRef.current + elapsedRef.current >= maxRecordingMs) {
       requestRecorderStop(recorder);
       return;
     }
@@ -696,12 +701,13 @@ export function StoryCameraRecorder({ onUse, onCancel, onGallery, onText, allowT
   };
 
   const totalSeconds = Math.ceil((recordedVideoMs + elapsed) / 1000);
-  const capSeconds = Math.ceil(MAX_RECORDING_MS / 1000);
-  const remainingSeconds = Math.max(0, Math.ceil((MAX_RECORDING_MS - recordedVideoMs - elapsed) / 1000));
+  const capSeconds = Math.ceil(maxRecordingMs / 1000);
+  const remainingSeconds = Math.max(0, Math.ceil((maxRecordingMs - recordedVideoMs - elapsed) / 1000));
+  const clipSecondsLeft = Math.max(0, Math.ceil((Math.min(CLIP_MAX_MS, maxRecordingMs - recordedVideoMs) - elapsed) / 1000));
   const overFamilyStory = recordedVideoMs + elapsed > 180_000;
   const recordingStatus = `${totalSeconds} / ${capSeconds} video seconds recorded · ${remainingSeconds} seconds remaining`;
   const statusText = `${cameraSwitching ? "Switching cameras… " : ""}${error ? `${error} · ` : ""}${phase === "preview"
-    ? `Preview ${clips.length} of ${MAX_ITEMS} clip${clips.length === 1 ? "" : "s"} · ${Math.ceil(recordedVideoMs / 1000)} / ${capSeconds} video seconds recorded · ${Math.max(0, Math.ceil((MAX_RECORDING_MS - recordedVideoMs) / 1000))} seconds remaining`
+    ? `Preview ${clips.length} of ${maxItems} clip${clips.length === 1 ? "" : "s"} · ${Math.ceil(recordedVideoMs / 1000)} / ${capSeconds} video seconds recorded · ${Math.max(0, Math.ceil((maxRecordingMs - recordedVideoMs) / 1000))} seconds remaining`
     : recordingStatus}`;
 
   return <div className={`nia-spark-camera fixed inset-0 z-[120] h-[100dvh] w-screen overflow-hidden bg-[#193d3b] text-[#f7f5eb] ${phase === "preview" ? "nia-spark-camera--playback flex flex-col" : ""}`} role="dialog" aria-modal="true" aria-label="Spark camera" data-testid="dialog-spark-camera">
@@ -715,7 +721,7 @@ export function StoryCameraRecorder({ onUse, onCancel, onGallery, onText, allowT
         <div className="nia-spark-camera__header-actions">
           <div className="nia-spark-camera__duration" aria-label={`${totalSeconds} of ${capSeconds} seconds recorded`}>{totalSeconds}s / {capSeconds}s</div>
           {clips.length > 0 && (
-            <button type="button" onClick={() => onUse(clips)} className="nia-spark-camera__next" data-testid="button-use-spark-camera">Next <ArrowRight aria-hidden="true" className="h-4 w-4" /></button>
+            <button type="button" onClick={() => onUse(clips, recordedVideoMsRef.current)} className="nia-spark-camera__next" data-testid="button-use-spark-camera">Next <ArrowRight aria-hidden="true" className="h-4 w-4" /></button>
           )}
         </div>
       </header>
@@ -784,6 +790,7 @@ export function StoryCameraRecorder({ onUse, onCancel, onGallery, onText, allowT
             {!previewPlaying && <button type="button" onClick={togglePreviewPlayback} aria-label="Play recording" className="absolute left-1/2 top-1/2 z-10 grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-[#e5c66b] text-[#193c3b]" data-testid="button-play-spark-preview"><Play aria-hidden="true" className="h-7 w-7" /></button>}
           </>
           : <img src={previewUrl} alt="Captured Spark photo preview" className="h-full w-full object-contain" />)}
+        {(phase === "recording" || phase === "paused") && clipSecondsLeft <= 10 && <span className="pointer-events-none absolute inset-0 z-10 grid place-items-center text-8xl font-bold text-[#e5c66b]" role="timer" aria-label={`${clipSecondsLeft} seconds left`} data-testid="status-spark-clip-countdown">{clipSecondsLeft}</span>}
         {phase === "countdown" && <span className="absolute inset-0 z-10 grid place-items-center text-8xl font-bold text-[#e5c66b]" aria-live="assertive">{countdown}</span>}
       </div>
 
@@ -808,7 +815,7 @@ export function StoryCameraRecorder({ onUse, onCancel, onGallery, onText, allowT
         {phase === "idle" && (cameraRequesting
           ? <p role="status" aria-live="polite" className="mb-3 text-center text-sm text-white/80">Opening camera…</p>
           : error && <button type="button" onClick={openCameraSetup} className="mb-3 rounded-full px-5 py-3 font-bold" data-testid="button-retry-spark-camera">Try camera again</button>)}
-        {(phase === "camera" || phase === "idle") && (
+        {!singleVideo && (phase === "camera" || phase === "idle") && (
           <div className="mb-4 flex justify-center gap-6 text-xs font-bold uppercase tracking-[0.16em]">
             <button type="button" onClick={() => setCaptureMode("video")} aria-pressed={captureMode === "video"} className={`min-h-11 px-3 ${captureMode === "video" ? "text-[#e5c66b]" : "text-white/70"}`}>Video</button>
             <button type="button" onClick={() => setCaptureMode("photo")} aria-pressed={captureMode === "photo"} className={`min-h-11 px-3 ${captureMode === "photo" ? "text-[#e5c66b]" : "text-white/70"}`}>Photo</button>
@@ -820,8 +827,8 @@ export function StoryCameraRecorder({ onUse, onCancel, onGallery, onText, allowT
           </div>
           <div className="flex flex-col items-center gap-2">
             {phase === "idle" && <button ref={shutterButtonRef} type="button" onClick={handleShutter} disabled={cameraRequesting} aria-label="Set up Spark camera" className="nia-spark-camera__record nia-spark-camera__record--setup" data-testid="button-setup-spark-camera"><Camera aria-hidden="true" className="h-6 w-6" /></button>}
-            {phase === "camera" && captureMode === "photo" && <button type="button" onClick={handleShutter} disabled={cameraSwitching || clips.length >= MAX_ITEMS} aria-label="Capture Spark photo" className="nia-spark-camera__record" data-testid="button-capture-spark-photo"><i /></button>}
-            {phase === "camera" && captureMode === "video" && <button type="button" onClick={handleShutter} disabled={cameraSwitching || recordedVideoMs >= MAX_RECORDING_MS || clips.length >= MAX_ITEMS} aria-label="Record Spark video" className="nia-spark-camera__record" data-testid="button-record-spark-video"><i /></button>}
+            {phase === "camera" && captureMode === "photo" && <button type="button" onClick={handleShutter} disabled={cameraSwitching || clips.length >= maxItems} aria-label="Capture Spark photo" className="nia-spark-camera__record" data-testid="button-capture-spark-photo"><i /></button>}
+            {phase === "camera" && captureMode === "video" && <button type="button" onClick={handleShutter} disabled={cameraSwitching || recordedVideoMs >= maxRecordingMs || clips.length >= maxItems} aria-label="Record Spark video" className="nia-spark-camera__record" data-testid="button-record-spark-video"><i /></button>}
             {(phase === "recording" || phase === "paused") && (
               <div className="flex items-center gap-3">
                 <button type="button" onClick={phase === "recording" ? pause : resume} aria-label={phase === "recording" ? "Pause recording" : "Resume recording"} className="nia-spark-camera__glass" data-testid={phase === "recording" ? "button-pause-spark-camera" : "button-resume-spark-camera"}>{phase === "recording" ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}</button>
@@ -833,7 +840,7 @@ export function StoryCameraRecorder({ onUse, onCancel, onGallery, onText, allowT
               <div className="flex flex-wrap justify-center gap-2">
                 {file.type.startsWith("video/") && <button type="button" onClick={togglePreviewPlayback} aria-label={previewPlaying ? "Pause recording" : "Play recording"} className="inline-flex min-h-11 items-center rounded-full bg-[#00cfff] px-4 py-2 text-sm font-extrabold text-[#08182b]" data-testid="button-play-spark-preview-dock">{previewPlaying ? <Pause aria-hidden="true" className="mr-1 inline h-4 w-4" /> : <Play aria-hidden="true" className="mr-1 inline h-4 w-4" />}{previewPlaying ? "Pause" : "Play"}</button>}
                 <button type="button" onClick={retake} aria-label={`Retake Spark ${file.type.startsWith("video/") ? "video" : "photo"}`} className="inline-flex min-h-11 items-center rounded-full border border-white/30 px-4 py-2 text-sm font-bold" data-testid="button-retake-spark-camera"><RotateCcw aria-hidden="true" className="mr-1 inline h-4 w-4" /> Retake</button>
-                {clips.length < MAX_ITEMS && recordedVideoMs < MAX_RECORDING_MS && <button type="button" onClick={recordAnother} className="inline-flex min-h-11 items-center rounded-full border border-[#00cfff] px-4 py-2 text-sm font-bold text-[#00cfff]" data-testid="button-record-another-spark-clip">Add another clip</button>}
+                {clips.length < maxItems && recordedVideoMs < maxRecordingMs && <button type="button" onClick={recordAnother} className="inline-flex min-h-11 items-center rounded-full border border-[#00cfff] px-4 py-2 text-sm font-bold text-[#00cfff]" data-testid="button-record-another-spark-clip">Add another clip</button>}
               </div>
             )}
           </div>

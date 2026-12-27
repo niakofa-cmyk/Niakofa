@@ -32,6 +32,7 @@ const mockDb: Record<string, jest.Mock> = {
 
 jest.unstable_mockModule("@workspace/db", () => {
   return {
+  hubCommunityLeadersTable: {},
     db: mockDb,
     communitiesTable: { id: "id", county: "county", state: "state" },
     systemSettingsTable: { key: "key", value: "value" },

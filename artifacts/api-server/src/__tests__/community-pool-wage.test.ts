@@ -40,6 +40,7 @@ jest.unstable_mockModule("@workspace/db", () => {
   (mockDb.returning as jest.Mock).mockImplementation(() => Promise.resolve([]));
 
   return {
+  hubCommunityLeadersTable: {},
     db: mockDb,
     communitiesTable: { id: "id", name: "name", hourly_rate: "hourly_rate", target_reserve_amount: "target_reserve_amount" },
     systemSettingsTable: { key: "key", value: "value" },

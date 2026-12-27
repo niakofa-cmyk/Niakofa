@@ -16,6 +16,7 @@ import { logger } from "./logger";
 import { logHandledFailure } from "./handled-failure";
 import { broadcast } from "./ws-hub";
 import { getEffectiveTier, getTierWageMultiplier } from "@workspace/trust-tiers";
+import { tierHistoryWithoutLeaderBonus } from "./leader-tier";
 import { isPoolSettlementAccountingInvariant } from "./pool-financial-integrity";
 import { groupPendingMinimumsByScope } from "./pool-pending-queue";
 import { canonicalCountyState, findOrCreateCommunityForJurisdiction } from "./community-scope";
@@ -359,7 +360,7 @@ export async function getGuaranteedMinimum(
           const tier = getEffectiveTier(
             helperRow.trust_score ?? 0,
             helperRow.help_count ?? 0,
-            helperRow.highest_tier_reached,
+            await tierHistoryWithoutLeaderBonus(helperId, helperRow.highest_tier_reached),
           );
           const tierMultiplier = getTierWageMultiplier(tier);
 

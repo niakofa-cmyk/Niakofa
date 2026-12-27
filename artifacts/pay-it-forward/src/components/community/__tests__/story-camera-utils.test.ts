@@ -36,9 +36,12 @@ test("camera keeps each clip within a Moment and allows a longer Spark for Famil
   assert.equal(STORY_CAMERA_MAX_ITEMS, 6);
   assert.equal(STORY_CAMERA_CLIP_MAX_MS, 60_000);
   assert.equal(STORY_CAMERA_MAX_RECORDING_MS, 180_000);
-  assert.match(component, /clips\.length >= MAX_ITEMS/);
-  assert.match(component, /recordedVideoMsRef\.current >= MAX_RECORDING_MS/);
-  assert.match(component, /Math\.min\(CLIP_MAX_MS, Math\.max\(0, MAX_RECORDING_MS - recordedVideoMsRef\.current\)\)/);
+  assert.match(component, /clips\.length >= maxItems/);
+  assert.match(component, /const maxItems = singleVideo \? 1 : MAX_ITEMS/);
+  assert.match(component, /recordedVideoMsRef\.current >= maxRecordingMs/);
+  assert.match(component, /Math\.min\(CLIP_MAX_MS, Math\.max\(0, maxRecordingMs - recordedVideoMsRef\.current\)\)/);
+  assert.match(component, /STORY_CAMERA_CLIP_MAX_MS - 500/);
+  assert.match(component, /status-spark-clip-countdown/);
   assert.match(component, /Family Story length/);
 });
 

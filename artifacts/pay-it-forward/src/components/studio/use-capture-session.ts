@@ -182,7 +182,7 @@ export function useCaptureSession() {
       recorder.start(250);
       setStatus("recording");
       tickRef.current = window.setInterval(() => setElapsedMs(Date.now() - startedAtRef.current), 100);
-      limitRef.current = window.setTimeout(() => { if (recorder.state !== "inactive") recorder.stop(); }, maxMs);
+      limitRef.current = window.setTimeout(() => { if (recorder.state !== "inactive") recorder.stop(); }, maxMs - 500); // encoder overrun must not exceed the server's clip cap
     });
   }, []);
 

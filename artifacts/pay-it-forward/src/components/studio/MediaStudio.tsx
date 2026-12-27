@@ -314,6 +314,7 @@ export function MediaStudio(props: MediaStudioProps) {
   const fade = reduce ? { duration: 0 } : { duration: 0.18 };
   const mirrored = capture.facing === "user";
   const recording = capture.status === "recording";
+  const secondsLeft = Math.max(0, Math.ceil((budgetMs - 500 - capture.elapsedMs) / 1000));
   const clipPct = Math.min(100, (capture.elapsedMs / Math.max(1, budgetMs)) * 100);
 
   return createPortal(
@@ -341,6 +342,7 @@ export function MediaStudio(props: MediaStudioProps) {
               {recording && <span className="nk-studio__budget-seg is-live" style={{ flexGrow: Math.max(1, capture.elapsedMs) }} />}
               <span className="nk-studio__budget-rest" style={{ flexGrow: Math.max(1, MOMENT_TOTAL_MAX_MS - usedMs - (recording ? capture.elapsedMs : 0)) }} />
             </div>
+            {recording && secondsLeft <= 10 && <span className="pointer-events-none absolute inset-0 grid place-items-center text-8xl font-bold text-white drop-shadow-lg" role="timer" aria-label={`${secondsLeft} seconds left`} data-testid="status-studio-clip-countdown">{secondsLeft}</span>}
             <header className="nk-studio__top">
               <button type="button" className="nk-studio__icon" onClick={back} aria-label="Close Studio"><X className="h-5 w-5" /></button>
               {recording ? <span className="nk-studio__rec" role="timer" aria-live="off"><Circle className="h-2.5 w-2.5 fill-current" /> {formatClock(capture.elapsedMs)} / {formatClock(budgetMs)}</span>

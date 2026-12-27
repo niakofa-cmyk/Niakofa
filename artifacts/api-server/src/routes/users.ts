@@ -1,4 +1,5 @@
 import { Router, type Response } from "express";
+import { tierHistoryWithoutLeaderBonus } from "../lib/leader-tier";
 import { prepareExchangeAccountDeletion } from "../lib/exchange-account-lifecycle";
 import bcrypt from "bcryptjs";
 import { db, usersTable, requestsTable, transactionsTable, scheduledPaymentsTable, userSettingsTable, paymentTransactionsTable, helperAvailabilityTable, communitiesTable, diasporaHubPledgesTable, pushSubscriptionsTable, mediaAssetsTable, exchangeSparksTable, niaConversationsTable, niaMemoriesTable } from "@workspace/db";
@@ -570,7 +571,7 @@ router.get("/users/:id/public", requireAuth, resolveMeParam, async (req, res) =>
     // Reliability signals — exposed so requesters can make informed choices
     no_show_count: user.no_show_count ?? 0,
     // Tier + verification
-    highest_tier_reached: user.highest_tier_reached,
+    highest_tier_reached: await tierHistoryWithoutLeaderBonus(user.id, user.highest_tier_reached),
     identity_verified: user.identity_verified,
     background_check_status: user.background_check_status,
     helper_languages: user.helper_languages,
