@@ -23,6 +23,14 @@ export const HubPledgeBody = z.object({
   message: z.string().max(500).optional(),
 });
 
+// Recurring help requests (POST /recurring). pay_it_forward_amount is copied
+// onto every fired occurrence, where it becomes the amount charged via
+// Stripe (Math.round(amount * 100)) and the amount recorded in the pool /
+// pledge ledger at face value — a sub-cent value (10.005) would charge
+// $10.01 while the ledger recorded $10.005, on every occurrence.
+export const RecurringPayAmount = z.number().finite().min(1).max(500)
+  .refine(isExactCentAmount, "amount must be a whole number of cents");
+
 // True when a dollar amount is a finite number expressible in whole cents
 // (within float representation error, e.g. 19.99 * 100 = 1998.999...).
 export function isExactCentAmount(amount: unknown): amount is number {

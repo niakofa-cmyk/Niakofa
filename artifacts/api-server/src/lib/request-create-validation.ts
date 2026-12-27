@@ -1,3 +1,5 @@
+import { isExactCentAmount } from "./money-amounts";
+
 // Server-side bounds for POST /requests. The generated CreateRequestBody
 // schema only checks types, so an API-direct caller (or a negative number
 // typed into the amount field) could store an empty title, coordinates off
@@ -22,6 +24,13 @@ function amountError(label: string, value: number | null | undefined): string | 
   if (!Number.isFinite(value) || value <= 0) return `${label} must be greater than $0.`;
   if (value > MAX_REQUEST_AMOUNT) {
     return `${label} must be $${MAX_REQUEST_AMOUNT.toLocaleString("en-US")} or less.`;
+  }
+  // Exact cents only: this amount is charged via Stripe as
+  // Math.round(amount * 100) but stored/credited at face value, so a
+  // sub-cent amount (10.005) would charge $10.01 while the pool/pledge
+  // ledger recorded $10.005.
+  if (!isExactCentAmount(value)) {
+    return `${label} must be a whole number of cents (for example, $25.50).`;
   }
   return null;
 }

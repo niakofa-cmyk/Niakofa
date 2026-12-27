@@ -30,6 +30,12 @@ describe("validateRequestCreateFields", () => {
     expect(validateRequestCreateFields({ ...valid, pay_it_forward_amount: 1_000_000 })).toMatch(/\$10,000 or less/);
   });
 
+  it("rejects sub-cent amounts that would drift from the Stripe charge", () => {
+    expect(validateRequestCreateFields({ ...valid, pay_it_forward_amount: 10.005 })).toMatch(/whole number of cents/);
+    expect(validateRequestCreateFields({ ...valid, pledge_amount: 10.999 })).toMatch(/Pledge amount.*whole number of cents/);
+    expect(validateRequestCreateFields({ ...valid, pay_it_forward_amount: 19.99 })).toBeNull();
+  });
+
   it("rejects overlong description and neighborhood", () => {
     expect(validateRequestCreateFields({ ...valid, description: "x".repeat(5_001) })).toMatch(/Description/);
     expect(validateRequestCreateFields({ ...valid, neighborhood: "x".repeat(121) })).toMatch(/Neighborhood/);

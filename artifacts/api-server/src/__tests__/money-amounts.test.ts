@@ -1,4 +1,4 @@
-import { HubPledgeBody, TipWalletBody, isExactCentAmount, isNonNegativeExactCentAmount } from "../lib/money-amounts";
+import { HubPledgeBody, RecurringPayAmount, TipWalletBody, isExactCentAmount, isNonNegativeExactCentAmount } from "../lib/money-amounts";
 
 describe("TipWalletBody", () => {
   it("accepts whole cents in range", () => {
@@ -63,5 +63,22 @@ describe("HubPledgeBody", () => {
     expect(HubPledgeBody.safeParse({ from_hub_id: 1.5, amount: 10 }).success).toBe(false);
     expect(HubPledgeBody.safeParse({ from_hub_id: 0, amount: 10 }).success).toBe(false);
     expect(HubPledgeBody.safeParse({ from_hub_id: "3", amount: 10 }).success).toBe(false);
+  });
+});
+
+describe("RecurringPayAmount", () => {
+  it("accepts exact-cent amounts in range", () => {
+    expect(RecurringPayAmount.safeParse(1).success).toBe(true);
+    expect(RecurringPayAmount.safeParse(19.99).success).toBe(true);
+    expect(RecurringPayAmount.safeParse(500).success).toBe(true);
+  });
+
+  it("rejects sub-cent, non-finite, and out-of-range amounts", () => {
+    expect(RecurringPayAmount.safeParse(10.005).success).toBe(false);
+    expect(RecurringPayAmount.safeParse(Number.NaN).success).toBe(false);
+    expect(RecurringPayAmount.safeParse(Number.POSITIVE_INFINITY).success).toBe(false);
+    expect(RecurringPayAmount.safeParse(0.99).success).toBe(false);
+    expect(RecurringPayAmount.safeParse(500.01).success).toBe(false);
+    expect(RecurringPayAmount.safeParse("25").success).toBe(false);
   });
 });

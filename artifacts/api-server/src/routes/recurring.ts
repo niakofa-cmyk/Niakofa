@@ -15,6 +15,7 @@ import { checkPifReserve } from "../lib/pool-reserve";
 import { withPifReserveLock } from "../lib/pif-reserve-lock";
 import { isSensitiveCategory } from "@workspace/trust-tiers";
 import { computeNextFireAt, TIME_OF_DAY_PATTERN } from "../lib/recurring-schedule";
+import { RecurringPayAmount } from "../lib/money-amounts";
 
 export { computeNextFireAt };
 import { z } from "zod";
@@ -33,7 +34,7 @@ const createRecurringSchema = z.object({
   // claim-gated to verified helpers at claim time.
   category: z.enum(["groceries", "transportation", "errands", "home_repair", "medical", "emergency", "other", "stock_shelves", "event_setup", "delivery_run", "tech_support", "local_farm", "food_pantry", "moving_labor", "pet_care", "childcare", "senior_care", "yard_work", "tutoring", "cleaning", "meal_prep", "paperwork", "business_services", "legal_aid", "financial_coaching", "job_assistance", "language_help", "mental_health_peer", "technology_help"]).default("other"),
   payment_type: z.enum(["immediate", "pay_it_forward", "goodwill"]).default("goodwill"),
-  pay_it_forward_amount: z.number().min(1).max(500).optional(),
+  pay_it_forward_amount: RecurringPayAmount.optional(),
   lat: z.number().min(-90).max(90),
   lng: z.number().min(-180).max(180),
   neighborhood: z.string().max(80).optional(),
