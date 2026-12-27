@@ -376,6 +376,9 @@ export function CommunityExchangeView() {
   const loadedDetailId = useRef<number | null>(null);
   const feedGeneration = useRef(0);
   const loadedFeedKey = useRef("");
+  const listingsRef = useRef<ExchangeListing[]>([]);
+  const pickupLoadedFor = useRef<number | null>(null);
+  useEffect(() => { listingsRef.current = listings; }, [listings]);
   const [selectedListing, setSelectedListing] = useState<ExchangeListing | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
@@ -552,18 +555,24 @@ export function CommunityExchangeView() {
     let cancelled = false;
     feedGeneration.current += 1;
     const key = JSON.stringify([currentUser?.id, feedFilter, location, mineOnly, query]);
-    if (loadedFeedKey.current !== key) {
+    const keyChanged = loadedFeedKey.current !== key;
+    if (keyChanged) {
       loadedFeedKey.current = key;
       setListings([]);
       setNextCursor(null);
     }
+    // 20s background refresh of the same feed: keep the board on screen
+    // (no skeleton flash, no collapse of Load-More pages, no error blanking).
+    const hadListings = !keyChanged && listingsRef.current.length > 0;
     const timer = window.setTimeout(async () => {
-      setListingsLoading(true);
-      setListingsError("");
+      if (keyChanged) {
+        setListingsLoading(true);
+        setListingsError("");
+      }
       try {
         const filter: Parameters<typeof getExchangeListings>[0] = {
           ...(mineOnly ? { mine: true } : { neighborhood: location.label, nearby: location.source === "browser" }),
-          limit: 24,
+          limit: keyChanged ? 24 : Math.min(50, Math.max(24, listingsRef.current.length)),
         };
         if (feedFilter === "goods" || feedFilter === "services") filter.resource_type = feedFilter;
         if (feedFilter === "needs") filter.type = "need";
@@ -572,11 +581,12 @@ export function CommunityExchangeView() {
         if (!cancelled) {
           setListings(result.listings ?? []);
           setNextCursor(result.next_cursor ?? null);
+          setListingsError("");
         }
       } catch (error) {
-        if (!cancelled) setListingsError(error instanceof Error ? error.message : "Listings could not be loaded.");
+        if (!cancelled && !hadListings) setListingsError(error instanceof Error ? error.message : "Listings could not be loaded.");
       } finally {
-        if (!cancelled) setListingsLoading(false);
+        if (!cancelled && keyChanged) setListingsLoading(false);
       }
     }, 220);
     return () => {
@@ -616,17 +626,24 @@ export function CommunityExchangeView() {
   useEffect(() => {
     if (!location) return;
     let cancelled = false;
-    setRequestsLoading(true);
-    setRequestsError("");
+    const background = pickupLoadedFor.current === (currentUser?.id ?? null);
+    if (!background) {
+      setRequestsLoading(true);
+      setRequestsError("");
+    }
     getExchangePickupRequests()
       .then((result) => {
-        if (!cancelled) setPickupRequests((result.pickup_requests ?? []).map(pickupRequestForParticipantView));
+        if (!cancelled) {
+          pickupLoadedFor.current = currentUser?.id ?? null;
+          setPickupRequests((result.pickup_requests ?? []).map(pickupRequestForParticipantView));
+          setRequestsError("");
+        }
       })
       .catch((error: unknown) => {
-        if (!cancelled) setRequestsError(error instanceof Error ? error.message : "Coordination requests could not be loaded.");
+        if (!cancelled && !background) setRequestsError(error instanceof Error ? error.message : "Coordination requests could not be loaded.");
       })
       .finally(() => {
-        if (!cancelled) setRequestsLoading(false);
+        if (!cancelled && !background) setRequestsLoading(false);
       });
     return () => {
       cancelled = true;
@@ -659,8 +676,8 @@ export function CommunityExchangeView() {
     if (initialize) {
       setSelectedListing(null);
       setDetailLoading(true);
+      setDetailError("");
     }
-    setDetailError("");
     getExchangeListing(selectedId)
       .then((result) => {
         if (!cancelled) {
@@ -676,7 +693,7 @@ export function CommunityExchangeView() {
         }
       })
       .catch((error: unknown) => {
-        if (!cancelled) {
+        if (!cancelled && initialize) {
           setSelectedListing(null);
           setDetailError(error instanceof Error ? error.message : "This listing could not be opened.");
         }
