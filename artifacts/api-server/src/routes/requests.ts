@@ -39,6 +39,7 @@ import {
 } from "../lib/helper-tracking";
 import { fuzzRequestCoordinates } from "../lib/request-location";
 import { toNonParticipantRequest, toPublicNearbyRequest } from "../lib/request-nearby-public";
+import { toParticipantRequest } from "../lib/request-participant-public";
 import type { TrustTier } from "@workspace/trust-tiers";
 import { stripTags } from "../lib/sanitize";
 import { logger } from "../lib/logger";
@@ -545,8 +546,14 @@ router.get("/requests", requireAuth, async (req, res) => {
       // pledge repayment state that non-participants must never see.
       return toNonParticipantRequest({ ...r, lat: fLat, lng: fLng }, extras);
     }
+    // Participants still never get the raw row: the helper must not see
+    // the requester's hardship note / pledge state / travel-auth amounts,
+    // and neither party needs Stripe ids or operation keys.
     return {
-      ...r,
+      ...toParticipantRequest(
+        { ...r },
+        callerIsAdmin ? "admin" : r.requester_id === callerId ? "requester" : "helper",
+      ),
       lat: fLat,
       lng: fLng,
       ...extras,
@@ -1097,7 +1104,10 @@ router.get("/requests/:id", requireAuth, async (req, res) => {
     return res.json(toNonParticipantRequest({ ...request, lat, lng }, extras));
   }
   return res.json({
-    ...request,
+    ...toParticipantRequest(
+      { ...request },
+      isAdmin ? "admin" : isRequester ? "requester" : "helper",
+    ),
     lat,
     lng,
     ...extras,
