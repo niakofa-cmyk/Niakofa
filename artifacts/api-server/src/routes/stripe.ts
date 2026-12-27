@@ -18,6 +18,7 @@ import {
 } from "@workspace/db";
 import { and, eq, isNull, or, sql } from "drizzle-orm";
 import { broadcast, broadcastRequestEvent } from "../lib/ws-hub";
+import { isHeldRequestModeration } from "../lib/post-moderation";
 import { sendPushToUser, sendPushToNearbyHelpers, nearbyRequestAlert } from "./push";
 import { wasRequestFronted, recordPoolContributionSettlement, getPoolBalance, processPendingMinimums, syncHubReservedBalance } from "../lib/community-pool";
 import {
@@ -90,6 +91,9 @@ async function releasePaidRequestIfReady(requestId: number): Promise<boolean> {
     ))
     .returning();
   if (!released) return false;
+  // Severe-moderation-held requests flip to open but stay hidden and
+  // undispatched until an admin approves them (approve then dispatches).
+  if (isHeldRequestModeration(released)) return true;
   broadcastRequestEvent("REQUEST_CREATED", "new_request", {
     ...released,
     requester_name: null,

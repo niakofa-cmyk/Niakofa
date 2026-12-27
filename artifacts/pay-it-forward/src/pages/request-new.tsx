@@ -1425,6 +1425,9 @@ export default function NewRequestScreen() {
               )}
 
               <div className="space-y-3 rounded-xl border border-border bg-card/70 p-4">
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  Niakofa connects you with independent community Helpers who choose whether to help; it is not an emergency service — call 911 for emergencies. Your request must be lawful, accurate, and safe, and must not ask for passwords or financial credentials. Niakofa may flag, hold, restrict, or remove requests for safety review, with edit or appeal available; screening is not a guarantee of any person's identity, qualifications, or safety. Your approximate area may be shown publicly; your exact location is shared only when needed for a matched request.
+                </p>
                 <label className="flex items-start gap-3 text-sm leading-relaxed">
                   <input
                     type="checkbox"
