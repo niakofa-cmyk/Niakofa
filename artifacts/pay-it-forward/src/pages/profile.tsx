@@ -1774,33 +1774,75 @@ export default function ProfileScreen() {
                 <p className="text-xs text-muted-foreground mt-1">Verified profiles build trust with the community</p>
               </div>
               <div className="p-4 space-y-3">
-                {[
-                  { label: "Phone number", done: true, desc: "Verified" },
-                  { label: "Email address", done: true, desc: "Verified" },
-                  { label: "Government ID", done: (currentUser as typeof currentUser & { identity_verified?: boolean }).identity_verified, desc: (currentUser as typeof currentUser & { identity_verified?: boolean }).identity_verified ? "Verified" : "Required for emergency helper status" },
-                  { label: "Background check", done: (currentUser as typeof currentUser & { background_check_status?: string }).background_check_status === "completed", desc: (currentUser as typeof currentUser & { background_check_status?: string }).background_check_status === "completed" ? "Completed" : "Required for Trusted Helper badge" },
-                ].map(item => (
-                  <div key={item.label} className="flex items-center justify-between gap-2">
-                    <div className="flex-1 min-w-0">
-                      <div className="text-sm font-semibold">{item.label}</div>
-                      <div className="text-[10px] text-muted-foreground">{item.desc}</div>
+                {(() => {
+                  // Real signals only: there is no phone/email verification
+                  // flag on the account, so those rows report what's on
+                  // file instead of claiming "Verified". Background check
+                  // status is not_started/pending/passed/failed — it is
+                  // never "completed", so passed helpers previously never
+                  // saw this row done. Only Government ID has a Verify
+                  // action (Stripe Identity); the old button appeared on
+                  // every unfinished row and started ID verification.
+                  const u = currentUser as typeof currentUser & {
+                    phone_masked?: string | null;
+                    identity_verified?: boolean;
+                    background_check_status?: string | null;
+                  };
+                  const bg = u.background_check_status ?? "not_started";
+                  const items: { label: string; done: boolean; desc: string; action?: boolean }[] = [
+                    {
+                      label: "Phone number",
+                      done: !!u.phone_masked,
+                      desc: u.phone_masked ? `${u.phone_masked} on file` : "Not added yet",
+                    },
+                    {
+                      label: "Email address",
+                      done: !!u.email,
+                      desc: u.email ? `${u.email} — account email` : "Not added yet",
+                    },
+                    {
+                      label: "Government ID",
+                      done: u.identity_verified === true,
+                      desc: u.identity_verified ? "Verified" : "Required for emergency helper status",
+                      action: true,
+                    },
+                    {
+                      label: "Background check",
+                      done: bg === "passed",
+                      desc: bg === "passed"
+                        ? "Passed"
+                        : bg === "pending"
+                          ? "In progress"
+                          : bg === "failed"
+                            ? "Not passed"
+                            : "Required for sensitive help categories",
+                    },
+                  ];
+                  return items.map(item => (
+                    <div key={item.label} className="flex items-center justify-between gap-2">
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-semibold">{item.label}</div>
+                        <div className="text-[10px] text-muted-foreground break-all">{item.desc}</div>
+                      </div>
+                      {item.done
+                        ? <CheckCircle2 className="w-4 h-4 text-green-400 shrink-0" />
+                        : item.action
+                          ? (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="text-xs min-h-11 shrink-0"
+                              onClick={startIdentityVerification}
+                              disabled={isVerifyingIdentity}
+                            >
+                              {isVerifyingIdentity ? "Starting…" : "Verify"}
+                            </Button>
+                          )
+                          : <Clock className="w-4 h-4 text-muted-foreground shrink-0" aria-hidden="true" />
+                      }
                     </div>
-                    {item.done
-                      ? <CheckCircle2 className="w-4 h-4 text-green-400 shrink-0" />
-                      : (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="text-xs h-7 shrink-0"
-                          onClick={startIdentityVerification}
-                          disabled={isVerifyingIdentity}
-                        >
-                          {isVerifyingIdentity ? "Starting…" : "Verify"}
-                        </Button>
-                      )
-                    }
-                  </div>
-                ))}
+                  ));
+                })()}
               </div>
             </div>
 
