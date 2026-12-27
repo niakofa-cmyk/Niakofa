@@ -26,6 +26,7 @@
     "release-smoke": "node scripts/src/release-smoke.mjs",
     "verify:platform": "node scripts/src/audit-routes.mjs && node scripts/src/check-app-ai-boundary.js && node scripts/admin-surface-audit.mjs",
     "test:browser": "playwright test",
+    "test:internal-navigation-contract": "node --test tests/internal-navigation-contract.test.mjs",
     "test:media-production": "bash ops/run-media-production-certification.sh",
     "test:media-production:contract": "node --test ops/railway-bucket-object.test.mjs ops/run-media-production-certification.test.mjs",
     "test:community-exchange-sparks-production": "bash ops/run-community-exchange-sparks-certification.sh",

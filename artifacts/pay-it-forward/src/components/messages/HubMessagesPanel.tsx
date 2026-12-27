@@ -5,6 +5,7 @@ import { Building2, ExternalLink, Loader2, MessageCircle, Radio, Send, Users } f
 import { useLocation } from "wouter";
 import { authHeaders } from "@/lib/auth";
 import { hubDisplayName, resolveHubReference } from "@/lib/diaspora/DiasporaHubContext";
+import { formatMessageTime } from "@/lib/messageTimestamp";
 import { messagesPath } from "@/lib/messageRoutes";
 import { wsSubscribe, type WsEvent } from "@/lib/wsClient";
 
@@ -401,7 +402,7 @@ export default function HubMessagesPanel({
                   <span className="font-medium text-muted-foreground">· {message.sender_name}</span>
                 </div>
                 <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed">{message.body}</p>
-                <p className="mt-2 text-[9px] text-muted-foreground">{new Date(message.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</p>
+                <p className="mt-2 text-[9px] text-muted-foreground">{formatMessageTime(message.created_at)}</p>
               </div>
             </div>
           ))}

@@ -3,21 +3,11 @@ import { useEffect, useMemo, useState } from "react";
 import { authHeaders } from "@/lib/auth";
 import { wsSubscribe } from "@/lib/wsClient";
 import { MessengerAskNia } from "./MessengerAskNia";
+import { formatMessageTimestamp } from "@/lib/messageTimestamp";
 import type { UnifiedConversation } from "@/lib/unifiedConversation";
 import { MessageAvatar } from "./MessageAvatar";
 
 type Person = { id: number; name: string; avatar_url: string | null };
-
-function formatTime(value?: string | null): string {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  const now = new Date();
-  if (date.toDateString() === now.toDateString()) {
-    return date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-  }
-  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-}
 
 function preview(item: UnifiedConversation): string {
   if (item.lastMessage?.trim()) return item.lastMessage;
@@ -155,7 +145,7 @@ export function MessengerMobileHome({
                 <span className={`mt-0.5 block truncate text-sm ${item.unreadCount > 0 ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{preview(item)}</span>
               </span>
               <span className="flex shrink-0 flex-col items-end gap-2 self-stretch pt-1">
-                <span className="text-xs text-muted-foreground">{formatTime(item.timestamp)}</span>
+                <span className="text-xs text-muted-foreground">{formatMessageTimestamp(item.timestamp)}</span>
                 {item.unreadCount > 0 && <span className="h-2.5 w-2.5 rounded-full bg-primary" aria-label={`${item.unreadCount} unread`} />}
               </span>
             </button>

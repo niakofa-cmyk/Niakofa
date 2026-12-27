@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef } from "react";
 import { ArrowLeft, Ban, Search, ShieldAlert, Wifi, WifiOff, X } from "lucide-react";
+import { formatMessageTimestamp } from "@/lib/messageTimestamp";
 import type { WsConnectionState } from "@/lib/wsClient";
 import { MessageAttachment, type MessageAttachmentData } from "./MessageAttachment";
 import { MessageComposerWithAttachments, type PendingAttachment, type PendingContext } from "./MessageComposerWithAttachments";
@@ -42,16 +43,6 @@ function Avatar({ user, size = 40 }: { user: DirectUser; size?: number }) {
       {initials(user.name)}
     </span>
   );
-}
-
-function formatTime(value: string | null | undefined) {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  const now = new Date();
-  return date.toDateString() === now.toDateString()
-    ? date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
-    : date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
 export type MetaStyleDirectPaneProps = {
@@ -147,7 +138,7 @@ export function MetaStyleDirectPane({
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center justify-between gap-2">
                     <span className={`truncate text-sm ${unread ? "font-black" : "font-bold"}`}>{conversation.other_user.name}</span>
-                    <span className="shrink-0 text-[10px] text-muted-foreground">{formatTime(conversation.last_message?.created_at ?? conversation.updated_at)}</span>
+                    <span className="shrink-0 text-[10px] text-muted-foreground">{formatMessageTimestamp(conversation.last_message?.created_at ?? conversation.updated_at)}</span>
                   </span>
                   <span className={`mt-0.5 block truncate text-xs ${unread ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
                     {conversation.last_message?.body || (conversation.last_message?.attachment_count ? "Attachment" : "Open conversation")}
@@ -217,7 +208,7 @@ export function MetaStyleDirectPane({
                          {message.attachments?.map((attachment) => (
                            <MessageAttachment key={attachment.id} attachment={attachment} />
                          ))}
-                        <p className={`mt-1 text-[10px] ${mine ? "text-primary-foreground/70" : "text-muted-foreground"}`}>{formatTime(message.created_at)}</p>
+                        <p className={`mt-1 text-[10px] ${mine ? "text-primary-foreground/70" : "text-muted-foreground"}`}>{formatMessageTimestamp(message.created_at)}</p>
                       </div>
                     </div>
                   );

@@ -14,6 +14,7 @@
     "test:appearance": "node --import tsx/esm --test src/lib/__tests__/color-mode.test.ts src/components/community/__tests__/story-studio-theme.test.ts src/components/community/__tests__/story-audience-theme.test.ts",
     "test:pool-runway": "node --import tsx/esm --test src/lib/__tests__/pool-runway.test.ts",
     "test:park-preview": "node --import tsx/esm --test src/lib/__tests__/park-preview.test.ts",
+    "test:message-timestamp": "node --import tsx/esm --test src/lib/__tests__/message-timestamp.test.ts",
     "test:story-studio-templates": "node --import tsx/esm --test src/components/community/__tests__/story-studio-templates.test.ts",
     "test:client-error-reporting": "node --import tsx/esm --test src/lib/__tests__/client-error-reporting.test.ts",
     "test:moment-player": "node --import tsx/esm --test src/components/community/__tests__/moment-player.test.ts",
