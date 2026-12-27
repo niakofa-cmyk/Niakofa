@@ -34,6 +34,7 @@ import { stripTags } from "../lib/sanitize";
 import { logger } from "../lib/logger";
 import { getStripeSecretKey } from "../lib/stripe-config";
 import { refundImmediatePaymentForRequest } from "../lib/request-refund";
+import { isCompletedActivityHidden } from "../lib/activity-sharing";
 import { sendReceipt } from "../lib/mailer";
 import { moderateRequestText } from "../lib/post-moderation";
 import Stripe from "stripe";
@@ -365,6 +366,20 @@ router.get("/requests", requireAuth, async (req, res) => {
   const offsetParam = req.query.offset === undefined ? 0 : Number(req.query.offset);
   if (!Number.isSafeInteger(offsetParam) || offsetParam < 0 || offsetParam > 10_000) {
     return res.status(400).json({ error: "offset must be an integer between 0 and 10000" });
+  }
+
+  // Enforce the "Activity sharing" privacy toggle: the helper profile's
+  // Recent Helps reads ?helper_id=<id>&status=completed, and turning the
+  // toggle off previously changed nothing. Withheld activity reads as an
+  // empty list (the profile section hides itself), same as a helper with
+  // no completed helps yet.
+  if (await isCompletedActivityHidden({
+    helperId,
+    callerId,
+    callerIsAdmin,
+    status: params.data.status,
+  })) {
+    return res.json([]);
   }
 
   // Build WHERE conditions in the DB — never load the full table.
