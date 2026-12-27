@@ -13,6 +13,7 @@ import {
 import { SPIRALS_PATHS, isSpiralRoute } from "@/lib/spirals";
 import { k } from "@/lib/basics";
 import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
+import { isCommunityNavActive, isHomeNavActive, isResourcesTab } from "@/lib/app-nav-active";
 
 export interface AppNavItem {
   key: string;
@@ -28,20 +29,15 @@ export interface AppNavItem {
 
 // wouter's useLocation() returns the pathname only (no query string), so
 // query-driven sections like /community?tab=resources must read the search
-// string directly or their highlight can never trigger.
-function searchParam(name: string): string | null {
-  if (typeof window === "undefined") return null;
-  return new URLSearchParams(window.location.search).get(name);
-}
-const onResourcesTab = (l: string) =>
-  l.startsWith("/community") &&
-  (searchParam("tab") === "resources" || searchParam("section") === "resources");
+// string directly or their highlight can never trigger. The active-state
+// rules live in lib/app-nav-active.ts so exactly one item highlights.
+const onResourcesTab = (l: string) => isResourcesTab(l);
 
 export function getAppNavItems(opts: { openNotifications: () => void; notificationBadge?: number }): AppNavItem[] {
   return [
     // Launch primary nav first — same five as both mobile docks.
     { key: "home", label: k("Home"), icon: House, href: "/community",
-      isActive: (l) => l === "/community" },
+      isActive: (l) => isHomeNavActive(l) },
     { key: "moments", label: k("Moments"), icon: Clapperboard, href: "/community/moments",
       isActive: (l) => l.startsWith("/community/moments") },
     { key: "people", label: k("People"), icon: Users, href: "/community/people",
@@ -56,7 +52,7 @@ export function getAppNavItems(opts: { openNotifications: () => void; notificati
     { key: "parks", label: k("Park Preview"), icon: Trees, href: "/parks", testId: "link-park-preview",
       isActive: (l) => l === "/parks" },
     { key: "community", label: k("Community"), icon: Users, href: "/community",
-      isActive: (l) => l.startsWith("/community") && !onResourcesTab(l) },
+      isActive: (l) => isCommunityNavActive(l) },
     // Deferred for launch (feature-flags.ts): hidden from nav, route preserved.
     ...(isLaunchFeatureEnabled("kids")
       ? [{ key: "kids", label: "Niakofa Kids", icon: Baby, href: "/kids/", testId: "link-niakofa-kids",
