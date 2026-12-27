@@ -964,7 +964,7 @@ function HelperSettings({ userId }: { userId: number }) {
               onChange={(e) =>
                 setPrefs((p) => ({
                   ...p,
-                  service_radius_miles: parseInt(e.target.value) || 1,
+                  service_radius_miles: Math.min(50, Math.max(1, parseInt(e.target.value) || 1)),
                 }))
               }
               className="w-full bg-muted border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-1 focus:ring-primary transition-all mt-2"
@@ -987,7 +987,7 @@ function HelperSettings({ userId }: { userId: number }) {
               onChange={(e) =>
                 setPrefs((p) => ({
                   ...p,
-                  max_travel_miles: parseInt(e.target.value) || 1,
+                  max_travel_miles: Math.min(100, Math.max(1, parseInt(e.target.value) || 1)),
                 }))
               }
               className="w-full bg-muted border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-1 focus:ring-primary transition-all mt-2"
