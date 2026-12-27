@@ -208,12 +208,12 @@ function NotificationPreferences({ userId }: { userId: number }) {
                 shown as always-on instead of offering toggles that do nothing. */}
             <div className="flex items-center justify-between p-3 bg-background rounded-xl border border-border mb-2">
               <span className="text-sm">
-                Emergency alerts &amp; task updates
+                Emergency alerts, task updates &amp; messages
                 <span className="block text-[11px] text-muted-foreground">
-                  Always on, so urgent requests and active help coordination reach you
+                  Always on, so urgent requests, active help coordination, messages, and calls reach you
                 </span>
               </span>
-              <Switch checked disabled aria-label="Emergency alerts and task updates (always on)" />
+              <Switch checked disabled aria-label="Emergency alerts, task updates and messages (always on)" />
             </div>
           </div>
           <Button
@@ -230,6 +230,7 @@ function NotificationPreferences({ userId }: { userId: number }) {
 }
 
 function SpiritAnimalSettings({ userId }: { userId: number }) {
+  const { currentUser, setCurrentUser } = useAppContext();
   const [selected, setSelected] = useState<SpiritAnimalId>("sankofa_bird");
   const [markerStyle, setMarkerStyle] = useState<LocationMarkerStyle>("puck");
   const [loading, setLoading] = useState(true);
@@ -256,6 +257,14 @@ function SpiritAnimalSettings({ userId }: { userId: number }) {
     setSaving(true);
     try {
       await saveSettings(userId, { spirit_animal: id });
+      // Theme the app immediately: SpiritEnvironmentProvider reads
+      // currentUser.spirit_animal, so update the session (and its stored
+      // copy) instead of waiting for the next sign-in/refresh.
+      if (currentUser) {
+        const nextUser = { ...currentUser, spirit_animal: id };
+        setCurrentUser(nextUser);
+        safeStorage.local.setItem("niakofa_user", JSON.stringify(nextUser));
+      }
       toast({ title: `${SPIRIT_ANIMAL_LABELS[id]} is now your companion` });
     } catch {
       setSelected(previous);

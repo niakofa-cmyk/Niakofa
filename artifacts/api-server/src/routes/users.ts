@@ -29,7 +29,7 @@ import {
   getDefaultCommunityId,
   resolveCommunityFromFreshLocation,
 } from "../lib/community-pool";
-import { isValidSpiritAnimal } from "../lib/spirit-animal";
+import { isValidSpiritAnimal, withSpiritAnimal } from "../lib/spirit-animal";
 
 const RESERVED_USERNAMES = new Set(["admin", "niakofa", "support", "help", "root", "system"]);
 
@@ -51,6 +51,16 @@ function stripSensitiveUserFields<T extends SensitiveUserFields>(user: T) {
     ...safeUser
   } = user;
   return safeUser;
+}
+
+/** Attach the settings-stored spirit animal to a session user payload. */
+async function sessionUser<T extends { id: number }>(safeUser: T) {
+  const [settings] = await db
+    .select({ spirit_animal: userSettingsTable.spirit_animal })
+    .from(userSettingsTable)
+    .where(eq(userSettingsTable.user_id, safeUser.id))
+    .limit(1);
+  return withSpiritAnimal(safeUser, settings?.spirit_animal);
 }
 
 const VALID_LOCATION_MARKER_STYLES = ["puck", "spirit"] as const;
@@ -200,7 +210,7 @@ router.post("/users/login", authLimiter, async (req, res) => {
   _clearAttempts(user.id); // successful login — reset the failure counter
   const token = signTokenById(user.id, user.token_version);
   const safeUser = stripSensitiveUserFields(user);
-  return res.json({ user: safeUser, token });
+  return res.json({ user: await sessionUser(safeUser), token });
 });
 
 router.post("/users/register", authLimiter, async (req, res) => {
@@ -334,7 +344,7 @@ router.post("/users/register", authLimiter, async (req, res) => {
     }).catch(err => logger.warn({ err }, "sendAlertEmail: non-critical side effect failed — continuing"));
   }).catch(err => logger.warn({ err }, "sendAlertEmail: non-critical side effect failed — continuing"));
 
-  return res.status(201).json({ user: safeUser, token });
+  return res.status(201).json({ user: await sessionUser(safeUser), token });
 });
 
 // POST /users/request-password-reset — emails a 6-digit code, used both for
@@ -456,7 +466,7 @@ router.post(["/users/set-initial-password", "/users/reset-password"], authLimite
 
   const token = signTokenById(updated.id, updated.token_version);
   const safeUser = stripSensitiveUserFields(updated);
-  return res.json({ user: safeUser, token });
+  return res.json({ user: await sessionUser(safeUser), token });
 });
 
 // POST /users/:id/change-password — authenticated password change.
@@ -667,7 +677,7 @@ router.get("/users/:id", requireAuth, resolveMeParam, requireOwnership(), async 
   const [user] = await db.select().from(usersTable).where(eq(usersTable.id, parsed.data.id)).limit(1);
   if (!user) return res.status(404).json({ error: "User not found" });
   const safeUser = stripSensitiveUserFields(user);
-  return res.json(safeUser);
+  return res.json(await sessionUser(safeUser));
 });
 
 router.patch("/users/:id", requireAuth, resolveMeParam, requireOwnership(), async (req, res) => {

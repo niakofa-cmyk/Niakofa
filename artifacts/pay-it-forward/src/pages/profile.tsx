@@ -338,12 +338,12 @@ function NotificationPrefsDialog({ onClose, userId }: { onClose: () => void; use
                 shown as always-on instead of offering toggles that do nothing. */}
             <div className="flex items-center justify-between p-3 bg-background rounded-xl border border-border mb-2">
               <span className="text-sm">
-                Emergency alerts &amp; task updates
+                Emergency alerts, task updates &amp; messages
                 <span className="block text-[11px] text-muted-foreground">
-                  Always on, so urgent requests and active help coordination reach you
+                  Always on, so urgent requests, active help coordination, messages, and calls reach you
                 </span>
               </span>
-              <Switch checked disabled aria-label="Emergency alerts and task updates (always on)" />
+              <Switch checked disabled aria-label="Emergency alerts, task updates and messages (always on)" />
             </div>
           </div>
           <Button className="w-full mt-2" onClick={handleSave} disabled={saving}>
