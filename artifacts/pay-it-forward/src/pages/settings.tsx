@@ -85,8 +85,6 @@ async function saveSettings(
 function NotificationPreferences({ userId }: { userId: number }) {
   const [prefs, setPrefs] = useState({
     notif_nearby_requests: true,
-    notif_emergency: true,
-    notif_task_accepted: true,
     notif_wallet_updates: true,
     notif_community_activity: false,
     notif_exchange_activity: false,
@@ -108,8 +106,6 @@ function NotificationPreferences({ userId }: { userId: number }) {
         if (data)
           setPrefs({
             notif_nearby_requests: data.notif_nearby_requests ?? true,
-            notif_emergency: data.notif_emergency ?? true,
-            notif_task_accepted: data.notif_task_accepted ?? true,
             notif_wallet_updates: data.notif_wallet_updates ?? true,
             notif_community_activity: data.notif_community_activity ?? false,
             notif_exchange_activity: data.notif_exchange_activity ?? false,
@@ -131,8 +127,6 @@ function NotificationPreferences({ userId }: { userId: number }) {
 
   const labels: Record<keyof typeof prefs, string> = {
     notif_nearby_requests: "Nearby help requests",
-    notif_emergency: "Emergency alerts",
-    notif_task_accepted: "Task accepted / en route",
     notif_wallet_updates: "Wallet & pledge updates",
     notif_community_activity: "Community activity feed",
     notif_exchange_activity: "Exchange activity near me",
@@ -206,6 +200,18 @@ function NotificationPreferences({ userId }: { userId: number }) {
                 />
               </div>
             ))}
+            {/* Emergency + task coordination alerts always send by design
+                (server bypasses preference gates for them), so they are
+                shown as always-on instead of offering toggles that do nothing. */}
+            <div className="flex items-center justify-between p-3 bg-background rounded-xl border border-border mb-2">
+              <span className="text-sm">
+                Emergency alerts &amp; task updates
+                <span className="block text-[11px] text-muted-foreground">
+                  Always on, so urgent requests and active help coordination reach you
+                </span>
+              </span>
+              <Switch checked disabled aria-label="Emergency alerts and task updates (always on)" />
+            </div>
           </div>
           <Button
             className="w-full mt-2"
