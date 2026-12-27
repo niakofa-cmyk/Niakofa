@@ -30,6 +30,11 @@ import {
   resolveCommunityFromFreshLocation,
 } from "../lib/community-pool";
 import { isValidSpiritAnimal, withSpiritAnimal } from "../lib/spirit-animal";
+import {
+  isValidMiles,
+  SERVICE_RADIUS_MILES,
+  MAX_TRAVEL_MILES,
+} from "../lib/settings-validation";
 
 const RESERVED_USERNAMES = new Set(["admin", "niakofa", "support", "help", "root", "system"]);
 
@@ -1063,8 +1068,14 @@ router.put("/users/:id/settings", requireAuth, resolveMeParam, requireOwnership(
   const updates: Record<string, unknown> = { updated_at: new Date() };
   for (const key of allowed) {
     if (req.body[key] === undefined) continue;
-    if (key.startsWith("notif_") && typeof req.body[key] !== "boolean") {
+    if ((key.startsWith("notif_") || key.startsWith("privacy_")) && typeof req.body[key] !== "boolean") {
       return res.status(400).json({ error: `${key} must be a boolean` });
+    }
+    if (key === "service_radius_miles" && !isValidMiles(req.body[key], SERVICE_RADIUS_MILES)) {
+      return res.status(400).json({ error: `service_radius_miles must be between ${SERVICE_RADIUS_MILES.min} and ${SERVICE_RADIUS_MILES.max}` });
+    }
+    if (key === "max_travel_miles" && !isValidMiles(req.body[key], MAX_TRAVEL_MILES)) {
+      return res.status(400).json({ error: `max_travel_miles must be between ${MAX_TRAVEL_MILES.min} and ${MAX_TRAVEL_MILES.max}` });
     }
     if (key === "exchange_digest_area" &&
         (typeof req.body[key] !== "string" || req.body[key].trim().length < 2 || req.body[key].trim().length > 80)) {
