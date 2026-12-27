@@ -74,6 +74,13 @@ const SKILL_CATEGORY_ALIASES: Record<string, string[]> = {
   food_handler: ["meal_prep", "food_pantry"],
   translation: ["language_help"],
   bilingual: ["language_help"],
+  // Profile -> Helper Settings specialty ids (profile.tsx SPECIALTY_OPTIONS).
+  // transportation/errands/medical/childcare/emergency already match their
+  // category by substring; these four share no substring with theirs.
+  tech: ["tech_support", "technology_help"],
+  repairs: ["home_repair"],
+  meals: ["meal_prep", "food_pantry"],
+  financial: ["financial_coaching"],
 };
 
 export function skillMatchesCategory(category: string, skill: string): boolean {

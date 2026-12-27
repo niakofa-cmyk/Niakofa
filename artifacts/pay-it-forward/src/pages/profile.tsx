@@ -714,7 +714,7 @@ function HelperSettingsDialog({ onClose, userId }: { onClose: () => void; userId
                 <button
                   key={opt.id}
                   onClick={() => toggleSpecialty(opt.id)}
-                  className={`text-xs px-3 py-1.5 rounded-full border font-semibold transition-all ${
+                  className={`text-xs px-3 min-h-11 rounded-full border font-semibold transition-all ${
                     specialties.includes(opt.id)
                       ? "bg-primary/20 border-primary/60 text-primary"
                       : "bg-muted/50 border-border text-muted-foreground hover:border-primary/40"

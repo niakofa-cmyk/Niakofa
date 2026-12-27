@@ -998,7 +998,22 @@ router.get("/users/:id/settings", requireAuth, resolveMeParam, requireOwnership(
   const id = parseInt(String(req.params.id));
   if (isNaN(id)) return res.status(400).json({ error: "Invalid id" });
   const [existing] = await db.select().from(userSettingsTable).where(eq(userSettingsTable.user_id, id)).limit(1);
-  if (existing) return res.json(existing);
+  if (existing) {
+    // Specialties live in two places: user_settings.specialties (JSON string,
+    // written by Profile -> Helper Settings) and users.specialties (array,
+    // read by matching + public profile). If settings was never set, surface
+    // the user record's list so the dialog doesn't show an empty selection
+    // for a helper who already has specialties. An explicit "[]" (cleared)
+    // is respected and not backfilled.
+    if (existing.specialties == null) {
+      const [user] = await db.select({ specialties: usersTable.specialties })
+        .from(usersTable).where(eq(usersTable.id, id)).limit(1);
+      if (user?.specialties?.length) {
+        return res.json({ ...existing, specialties: JSON.stringify(user.specialties) });
+      }
+    }
+    return res.json(existing);
+  }
   // First visit — create defaults
   const [created] = await db.insert(userSettingsTable).values({ user_id: id }).returning();
   return res.status(201).json(created);
@@ -1055,6 +1070,17 @@ router.put("/users/:id/settings", requireAuth, resolveMeParam, requireOwnership(
         return res.status(400).json({ error: "exchange_digest_timezone must be an IANA timezone" });
       }
     }
+    if (key === "specialties") {
+      // Stored as a JSON string in user_settings; must be an array of strings.
+      let parsed: unknown;
+      try { parsed = typeof req.body[key] === "string" ? JSON.parse(req.body[key]) : req.body[key]; }
+      catch { return res.status(400).json({ error: "specialties must be a JSON array of strings" }); }
+      if (!Array.isArray(parsed) || parsed.some((s) => typeof s !== "string" || s.length > 64) || parsed.length > 32) {
+        return res.status(400).json({ error: "specialties must be a JSON array of strings" });
+      }
+      updates[key] = JSON.stringify(parsed);
+      continue;
+    }
     if (key === "preferred_language" && !VALID_LANGUAGES.includes(req.body[key])) continue;
     if (key === "spirit_animal" && !isValidSpiritAnimal(req.body[key])) continue;
     if (key === "location_marker_style" && !isValidLocationMarkerStyle(req.body[key])) continue;
@@ -1072,6 +1098,14 @@ router.put("/users/:id/settings", requireAuth, resolveMeParam, requireOwnership(
     .values({ user_id: id, ...updates })
     .onConflictDoUpdate({ target: userSettingsTable.user_id, set: updates })
     .returning();
+  // Keep users.specialties (read by matching + public profile) in sync with
+  // the Helper Settings selection; previously the settings copy was written
+  // and never read anywhere, so chosen specialties had no effect.
+  if (typeof updates.specialties === "string") {
+    await db.update(usersTable)
+      .set({ specialties: JSON.parse(updates.specialties) as string[], updated_at: new Date() })
+      .where(eq(usersTable.id, id));
+  }
   return res.json(row);
 });
 
