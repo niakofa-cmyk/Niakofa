@@ -59,6 +59,28 @@ describe("deferred Griot Hubs and Diaspora", () => {
     expect(handler).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["post", "/community/hubs/3/posts"],
+    ["post", "/community/hubs/3/posts/9/media"],
+    ["post", "/community/hubs/3/posts/9/comments"],
+    ["post", "/Community/Hubs/3/posts/9/reactions"],
+  ] as const)("blocks hub-feed writes while Hubs are deferred: %s %s", async (method, path) => {
+    const res = await request(app)[method](path).set("x-user", "5");
+    expect(res.status).toBe(403);
+    expect(res.body.error_code).toBe("FEATURE_DEFERRED");
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("keeps hub-feed reads open for the core Community home and media", async () => {
+    for (const path of ["/community/hubs/3/feed", "/community/hubs/3/media", "/community/hubs/3/saved-media", "/community/my-hub"]) {
+      expect((await request(app).get(path).set("x-user", "5")).status).toBe(200);
+    }
+    // Deleting your own hub post is a privacy removal, not new hub activity.
+    expect((await request(app).delete("/community/hubs/3/posts/9").set("x-user", "5")).status).toBe(200);
+    process.env["FEATURE_DIASPORA"] = "true";
+    expect((await request(app).post("/community/hubs/3/posts").set("x-user", "5")).status).toBe(200);
+  });
+
   it("keeps privacy erasure available", async () => {
     expect((await request(app).delete("/nia/memory").set("x-user", "5")).status).toBe(200);
     expect((await request(app).delete("/diaspora/dna/connections/9").set("x-user", "5")).status).toBe(200);

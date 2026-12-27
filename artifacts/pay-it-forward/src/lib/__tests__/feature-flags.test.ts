@@ -83,6 +83,13 @@ describe("launch deferral flags", () => {
     assert.doesNotMatch(page, /<form|Play Now|type="file"/);
   });
 
+  test("hub feed stays readable on Community home but its write controls hide while Diaspora is deferred", () => {
+    const panel = source("../../components/community/HubCommunityFeedPanel.tsx");
+    assert.match(panel, /const hubWritesEnabled = isLaunchFeatureEnabled\("diaspora"\)/);
+    assert.match(panel, /hubWritesEnabled && feed\?\.permissions\.can_post/);
+    assert.match(panel, /hubWritesEnabled && feed\.permissions\.can_comment/);
+  });
+
   test("core Messages hides Hub surfaces while Diaspora is deferred", () => {
     for (const surface of [
       "../../components/messages/MessageTypeTabs.tsx",

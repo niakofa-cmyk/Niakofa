@@ -15,6 +15,7 @@ import { communitySpiralsPath, spiralsDiscoveryPath } from "@/lib/spirals";
 import { useWebSocket } from "@/lib/useWebSocket";
 import { authHeaders } from "@/lib/auth";
 import { useAppContext } from "@/lib/AppContext";
+import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 
 export default function HubCommunityFeedPanel({
   hubId,
@@ -217,6 +218,9 @@ export default function HubCommunityFeedPanel({
   }, []);
 
   const spiralsPath = feed ? spiralsDiscoveryPath({ hubId: feed.hub.id }) : "";
+  // Hubs are deferred for launch: the feed stays readable on Community home,
+  // but posting/commenting/reacting wait (server rejects those writes too).
+  const hubWritesEnabled = isLaunchFeatureEnabled("diaspora");
 
   return (
     <section
@@ -251,7 +255,7 @@ export default function HubCommunityFeedPanel({
 
       {socialHomeMode && homeInterstitial}
 
-      {feed?.permissions.can_post && socialHomeMode && (
+      {hubWritesEnabled && feed?.permissions.can_post && socialHomeMode && (
         <div id="hub-post-composer" className="mb-3 border-y border-border bg-card px-4 py-3 sm:rounded-2xl sm:border">
           <div className="flex items-center gap-3">
             {currentUser?.avatar_url ? (
@@ -331,7 +335,7 @@ export default function HubCommunityFeedPanel({
         </div>
       )}
 
-      {feed?.permissions.can_post && !socialHomeMode && (
+      {hubWritesEnabled && feed?.permissions.can_post && !socialHomeMode && (
         <div id="hub-post-composer" className="mt-5 rounded-2xl border border-primary/20 bg-primary/5 p-3">
           <p className="text-xs font-black uppercase tracking-widest text-primary">Share with this Hub</p>
           <textarea
@@ -436,13 +440,15 @@ export default function HubCommunityFeedPanel({
                   <span>{item.post.comments.length > 0 && `${item.post.comments.length} comment${item.post.comments.length === 1 ? "" : "s"}`}</span>
                 </div>
               )}
-              <div className="mt-3 grid grid-cols-3 gap-1 border-y border-border/70 py-1">
+              <div className={`mt-3 grid ${hubWritesEnabled ? "grid-cols-3" : "grid-cols-1"} gap-1 border-y border-border/70 py-1`}>
+                {hubWritesEnabled && (<>
                 <button type="button" disabled={!feed.permissions.can_react || reactingPostId === item.id} onClick={() => void toggleReaction(item.id)} className={`flex items-center justify-center gap-1.5 min-h-11 rounded-lg py-2 text-[13px] font-bold transition-colors hover:bg-muted disabled:opacity-50 ${item.post.viewer_reacted ? "text-rose-500" : "text-muted-foreground"}`}>
                   <Heart className="h-4 w-4" fill={item.post.viewer_reacted ? "currentColor" : "none"} /> Like
                 </button>
                 <button type="button" onClick={() => document.getElementById(`hub-comment-input-${item.id}`)?.focus()} className="flex items-center justify-center gap-1.5 min-h-11 rounded-lg py-2 text-[13px] font-bold text-muted-foreground transition-colors hover:bg-muted">
                   <MessageCircle className="h-4 w-4" /> Comment
                 </button>
+                </>)}
                 <button type="button" onClick={() => void sharePost(item.id, item.post.body)} className="flex items-center justify-center gap-1.5 min-h-11 rounded-lg py-2 text-[13px] font-bold text-muted-foreground transition-colors hover:bg-muted">
                   <Share2 className="h-4 w-4" /> {copiedPostId === item.id ? "Copied!" : "Share"}
                 </button>
@@ -460,7 +466,7 @@ export default function HubCommunityFeedPanel({
                   ))}
                 </div>
               )}
-              {feed.permissions.can_comment && (
+              {hubWritesEnabled && feed.permissions.can_comment && (
                 <div className="mt-3 flex items-start gap-2">
                   <PostAvatar name={currentUser?.name ?? null} avatarUrl={currentUser?.avatar_url ?? null} />
                   <div className="flex min-w-0 flex-1 gap-2">
