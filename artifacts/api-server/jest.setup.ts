@@ -10,16 +10,31 @@ const authorizationMatrixRuntime = process.env.AUTHZ_MATRIX_RUNTIME_TEST === "1"
 const contentModerationMigrationRuntime = process.env.CONTENT_MODERATION_MIGRATION_RUNTIME_TEST === "1";
 const contentModerationRuntime = process.env.CONTENT_MODERATION_RUNTIME_TEST === "1";
 const communityMediaRuntime = process.env.COMMUNITY_MEDIA_API_RUNTIME_TEST === "1";
-if (helperTrackingPrivacyRuntime || gratitudePrivacyRuntime || authorizationMatrixRuntime
-  || contentModerationMigrationRuntime || contentModerationRuntime || communityMediaRuntime) {
+const strictLocalRuntime = helperTrackingPrivacyRuntime || gratitudePrivacyRuntime
+  || authorizationMatrixRuntime || contentModerationMigrationRuntime || contentModerationRuntime;
+if (strictLocalRuntime || communityMediaRuntime) {
   const localDatabaseUrl = process.env.DATABASE_URL;
   const databaseUrl = localDatabaseUrl ? new URL(localDatabaseUrl) : null;
+  // The community-media CI regression runs against a disposable loopback
+  // database with a random port and a niakofa_moments_test_<pid> name, so it
+  // cannot meet the exact niakofa_dev:55432 identity the privacy suites use.
+  // It still must be loopback-only with a dev/test database name — never a
+  // deployed database.
+  const databaseName = databaseUrl ? decodeURIComponent(databaseUrl.pathname.slice(1)) : "";
+  const loopbackHosts = new Set(["127.0.0.1", "localhost", "::1"]);
+  const identityOk = strictLocalRuntime
+    ? databaseUrl?.hostname === "127.0.0.1"
+      && databaseUrl.port === "55432"
+      && databaseName === "niakofa_dev"
+    : !!databaseUrl
+      && loopbackHosts.has(databaseUrl.hostname)
+      && /(^|[-_])(dev|test)([-_]|$)/i.test(databaseName);
   if (!databaseUrl
     || !["postgres:", "postgresql:"].includes(databaseUrl.protocol)
-    || databaseUrl.hostname !== "127.0.0.1"
-    || databaseUrl.port !== "55432"
-    || decodeURIComponent(databaseUrl.pathname.slice(1)) !== "niakofa_dev") {
-    throw new Error("The API privacy runtime suites are restricted to local niakofa_dev on 127.0.0.1:55432.");
+    || !identityOk) {
+    throw new Error(strictLocalRuntime
+      ? "The API privacy runtime suites are restricted to local niakofa_dev on 127.0.0.1:55432."
+      : "The community media runtime suite requires its disposable loopback test database.");
   }
   process.env.DATABASE_URL = localDatabaseUrl;
   process.env.REDIS_URL = "";
