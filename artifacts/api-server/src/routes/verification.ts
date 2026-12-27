@@ -196,13 +196,19 @@ router.post("/verification/sos", requireAuth, sosLimiter, requireOwnership("user
   const smsResults = await Promise.allSettled(
     contacts.map(phone => sendSms(phone, sosMessage))
   );
-  const smsFailures = smsResults.filter(r => r.status === "rejected").length;
+  // sendSms resolves false on failure (unconfigured Twilio, carrier error)
+  // instead of rejecting — counting only rejections reported every contact
+  // as notified even when no SMS was sent. Only a true result is notified.
+  const contactsNotified = smsResults.filter(
+    r => r.status === "fulfilled" && r.value === true,
+  ).length;
+  const smsFailures = contacts.length - contactsNotified;
   if (smsFailures > 0) {
     logger.error({ user_id, reportId, smsFailures, total: contacts.length }, "verification/sos: some panic-contact SMS failed to send");
   }
 
   logger.warn({ user_id, lat, lng, reportId }, "SOS panic alert triggered");
-  return res.json({ ok: true, report_id: reportId, contacts_notified: contacts.length - smsFailures, location: locationStr });
+  return res.json({ ok: true, report_id: reportId, contacts_notified: contactsNotified, contacts_total: contacts.length, location: locationStr });
 });
 
 // ── Update panic contacts ─────────────────────────────────────────────────────

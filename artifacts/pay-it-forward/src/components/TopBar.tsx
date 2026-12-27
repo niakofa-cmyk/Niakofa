@@ -64,6 +64,7 @@ const EMERGENCY_RESOURCES = [
 
 function SOSModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [pressed, setPressed] = useState(false);
+  const [sosResult, setSosResult] = useState<{ ok: boolean; contactsNotified: number; contactsTotal: number } | null>(null);
   const [countdown, setCountdown] = useState(0);
   const { currentUser, myLocation, userPlace } = useAppContext();
   const cancelledRef = useRef(false);
@@ -86,9 +87,9 @@ function SOSModal({ open, onClose }: { open: boolean; onClose: () => void }) {
 
     if (cancelledRef.current) return;
 
-    setPressed(true);
-
-    // Fire real SOS API
+    // Fire real SOS API — only show the sent state after the server
+    // confirms the report was recorded; a failed request must not read
+    // as "Alert Sent" to someone in danger.
     try {
       const response = await fetch("/api/verification/sos", {
         method: "POST",
@@ -104,8 +105,13 @@ function SOSModal({ open, onClose }: { open: boolean; onClose: () => void }) {
         }),
       });
       if (!response.ok) throw new Error(`SOS endpoint returned ${response.status}`);
+      const data = await response.json().catch(() => ({})) as { contacts_notified?: number; contacts_total?: number };
+      setSosResult({ ok: true, contactsNotified: data.contacts_notified ?? 0, contactsTotal: data.contacts_total ?? 0 });
+      setPressed(true);
     } catch (error) {
       reportClientSideEffectFailure("send-sos-alert")(error);
+      setSosResult({ ok: false, contactsNotified: 0, contactsTotal: 0 });
+      setPressed(true);
       toast({
         title: "SOS alert could not be sent",
         description: "If you need immediate help, call 911.",
@@ -115,8 +121,9 @@ function SOSModal({ open, onClose }: { open: boolean; onClose: () => void }) {
 
     setTimeout(() => {
       setPressed(false);
+      setSosResult(null);
       onClose();
-    }, 3000);
+    }, 6000);
   };
 
   const cancelSOS = () => {
@@ -151,7 +158,7 @@ function SOSModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                   <ShieldAlert className="w-5 h-5" />
                   Trust &amp; Safety
                 </div>
-                <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors">
+                <button onClick={onClose} aria-label="Close safety options" className="min-w-11 min-h-11 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors">
                   <X className="w-5 h-5" />
                 </button>
               </div>
@@ -164,8 +171,14 @@ function SOSModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                     className="text-center py-6"
                   >
                     <div className="text-5xl mb-3">🆘</div>
-                    <div className="font-black text-lg text-destructive">Alert Sent</div>
-                    <div className="text-sm text-muted-foreground mt-1">Emergency services and nearby helpers notified</div>
+                    <div className="font-black text-lg text-destructive">{sosResult?.ok ? "SOS Recorded" : "SOS Could Not Be Sent"}</div>
+                    <div className="text-sm text-muted-foreground mt-1">
+                      {!sosResult?.ok
+                        ? "Niakofa could not record your alert. If you need immediate help, call 911."
+                        : sosResult.contactsNotified > 0
+                          ? `Recorded for Niakofa moderators and texted to ${sosResult.contactsNotified} of your emergency contact${sosResult.contactsTotal === 1 ? "" : "s"}. This does not contact emergency services — call 911 if you need them.`
+                          : "Recorded for Niakofa moderators. No emergency contacts were texted, and this does not contact emergency services — call 911 if you need them."}
+                    </div>
                   </motion.div>
                 ) : (
                   <>
@@ -179,12 +192,12 @@ function SOSModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                       className="w-full bg-destructive text-white font-black h-14 rounded-2xl flex items-center justify-center gap-3 transition-all shadow-[0_0_20px_rgba(255,50,50,0.4)] active:scale-95 relative overflow-hidden"
                     >
                       <ShieldAlert className="w-5 h-5" />
-                      {countdown > 0 ? `Sending in ${countdown}… tap to cancel` : "SOS — Alert Emergency Services"}
+                      {countdown > 0 ? `Sending in ${countdown}… tap to cancel` : "SOS — Alert Contacts & Moderators"}
                     </button>
                     {countdown > 0 && (
                       <button
                         onClick={cancelSOS}
-                        className="w-full text-sm text-muted-foreground py-2 active:text-foreground transition-colors"
+                        className="w-full min-h-11 text-sm text-muted-foreground py-2 active:text-foreground transition-colors"
                       >
                         Cancel
                       </button>
