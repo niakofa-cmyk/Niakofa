@@ -105,7 +105,7 @@ export default function HelperDashboardScreen() {
     return () => { cancelled = true; };
   }, [currentUser?.community_id]);
 
-  const { data: nearbyRaw = [], isSuccess: nearbyLoaded } = useGetNearbyRequests(
+  const { data: nearbyRaw = [], isSuccess: nearbyLoaded, isError: nearbyError, refetch: refetchNearby } = useGetNearbyRequests(
     { lat: myLocation?.lat || 0, lng: myLocation?.lng || 0, radius_miles: 10 },
     { query: { enabled: !!myLocation, queryKey: getGetNearbyRequestsQueryKey({ lat: myLocation?.lat || 0, lng: myLocation?.lng || 0, radius_miles: 10 }), refetchInterval: 60_000 } }
   );
@@ -119,14 +119,14 @@ export default function HelperDashboardScreen() {
     query: { queryKey: getGetRequestStatsQueryKey(), staleTime: 15000, refetchInterval: 60_000 }
   });
 
-  const { data: myActiveRaw = [] } = useGetRequests(
+  const { data: myActiveRaw = [], isError: activeError, refetch: refetchActive } = useGetRequests(
     { status: "claimed" },
     { query: { enabled: !!currentUser?.id, queryKey: getGetRequestsQueryKey({ status: "claimed" }), refetchInterval: 60_000 } }
   );
 
   const claimMutation = useClaimRequest();
 
-  const { data: transactions = [] } = useGetUserTransactions(
+  const { data: transactions = [], isError: transactionsError, refetch: refetchTransactions } = useGetUserTransactions(
     currentUser?.id ?? 0,
     { query: { enabled: !!currentUser?.id, queryKey: getGetUserTransactionsQueryKey(currentUser?.id ?? 0), staleTime: 60000 } }
   );
@@ -190,6 +190,12 @@ export default function HelperDashboardScreen() {
   const nearbyRequests = liveNearby as HelpRequest[];
   const myActiveRequests = (myActiveRaw as HelpRequest[]).filter(r => r.helper_id === currentUser.id);
   const openNearby = nearbyRequests.filter(r => r.status === "open");
+  // A failed load must never read as "nothing nearby / no claims / no
+  // earnings" — helpers could walk away from real (possibly emergency)
+  // requests or miss work they already claimed.
+  const nearbyLoadFailed = nearbyError && openNearby.length === 0;
+  const nearbyStale = nearbyError && openNearby.length > 0;
+  const activeLoadFailed = activeError && myActiveRequests.length === 0;
   const liveHelpers = (Array.isArray(onlineHelpersRaw) ? onlineHelpersRaw : []) as HelperLocation[];
   const onlineHelperCount = liveHelpers.filter(h => h.id !== currentUser.id).length;
 
@@ -285,7 +291,7 @@ export default function HelperDashboardScreen() {
       {/* ── Header ── */}
       <div className="sticky top-0 z-10 bg-card/95 backdrop-blur-xl border-b border-border">
         <div className="px-4 pb-4 pt-[calc(1rem+env(safe-area-inset-top,0px))] flex items-center gap-3">
-          <button onClick={() => setLocation("/")} className="p-2 rounded-xl hover:bg-muted transition-colors" style={{ touchAction: "manipulation" }}>
+          <button onClick={() => setLocation("/")} aria-label="Back" className="min-w-11 min-h-11 flex items-center justify-center rounded-xl hover:bg-muted transition-colors" style={{ touchAction: "manipulation" }}>
             <ChevronLeft className="w-5 h-5" />
           </button>
           <div className="flex-1 min-w-0">
@@ -351,7 +357,7 @@ export default function HelperDashboardScreen() {
                   : setLocation("/helper-onboarding")
               }
               style={{ touchAction: "manipulation" }}
-              className="shrink-0 flex items-center gap-1.5 bg-primary text-primary-foreground text-xs font-black px-3 py-2 rounded-xl active:scale-95 transition-all"
+              className="shrink-0 min-h-11 flex items-center gap-1.5 bg-primary text-primary-foreground text-xs font-black px-3 py-2 rounded-xl active:scale-95 transition-all"
             >
               <Navigation className="w-3.5 h-3.5" />
               {currentUser?.helper_status === "approved" ? "Go Online" : "Apply"}
@@ -359,7 +365,7 @@ export default function HelperDashboardScreen() {
           </div>
         )}
 
-        {helperModeActive && myActiveRequests.length === 0 && openNearby.length === 0 && (
+        {helperModeActive && !nearbyLoadFailed && !activeLoadFailed && myActiveRequests.length === 0 && openNearby.length === 0 && (
           <div className="bg-green-500/10 border border-green-500/30 rounded-2xl p-4 flex items-center gap-3">
             <CheckCircle2 className="w-5 h-5 text-green-400 shrink-0" />
             <div>
@@ -428,10 +434,17 @@ export default function HelperDashboardScreen() {
             </div>
           </div>
           <div className="text-[10px] text-muted-foreground/70 text-center">
-            {hasEarningsHistory
+            {transactionsError && !hasEarningsHistory
+              ? "Couldn't load your earnings history — this estimate may not reflect your completed tasks."
+              : hasEarningsHistory
               ? `Based on your average of ${avgPerTask.toFixed(2)}/task across ${earnedTxs.length} completed task${earnedTxs.length === 1 ? "" : "s"}.`
               : `No completed tasks yet — estimate uses your ${fallbackHourlyRate.toFixed(2)}/hr guaranteed minimum.`}
           </div>
+          {transactionsError && (
+            <div className="text-center">
+              <button onClick={() => void refetchTransactions()} style={{ touchAction: "manipulation" }} className="min-h-11 px-4 text-xs font-black text-green-400 underline underline-offset-2">Try again</button>
+            </div>
+          )}
           {pifTotal > 0 && (
             <div className="text-[11px] text-green-400/70 text-center tabular-nums">
               ${pifTotal.toFixed(2)} earned from the PIF community pool so far
@@ -526,6 +539,17 @@ export default function HelperDashboardScreen() {
           </div>
         )}
 
+        {activeLoadFailed && (
+          <div role="alert" className="bg-destructive/10 border border-destructive/30 rounded-2xl p-4 flex items-center gap-3">
+            <AlertCircle className="w-5 h-5 text-destructive shrink-0" />
+            <div className="flex-1 min-w-0">
+              <div className="text-sm font-bold">Couldn't load your active claims</div>
+              <div className="text-xs text-muted-foreground">This doesn't mean you have none — work you already claimed is unchanged.</div>
+            </div>
+            <button onClick={() => void refetchActive()} style={{ touchAction: "manipulation" }} className="shrink-0 min-h-11 px-3 text-xs font-black text-destructive underline underline-offset-2">Try again</button>
+          </div>
+        )}
+
         {/* Active claims */}
         {myActiveRequests.length > 0 && (
           <div className="bg-card border border-primary/30 rounded-2xl p-4">
@@ -577,7 +601,7 @@ export default function HelperDashboardScreen() {
                   });
                 }}
                 style={{ touchAction: "manipulation" }}
-                className="w-7 h-7 rounded-lg border border-border flex items-center justify-center hover:bg-muted transition-colors"
+                aria-label="Refresh requests" className="w-11 h-11 rounded-lg border border-border flex items-center justify-center hover:bg-muted transition-colors"
                 title="Refresh requests"
               >
                 <RefreshCw className="w-3 h-3" />
@@ -607,7 +631,22 @@ export default function HelperDashboardScreen() {
             ))}
           </div>
 
+          {nearbyStale && (
+            <div role="alert" className="mb-3 flex items-center gap-2 text-xs text-amber-400 bg-amber-400/10 border border-amber-400/25 rounded-xl px-3 py-2">
+              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+              <span className="flex-1">Couldn't refresh nearby requests — showing the last loaded list.</span>
+              <button onClick={() => void refetchNearby()} style={{ touchAction: "manipulation" }} className="shrink-0 min-h-11 px-2 font-black underline underline-offset-2">Try again</button>
+            </div>
+          )}
           {filtered.length === 0 ? (
+            nearbyLoadFailed ? (
+              <div role="alert" className="text-center py-8 text-muted-foreground">
+                <AlertCircle className="w-6 h-6 mx-auto mb-2 text-destructive" />
+                <p className="text-sm font-bold text-foreground">Couldn't load nearby requests</p>
+                <p className="text-xs mt-1 opacity-80">This doesn't mean there are none — please try again.</p>
+                <button onClick={() => void refetchNearby()} style={{ touchAction: "manipulation" }} className="mt-2 min-h-11 px-4 text-xs font-black text-primary underline underline-offset-2">Try again</button>
+              </div>
+            ) : (
             <div className="text-center py-8 text-muted-foreground">
               <MapPin className="w-6 h-6 mx-auto mb-2 opacity-30" />
               <p className="text-sm">
@@ -615,6 +654,7 @@ export default function HelperDashboardScreen() {
               </p>
               <p className="text-xs mt-1 opacity-60">You'll be notified when new requests appear</p>
             </div>
+            )
           ) : (
             <AnimatePresence initial={false}>
               {filtered.slice(0, 15).map(req => (
