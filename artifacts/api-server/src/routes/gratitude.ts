@@ -7,6 +7,7 @@ import { requireAuth } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/authz";
 import { communityPostLimiter, communityLikeLimiter, adminLimiter } from "../middlewares/rate-limit";
 import { moderatePostText } from "../lib/post-moderation";
+import { maskAnonymousHelpers } from "../lib/anonymous-giving";
 
 const router = Router();
 
@@ -89,7 +90,8 @@ router.get("/gratitude", async (req, res) => {
     ))
     .orderBy(desc(gratitudePostsTable.created_at))
     .limit(50);
-  return res.json(posts);
+  // Respect the helper's "Anonymous giving" toggle in the public feed.
+  return res.json(await maskAnonymousHelpers(posts));
 });
 
 // ── GET /admin/moderation-queue — posts held for review ───────────────────────
@@ -135,8 +137,10 @@ router.post("/admin/moderation-queue/:id/decide", requireAuth, requireAdmin(), a
     diaspora_hub_id: approvedAuthor?.diaspora_hub_id ?? null,
   };
 
-  // Now that it's approved, surface it to the live Community feed.
-  broadcast({ type: "new_gratitude", payload: publicPost });
+  // Now that it's approved, surface it to the live Community feed
+  // (helper masked if they opted into anonymous giving).
+  const [broadcastPost] = await maskAnonymousHelpers([publicPost]);
+  broadcast({ type: "new_gratitude", payload: broadcastPost });
   return res.json({ ok: true, id, decision: "approve", post: publicPost });
 });
 
@@ -213,10 +217,10 @@ router.post("/gratitude", requireAuth, communityPostLimiter, async (req, res) =>
 
   // Only broadcast to the live Community feed if it cleared moderation —
   // pending posts stay invisible until an admin approves them.
-  const publicPost = {
+  const [publicPost] = await maskAnonymousHelpers([{
     ...post,
     diaspora_hub_id: author.diaspora_hub_id ?? null,
-  };
+  }]);
   if (post.moderation_status === "approved") {
     broadcast({ type: "new_gratitude", payload: publicPost });
   }
