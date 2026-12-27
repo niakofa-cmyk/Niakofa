@@ -20,6 +20,8 @@ export interface AppNavItem {
   icon: typeof Map;
   href?: string;
   testId?: string;
+  /** Unread-count pill shown at the trailing edge; omitted/0 hides it. */
+  badge?: number;
   onClick?: () => void;
   isActive?: (location: string) => boolean;
 }
@@ -35,7 +37,7 @@ const onResourcesTab = (l: string) =>
   l.startsWith("/community") &&
   (searchParam("tab") === "resources" || searchParam("section") === "resources");
 
-export function getAppNavItems(opts: { openNotifications: () => void }): AppNavItem[] {
+export function getAppNavItems(opts: { openNotifications: () => void; notificationBadge?: number }): AppNavItem[] {
   return [
     { key: "dashboard", label: k("Dashboard"), icon: LayoutDashboard, href: "/dashboard",
       isActive: (l) => l.startsWith("/dashboard") },
@@ -74,6 +76,7 @@ export function getAppNavItems(opts: { openNotifications: () => void }): AppNavI
           onClick: () => window.openNia?.() }]
       : []),
     { key: "notifications", label: k("Notifications"), icon: Bell,
+      badge: opts.notificationBadge,
       onClick: opts.openNotifications },
     { key: "settings", label: k("Settings"), icon: Settings, href: "/settings",
       isActive: (l) => l.startsWith("/settings") },

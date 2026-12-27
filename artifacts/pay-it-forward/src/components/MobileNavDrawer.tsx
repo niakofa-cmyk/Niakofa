@@ -17,6 +17,8 @@ import { useAppContext } from "@/lib/AppContext";
 import { NotificationsDrawer } from "./NotificationsDrawer";
 import { getAppNavItems } from "@/lib/appNavItems";
 import { useBasics } from "@/lib/basics";
+import { useCommunityNotifications } from "@/components/community/useCommunityNotifications";
+import { notificationBadgeCount } from "@/lib/notification-badge";
 
 export function MobileNavDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [location] = useLocation();
@@ -29,7 +31,13 @@ export function MobileNavDrawer({ open, onClose }: { open: boolean; onClose: () 
   const tx = useBasics();
   const [accountOpen, setAccountOpen] = useState(false);
 
-  const items = getAppNavItems({ openNotifications: () => setNotifOpen(true) });
+  // Same server unread count as the BottomNav bell, so desktop/drawer
+  // users also see waiting notifications without opening the drawer.
+  const { unreadCount } = useCommunityNotifications();
+  const items = getAppNavItems({
+    openNotifications: () => setNotifOpen(true),
+    notificationBadge: notificationBadgeCount(unreadCount, 0),
+  });
 
   return (
     <>
@@ -62,7 +70,7 @@ export function MobileNavDrawer({ open, onClose }: { open: boolean; onClose: () 
                     Help Today, Pay It Forward Tomorrow.
                   </div>
                 </div>
-                <button onClick={onClose} className="p-1.5 rounded-full hover:bg-muted" aria-label={tx("Close navigation")}>
+                <button onClick={onClose} className="min-h-11 min-w-11 -mr-2 rounded-full hover:bg-muted flex items-center justify-center" aria-label={tx("Close navigation")}>
                   <X className="w-4 h-4" />
                 </button>
               </div>
@@ -115,6 +123,14 @@ export function MobileNavDrawer({ open, onClose }: { open: boolean; onClose: () 
                     >
                       <item.icon className="w-4 h-4 shrink-0" />
                       <span className="truncate">{tx(item.label)}</span>
+                      {item.badge != null && item.badge > 0 && (
+                        <span
+                          className="ml-auto min-w-5 h-5 px-1 rounded-full bg-destructive text-destructive-foreground text-[10px] font-black flex items-center justify-center shrink-0"
+                          aria-hidden="true"
+                        >
+                          {item.badge}
+                        </span>
+                      )}
                     </div>
                   );
                   if (item.href) {
@@ -129,6 +145,9 @@ export function MobileNavDrawer({ open, onClose }: { open: boolean; onClose: () 
                       key={item.key}
                       onClick={() => { item.onClick?.(); onClose(); }}
                       className="w-full text-left"
+                      aria-label={item.badge != null && item.badge > 0
+                        ? `${tx(item.label)}, ${tx("{{count}} unread", { count: item.badge })}`
+                        : undefined}
                     >
                       {content}
                     </button>
