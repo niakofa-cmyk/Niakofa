@@ -3,6 +3,7 @@ import { and, asc, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
 import {
   db,
   messageNotificationsTable,
+  userSettingsTable,
   usersTable,
 } from "@workspace/db";
 import { requireApproved, requireAuth } from "../middlewares/auth";
@@ -28,6 +29,11 @@ function cleanText(value: unknown, maxLength: number): string {
 }
 
 // GET /api/messages/people — approved People directory with ground-truth WS presence.
+// The "Profile discoverable" toggle (privacy_profile_visible) applies here
+// too: this directory is exactly "searching for people", so a hidden profile
+// must not be listed with name/city/presence just because the account is
+// approved. Search matches name only — matching email turned the directory
+// into an oracle that ties a guessed email address to a named account.
 router.get("/messages/people", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const userId = req.authenticatedUserId!;
   const query = cleanText(req.query.q, 100);
@@ -44,11 +50,19 @@ router.get("/messages/people", requireAuth, requireApproved, generalApiLimiter, 
       helper_status: usersTable.helper_status,
     })
     .from(usersTable)
+    .leftJoin(userSettingsTable, eq(userSettingsTable.user_id, usersTable.id))
     .where(and(
       eq(usersTable.approval_status, "approved"),
       eq(usersTable.is_suspended, false),
+      eq(usersTable.deletion_status, "active"),
+      // No settings row means the toggle was never touched (visible),
+      // matching lib/profile-visibility.ts semantics.
+      or(
+        isNull(userSettingsTable.privacy_profile_visible),
+        eq(userSettingsTable.privacy_profile_visible, true),
+      ),
       sql`${usersTable.id} <> ${userId}`,
-      ...(pattern ? [or(ilike(usersTable.name, pattern), ilike(usersTable.email, pattern))] : []),
+      ...(pattern ? [ilike(usersTable.name, pattern)] : []),
     ))
     .orderBy(asc(usersTable.name))
     .limit(100);
