@@ -1,7 +1,7 @@
 import { Router } from "express";
 import webpush from "web-push";
 import { db, pushSubscriptionsTable, usersTable, userSettingsTable } from "@workspace/db";
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and, sql, inArray } from "drizzle-orm";
 import { sendAlertEmail } from "../lib/mailer";
 import { logger } from "../lib/logger";
 import type { NotificationType } from "../lib/notification-types";
@@ -118,6 +118,25 @@ function haversineMiles(lat1: number, lng1: number, lat2: number, lng2: number):
     Math.sin(dLat / 2) ** 2 +
     Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+/**
+ * Profile promises "You'll receive requests from within this radius", but
+ * nearby alerts used only the caller's fixed radius (5/10/15 mi), so a
+ * helper who set a 1-mile service radius still got alerts 5 miles away.
+ * Emergency alerts bypass the radius, like every other preference gate.
+ * Missing/invalid setting = no extra restriction beyond the caller radius
+ * (schema default 10 mi is >= every non-emergency caller radius).
+ */
+export function withinServiceRadius(
+  distanceMiles: number,
+  serviceRadiusMiles: number | null | undefined,
+  isEmergency: boolean,
+): boolean {
+  if (isEmergency) return true;
+  if (serviceRadiusMiles == null || !Number.isFinite(serviceRadiusMiles) || serviceRadiusMiles <= 0) return true;
+  if (!Number.isFinite(distanceMiles)) return false;
+  return distanceMiles <= serviceRadiusMiles;
 }
 
 async function getSubsForUser(userId: number): Promise<webpush.PushSubscription[]> {
@@ -455,6 +474,19 @@ export async function sendPushToNearbyHelpers(
 
   if (excludeUserId != null) nearbyHelpers = nearbyHelpers.filter(h => h.id !== excludeUserId);
   if (nearbyHelpers.length === 0) return;
+
+  // Honor each helper's saved service radius for non-emergency alerts.
+  if (!isEmergency) {
+    const settingsRows = await db
+      .select({ user_id: userSettingsTable.user_id, service_radius_miles: userSettingsTable.service_radius_miles })
+      .from(userSettingsTable)
+      .where(inArray(userSettingsTable.user_id, nearbyHelpers.map(h => h.id)));
+    const radiusByHelper = new Map(settingsRows.map(r => [r.user_id, r.service_radius_miles]));
+    nearbyHelpers = nearbyHelpers.filter(h =>
+      h.lat != null && h.lng != null &&
+      withinServiceRadius(haversineMiles(lat, lng, h.lat, h.lng), radiusByHelper.get(h.id), false));
+    if (nearbyHelpers.length === 0) return;
+  }
 
   // Deliver push + email fallback for each nearby helper in parallel
   // Each helper's notif preference is checked (emergency bypasses)

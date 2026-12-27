@@ -4,6 +4,7 @@ import type {
   PushPayload,
   sendPushToAllHelpers as SendPushToAllHelpers,
   sendPushToUser as SendPushToUser,
+  withinServiceRadius as WithinServiceRadius,
 } from "../routes/push.js";
 
 process.env.VAPID_PUBLIC_KEY = "test-public-key";
@@ -31,6 +32,7 @@ jest.unstable_mockModule("drizzle-orm", () => ({
   eq: mockEq,
   and: mockAnd,
   sql: jest.fn(),
+  inArray: jest.fn((column: unknown, values: unknown) => ({ column, values })),
 }));
 
 jest.unstable_mockModule("web-push", () => ({
@@ -59,9 +61,10 @@ jest.unstable_mockModule("../middlewares/authz.js", () => ({
 let deliverToSubs: typeof DeliverToSubs;
 let sendPushToUser: typeof SendPushToUser;
 let sendPushToAllHelpers: typeof SendPushToAllHelpers;
+let withinServiceRadius: typeof WithinServiceRadius;
 
 beforeAll(async () => {
-  ({ deliverToSubs, sendPushToUser, sendPushToAllHelpers } = await import("../routes/push.js"));
+  ({ deliverToSubs, sendPushToUser, sendPushToAllHelpers, withinServiceRadius } = await import("../routes/push.js"));
 });
 
 beforeEach(() => {
@@ -233,5 +236,16 @@ describe("web-push subscription cleanup", () => {
     });
     expect(delivered.status).toBe("delivered");
     expect(sendNotification).toHaveBeenCalledTimes(1);
+  });
+
+  it("honors the helper service radius for non-emergency nearby alerts", () => {
+    expect(withinServiceRadius(0.5, 1, false)).toBe(true);
+    expect(withinServiceRadius(4.9, 1, false)).toBe(false);
+    expect(withinServiceRadius(4.9, 5, false)).toBe(true);
+    // No saved setting: caller radius alone decides.
+    expect(withinServiceRadius(4.9, undefined, false)).toBe(true);
+    expect(withinServiceRadius(4.9, null, false)).toBe(true);
+    // Emergency bypasses the radius like other preference gates.
+    expect(withinServiceRadius(14, 1, true)).toBe(true);
   });
 });
