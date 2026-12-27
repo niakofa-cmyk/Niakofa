@@ -1,0 +1,74 @@
+/* Niakofa v5 design tokens — Claude design review 2026-12-27.
+   Scoped under .nk-v5 so screens opt in one at a time; delete old
+   screen CSS only after all five areas ship on v5. Exact values are
+   the source of truth — do not drift (no off-token cards, no 13/15px
+   text, no 20px card radius; Lucide icons only). */
+.nk-v5 {
+  --nk5-page: #08182b;
+  --nk5-card: #0f243b;
+  --nk5-text: #ffffff;
+  --nk5-muted: #8ea6c0;
+  --nk5-divider: #1a334e;
+  --nk5-field-border: #64809e;
+  --nk5-cyan: #00cfff;
+  --nk5-amber: #ffb703;
+  --nk5-coral: #ff5a5f;
+  --nk5-card-radius: 12px;
+  --nk5-font-display: "Fraunces", ui-serif, Georgia, serif;
+  --nk5-font-body: "Figtree", ui-sans-serif, system-ui, sans-serif;
+  background: var(--nk5-page);
+  color: var(--nk5-text);
+  font-family: var(--nk5-font-body);
+  font-size: 16px;
+  line-height: 1.5;
+}
+.nk-v5 .nk5-title { font-family: var(--nk5-font-display); font-weight: 700; font-size: 30px; line-height: 1.15; }
+.nk-v5 .nk5-heading { font-family: var(--nk5-font-display); font-weight: 700; font-size: 24px; line-height: 1.2; }
+.nk-v5 .nk5-subheading { font-family: var(--nk5-font-display); font-weight: 700; font-size: 20px; line-height: 1.25; }
+.nk-v5 .nk5-body-lg { font-size: 17px; }
+.nk-v5 .nk5-body { font-size: 16px; }
+.nk-v5 .nk5-body-sm { font-size: 14px; }
+.nk-v5 .nk5-caption { font-size: 12px; color: var(--nk5-muted); }
+.nk-v5 .nk5-muted { color: var(--nk5-muted); }
+.nk-v5 .nk5-card {
+  background: var(--nk5-card);
+  border: 1px solid var(--nk5-divider);
+  border-radius: var(--nk5-card-radius);
+  padding: 16px;
+}
+.nk-v5 .nk5-divider { border-color: var(--nk5-divider); }
+.nk-v5 .nk5-field {
+  background: var(--nk5-page);
+  border: 1px solid var(--nk5-field-border);
+  border-radius: var(--nk5-card-radius);
+  color: var(--nk5-text);
+  min-height: 44px;
+  padding: 10px 12px;
+  font-size: 16px;
+}
+.nk-v5 .nk5-field:focus-visible { outline: 2px solid var(--nk5-cyan); outline-offset: 2px; }
+.nk-v5 .nk5-btn {
+  min-height: 44px; min-width: 44px;
+  border-radius: var(--nk5-card-radius);
+  font-family: var(--nk5-font-body); font-size: 16px; font-weight: 600;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 10px 16px; cursor: pointer;
+}
+.nk-v5 .nk5-btn:focus-visible { outline: 2px solid var(--nk5-cyan); outline-offset: 2px; }
+.nk-v5 .nk5-btn--act { background: var(--nk5-cyan); color: #08182b; border: 1px solid var(--nk5-cyan); }
+.nk-v5 .nk5-btn--need { background: var(--nk5-amber); color: #08182b; border: 1px solid var(--nk5-amber); }
+.nk-v5 .nk5-btn--danger { background: var(--nk5-coral); color: #08182b; border: 1px solid var(--nk5-coral); }
+.nk-v5 .nk5-btn--ghost { background: transparent; color: var(--nk5-text); border: 1px solid var(--nk5-field-border); }
+.nk-v5 .nk5-state {
+  background: var(--nk5-card); border: 1px solid var(--nk5-divider);
+  border-radius: var(--nk5-card-radius); padding: 24px 16px; text-align: center;
+}
+@media (min-width: 1280px) {
+  .nk-v5 .nk5-shell-inner { max-width: 1120px; margin: 0 auto; padding: 24px; }
+}
+@media (max-width: 480px) {
+  .nk-v5 .nk5-shell-inner { padding: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nk-v5 *, .nk-v5 *::before, .nk-v5 *::after { animation: none !important; transition: none !important; }
+}
