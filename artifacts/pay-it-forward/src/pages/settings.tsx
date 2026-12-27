@@ -105,6 +105,8 @@ function NotificationPreferences({ userId }: { userId: number }) {
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
 
   useEffect(() => {
+    setLoading(true);
+    setLoadFailed(false);
     fetchSettings(userId)
       .then((data) => {
         if (!data) setLoadFailed(true);
@@ -610,6 +612,8 @@ function NiaMissionSettings({ userId }: { userId: number }) {
   const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
+    setLoading(true);
+    setLoadFailed(false);
     fetchSettings(userId)
       .then((data) => {
         if (!data) setLoadFailed(true);
@@ -673,6 +677,7 @@ function NiaMissionSettings({ userId }: { userId: number }) {
                 <Switch
                   checked={prefs[item.key]}
                   onCheckedChange={() => toggle(item.key)}
+                  disabled={saving || loadFailed}
                 />
               </div>
               <p className="text-xs text-muted-foreground mt-1">{item.desc}</p>
@@ -704,6 +709,8 @@ function AccountPrivacy({ userId }: { userId: number }) {
   const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
+    setLoading(true);
+    setLoadFailed(false);
     fetchSettings(userId)
       .then((data) => {
         if (!data) setLoadFailed(true);
@@ -770,6 +777,7 @@ function AccountPrivacy({ userId }: { userId: number }) {
                 <Switch
                   checked={prefs[item.key]}
                   onCheckedChange={() => toggle(item.key)}
+                  disabled={saving || loadFailed}
                 />
               </div>
               <p className="text-xs text-muted-foreground mt-1">{item.desc}</p>
@@ -934,6 +942,8 @@ function HelperSettings({ userId }: { userId: number }) {
   const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
+    setLoading(true);
+    setLoadFailed(false);
     fetchSettings(userId)
       .then((data) => {
         if (!data) setLoadFailed(true);
@@ -981,6 +991,7 @@ function HelperSettings({ userId }: { userId: number }) {
               min={1}
               max={50}
               value={prefs.service_radius_miles}
+              disabled={saving || loadFailed}
               onChange={(e) =>
                 setPrefs((p) => ({
                   ...p,
@@ -1004,6 +1015,7 @@ function HelperSettings({ userId }: { userId: number }) {
               min={1}
               max={100}
               value={prefs.max_travel_miles}
+              disabled={saving || loadFailed}
               onChange={(e) =>
                 setPrefs((p) => ({
                   ...p,

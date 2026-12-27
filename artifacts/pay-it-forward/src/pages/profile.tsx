@@ -286,6 +286,8 @@ function NotificationPrefsDialog({ onClose, userId }: { onClose: () => void; use
   const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
+    setLoading(true);
+    setLoadFailed(false);
     fetchSettings(userId).then(data => {
       if (!data) setLoadFailed(true);
       if (data) setPrefs({
@@ -335,7 +337,11 @@ function NotificationPrefsDialog({ onClose, userId }: { onClose: () => void; use
             {(Object.keys(prefs) as (keyof typeof prefs)[]).map(key => (
               <div key={key} className="flex items-center justify-between p-3 bg-background rounded-xl border border-border mb-2">
                 <span className="text-sm">{labels[key]}</span>
-                <Switch checked={prefs[key]} onCheckedChange={() => toggle(key)} />
+                <Switch
+                  checked={prefs[key]}
+                  onCheckedChange={() => toggle(key)}
+                  disabled={saving || loadFailed}
+                />
               </div>
             ))}
             {/* Emergency + task coordination alerts always send by design
@@ -374,6 +380,8 @@ function AccountPrivacyDialog({ onClose, userId }: { onClose: () => void; userId
   const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
+    setLoading(true);
+    setLoadFailed(false);
     fetchSettings(userId).then(data => {
       if (!data) setLoadFailed(true);
       if (data) setPrefs({
@@ -420,7 +428,11 @@ function AccountPrivacyDialog({ onClose, userId }: { onClose: () => void; userId
             <div key={item.key} className="p-3 bg-background rounded-xl border border-border">
               <div className="flex items-center justify-between mb-0.5">
                 <span className="text-sm font-semibold">{item.label}</span>
-                <Switch checked={prefs[item.key]} onCheckedChange={() => toggle(item.key)} />
+                <Switch
+                  checked={prefs[item.key]}
+                  onCheckedChange={() => toggle(item.key)}
+                  disabled={saving || loadFailed}
+                />
               </div>
               <p className="text-[11px] text-muted-foreground">{item.desc}</p>
             </div>
@@ -679,6 +691,8 @@ function HelperSettingsDialog({ onClose, userId }: { onClose: () => void; userId
   const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
+    setLoading(true);
+    setLoadFailed(false);
     fetchSettings(userId).then(data => {
       if (!data) setLoadFailed(true);
       if (data) {
@@ -717,12 +731,13 @@ function HelperSettingsDialog({ onClose, userId }: { onClose: () => void; userId
               <span className="text-primary font-black text-sm">{radius} mile{radius !== 1 ? "s" : ""}</span>
             </div>
             <input
-              type="range" min={1} max={25} step={1} value={radius}
+              type="range" min={1} max={50} step={1} value={radius}
               onChange={e => setRadius(parseInt(e.target.value))}
+              disabled={saving || loadFailed}
               className="w-full accent-primary h-2"
             />
             <div className="flex justify-between text-[10px] text-muted-foreground mt-1">
-              <span>1 mile</span><span>25 miles</span>
+              <span>1 mile</span><span>50 miles</span>
             </div>
             <p className="text-[11px] text-muted-foreground mt-2 leading-relaxed">
               You'll receive requests from within this radius of your current location.
@@ -735,6 +750,7 @@ function HelperSettingsDialog({ onClose, userId }: { onClose: () => void; userId
                 <button
                   key={opt.id}
                   onClick={() => toggleSpecialty(opt.id)}
+                  disabled={saving || loadFailed}
                   className={`text-xs px-3 min-h-11 rounded-full border font-semibold transition-all ${
                     specialties.includes(opt.id)
                       ? "bg-primary/20 border-primary/60 text-primary"
