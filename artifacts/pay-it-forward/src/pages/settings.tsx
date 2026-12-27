@@ -1,7 +1,7 @@
 import { reportClientSideEffectFailure } from "@/lib/client-error-reporting";
 
 import { useState, useEffect } from "react";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { authHeaders, setToken } from "@/lib/auth";
 import { safeStorage } from "@/lib/safeStorage";
 import { Input } from "@/components/ui/input";
@@ -1161,18 +1161,17 @@ const GROUP_LABELS: Record<SettingsSection["group"], string> = {
 
 export default function SettingsPage() {
   const [, setLocation] = useLocation();
+  const search = useSearch();
   const { currentUser, logout } = useAppContext();
 
-  // Read ?section= query param to allow deep-linking from profile page
-  const initialSection = new URLSearchParams(window.location.search).get("section");
-  const [activeSection, setActiveSection] = useState<string | null>(initialSection);
+  // The ?section= query param is the source of truth (deep links from
+  // profile/bottom nav, browser back/forward, and refresh all agree).
+  // Previously it was read once into state: section taps never updated the
+  // URL, and an unknown or helper-only section for a non-helper rendered
+  // a blank page under a "Settings" header.
+  const requestedSection = new URLSearchParams(search).get("section");
   const [deleteConfirmed, setDeleteConfirmed] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
-
-  if (!currentUser) {
-    setLocation("/login");
-    return null;
-  }
 
   const sections: SettingsSection[] = [
     {
@@ -1249,7 +1248,7 @@ export default function SettingsPage() {
     },
   ];
 
-  if (currentUser.is_helper) {
+  if (currentUser?.is_helper) {
     sections.splice(2, 0,
       {
         id: "helper-settings",
@@ -1270,8 +1269,25 @@ export default function SettingsPage() {
     );
   }
 
-  const activeEntry = sections.find((s) => s.id === activeSection) ?? null;
+  const activeEntry = sections.find((s) => s.id === requestedSection) ?? null;
+  const activeSection = activeEntry?.id ?? null;
   const CurrentComponent = activeEntry?.component ?? null;
+
+  useEffect(() => {
+    if (!currentUser) {
+      setLocation("/login", { replace: true });
+    } else if (requestedSection && !activeEntry) {
+      // Unknown section, or a helper-only deep link for a non-helper:
+      // fall back to the section list instead of a blank page.
+      setLocation("/settings", { replace: true });
+    }
+  }, [currentUser, requestedSection, activeEntry, setLocation]);
+
+  useEffect(() => {
+    if (activeSection !== "delete-account") setDeleteConfirmed(false);
+  }, [activeSection]);
+
+  if (!currentUser) return null;
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
@@ -1280,8 +1296,11 @@ export default function SettingsPage() {
         <Button
           variant="ghost"
           size="icon"
+          aria-label={activeSection ? "Back to settings list" : "Back to profile"}
           onClick={() =>
-            activeSection ? setActiveSection(null) : setLocation("/profile")
+            activeSection
+              ? setLocation("/settings", { replace: true })
+              : setLocation("/profile")
           }
           className="rounded-full shrink-0"
           style={{ touchAction: "manipulation" }}
@@ -1318,7 +1337,7 @@ export default function SettingsPage() {
                             ? "border-destructive/30 hover:border-destructive/50"
                             : "border-border hover:border-primary/40 hover:bg-card/80"
                         }`}
-                        onClick={() => setActiveSection(section.id)}
+                        onClick={() => setLocation(`/settings?section=${section.id}`)}
                       >
                         <div className="flex items-center gap-3 flex-1 min-w-0">
                           <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
