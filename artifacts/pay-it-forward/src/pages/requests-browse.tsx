@@ -127,7 +127,7 @@ export default function RequestsBrowsePage() {
 
       {/* Header */}
       <div className="sticky top-0 z-20 bg-card/95 backdrop-blur-xl border-b border-border">
-        <div className="px-4 pt-safe pt-4 pb-3">
+        <div className="px-4 pt-[calc(1rem+env(safe-area-inset-top,0px))] pb-3">
           <div className="flex items-center justify-between mb-3">
             <div>
               <h1 className="text-xl font-black uppercase tracking-widest text-foreground">Browse Requests</h1>
@@ -140,7 +140,7 @@ export default function RequestsBrowsePage() {
                 aria-label="Refresh requests"
                 onClick={handleRefresh}
                 disabled={isFetching}
-                className="w-9 h-9 rounded-full bg-muted flex items-center justify-center active:scale-95 transition-all disabled:opacity-50"
+                className="w-11 h-11 shrink-0 rounded-full bg-muted flex items-center justify-center active:scale-95 transition-all disabled:opacity-50"
               >
                 <RefreshCw className={`w-4 h-4 text-muted-foreground ${isFetching ? "animate-spin" : ""}`} />
               </button>
@@ -148,7 +148,7 @@ export default function RequestsBrowsePage() {
                 aria-label="Toggle filters"
                 aria-expanded={filtersOpen}
                 onClick={() => setFiltersOpen(p => !p)}
-                className={`flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-bold transition-all active:scale-95 ${
+                className={`flex min-h-11 items-center gap-1.5 px-3 py-2 rounded-full text-xs font-bold transition-all active:scale-95 ${
                   hasActiveFilters
                     ? "bg-primary text-primary-foreground shadow-[0_0_10px_rgba(0,212,255,0.3)]"
                     : "bg-muted text-muted-foreground"
@@ -170,13 +170,13 @@ export default function RequestsBrowsePage() {
               value={search}
               onChange={e => setSearch(e.target.value)}
               style={{ fontSize: "16px" }}
-              className="w-full bg-muted border border-border rounded-2xl pl-9 pr-9 py-2.5 text-sm placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-primary/40"
+              className="min-h-11 w-full bg-muted border border-border rounded-2xl pl-9 pr-11 py-2.5 text-sm placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-primary/40"
             />
             {search && (
               <button
                 aria-label="Clear search"
                 onClick={() => setSearch("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2"
+                className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center"
               >
                 <X className="w-4 h-4 text-muted-foreground" />
               </button>
@@ -203,7 +203,7 @@ export default function RequestsBrowsePage() {
                         key={s}
                         aria-pressed={sort === s}
                         onClick={() => setSort(s)}
-                        className={`px-3 py-1.5 rounded-full text-[11px] font-bold transition-all active:scale-95 ${
+                        className={`inline-flex min-h-11 items-center px-3 py-1.5 rounded-full text-[11px] font-bold transition-all active:scale-95 ${
                           sort === s ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground border border-border"
                         }`}
                       >
@@ -222,7 +222,7 @@ export default function RequestsBrowsePage() {
                         key={u}
                         aria-pressed={urgencyFilter === u}
                         onClick={() => setUrgencyFilter(u)}
-                        className={`px-3 py-1.5 rounded-full text-[11px] font-bold transition-all active:scale-95 ${
+                        className={`inline-flex min-h-11 items-center px-3 py-1.5 rounded-full text-[11px] font-bold transition-all active:scale-95 ${
                           urgencyFilter === u ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground border border-border"
                         }`}
                       >
@@ -241,7 +241,7 @@ export default function RequestsBrowsePage() {
                         key={p}
                         aria-pressed={paymentFilter === p}
                         onClick={() => setPaymentFilter(p)}
-                        className={`px-3 py-1.5 rounded-full text-[11px] font-bold transition-all active:scale-95 ${
+                        className={`inline-flex min-h-11 items-center px-3 py-1.5 rounded-full text-[11px] font-bold transition-all active:scale-95 ${
                           paymentFilter === p ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground border border-border"
                         }`}
                       >
@@ -252,7 +252,7 @@ export default function RequestsBrowsePage() {
                 </div>
 
                 {hasActiveFilters && (
-                  <button onClick={clearFilters} className="text-xs text-destructive font-bold underline">
+                  <button onClick={clearFilters} className="inline-flex min-h-11 items-center text-xs text-destructive font-bold underline">
                     Clear all filters
                   </button>
                 )}
@@ -268,7 +268,7 @@ export default function RequestsBrowsePage() {
               key={cat}
               aria-pressed={categoryFilter === cat}
               onClick={() => setCategoryFilter(cat)}
-              className={`shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold transition-all active:scale-95 whitespace-nowrap ${
+              className={`shrink-0 inline-flex min-h-11 items-center px-3 py-1.5 rounded-full text-[11px] font-bold transition-all active:scale-95 whitespace-nowrap ${
                 categoryFilter === cat
                   ? "bg-primary text-primary-foreground shadow-[0_0_8px_rgba(0,212,255,0.25)]"
                   : "bg-muted text-muted-foreground border border-border"
