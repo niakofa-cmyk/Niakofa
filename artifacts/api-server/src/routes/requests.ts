@@ -38,6 +38,7 @@ import {
   type EmergencyRequestLocationViewer,
 } from "../lib/helper-tracking";
 import { fuzzRequestCoordinates } from "../lib/request-location";
+import { toPublicNearbyRequest } from "../lib/request-nearby-public";
 import type { TrustTier } from "@workspace/trust-tiers";
 import { stripTags } from "../lib/sanitize";
 import { logger } from "../lib/logger";
@@ -368,15 +369,13 @@ router.get("/requests/nearby", async (req, res) => {
   const userMap = Object.fromEntries(users.map(u => [u.id, u]));
 
   res.locals.requestEmergencyCoordinatesAlreadyFuzzed = true;
-  return res.json(approximateNearby.map(r => {
-    return {
-      ...r,
-      requester_name: userMap[r.requester_id]?.name ?? null,
-      requester_avatar: userMap[r.requester_id]?.avatar_url ?? null,
-      helper_name: null,
-      estimated_duration_min: Math.round(r.distance_miles * 3),
-    };
-  }));
+  // Allowlist only — spreading the raw row leaked geog (exact point),
+  // hardship notes, Stripe travel-auth ids, and operation keys publicly.
+  return res.json(approximateNearby.map(r => toPublicNearbyRequest({
+    ...r,
+    requester_name: userMap[r.requester_id]?.name ?? null,
+    requester_avatar: userMap[r.requester_id]?.avatar_url ?? null,
+  })));
 });
 
 router.get("/requests", requireAuth, async (req, res) => {
