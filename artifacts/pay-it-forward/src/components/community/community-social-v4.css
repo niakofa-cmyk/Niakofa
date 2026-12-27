@@ -286,7 +286,7 @@
 .nk-history-title { color: var(--nk-ink); font-size: .87rem; font-weight: 900; }
 .nk-history-body { color: #667771; font-size: .76rem; line-height: 1.5; }
 .nk-history-time { margin-top: .15rem; color: #8a9990; font-size: .65rem; font-weight: 700; }
-.nk-history-action { display: grid; width: 2rem; height: 2rem; flex: 0 0 auto; place-items: center; border-radius: 50%; background: #e3eee5; color: var(--nk-teal); cursor: pointer; }
+.nk-history-action { display: grid; width: 2.75rem; height: 2.75rem; flex: 0 0 auto; place-items: center; border-radius: 50%; background: #e3eee5; color: var(--nk-teal); cursor: pointer; }
 .nk-history-empty { display: flex; min-height: 18rem; flex-direction: column; align-items: center; justify-content: center; padding: 2rem; border: 1px solid rgba(24,61,59,.08); border-radius: 1.2rem; background: rgba(255,254,249,.72); color: #72837e; text-align: center; }
 .nk-history-empty h2 { margin: 1rem 0 .35rem; color: var(--nk-ink); font: 700 1.3rem Georgia, serif; }
 .nk-history-empty p { max-width: 23rem; margin: 0; font-size: .8rem; line-height: 1.55; }

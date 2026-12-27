@@ -5,6 +5,8 @@ import { useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { MobileNavDrawer } from "./MobileNavDrawer";
 import { NotificationsDrawer, type LiveNotification } from "./NotificationsDrawer";
+import { useCommunityNotifications } from "@/components/community/useCommunityNotifications";
+import { notificationBadgeCount } from "@/lib/notification-badge";
 import { useWebSocket } from "@/lib/useWebSocket";
 import { useAppContext } from "@/lib/AppContext";
 import type { HelpRequest } from "@workspace/api-client-react";
@@ -67,13 +69,23 @@ export function BottomNav() {
   const activeJobHref = activeRequestId ? `/request/${activeRequestId}` : "/";
   const [notifOpen, setNotifOpen] = useState(false);
   const [navDrawerOpen, setNavDrawerOpen] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(0);
+  // Persisted unread count from the server (same source as the Community
+  // shell bell): seeded on load, updated live via message_notification,
+  // and only drops when notifications are marked read in the drawer.
+  const { unreadCount: serverUnreadCount } = useCommunityNotifications();
+  // Live-only socket events below (request chat, nearby request, pledge,
+  // circle live) create no notification row, so they are counted locally
+  // and cleared when the drawer opens. Previously the badge was local-only:
+  // it read 0 after reload despite unread notifications waiting, and
+  // opening the drawer cleared it even if nothing was marked read.
+  const [liveUnreadCount, setLiveUnreadCount] = useState(0);
+  const unreadCount = notificationBadgeCount(serverUnreadCount, liveUnreadCount);
   const seenIds = useRef(new Set<string>());
 
   const addNotif = (n: LiveNotification) => {
     if (seenIds.current.has(n.id)) return;
     seenIds.current.add(n.id);
-    setUnreadCount(prev => Math.min(prev + 1, 99));
+    setLiveUnreadCount(prev => Math.min(prev + 1, 99));
   };
 
   useWebSocket((event) => {
@@ -149,7 +161,9 @@ export function BottomNav() {
 
   const openNotifications = () => {
     setNotifOpen(true);
-    setUnreadCount(0);
+    // Clear only the live-only count; persisted notifications stay unread
+    // (and badged) until marked read in the drawer.
+    setLiveUnreadCount(0);
   };
 
   // ── Map route: floating corner icon + pop-up nav panel ────────────────────
