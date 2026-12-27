@@ -1,18 +1,28 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
-import { LockKeyhole, MessageCircle, Search, X } from "lucide-react";
+import { LockKeyhole, MapPin, MessageCircle, Search, X } from "lucide-react";
 import { authHeaders } from "@/lib/auth";
+import { useAppContext } from "@/lib/AppContext";
+import { resolvePeopleCity } from "@/lib/people-city";
 import { MessageAvatar } from "@/components/messages/MessageAvatar";
-import { PeopleDiscoveryView } from "@/components/community/CommunityDiscoveryViews";
 import "@/components/community/CommunityHomeView.css";
 
 type Person = {
   id: number;
   name: string;
   avatar_url: string | null;
+  city?: string | null;
 };
 
-export function CommunityPeopleView({ hubId }: { hubId: number | null }) {
+/**
+ * People is scoped to the account's city (Fort Worth pilot fallback),
+ * matching the shell/profile place label. It deliberately does not use
+ * the member's Diaspora Hub: Hubs are deferred, and a hub city (e.g.
+ * New York) is not the member's local community.
+ */
+export function CommunityPeopleView() {
+  const { currentUser } = useAppContext();
+  const peopleCity = resolvePeopleCity(currentUser?.city);
   const [query, setQuery] = useState("");
   const [people, setPeople] = useState<Person[]>([]);
   const [loading, setLoading] = useState(false);
@@ -24,24 +34,24 @@ export function CommunityPeopleView({ hubId }: { hubId: number | null }) {
     const value = query.trim();
     requestRef.current?.abort();
     setError(null);
-
-    if (value.length < 2) {
+    if (value.length === 1) {
       setPeople([]);
       setLoading(false);
       return;
     }
-
     const controller = new AbortController();
     requestRef.current = controller;
     setLoading(true);
+    const params = new URLSearchParams({ city: peopleCity });
+    if (value.length >= 2) params.set("q", value);
     const timer = window.setTimeout(() => {
-      void fetch(`/api/messages/direct/users?q=${encodeURIComponent(value)}`, {
+      void fetch(`/api/messages/direct/users?${params.toString()}`, {
         headers: authHeaders(),
         signal: controller.signal,
       })
         .then(async (response) => {
           const data = await response.json().catch(() => ({})) as { users?: Person[]; error?: string };
-          if (!response.ok) throw new Error(data.error || "Could not search approved neighbors.");
+          if (!response.ok) throw new Error(data.error || "Could not load approved neighbors.");
           return Array.isArray(data.users) ? data.users : [];
         })
         .then((users) => {
@@ -50,27 +60,28 @@ export function CommunityPeopleView({ hubId }: { hubId: number | null }) {
         .catch((reason: unknown) => {
           if (!controller.signal.aborted) {
             setPeople([]);
-            setError(reason instanceof Error ? reason.message : "Could not search approved neighbors.");
+            setError(reason instanceof Error ? reason.message : "Could not load approved neighbors.");
           }
         })
         .finally(() => {
           if (!controller.signal.aborted) setLoading(false);
         });
     }, 220);
-
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [query, retryKey]);
+  }, [query, retryKey, peopleCity]);
+
+  const searching = query.trim().length >= 2;
 
   return (
     <section aria-label="Community people" className="nia-people">
       <header className="nia-people__hero">
         <p className="nia-people__eyebrow">Niakofa · Community</p>
-        <h1 className="nia-people__title">People</h1>
+        <h1 className="nia-people__title">People in {peopleCity}</h1>
         <p className="nia-people__lede">
-          Find approved neighbors and begin a private conversation. No connection status—just a way to say hello.
+          Find approved neighbors in {peopleCity} and begin a private conversation. No connection status—just a way to say hello.
         </p>
         <label className="nia-people__search">
           <Search className="nia-people__search-icon h-4 w-4" aria-hidden="true" />
@@ -94,12 +105,12 @@ export function CommunityPeopleView({ hubId }: { hubId: number | null }) {
             </button>
           )}
         </label>
-        <p className="nia-people__privacy"><LockKeyhole className="h-3.5 w-3.5" aria-hidden="true" /> Only approved neighbors appear in direct-message search. Email addresses stay private.</p>
+        <p className="nia-people__privacy"><LockKeyhole className="h-3.5 w-3.5" aria-hidden="true" /> Only approved neighbors appear here. Email addresses stay private.</p>
       </header>
 
       <div className="mt-3" aria-live="polite">
           {loading && (
-            <div className="nia-people__results" role="status" aria-label="Searching approved neighbors">
+            <div className="nia-people__results" role="status" aria-label="Loading approved neighbors">
               {[0, 1, 2, 3].map((item) => (
                 <div key={item} className="nia-people__person" aria-hidden="true">
                   <div className="h-10 w-10 animate-pulse rounded-full bg-[#edf1f4]" />
@@ -117,13 +128,15 @@ export function CommunityPeopleView({ hubId }: { hubId: number | null }) {
                 className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl border border-[#e8b99f] bg-white px-4 font-bold text-[#a94f25] transition hover:bg-[#fff3eb]"
                 data-testid="button-retry-people-search"
               >
-                Try search again
+                Try again
               </button>
             </div>
           )}
-          {!loading && !error && query.trim().length >= 2 && people.length === 0 && (
+          {!loading && !error && people.length === 0 && (
             <div className="nia-people__result-box">
-              No approved neighbors found for that search. Try another name.
+              {searching
+                ? `No approved neighbors in ${peopleCity} found for that search. Try another name.`
+                : `No approved neighbors in ${peopleCity} yet. As neighbors join and are approved, they will appear here.`}
             </div>
           )}
           {!loading && people.length > 0 && (
@@ -131,7 +144,13 @@ export function CommunityPeopleView({ hubId }: { hubId: number | null }) {
               {people.map((person) => (
                 <article key={person.id} className="nia-people__person" data-testid={`card-approved-neighbor-${person.id}`}>
                   <MessageAvatar name={person.name} avatarUrl={person.avatar_url} size={40} />
-                  <p className="nia-people__person-name" data-testid={`text-neighbor-name-${person.id}`}>{person.name}</p>
+                  <div className="min-w-0">
+                    <p className="nia-people__person-name" data-testid={`text-neighbor-name-${person.id}`}>{person.name}</p>
+                    <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                      <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      {person.city?.trim() || "City not listed"}
+                    </p>
+                  </div>
                   <Link
                     href={`/messages?mode=direct&recipientId=${encodeURIComponent(String(person.id))}`}
                     className="nia-people__message"
@@ -145,16 +164,10 @@ export function CommunityPeopleView({ hubId }: { hubId: number | null }) {
               ))}
             </div>
           )}
-          {!query.trim() && (
+          {query.trim().length === 1 && (
             <p className="nia-people__status">Search with at least two characters to find an approved neighbor.</p>
           )}
       </div>
-
-      {hubId !== null && !query.trim() && (
-        <div className="nia-people__discovery">
-          <PeopleDiscoveryView hubId={hubId} />
-        </div>
-      )}
     </section>
   );
 }

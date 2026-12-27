@@ -168,7 +168,9 @@ describe("Community Social V4 view boundaries", () => {
   });
 
   test("People searches approved users and enters the existing direct-message flow", () => {
-    assert.match(people, /\/api\/messages\/direct\/users\?q=/);
+    assert.match(people, /\/api\/messages\/direct\/users\?\$\{params\.toString\(\)\}/);
+    assert.match(people, /resolvePeopleCity\(currentUser\?\.city\)/);
+    assert.doesNotMatch(people, /PeopleDiscoveryView|hubId/);
     assert.match(people, /headers: authHeaders\(\)/);
     assert.match(people, /\/messages\?mode=direct&recipientId=/);
     assert.match(people, /Email addresses stay private/);

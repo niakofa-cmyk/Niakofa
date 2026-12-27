@@ -168,7 +168,7 @@ export default function CommunityScreen() {
             openComposerSignal={openMomentsComposerSignal + scopedSparkComposerSignal}
           />
         )}
-        {normalizedSection === "people" && <CommunityPeopleView hubId={effectiveHubId} />}
+        {normalizedSection === "people" && <CommunityPeopleView />}
         {normalizedSection === "exchange" && <CommunityExchangeView />}
         {normalizedSection === "hubs" && <CommunityHubsView hubId={effectiveHubId} />}
         {normalizedSection === "requests" && <CommunityRequestsView />}

@@ -248,7 +248,12 @@ router.get("/messages/direct/blocked-users", requireAuth, requireApproved, gener
 router.get("/messages/direct/users", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const userId = req.authenticatedUserId!;
   const query = String(req.query.q ?? "").trim();
-  if (query.length < 2) return res.json({ users: [] });
+  // Optional city scope for the People surface: the account city (Fort
+  // Worth pilot fallback client-side), never a Diaspora Hub city. People
+  // with no listed city stay visible; a known different city is excluded.
+  // With a city and no query this lists approved neighbors in that city.
+  const city = String(req.query.city ?? "").split(",")[0].trim().toLowerCase().replace(/\s+/g, " ");
+  if (query.length < 2 && !city) return res.json({ users: [] });
 
   const pattern = `%${query.replace(/[%_]/g, "\\$&")}%`;
   const candidates = await db
@@ -256,20 +261,30 @@ router.get("/messages/direct/users", requireAuth, requireApproved, generalApiLim
       id: usersTable.id,
       name: usersTable.name,
       avatar_url: usersTable.avatar_url,
+      city: usersTable.city,
     })
     .from(usersTable)
     .where(and(
       eq(usersTable.approval_status, "approved"),
       eq(usersTable.is_suspended, false),
       ne(usersTable.id, userId),
-      or(ilike(usersTable.name, pattern), ilike(usersTable.email, pattern)),
+      ...(query.length >= 2
+        ? [or(ilike(usersTable.name, pattern), ilike(usersTable.email, pattern))]
+        : []),
     ))
     .orderBy(asc(usersTable.name))
-    .limit(20);
+    .limit(city ? 200 : 20);
 
   const users = [];
   for (const candidate of candidates) {
-    if (!(await isBlockedBetween(userId, candidate.id))) users.push(serializeUser(candidate));
+    if (users.length >= 20) break;
+    if (city) {
+      const candidateCity = (candidate.city ?? "").split(",")[0].trim().toLowerCase().replace(/\s+/g, " ");
+      if (candidateCity && candidateCity !== city) continue;
+    }
+    if (!(await isBlockedBetween(userId, candidate.id))) {
+      users.push({ ...serializeUser(candidate), city: candidate.city ?? null });
+    }
   }
   return res.json({ users });
 });
