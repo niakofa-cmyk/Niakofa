@@ -29,6 +29,7 @@ const sendPushToUser = jest.fn(async () => undefined);
 const settleRequestCancellation = jest.fn(async () => ({ status: "settled" }));
 const resolveHeldSettlement = jest.fn(async () => ({ ok: true, status: "settled" }));
 const finalizeCancellationDisputeAward = jest.fn(async () => ({ ok: true }));
+const resolveCancellationDispute = jest.fn(async () => ({ ok: true, status: "settled" }));
 const db = {
   select: jest.fn(() => ({
     from: () => ({
@@ -63,7 +64,7 @@ jest.unstable_mockModule("../lib/logger", () => ({
 }));
 jest.unstable_mockModule("../lib/cancellation-settlement", () => ({
   finalizeCancellationDisputeAward,
-  resolveCancellationDispute: jest.fn(async () => ({ ok: true, status: "settled" })),
+  resolveCancellationDispute,
   settleRequestCancellation,
   resolveHeldSettlement,
 }));
@@ -137,6 +138,17 @@ describe("cancellation lifecycle timeouts", () => {
     expect(sendPushToUser).toHaveBeenCalledWith(18, expect.objectContaining({
       title: "Cancellation review decided by default",
     }));
+  });
+
+  it.each([
+    ["pays verified completed work", { decision_defaulted: false }, "helper"],
+    ["refunds work no administrator verified", { decision_defaulted: true }, "requester"],
+  ])("missed dispute deadline %s", async (_label, evidence, awardTo) => {
+    resolveCancellationDispute.mockClear();
+    selectResults = [[], [], [], [], [], [], [{ ...reviewRow, status: "dispute_pending", evidence }], [], [], []];
+    updateResults = [];
+    await processCancellationLifecycle(new Date("2027-01-12T23:00:00Z"));
+    expect(resolveCancellationDispute).toHaveBeenCalledWith(expect.objectContaining({ awardTo }));
   });
 
   it("finalizes a requester-awarded dispute when the appeal decision deadline passes", async () => {

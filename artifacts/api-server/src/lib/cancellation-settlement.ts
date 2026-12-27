@@ -456,6 +456,8 @@ export interface ResolveSettlementInput {
   /** Administrator-verified travel expense, in cents. */
   verifiedTravelCents?: number;
   note?: string;
+  /** True when the decision deadline passed and no administrator verified the work. */
+  defaulted?: boolean;
   stripeClient?: Stripe;
 }
 
@@ -574,6 +576,9 @@ export async function resolveHeldSettlement(input: ResolveSettlementInput): Prom
       travel_stripe_transfer_id: moved.travelStripeTransferId ?? null,
       status: finalStatus,
       notes: input.note ?? null,
+      evidence: sql`${requestCancellationSettlementsTable.evidence} || ${JSON.stringify({
+        decision_defaulted: input.defaulted === true,
+      })}::jsonb`,
       dispute_decision_due_at: disputedCents > 0
         ? row.dispute_decision_due_at ?? addCancellationBusinessDays(new Date(), 5)
         : null,

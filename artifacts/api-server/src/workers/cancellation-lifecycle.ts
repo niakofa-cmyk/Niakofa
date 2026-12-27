@@ -190,6 +190,7 @@ export async function processCancellationLifecycle(now = new Date()): Promise<vo
       settlementId: row.id,
       completedShare: row.stage === "after_work_started" ? helperShare : undefined,
       arrivalConfirmed: row.stage === "after_work_started" ? undefined : evidence["arrival_verified"] === true,
+      defaulted: true,
       note: "Defaulted at the five-business-day deadline using submitted work and reliable arrival records; unsupported amounts were refunded.",
     });
     if (result.ok) {
@@ -206,16 +207,26 @@ export async function processCancellationLifecycle(now = new Date()): Promise<vo
     lte(requestCancellationSettlementsTable.dispute_decision_due_at, now),
   )).limit(100);
   for (const row of disputedDefaults) {
+    // Evidence-based default: work an administrator already verified is paid;
+    // a share nobody verified stays unsupported and goes back to the requester.
+    const evidence = row.evidence && typeof row.evidence === "object"
+      ? row.evidence as Record<string, unknown>
+      : {};
+    const awardTo = evidence["decision_defaulted"] === false ? "helper" : "requester";
     const result = await resolveCancellationDispute({
       settlementId: row.id,
-      awardTo: "requester",
-      note: "The disputed amount defaulted to the requester because no administrator decision was recorded within five business days.",
+      awardTo,
+      note: awardTo === "helper"
+        ? "No dispute decision was recorded within five business days; the amount an administrator had verified as completed is paid to the helper."
+        : "No administrator verified the disputed work within five business days; the unsupported amount is awarded to the requester.",
     });
     if (result.ok) {
       await notifyCancellationParticipants(
         { id: row.request_id, requester_id: row.requester_id, helper_id: row.helper_id },
         "Disputed amount decided by default",
-        "No administrator decision was recorded within five business days. The disputed amount was awarded to the requester and remains held during the 7-calendar-day appeal window; it is refunded if no appeal is filed.",
+        awardTo === "helper"
+          ? "No dispute decision was recorded within five business days. The amount verified as completed work goes to the helper. Either party may file the single appeal within 7 calendar days."
+          : "No administrator verified the disputed work within five business days. The disputed amount was awarded to the requester and remains held during the 7-calendar-day appeal window; it is refunded if no appeal is filed.",
       );
     }
   }

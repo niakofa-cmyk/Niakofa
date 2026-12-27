@@ -260,6 +260,11 @@ export async function executeHelperPayout(
             dispute_reversed_from_helper: false,
             dispute_finalized_at: settlement.appeal_submitted_at ? new Date() : settlement.dispute_finalized_at,
           } : {}),
+          // A reviewed decision whose payout finished late still gets its
+          // full 7-calendar-day dispute window.
+          ...(settlement.decision_due_at && !settlement.dispute_deadline_at && !settlement.dispute_submitted_at
+            ? { dispute_deadline_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) }
+            : {}),
           updated_at: new Date(),
         }).where(and(
           eq(requestCancellationSettlementsTable.id, settlementId),
