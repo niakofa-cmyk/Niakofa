@@ -22,7 +22,7 @@ import { verifyToken } from "../middlewares/auth";
 import { db, chatMessagesTable, requestsTable, usersTable, directConversationMembersTable, directConversationsTable, directMessageBlocksTable } from "@workspace/db";
 import { and, eq, or } from "drizzle-orm";
 import { buildWsOriginAllowlist, isWsOriginAllowed } from "./ws-origin";
-import { sanitizeRealtimeBroadcastPayload } from "./helper-tracking";
+import { sanitizeRealtimeBroadcastPayload, sanitizeTargetedRealtimePayload } from "./helper-tracking";
 import {
   createUnifiedEvent,
   persistUnifiedEvent,
@@ -455,20 +455,24 @@ export function sendToUser(userId: number, event: WsEvent): Promise<boolean> {
  */
 export async function sendToUsers(userIds: number[], event: WsEvent): Promise<boolean> {
   const audience = [...new Set(userIds.filter((id) => Number.isSafeInteger(id) && id > 0))];
-  let unified = createUnifiedEventFromWs(event, audience);
+  // Targeting a user is not sufficient authorization for request coordinates:
+  // request lifecycle payloads still pass through the emergency serializer.
+  // Exact helper_location frames remain separately gated by their route.
+  const safeEvent = { ...event, payload: sanitizeTargetedRealtimePayload(event.type, event.payload) };
+  let unified = createUnifiedEventFromWs(safeEvent, audience);
   if (unified) {
     try {
-      unified = await persistUnifiedEventFromWs(event, audience, unified);
+      unified = await persistUnifiedEventFromWs(safeEvent, audience, unified);
     } catch (err) {
-      logger.error({ err, type: event.type }, "WS durable event persistence failed; live delivery skipped");
+      logger.error({ err, type: safeEvent.type }, "WS durable event persistence failed; live delivery skipped");
       return false;
     }
   }
   const legacyFrame = unified
-    ? { ...event, event_id: unified.event_id, occurred_at: unified.occurred_at, idempotency_key: unified.idempotency_key }
-    : event;
+    ? { ...safeEvent, event_id: unified.event_id, occurred_at: unified.occurred_at, idempotency_key: unified.idempotency_key }
+    : safeEvent;
   const frames = [JSON.stringify(legacyFrame)];
-  if (unified && event.type !== "unified_event") {
+  if (unified && safeEvent.type !== "unified_event") {
     frames.push(JSON.stringify({ type: "unified_event", payload: unified }));
   }
   const seen = new Set<number>();
@@ -482,7 +486,7 @@ export async function sendToUsers(userIds: number[], event: WsEvent): Promise<bo
       try {
         frames.forEach((frame) => sock.send(frame));
       } catch (err) {
-        logger.warn({ err, userId, type: event.type }, "WS sendToUsers: send failed — client likely closed mid-send");
+        logger.warn({ err, userId, type: safeEvent.type }, "WS sendToUsers: send failed — client likely closed mid-send");
       }
     });
   }

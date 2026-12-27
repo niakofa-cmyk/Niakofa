@@ -249,6 +249,7 @@ router.get("/navigation/route", requireAuth, navigationLimiter, async (req, res)
     return res.status(503).json({ error: "Routing service temporarily unavailable — try again shortly" });
   }
 
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
   try {
     // Driving profile: traffic-aware routing + congestion/maxspeed annotations +
     // richer voice instruction text. Language and units are locale-aware.
@@ -262,13 +263,14 @@ router.get("/navigation/route", requireAuth, navigationLimiter, async (req, res)
 
     const controller = new AbortController();
     // 12 s — generous enough for slow mobile networks without blocking forever
-    const timeoutId = setTimeout(() => controller.abort(), 12000);
+    timeoutId = setTimeout(() => controller.abort(), 12000);
     const response = await fetch(url, { signal: controller.signal });
     clearTimeout(timeoutId);
+    timeoutId = undefined;
 
     if (!response.ok) {
       logger.error(
-        { status: response.status, start_lat, start_lng, end_lat, end_lng, profile },
+        { status: response.status, profile },
         "Mapbox directions API returned non-OK status"
       );
       // 5xx from Mapbox counts as an upstream failure toward the circuit breaker.
@@ -406,15 +408,19 @@ router.get("/navigation/route", requireAuth, navigationLimiter, async (req, res)
 
     return res.json(result);
   } catch (err) {
+    if (timeoutId) clearTimeout(timeoutId);
     if ((err as Error).name === "AbortError") {
       // Timeout counts as a Mapbox failure toward the circuit breaker —
       // repeated timeouts indicate an upstream problem, not a user error.
       cbRecordFailure();
-      logger.warn({ start_lat, start_lng, end_lat, end_lng, profile, cbFailures }, "Mapbox directions timeout");
+      logger.warn({ profile, cbFailures }, "Mapbox directions timeout");
       return res.status(504).json({ error: "Route request timed out — try again" });
     }
     cbRecordFailure();
-    logger.error({ err }, "Mapbox directions API error");
+    logger.error(
+      { error_type: err instanceof Error ? err.name : typeof err },
+      "Mapbox directions API error",
+    );
     return res.status(500).json({ error: "Failed to fetch route" });
   }
 });

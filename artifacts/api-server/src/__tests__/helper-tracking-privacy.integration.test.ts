@@ -5,12 +5,14 @@ import express from "express";
 import request from "supertest";
 import WebSocket from "ws";
 import { pool } from "@workspace/db";
-import { broadcast, initWebSocketServer, stopHeartbeat } from "../lib/ws-hub";
+import { broadcast, sendToUsers, initWebSocketServer, stopHeartbeat } from "../lib/ws-hub";
 import { logger } from "../lib/logger";
 import { parseAuth, signTokenById } from "../middlewares/auth";
 import { exactLocationTargets } from "../lib/helper-tracking";
+import { fuzzRequestCoordinates } from "../lib/request-location";
 import usersRouter from "../routes/users";
 import requestsRouter from "../routes/requests";
+import realtimeEventsRouter from "../routes/realtime-events";
 
 const integrationEnabled = process.env.HELPER_TRACKING_PRIVACY_RUNTIME_TEST === "1";
 const suite = integrationEnabled ? describe : describe.skip;
@@ -36,6 +38,25 @@ function waitUntil(predicate: () => boolean, timeoutMs = 3000): Promise<void> {
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function haversineMiles(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const radians = Math.PI / 180;
+  const dLat = (lat2 - lat1) * radians;
+  const dLng = (lng2 - lng1) * radians;
+  const a = Math.sin(dLat / 2) ** 2
+    + Math.cos(lat1 * radians) * Math.cos(lat2 * radians) * Math.sin(dLng / 2) ** 2;
+  return 3958.8 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function exactCoordinateFieldPattern(field: string, value: number): RegExp {
+  const escapedValue = String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`"${field}":${escapedValue}(?=[,}])`);
+}
+
+function expectNoSerializedExactLocation(serialized: string, lat: number, lng: number): void {
+  expect(serialized).not.toMatch(exactCoordinateFieldPattern("lat", lat));
+  expect(serialized).not.toMatch(exactCoordinateFieldPattern("lng", lng));
 }
 
 function openSocket(url: string, userId?: number, token?: string): Promise<SyntheticSocket> {
@@ -86,6 +107,7 @@ suite("synthetic helper tracking runtime privacy", () => {
   const users: Record<string, number> = {};
   const tokens: Record<string, string> = {};
   const requestIds: number[] = [];
+  const emergencyRequestIds: Record<string, number> = {};
   let emergencyRequestId: number;
   const sockets: SyntheticSocket[] = [];
 
@@ -93,6 +115,7 @@ suite("synthetic helper tracking runtime privacy", () => {
   app.use(parseAuth);
   app.use("/api", usersRouter);
   app.use("/api", requestsRouter);
+  app.use("/api", realtimeEventsRouter);
 
   async function createUser(
     key: string,
@@ -135,12 +158,16 @@ suite("synthetic helper tracking runtime privacy", () => {
     return rows[0].id;
   }
 
-  async function createEmergencyRequest(requesterId: number): Promise<number> {
+  async function createEmergencyRequest(
+    requesterId: number,
+    status = "open",
+    helperId: number | null = null,
+  ): Promise<number> {
     const { rows } = await pool.query<{ id: number }>(
-      `INSERT INTO help_requests (title, requester_id, status, urgency, lat, lng)
-       VALUES ('Synthetic emergency privacy reproduction', $1, 'open', 'emergency', $2, $3)
+      `INSERT INTO help_requests (title, requester_id, helper_id, status, urgency, lat, lng)
+       VALUES ('Synthetic emergency privacy reproduction', $1, $2, $3, 'emergency', $4, $5)
        RETURNING id`,
-      [requesterId, EMERGENCY_REQUEST_LAT, EMERGENCY_REQUEST_LNG],
+      [requesterId, helperId, status, EMERGENCY_REQUEST_LAT, EMERGENCY_REQUEST_LNG],
     );
     requestIds.push(rows[0].id);
     return rows[0].id;
@@ -167,6 +194,9 @@ suite("synthetic helper tracking runtime privacy", () => {
     await createUser("unapproved", "pending");
     await createUser("unrelated", "approved");
     await createUser("suspended", "approved", true);
+    await createUser("emergencyHelper", "approved", false, true);
+    await createUser("admin", "approved");
+    await pool.query("UPDATE users SET is_admin = true WHERE id = $1", [users.admin]);
 
     await createRequest(users.requester, "claimed");
     await createRequest(users.requester, "en_route");
@@ -175,6 +205,14 @@ suite("synthetic helper tracking runtime privacy", () => {
     await createRequest(users.requester, "cancelled");
     await createRequest(users.requester, "completed");
     emergencyRequestId = await createEmergencyRequest(users.requester);
+    emergencyRequestIds.claimed = await createEmergencyRequest(users.requester, "claimed", users.emergencyHelper);
+    emergencyRequestIds.en_route = await createEmergencyRequest(users.requester, "en_route", users.emergencyHelper);
+    emergencyRequestIds.arrived = await createEmergencyRequest(users.requester, "arrived", users.emergencyHelper);
+    emergencyRequestIds.cancelled = await createEmergencyRequest(users.requester, "cancelled", users.emergencyHelper);
+    emergencyRequestIds.completed = await createEmergencyRequest(users.requester, "completed", users.emergencyHelper);
+    emergencyRequestIds.expired = await createEmergencyRequest(users.requester, "expired", users.emergencyHelper);
+    emergencyRequestIds.unapproved_helper = await createEmergencyRequest(users.requester, "claimed", users.unapproved);
+    emergencyRequestIds.suspended_helper = await createEmergencyRequest(users.requester, "claimed", users.suspended);
 
     server = createServer(app);
     websocketServer = initWebSocketServer(server);
@@ -197,8 +235,11 @@ suite("synthetic helper tracking runtime privacy", () => {
     if (runningServer?.listening) await new Promise<void>((resolve) => runningServer.close(() => resolve()));
     if (requestIds.length) {
       await pool.query(
-        "DELETE FROM realtime_event_log WHERE payload->>'id' = ANY($1::text[])",
-        [requestIds.map(String)],
+        `DELETE FROM realtime_event_log
+         WHERE payload->>'id' = ANY($1::text[])
+            OR payload->>'request_id' = ANY($1::text[])
+            OR audience_user_ids && $2::int[]`,
+        [requestIds.map(String), Object.values(users)],
       );
       await pool.query("DELETE FROM help_requests WHERE id = ANY($1::int[])", [requestIds]);
     }
@@ -207,19 +248,26 @@ suite("synthetic helper tracking runtime privacy", () => {
       await pool.query("DELETE FROM users WHERE id = ANY($1::int[])", [userIds]);
     }
     await pool.end();
+    jest.restoreAllMocks();
   }, 20_000);
 
-  it("reproduces exact emergency coordinates in public and unapproved discovery before the fix", async () => {
+  it("keeps emergency discovery, targeted sends, and replay approximate", async () => {
+    const warnSpy = jest.spyOn(logger, "warn").mockImplementation(() => undefined as never);
     const publicNearby = await request(app)
       .get("/api/requests/nearby")
       .query({ lat: EMERGENCY_REQUEST_LAT, lng: EMERGENCY_REQUEST_LNG, radius_miles: 1 });
     expect(publicNearby.status).toBe(200);
     const publicEmergency = publicNearby.body.find((row: { id: number }) => row.id === emergencyRequestId);
-    expect(publicEmergency).toMatchObject({
-      urgency: "emergency",
-      lat: EMERGENCY_REQUEST_LAT,
-      lng: EMERGENCY_REQUEST_LNG,
-    });
+    expect(publicEmergency.urgency).toBe("emergency");
+    expect(publicEmergency.lat).not.toBe(EMERGENCY_REQUEST_LAT);
+    expect(publicEmergency.lng).not.toBe(EMERGENCY_REQUEST_LNG);
+    expect(publicEmergency.distance_miles).toBeGreaterThan(0);
+    expect(publicEmergency.distance_miles).toBeCloseTo(
+      haversineMiles(EMERGENCY_REQUEST_LAT, EMERGENCY_REQUEST_LNG, publicEmergency.lat, publicEmergency.lng),
+      8,
+    );
+    expect(publicEmergency.estimated_duration_min).toBe(Math.round(publicEmergency.distance_miles * 3));
+    expectNoSerializedExactLocation(publicNearby.text, EMERGENCY_REQUEST_LAT, EMERGENCY_REQUEST_LNG);
 
     const unapprovedList = await request(app)
       .get("/api/requests")
@@ -227,11 +275,46 @@ suite("synthetic helper tracking runtime privacy", () => {
       .set("Authorization", `Bearer ${tokens.unapproved}`);
     expect(unapprovedList.status).toBe(200);
     const unapprovedEmergency = unapprovedList.body.find((row: { id: number }) => row.id === emergencyRequestId);
-    expect(unapprovedEmergency).toMatchObject({
-      urgency: "emergency",
-      lat: EMERGENCY_REQUEST_LAT,
-      lng: EMERGENCY_REQUEST_LNG,
-    });
+    expect(unapprovedEmergency.lat).not.toBe(EMERGENCY_REQUEST_LAT);
+    expect(unapprovedEmergency.lng).not.toBe(EMERGENCY_REQUEST_LNG);
+    expectNoSerializedExactLocation(unapprovedList.text, EMERGENCY_REQUEST_LAT, EMERGENCY_REQUEST_LNG);
+
+    const approximatePoint = fuzzRequestCoordinates(
+      EMERGENCY_REQUEST_LAT,
+      EMERGENCY_REQUEST_LNG,
+      emergencyRequestId,
+      "emergency",
+    );
+    const approximateDistance = haversineMiles(
+      EMERGENCY_REQUEST_LAT,
+      EMERGENCY_REQUEST_LNG,
+      approximatePoint.lat,
+      approximatePoint.lng,
+    );
+    expect(approximateDistance).toBeGreaterThan(0);
+    const narrowRadiusList = await request(app)
+      .get("/api/requests")
+      .query({
+        status: "open",
+        lat: EMERGENCY_REQUEST_LAT,
+        lng: EMERGENCY_REQUEST_LNG,
+        radius_miles: approximateDistance / 2,
+      })
+      .set("Authorization", `Bearer ${tokens.unrelated}`);
+    expect(narrowRadiusList.status).toBe(200);
+    expect(narrowRadiusList.body.some((row: { id: number }) => row.id === emergencyRequestId)).toBe(false);
+
+    const approximateRadiusList = await request(app)
+      .get("/api/requests")
+      .query({
+        status: "open",
+        lat: EMERGENCY_REQUEST_LAT,
+        lng: EMERGENCY_REQUEST_LNG,
+        radius_miles: approximateDistance + 0.05,
+      })
+      .set("Authorization", `Bearer ${tokens.unrelated}`);
+    const approximateListItem = approximateRadiusList.body.find((row: { id: number }) => row.id === emergencyRequestId);
+    expect(approximateListItem).toMatchObject(approximatePoint);
 
     const unapprovedSocket = await connect("unapproved");
     await broadcast({
@@ -252,10 +335,174 @@ suite("synthetic helper tracking runtime privacy", () => {
     const serializedBroadcast = JSON.stringify(
       unapprovedSocket.events.filter((event) => event.type === "request_updated"),
     );
-    expect(serializedBroadcast).toContain(String(EMERGENCY_REQUEST_LAT));
-    expect(serializedBroadcast).toContain(String(EMERGENCY_REQUEST_LNG));
+    expectNoSerializedExactLocation(serializedBroadcast, EMERGENCY_REQUEST_LAT, EMERGENCY_REQUEST_LNG);
+
+    await broadcast({
+      type: "helper_online",
+      payload: {
+        id: users.helper,
+        name: "Synthetic helper",
+        lat: EMERGENCY_REQUEST_LAT,
+        lng: EMERGENCY_REQUEST_LNG,
+      },
+    });
+    await broadcast({
+      type: "helper_offline",
+      payload: {
+        id: users.helper,
+        name: "Synthetic helper",
+        lat: EMERGENCY_REQUEST_LAT,
+        lng: EMERGENCY_REQUEST_LNG,
+      },
+    });
+    await waitUntil(() => unapprovedSocket.events.some((event) => event.type === "helper_online")
+      && unapprovedSocket.events.some((event) => event.type === "helper_offline"));
+    const serializedPresence = JSON.stringify(
+      unapprovedSocket.events.filter((event) => event.type === "helper_online" || event.type === "helper_offline"),
+    );
+    expectNoSerializedExactLocation(serializedPresence, EMERGENCY_REQUEST_LAT, EMERGENCY_REQUEST_LNG);
+    expect(serializedPresence).not.toContain("Synthetic helper");
     unapprovedSocket.socket.terminate();
     await wait(2100);
+
+    const helperSocket = await connect("helper");
+    await sendToUsers([users.helper], {
+      type: "request_updated",
+      payload: {
+        id: emergencyRequestId,
+        requester_id: users.requester,
+        helper_id: null,
+        status: "open",
+        urgency: "emergency",
+        lat: EMERGENCY_REQUEST_LAT,
+        lng: EMERGENCY_REQUEST_LNG,
+      },
+    });
+    await waitUntil(() => helperSocket.events.some((event) =>
+      event.type === "request_updated" && event.payload?.id === emergencyRequestId
+    ));
+    const serializedTargeted = JSON.stringify(
+      helperSocket.events.filter((event) => event.type === "request_updated"),
+    );
+    expectNoSerializedExactLocation(serializedTargeted, EMERGENCY_REQUEST_LAT, EMERGENCY_REQUEST_LNG);
+
+    const replay = await request(app)
+      .get("/api/realtime/events")
+      .set("Authorization", `Bearer ${tokens.helper}`);
+    expect(replay.status).toBe(200);
+    const replayedEmergency = replay.body.events.find((event: { payload?: { id?: number } }) =>
+      event.payload?.id === emergencyRequestId
+    );
+    expect(replayedEmergency).toBeDefined();
+    expectNoSerializedExactLocation(JSON.stringify(replayedEmergency), EMERGENCY_REQUEST_LAT, EMERGENCY_REQUEST_LNG);
+
+    const serializedGeospatialLog = JSON.stringify(warnSpy.mock.calls);
+    expect(serializedGeospatialLog).not.toContain(String(EMERGENCY_REQUEST_LAT));
+    expect(serializedGeospatialLog).not.toContain(String(EMERGENCY_REQUEST_LNG));
+    warnSpy.mockRestore();
+    helperSocket.socket.terminate();
+    await wait(2100);
+
+    const reconnectedHelper = await connect("helper");
+    await wait(50);
+    expect(reconnectedHelper.events.some((event) =>
+      event.type === "request_updated" && event.payload?.id === emergencyRequestId
+    )).toBe(false);
+    expectNoSerializedExactLocation(
+      JSON.stringify(reconnectedHelper.events),
+      EMERGENCY_REQUEST_LAT,
+      EMERGENCY_REQUEST_LNG,
+    );
+    reconnectedHelper.socket.terminate();
+    await wait(2100);
+  });
+
+  it("gates HTTP emergency coordinates by requester, admin, and active matched helper", async () => {
+    const signedOut = await request(app).get(`/api/requests/${emergencyRequestIds.claimed}`);
+    expect(signedOut.status).toBe(401);
+    expect(signedOut.text).not.toContain(String(EMERGENCY_REQUEST_LAT));
+    expect(signedOut.text).not.toContain(String(EMERGENCY_REQUEST_LNG));
+
+    const unrelated = await request(app)
+      .get(`/api/requests/${emergencyRequestIds.claimed}`)
+      .set("Authorization", `Bearer ${tokens.unrelated}`);
+    expect(unrelated.status).toBe(200);
+    expectNoSerializedExactLocation(unrelated.text, EMERGENCY_REQUEST_LAT, EMERGENCY_REQUEST_LNG);
+
+    const unapprovedMatched = await request(app)
+      .get(`/api/requests/${emergencyRequestIds.unapproved_helper}`)
+      .set("Authorization", `Bearer ${tokens.unapproved}`);
+    expect(unapprovedMatched.status).toBe(200);
+    expectNoSerializedExactLocation(unapprovedMatched.text, EMERGENCY_REQUEST_LAT, EMERGENCY_REQUEST_LNG);
+
+    const suspendedMatched = await request(app)
+      .get(`/api/requests/${emergencyRequestIds.suspended_helper}`)
+      .set("Authorization", `Bearer ${tokens.suspended}`);
+    expect([200, 401, 403]).toContain(suspendedMatched.status);
+    expectNoSerializedExactLocation(suspendedMatched.text, EMERGENCY_REQUEST_LAT, EMERGENCY_REQUEST_LNG);
+
+    for (const status of ["cancelled", "completed", "expired"]) {
+      const terminal = await request(app)
+        .get(`/api/requests/${emergencyRequestIds[status]}`)
+        .set("Authorization", `Bearer ${tokens.emergencyHelper}`);
+      expect(terminal.status).toBe(200);
+      expectNoSerializedExactLocation(terminal.text, EMERGENCY_REQUEST_LAT, EMERGENCY_REQUEST_LNG);
+    }
+
+    for (const status of ["claimed", "en_route", "arrived"] as const) {
+      const matched = await request(app)
+        .get(`/api/requests/${emergencyRequestIds[status]}`)
+        .set("Authorization", `Bearer ${tokens.emergencyHelper}`);
+      expect(matched.status).toBe(200);
+      expect(matched.body).toMatchObject({
+        status,
+        urgency: "emergency",
+        lat: EMERGENCY_REQUEST_LAT,
+        lng: EMERGENCY_REQUEST_LNG,
+      });
+    }
+
+    const requester = await request(app)
+      .get(`/api/requests/${emergencyRequestId}`)
+      .set("Authorization", `Bearer ${tokens.requester}`);
+    expect(requester.status).toBe(200);
+    expect(requester.body).toMatchObject({
+      requester_id: users.requester,
+      urgency: "emergency",
+      lat: EMERGENCY_REQUEST_LAT,
+      lng: EMERGENCY_REQUEST_LNG,
+    });
+    const requesterList = await request(app)
+      .get("/api/requests")
+      .query({ status: "open" })
+      .set("Authorization", `Bearer ${tokens.requester}`);
+    const requesterListItem = requesterList.body.find((row: { id: number }) => row.id === emergencyRequestId);
+    expect(requesterListItem).toMatchObject({
+      lat: EMERGENCY_REQUEST_LAT,
+      lng: EMERGENCY_REQUEST_LNG,
+    });
+
+    const activeHelperList = await request(app)
+      .get("/api/requests")
+      .query({ status: "claimed" })
+      .set("Authorization", `Bearer ${tokens.emergencyHelper}`);
+    const activeHelperListItem = activeHelperList.body.find((row: { id: number }) =>
+      row.id === emergencyRequestIds.claimed
+    );
+    expect(activeHelperListItem).toMatchObject({
+      lat: EMERGENCY_REQUEST_LAT,
+      lng: EMERGENCY_REQUEST_LNG,
+    });
+
+    const admin = await request(app)
+      .get(`/api/requests/${emergencyRequestId}`)
+      .set("Authorization", `Bearer ${tokens.admin}`);
+    expect(admin.status).toBe(200);
+    expect(admin.body).toMatchObject({
+      urgency: "emergency",
+      lat: EMERGENCY_REQUEST_LAT,
+      lng: EMERGENCY_REQUEST_LNG,
+    });
   });
 
   it("delivers exact fixes only to the approved requester of each active matched request", async () => {
@@ -317,7 +564,7 @@ suite("synthetic helper tracking runtime privacy", () => {
     await new Promise((resolve) => setTimeout(resolve, 100));
 
     const exactFrames = requester.events.filter((event) => event.type === "helper_location");
-    expect(exactFrames.map((event) => event.payload?.request_id)).toEqual(requestIds.slice(0, 2));
+    expect(new Set(exactFrames.map((event) => event.payload?.request_id))).toEqual(new Set(requestIds.slice(0, 2)));
     expect(new Set(exactFrames.map((event) => event.payload?.request_id)).size).toBe(2);
     for (const event of exactFrames) {
       expect(event.payload).toMatchObject({ id: users.helper, lat: HELPER_LAT, lng: HELPER_LNG });

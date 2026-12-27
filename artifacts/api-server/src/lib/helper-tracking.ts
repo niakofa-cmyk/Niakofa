@@ -47,9 +47,55 @@ export interface ExactLocationTarget {
   requester_id: number;
 }
 
+export interface EmergencyRequestLocationViewer {
+  id: number;
+  is_admin: boolean;
+  approval_status: string | null;
+  is_suspended: boolean | null;
+  deletion_status: string | null;
+  trust_score: number | null;
+}
+
+export interface EmergencyRequestLocationRecord {
+  id: number;
+  requester_id: number;
+  helper_id: number | null;
+  status: string;
+  urgency: string;
+}
+
+export interface RequestHttpSerializationOptions {
+  emergencyCoordinatesAlreadyFuzzed?: boolean;
+}
+
 function isPlainRecord(value: object): value is Record<string, unknown> {
   const prototype = Object.getPrototypeOf(value);
   return prototype === Object.prototype || prototype === null;
+}
+
+/** Exact emergency destinations are limited to the requester, active admin, or eligible matched helper. */
+export function canViewExactEmergencyRequestLocation(
+  request: EmergencyRequestLocationRecord | null | undefined,
+  viewer: EmergencyRequestLocationViewer | null | undefined,
+): boolean {
+  if (!request
+    || request.urgency !== "emergency"
+    || !Number.isSafeInteger(request.id) || request.id <= 0
+    || !Number.isSafeInteger(request.requester_id) || request.requester_id <= 0
+    || typeof request.status !== "string"
+    || !viewer
+    || !Number.isSafeInteger(viewer.id) || viewer.id <= 0) return false;
+
+  const viewerIsActiveAndApproved = viewer.approval_status === "approved"
+    && viewer.is_suspended === false
+    && viewer.deletion_status === "active"
+    && (viewer.trust_score == null || viewer.trust_score > -1);
+  if (!viewerIsActiveAndApproved) return false;
+  if (request.requester_id === viewer.id) return true;
+  if (viewer.is_admin === true) return true;
+
+  return request.helper_id === viewer.id
+    && (TRACKING_ACTIVE_STATUSES as readonly string[]).includes(request.status);
 }
 
 /** Fail closed unless both accounts and the request are currently eligible. */
@@ -126,15 +172,48 @@ export function sanitizeRequestBroadcastPayload(payload: unknown): unknown {
   return sanitized;
 }
 
-/** Strip stored helper arrival fixes from every HTTP response in requests.ts. */
-export function sanitizeRequestHttpPayload(payload: unknown): unknown {
-  if (Array.isArray(payload)) return payload.map(sanitizeRequestHttpPayload);
+/** Detect emergency request coordinates before loading viewer eligibility. */
+export function containsEmergencyRequestLocation(payload: unknown): boolean {
+  if (Array.isArray(payload)) return payload.some(containsEmergencyRequestLocation);
+  if (!payload || typeof payload !== "object" || !isPlainRecord(payload)) return false;
+  const source = payload as Record<string, unknown>;
+  if (source.urgency === "emergency" && ("lat" in source || "lng" in source)) return true;
+  return Object.values(source).some(containsEmergencyRequestLocation);
+}
+
+/** Strip stored helper arrival fixes and gate exact emergency destinations in HTTP responses. */
+export function sanitizeRequestHttpPayload(
+  payload: unknown,
+  viewer?: EmergencyRequestLocationViewer | null,
+  options: RequestHttpSerializationOptions = {},
+): unknown {
+  if (Array.isArray(payload)) {
+    return payload.map((entry) => sanitizeRequestHttpPayload(entry, viewer, options));
+  }
   if (!payload || typeof payload !== "object" || !isPlainRecord(payload)) return payload;
-  return Object.fromEntries(
+  const source = payload as Record<string, unknown>;
+  const sanitized = Object.fromEntries(
     Object.entries(payload as Record<string, unknown>)
       .filter(([key]) => key !== "arrival_lat" && key !== "arrival_lng")
-      .map(([key, value]) => [key, sanitizeRequestHttpPayload(value)]),
+      .map(([key, value]) => [key, sanitizeRequestHttpPayload(value, viewer, options)]),
   );
+
+  if (source.urgency !== "emergency"
+    || options.emergencyCoordinatesAlreadyFuzzed
+    || !("lat" in source || "lng" in source)
+    || canViewExactEmergencyRequestLocation(source as unknown as EmergencyRequestLocationRecord, viewer)) {
+    return sanitized;
+  }
+
+  const { id, lat, lng } = source;
+  if (!Number.isSafeInteger(id)
+    || typeof lat !== "number" || !Number.isFinite(lat) || lat < -90 || lat > 90
+    || typeof lng !== "number" || !Number.isFinite(lng) || lng < -180 || lng > 180) {
+    delete sanitized.lat;
+    delete sanitized.lng;
+    return sanitized;
+  }
+  return { ...sanitized, ...fuzzRequestCoordinates(lat, lng, id as number, "emergency") };
 }
 
 const REQUEST_BROADCAST_TYPES = new Set([
@@ -176,7 +255,13 @@ export function sanitizeRealtimeBroadcastPayload(type: string, payload: unknown)
       return sanitizeRequestBroadcastPayload(payload);
     }
   }
-  return REQUEST_BROADCAST_TYPES.has(type)
+  return REQUEST_BROADCAST_TYPES.has(type) || REQUEST_UNIFIED_EVENT_TYPES.has(type)
     ? sanitizeRequestBroadcastPayload(payload)
     : payload;
+}
+
+/** Request events sent to specific users still need location serialization; helper GPS remains separately authorized. */
+export function sanitizeTargetedRealtimePayload(type: string, payload: unknown): unknown {
+  if (type === "helper_location") return payload;
+  return sanitizeRealtimeBroadcastPayload(type, payload);
 }

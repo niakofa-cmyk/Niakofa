@@ -1,15 +1,29 @@
 import { readFileSync } from "node:fs";
 import {
   exactLocationTargets,
+  canViewExactEmergencyRequestLocation,
+  containsEmergencyRequestLocation,
   sanitizeHelperBroadcastPayload,
   sanitizeRequestHttpPayload,
   sanitizeRealtimeBroadcastPayload,
+  sanitizeTargetedRealtimePayload,
+  type EmergencyRequestLocationViewer,
   type TrackingHelperState,
   type TrackingRequestRow,
 } from "../lib/helper-tracking";
 import { fuzzRequestCoordinates } from "../lib/request-location";
 
 const HELPER = 10;
+function exactLocationFieldPattern(field: string, value: number): RegExp {
+  const escapedValue = String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`"${field}":${escapedValue}(?=[,}])`);
+}
+
+function expectNoSerializedExactLocation(serialized: string, lat: number, lng: number): void {
+  expect(serialized).not.toMatch(exactLocationFieldPattern("lat", lat));
+  expect(serialized).not.toMatch(exactLocationFieldPattern("lng", lng));
+}
+
 const activeHelper: TrackingHelperState = {
   id: HELPER,
   approval_status: "approved",
@@ -137,6 +151,52 @@ describe("realtime location serialization", () => {
     expect(requestPayload).not.toHaveProperty("arrival_lng");
   });
 
+  it("fuzzes emergency destinations in both legacy and targeted request events", () => {
+    const emergency = {
+      id: 101,
+      requester_id: 1,
+      helper_id: null,
+      status: "open",
+      urgency: "emergency",
+      lat: 32.7,
+      lng: -97.3,
+    };
+    const expected = fuzzRequestCoordinates(emergency.lat, emergency.lng, emergency.id, emergency.urgency);
+    for (const safePayload of [
+      sanitizeRealtimeBroadcastPayload("request_updated", emergency),
+      sanitizeTargetedRealtimePayload("request_updated", emergency),
+    ]) {
+      const serialized = JSON.stringify(safePayload);
+      expectNoSerializedExactLocation(serialized, emergency.lat, emergency.lng);
+      expect(safePayload).toMatchObject(expected);
+    }
+    expect(sanitizeTargetedRealtimePayload("helper_location", {
+      request_id: 101, id: HELPER, lat: 32.7, lng: -97.3,
+    })).toEqual({ request_id: 101, id: HELPER, lat: 32.7, lng: -97.3 });
+  });
+
+  it("removes exact emergency coordinates when the request identity is missing or invalid", () => {
+    for (const id of [undefined, 0, -1, 1.5]) {
+      const sanitized = sanitizeRealtimeBroadcastPayload("request_updated", {
+        id,
+        urgency: "emergency",
+        lat: 32.7,
+        lng: -97.3,
+      });
+      expect(JSON.stringify(sanitized)).not.toMatch(/32\.7|-97\.3/);
+    }
+    const alteredRequestId = sanitizeTargetedRealtimePayload("request_updated", {
+      id: 999,
+      requester_id: 1,
+      helper_id: HELPER,
+      status: "claimed",
+      urgency: "emergency",
+      lat: 32.7,
+      lng: -97.3,
+    });
+    expectNoSerializedExactLocation(JSON.stringify(alteredRequestId), 32.7, -97.3);
+  });
+
   it("applies the same redaction to already-unified location and request events", () => {
     expect(sanitizeRealtimeBroadcastPayload("unified_event", {
       event_type: "helper.location",
@@ -165,6 +225,87 @@ describe("realtime location serialization", () => {
     expect(serialized).toBe('{"id":101,"status":"completed","created_at":"2026-01-01T00:00:00.000Z","children":[{"status":"cancelled"}]}');
     expect(serialized).not.toMatch(/32\.7|-97\.3/);
   });
+
+  it("keeps exact emergency coordinates only for the requester, active admin, or matched active helper", () => {
+    const request = {
+      id: 101,
+      requester_id: 1,
+      helper_id: HELPER,
+      status: "claimed",
+      urgency: "emergency",
+    };
+    const activeViewer: EmergencyRequestLocationViewer = {
+      id: HELPER,
+      is_admin: false,
+      approval_status: "approved",
+      is_suspended: false,
+      deletion_status: "active",
+      trust_score: 0,
+    };
+    expect(canViewExactEmergencyRequestLocation(request, { ...activeViewer, id: 1 })).toBe(true);
+    expect(canViewExactEmergencyRequestLocation(request, activeViewer)).toBe(true);
+    expect(canViewExactEmergencyRequestLocation(request, { ...activeViewer, id: 2 })).toBe(false);
+    expect(canViewExactEmergencyRequestLocation(request, {
+      ...activeViewer,
+      id: 2,
+      is_admin: true,
+    })).toBe(true);
+
+    for (const status of ["open", "cancelled", "completed", "expired"]) {
+      expect(canViewExactEmergencyRequestLocation({ ...request, status }, activeViewer)).toBe(false);
+    }
+    for (const viewer of [
+      { ...activeViewer, approval_status: "pending" },
+      { ...activeViewer, is_suspended: true },
+      { ...activeViewer, deletion_status: "pending_purge" },
+      { ...activeViewer, trust_score: -1 },
+    ]) {
+      expect(canViewExactEmergencyRequestLocation(request, viewer)).toBe(false);
+    }
+    expect(canViewExactEmergencyRequestLocation(request, {
+      ...activeViewer,
+      id: request.requester_id,
+      approval_status: "pending",
+    })).toBe(false);
+    expect(canViewExactEmergencyRequestLocation({ ...request, id: 0 }, activeViewer)).toBe(false);
+    expect(canViewExactEmergencyRequestLocation(request, null)).toBe(false);
+  });
+
+  it("sanitizes HTTP emergency locations by viewer and fails closed for missing identities", () => {
+    const source = {
+      id: 101,
+      requester_id: 1,
+      helper_id: HELPER,
+      status: "claimed",
+      urgency: "emergency",
+      lat: 32.7,
+      lng: -97.3,
+    };
+    const unrelated: EmergencyRequestLocationViewer = {
+      id: 2,
+      is_admin: false,
+      approval_status: "approved",
+      is_suspended: false,
+      deletion_status: "active",
+      trust_score: 0,
+    };
+    const approximate = sanitizeRequestHttpPayload(source, unrelated) as typeof source;
+    expectNoSerializedExactLocation(JSON.stringify(approximate), source.lat, source.lng);
+    expect(approximate).toMatchObject(fuzzRequestCoordinates(source.lat, source.lng, source.id, "emergency"));
+    expect(sanitizeRequestHttpPayload(source, { ...unrelated, id: 1 })).toMatchObject(source);
+    expect(sanitizeRequestHttpPayload(source, {
+      ...unrelated,
+      id: HELPER,
+    })).toMatchObject(source);
+    const missingIdentity = sanitizeRequestHttpPayload({
+      urgency: "emergency",
+      lat: source.lat,
+      lng: source.lng,
+    }, unrelated);
+    expect(JSON.stringify(missingIdentity)).not.toMatch(/32\.7|-97\.3/);
+    expect(containsEmergencyRequestLocation([source])).toBe(true);
+    expect(containsEmergencyRequestLocation({ id: 101, urgency: "low", lat: 32.7, lng: -97.3 })).toBe(false);
+  });
 });
 
 describe("route and client contract wiring", () => {
@@ -174,6 +315,9 @@ describe("route and client contract wiring", () => {
   const helpers = readFileSync(new URL("../routes/helpers.ts", import.meta.url), "utf8");
   const recurring = readFileSync(new URL("../routes/recurring.ts", import.meta.url), "utf8");
   const civic = readFileSync(new URL("../routes/civic.ts", import.meta.url), "utf8");
+  const navigation = readFileSync(new URL("../routes/navigation.ts", import.meta.url), "utf8");
+  const push = readFileSync(new URL("../routes/push.ts", import.meta.url), "utf8");
+  const niaContext = readFileSync(new URL("../routes/nia-context.ts", import.meta.url), "utf8");
   const requestTrack = readFileSync(new URL("../../../pay-it-forward/src/pages/request-track.tsx", import.meta.url), "utf8");
   const liveMapCard = readFileSync(new URL("../../../pay-it-forward/src/components/messages/RequestLiveMapCard.tsx", import.meta.url), "utf8");
   const map = readFileSync(new URL("../../../pay-it-forward/src/pages/map.tsx", import.meta.url), "utf8");
@@ -188,12 +332,27 @@ describe("route and client contract wiring", () => {
 
   it("sanitizes before websocket serialization and durable event persistence", () => {
     expect(hub).toContain("sanitizeRealtimeBroadcastPayload(event.type, event.payload)");
+    expect(hub).toContain("sanitizeTargetedRealtimePayload(event.type, event.payload)");
     expect(hub).toMatch(/event = \{ \.\.\.event, payload: sanitizeRealtimeBroadcastPayload/);
+    expect(hub).not.toMatch(/(?:socket|client|wss|namespace)\.join\s*\(/);
   });
 
   it("keeps helper and arrival coordinates out of non-participant and terminal request responses", () => {
-    expect(requests).toContain("sanitizeRequestHttpPayload(body)");
+    expect(requests).toContain("sanitizeRequestHttpPayload(body, viewer");
+    expect(requests).toContain("type EmergencyRequestLocationViewer");
     expect(requests).toContain("Arrival GPS is retained internally");
+  });
+
+  it("does not log emergency coordinates through geospatial or navigation errors", () => {
+    expect(requests).not.toContain('logger.warn({ err: geoErr }, "nearby: PostGIS unavailable');
+    expect(push).not.toContain('logger.warn({ err: geoErr }, "sendPushToNearbyHelpers');
+    expect(navigation).not.toMatch(/logger\.(warn|error)\(\{\s*start_lat/);
+    expect(navigation).not.toContain('logger.error({ err }, "Mapbox directions API error")');
+  });
+
+  it("uses approximate emergency pins for Nia nearby counts", () => {
+    expect(niaContext).toContain("fuzzRequestCoordinates(r.lat, r.lng, r.id, r.urgency)");
+    expect(niaContext).toContain("distanceMiles(lat, lng, location.lat, location.lng)");
   });
 
   it("keeps recurring helper discovery approved, opted-in, and free of raw coordinates", () => {

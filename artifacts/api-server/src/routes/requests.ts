@@ -31,7 +31,12 @@ import { withPifReserveLock } from "../lib/pif-reserve-lock";
 import { broadcastLeaderboardUpdate } from "./leaderboard";
 import { getTrustTier, meetsQualityGate, TIER_RANK, isSensitiveCategory, evaluateSensitiveHelperGate } from "@workspace/trust-tiers";
 import { activeHubLeadershipBonus, isFeatureEnabled } from "../lib/launch-flags";
-import { sanitizeRequestHttpPayload } from "../lib/helper-tracking";
+import {
+  canViewExactEmergencyRequestLocation,
+  containsEmergencyRequestLocation,
+  sanitizeRequestHttpPayload,
+  type EmergencyRequestLocationViewer,
+} from "../lib/helper-tracking";
 import { fuzzRequestCoordinates } from "../lib/request-location";
 import type { TrustTier } from "@workspace/trust-tiers";
 import { stripTags } from "../lib/sanitize";
@@ -61,12 +66,53 @@ const _stripe = _STRIPE_SK
 
 const router = Router();
 
-// Arrival GPS is retained internally for cancellation evidence, but the UI
-// tracks a helper through the request-scoped WebSocket channel. Never include
-// this stored helper fix in any HTTP response from this route module.
-router.use((_req, res, next) => {
+// Arrival GPS is retained internally for cancellation evidence. Emergency
+// destinations also default to fuzzed coordinates unless the authenticated
+// viewer is the requester, an active admin, or an eligible matched helper.
+router.use((req, res, next) => {
   const originalJson = res.json.bind(res);
-  res.json = ((body: unknown) => originalJson(sanitizeRequestHttpPayload(body))) as Response["json"];
+  let viewerPromise: Promise<EmergencyRequestLocationViewer | null> | undefined;
+  const loadViewer = () => {
+    if (!Number.isSafeInteger(req.authenticatedUserId) || !req.authenticatedUserId || req.authenticatedUserId <= 0) {
+      return Promise.resolve(null);
+    }
+    viewerPromise ??= Promise.resolve()
+      .then(() => db
+        .select({
+          id: usersTable.id,
+          is_admin: usersTable.is_admin,
+          approval_status: usersTable.approval_status,
+          is_suspended: usersTable.is_suspended,
+          deletion_status: usersTable.deletion_status,
+          trust_score: usersTable.trust_score,
+        })
+        .from(usersTable)
+        .where(eq(usersTable.id, req.authenticatedUserId!))
+        .limit(1))
+      .then(([viewer]) => viewer ?? null)
+      .catch((error: unknown) => {
+        logger.warn(
+          { error_type: error instanceof Error ? error.name : typeof error },
+          "Emergency request location audience lookup failed; exact coordinates withheld",
+        );
+        return null;
+      });
+    return viewerPromise;
+  };
+
+  res.json = ((body: unknown) => {
+    const emergencyCoordinatesAlreadyFuzzed = res.locals.requestEmergencyCoordinatesAlreadyFuzzed === true;
+    const serialize = (viewer: EmergencyRequestLocationViewer | null) =>
+      sanitizeRequestHttpPayload(body, viewer, { emergencyCoordinatesAlreadyFuzzed });
+    if (emergencyCoordinatesAlreadyFuzzed || !containsEmergencyRequestLocation(body)) {
+      return originalJson(serialize(null));
+    }
+    if (!req.authenticatedUserId) return originalJson(serialize(null));
+    void loadViewer().then((viewer) => {
+      if (!res.headersSent) originalJson(serialize(viewer));
+    });
+    return res;
+  }) as Response["json"];
   next();
 });
 
@@ -143,12 +189,12 @@ function requestAttachmentType(mimeType: string): string {
 // a helper reaches after claiming (the claim flow navigates there).
 //
 // The jitter is deterministic (seeded by request ID) so the pin is stable
-// across map refreshes and doesn't appear to "jump". Emergency requests are
-// not fuzzed: getting there fast matters more than address privacy.
+// across map refreshes and doesn't appear to "jump". Exact emergency
+// destinations are provided only by request-scoped authorized responses.
 //
 // Math: 0.001° lat ≈ 111 m; 0.001° lng ≈ 111 m × cos(lat).
 // Exported so a regression test can assert the map's privacy fuzzing
-// behavior directly (deterministic, bounded, emergency bypass) without
+// behavior directly (deterministic and bounded) without
 // spinning up the full route + DB mock.
 export { fuzzRequestCoordinates as fuzzCoordinates };
 
@@ -240,6 +286,11 @@ router.get("/requests/nearby", async (req, res) => {
   }
 
   const radiusMeters = radius * 1609.344;
+  // The request pin can move up to about 160m after fuzzing. Fetch a bounded
+  // candidate buffer, then apply radius membership and ordering to the same
+  // approximate coordinates that the client receives.
+  const candidateRadiusMeters = Math.max(0, radiusMeters) + 200;
+  const candidateLimit = Math.min(2000, limit * 10);
 
   // PostGIS ST_DWithin against the indexed geog column (kept in sync with
   // lat/lng by trg_help_requests_sync_geog, migration 0052; indexed by
@@ -248,22 +299,17 @@ router.get("/requests/nearby", async (req, res) => {
   // Haversine distance in JS for each one. Falls back to the old JS
   // Haversine path if PostGIS/geog isn't available (e.g. a dev DB without
   // the extension), so this endpoint never hard-fails on missing PostGIS.
-  let nearby: (typeof requestsTable.$inferSelect & { distance_miles: number })[];
+  let nearby: (typeof requestsTable.$inferSelect)[];
   try {
     const nearbyRows = await db.execute(sql`
-      SELECT
-        hr.*,
-        ST_Distance(
-          ST_MakePoint(${lng}, ${lat})::geography,
-          hr.geog
-        ) / 1609.344 AS distance_miles
+      SELECT hr.*
       FROM help_requests hr
       WHERE hr.status = 'open'
         AND hr.geog IS NOT NULL
         AND ST_DWithin(
           ST_MakePoint(${lng}, ${lat})::geography,
           hr.geog,
-          ${radiusMeters}
+          ${candidateRadiusMeters}
         )
       ORDER BY
         CASE hr.urgency
@@ -272,28 +318,46 @@ router.get("/requests/nearby", async (req, res) => {
           WHEN 'medium'    THEN 2
           ELSE                  3
         END,
-        distance_miles
-      LIMIT ${limit}
+        hr.id
+      LIMIT ${candidateLimit}
     `);
-    nearby = nearbyRows.rows as (typeof requestsTable.$inferSelect & { distance_miles: number })[];
+    nearby = nearbyRows.rows as (typeof requestsTable.$inferSelect)[];
   } catch (geoErr) {
     // PostGIS not available — fall back to Haversine in JS.
     // This is slower (full table scan) but keeps the endpoint functional.
-    logger.warn({ err: geoErr }, "nearby: PostGIS unavailable, falling back to Haversine");
+    logger.warn(
+      { error_type: geoErr instanceof Error ? geoErr.name : typeof geoErr },
+      "nearby: PostGIS unavailable, falling back to Haversine",
+    );
     const allOpen = await db.select().from(requestsTable).where(eq(requestsTable.status, "open"));
     nearby = allOpen
-      .map(r => ({ ...r, distance_miles: distanceMiles(lat, lng, r.lat, r.lng) }))
-      .filter(r => r.distance_miles <= radius)
+      .filter(r => distanceMiles(lat, lng, r.lat, r.lng) <= candidateRadiusMeters / 1609.344)
       .sort((a, b) => {
         const urgencyOrder: Record<string, number> = { emergency: 0, high: 1, medium: 2, low: 3 };
         const urgencyDiff = (urgencyOrder[a.urgency] ?? 2) - (urgencyOrder[b.urgency] ?? 2);
-        if (urgencyDiff !== 0) return urgencyDiff;
-        return a.distance_miles - b.distance_miles;
+        return urgencyDiff || a.id - b.id;
       })
-      .slice(0, limit);
+      .slice(0, candidateLimit);
   }
 
-  const userIds = [...new Set(nearby.map(r => r.requester_id))];
+  const approximateNearby = nearby
+    .map((requestRow) => {
+      const coordinates = fuzzRequestCoordinates(requestRow.lat, requestRow.lng, requestRow.id, requestRow.urgency);
+      return {
+        ...requestRow,
+        ...coordinates,
+        distance_miles: distanceMiles(lat, lng, coordinates.lat, coordinates.lng),
+      };
+    })
+    .filter((requestRow) => requestRow.distance_miles <= radius)
+    .sort((a, b) => {
+      const urgencyOrder: Record<string, number> = { emergency: 0, high: 1, medium: 2, low: 3 };
+      const urgencyDiff = (urgencyOrder[a.urgency] ?? 2) - (urgencyOrder[b.urgency] ?? 2);
+      return urgencyDiff || a.distance_miles - b.distance_miles;
+    })
+    .slice(0, limit);
+
+  const userIds = [...new Set(approximateNearby.map(r => r.requester_id))];
   const users = userIds.length > 0
     ? await db.select({ id: usersTable.id, name: usersTable.name, avatar_url: usersTable.avatar_url })
         .from(usersTable)
@@ -301,14 +365,10 @@ router.get("/requests/nearby", async (req, res) => {
     : [];
   const userMap = Object.fromEntries(users.map(u => [u.id, u]));
 
-  return res.json(nearby.map(r => {
-    // Fuzz open-request coordinates so browsing helpers see a neighbourhood
-    // pin (~100 m jitter), not the requester's exact address.
-    const { lat: fLat, lng: fLng } = fuzzRequestCoordinates(r.lat, r.lng, r.id, r.urgency);
+  res.locals.requestEmergencyCoordinatesAlreadyFuzzed = true;
+  return res.json(approximateNearby.map(r => {
     return {
       ...r,
-      lat: fLat,
-      lng: fLng,
       requester_name: userMap[r.requester_id]?.name ?? null,
       requester_avatar: userMap[r.requester_id]?.avatar_url ?? null,
       helper_name: null,
@@ -322,7 +382,14 @@ router.get("/requests", requireAuth, async (req, res) => {
 
   // Look up admin flag once — used below to decide whether to unfuzz coordinates.
   const [callerRow] = await db
-    .select({ is_admin: usersTable.is_admin })
+    .select({
+      id: usersTable.id,
+      is_admin: usersTable.is_admin,
+      approval_status: usersTable.approval_status,
+      is_suspended: usersTable.is_suspended,
+      deletion_status: usersTable.deletion_status,
+      trust_score: usersTable.trust_score,
+    })
     .from(usersTable)
     .where(eq(usersTable.id, callerId))
     .limit(1);
@@ -399,8 +466,9 @@ router.get("/requests", requireAuth, async (req, res) => {
   const hasLocation = requestLat != null && requestLng != null;
   if (hasLocation) {
     const radius = params.data.radius_miles ?? 10;
-    const latDelta = radius / 69;
-    const lngDelta = radius / (69 * Math.max(0.25, Math.cos((requestLat * Math.PI) / 180)));
+    const candidateRadius = Math.max(0, radius) + 200 / 1609.344;
+    const latDelta = candidateRadius / 69;
+    const lngDelta = candidateRadius / (69 * Math.max(0.25, Math.cos((requestLat * Math.PI) / 180)));
     conditions.push(sql`${requestsTable.lat} BETWEEN ${requestLat - latDelta} AND ${requestLat + latDelta}`);
     conditions.push(sql`${requestsTable.lng} BETWEEN ${requestLng - lngDelta} AND ${requestLng + lngDelta}`);
   }
@@ -415,10 +483,18 @@ router.get("/requests", requireAuth, async (req, res) => {
     .limit(hasLocation ? Math.min(1000, (offsetParam + limitParam) * 4) : limitParam)
     .offset(hasLocation ? 0 : offsetParam);
 
-  // Exact radius filter in JS (bounding box above is a fast pre-filter)
+  // Emergency radius membership uses the same fuzzed point as the response,
+  // so callers cannot binary-search the exact destination with radius changes.
   if (hasLocation) {
     const radius = params.data.radius_miles ?? 10;
-    rows = rows.filter(r => distanceMiles(requestLat, requestLng, r.lat, r.lng) <= radius);
+    const viewer = callerRow ?? null;
+    rows = rows.filter((requestRow) => {
+      const requestLocation = requestRow.urgency === "emergency"
+        && !canViewExactEmergencyRequestLocation(requestRow, viewer)
+        ? fuzzRequestCoordinates(requestRow.lat, requestRow.lng, requestRow.id, requestRow.urgency)
+        : { lat: requestRow.lat, lng: requestRow.lng };
+      return distanceMiles(requestLat, requestLng, requestLocation.lat, requestLocation.lng) <= radius;
+    });
     rows = rows.slice(offsetParam, offsetParam + limitParam);
   }
 
@@ -442,7 +518,7 @@ router.get("/requests", requireAuth, async (req, res) => {
     const isParticipant =
       r.requester_id === callerId ||
       (r.helper_id != null && r.helper_id === callerId);
-    const { lat: fLat, lng: fLng } = (isParticipant || callerIsAdmin)
+    const { lat: fLat, lng: fLng } = r.urgency === "emergency" || isParticipant || callerIsAdmin
       ? { lat: r.lat, lng: r.lng }
       : fuzzRequestCoordinates(r.lat, r.lng, r.id, r.urgency);
     return {
@@ -942,10 +1018,10 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
 });
 
 // GET /requests/:id
-// Full-precision lat/lng is only returned to:
+// Emergency full-precision lat/lng is only returned to:
 //   • the requester (their own request)
-//   • the assigned helper (they need exact coords to navigate)
-//   • admins (moderation / oversight)
+//   • an active admin (moderation / oversight)
+//   • an approved, active helper matched to a claimed/en_route/arrived request
 // All other authenticated users get fuzzed coordinates (~100 m jitter),
 // the same privacy protection applied to /requests/nearby.
 router.get("/requests/:id", requireAuth, async (req, res) => {
@@ -973,7 +1049,7 @@ router.get("/requests/:id", requireAuth, async (req, res) => {
   // Fuzz coordinates for users who have no operational need for full precision
   let lat = request.lat;
   let lng = request.lng;
-  if (!hasFullAccess && lat !== null && lng !== null) {
+  if (request.urgency !== "emergency" && !hasFullAccess && lat !== null && lng !== null) {
     // ±0.0009° ≈ ±100 m — same jitter as /requests/nearby
     lat = lat + (Math.random() - 0.5) * 0.0018;
     lng = lng + (Math.random() - 0.5) * 0.0018;

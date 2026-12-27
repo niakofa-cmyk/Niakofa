@@ -493,6 +493,41 @@ describe("GET /api/navigation/route — Mocked Mapbox Directions provider", () =
     expect(url.searchParams.get("access_token")).toBe("pk.niakofa-test-token");
     expect(url.searchParams.get("depart_at")).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
   });
+
+  it("does not serialize exact route coordinates into provider error logs", async () => {
+    const { logger } = await import("../lib/logger.js");
+    const location = {
+      start_lat: "41.12345",
+      start_lng: "-73.23456",
+      end_lat: "41.23456",
+      end_lng: "-73.34567",
+      profile: "walking",
+    };
+
+    jest.mocked(logger.error).mockClear();
+    jest.mocked(globalThis.fetch).mockResolvedValueOnce(new Response("synthetic", { status: 401 }));
+    const providerStatus = await request(app).get("/api/navigation/route").query(location);
+    expect(providerStatus.status).toBe(502);
+    const statusLog = JSON.stringify(jest.mocked(logger.error).mock.calls);
+    expect(statusLog).not.toContain(location.start_lat);
+    expect(statusLog).not.toContain(location.start_lng);
+    expect(statusLog).not.toContain(location.end_lat);
+    expect(statusLog).not.toContain(location.end_lng);
+
+    jest.mocked(logger.error).mockClear();
+    jest.mocked(globalThis.fetch).mockRejectedValueOnce(
+      new Error(`Synthetic upstream failure at ${location.end_lat},${location.end_lng}`),
+    );
+    const providerFailure = await request(app).get("/api/navigation/route").query({
+      ...location,
+      start_lat: "42.12345",
+    });
+    expect(providerFailure.status).toBe(500);
+    const failureLog = JSON.stringify(jest.mocked(logger.error).mock.calls);
+    expect(failureLog).not.toContain("42.12345");
+    expect(failureLog).not.toContain(location.end_lat);
+    expect(failureLog).not.toContain(location.end_lng);
+  });
 });
 
 // ─────────────────────────────────────────────────────────────────────────────

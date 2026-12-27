@@ -588,9 +588,9 @@ Three privacy / sustainability features shipped and confirmed running clean.
 
 **Pin-coordinate fuzzing (`artifacts/api-server/src/routes/requests.ts`):**
 - `GET /requests/nearby` and `GET /requests` (open-status rows only) now return coordinates with ~100 m deterministic jitter (Knuth multiplicative hash seeded by `request.id`). Pins are stable across refreshes — no glitching on the map.
-- Emergency requests (`urgency = 'emergency'`) are exempt: exact location matters more than address privacy when seconds count.
-- Full precision is preserved in `GET /requests/:id`, which is only reachable after a helper claims the request. The privacy gate is therefore the claim action itself, not an extra auth layer.
-- Non-open requests (claimed, completed, cancelled) are also returned at full precision — the helper/requester relationship is already established.
+- At the time, emergency requests were exempt from fuzzing. **Superseded on December 27, 2026:** discovery remains approximate; exact emergency destinations are limited to the requester, an authorized admin, or the approved, non-suspended helper matched to that active request in `claimed`, `en_route`, or `arrived` status.
+- Request detail, REST serialization, targeted and global realtime delivery, persisted replay, and logging must enforce the same server-side viewer and lifecycle checks. Missing or ambiguous matches fail closed.
+- Non-open request status alone does not authorize a helper to receive exact coordinates; terminal requests remain approximate for unmatched helpers.
 
 **Pay-It-Forward repayment nudge worker (`artifacts/api-server/src/lib/scheduler.ts`):**
 - `startPifNudgeWorker()` added: runs every 6 hours (same cycle as `startScheduledPaymentReminder`), registered in `index.ts` regardless of Redis.

@@ -26,6 +26,7 @@ import { generalApiLimiter } from "../middlewares/rate-limit";
 import { db, usersTable, requestsTable, userSettingsTable, systemSettingsTable } from "@workspace/db";
 import { eq, and, sql, inArray } from "drizzle-orm";
 import { distanceMiles } from "../lib/geo";
+import { fuzzRequestCoordinates } from "../lib/request-location";
 import { logger } from "../lib/logger";
 
 const router = Router();
@@ -93,15 +94,17 @@ router.get("/nia/context", requireAuth, generalApiLimiter, async (req, res) => {
     const lng = lngParam;
 
     // Bounding box for 2-mile radius
-    const latDelta = NEARBY_RADIUS_MILES / 69;
+    const candidateRadiusMiles = NEARBY_RADIUS_MILES + 200 / 1609.344;
+    const latDelta = candidateRadiusMiles / 69;
     const lngDelta =
-      NEARBY_RADIUS_MILES / (69 * Math.cos((lat * Math.PI) / 180));
+      candidateRadiusMiles / (69 * Math.max(0.25, Math.cos((lat * Math.PI) / 180)));
 
     // ── 1. Open requests nearby ──────────────────────────────────────────────
     const nearbyRequests = await db
       .select({
         id: requestsTable.id,
         category: requestsTable.category,
+        urgency: requestsTable.urgency,
         lat: requestsTable.lat,
         lng: requestsTable.lng,
         neighborhood: requestsTable.neighborhood,
@@ -119,7 +122,10 @@ router.get("/nia/context", requireAuth, generalApiLimiter, async (req, res) => {
     // Filter to true radius distance
     const requestsInRadius = nearbyRequests.filter((r: (typeof nearbyRequests)[number]) => {
       if (r.lat === null || r.lng === null) return false;
-      return distanceMiles(lat, lng, r.lat, r.lng) <= NEARBY_RADIUS_MILES;
+      const location = r.urgency === "emergency"
+        ? fuzzRequestCoordinates(r.lat, r.lng, r.id, r.urgency)
+        : { lat: r.lat, lng: r.lng };
+      return distanceMiles(lat, lng, location.lat, location.lng) <= NEARBY_RADIUS_MILES;
     });
 
     const openRequestsNearby = requestsInRadius.length;

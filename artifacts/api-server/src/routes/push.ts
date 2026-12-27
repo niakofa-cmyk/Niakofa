@@ -501,7 +501,10 @@ export async function sendPushToNearbyHelpers(
     `);
     nearbyHelpers = rows.rows as { id: number; lat: number | null; lng: number | null; email: string }[];
   } catch (geoErr) {
-    logger.warn({ err: geoErr }, "sendPushToNearbyHelpers: PostGIS unavailable, falling back to Haversine");
+    logger.warn(
+      { error_type: geoErr instanceof Error ? geoErr.name : typeof geoErr },
+      "sendPushToNearbyHelpers: PostGIS unavailable, falling back to Haversine",
+    );
     const helpers = await db
       .select({ id: usersTable.id, lat: usersTable.lat, lng: usersTable.lng, email: usersTable.email })
       .from(usersTable)

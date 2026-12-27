@@ -1,11 +1,10 @@
-/** Stable neighborhood-level pin for request maps and unscoped broadcasts. */
+/** Stable neighborhood-level pin for request discovery and unscoped broadcasts. */
 export function fuzzRequestCoordinates(
   lat: number,
   lng: number,
   requestId: number,
-  urgency: string,
+  _urgency: string,
 ): { lat: number; lng: number } {
-  if (urgency === "emergency") return { lat, lng };
   // Seed the two axes independently so the pin stays stable across refreshes.
   const h1 = (requestId * 2654435761) >>> 0;
   const h2 = (requestId * 1234567891 + 9876543) >>> 0;

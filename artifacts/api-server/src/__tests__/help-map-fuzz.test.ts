@@ -180,9 +180,13 @@ describe("fuzzCoordinates — help-map privacy", () => {
     expect(out.lng).toBeGreaterThan(0);
   });
 
-  it("preserves exact coordinates for emergency requests", () => {
+  it("fuzzes emergency coordinates deterministically", () => {
     const lat = 32.7767;
     const lng = -96.797;
-    expect(fuzzCoordinates(lat, lng, 42, "emergency")).toEqual({ lat, lng });
+    const first = fuzzCoordinates(lat, lng, 42, "emergency");
+    expect(first).toEqual(fuzzCoordinates(lat, lng, 42, "emergency"));
+    expect(first).not.toEqual({ lat, lng });
+    expect(Math.abs(first.lat - lat)).toBeLessThanOrEqual(0.001);
+    expect(Math.abs(first.lng - lng)).toBeLessThanOrEqual(0.0015);
   });
 });
