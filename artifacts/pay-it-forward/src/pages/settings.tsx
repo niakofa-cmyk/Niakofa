@@ -40,6 +40,7 @@ import {
 } from "@/components/SpiritAnimal/types";
 import { getSpiritEnvironment } from "@/components/SpiritAnimal/environments";
 import { LocationPuck } from "@/components/LocationPuck";
+import { k, useBasics } from "@/lib/basics";
 import {
   isLocationMarkerStyle,
   type LocationMarkerStyle,
@@ -83,6 +84,7 @@ async function saveSettings(
 // ── Notification Preferences ──────────────────────────────────────────────────
 
 function NotificationPreferences({ userId }: { userId: number }) {
+  const tx = useBasics();
   const [prefs, setPrefs] = useState({
     notif_nearby_requests: true,
     notif_wallet_updates: true,
@@ -135,18 +137,18 @@ function NotificationPreferences({ userId }: { userId: number }) {
     setPrefs((p) => ({ ...p, [key]: !p[key] }));
 
   const labels: Record<keyof typeof prefs, string> = {
-    notif_nearby_requests: "Nearby help requests",
-    notif_wallet_updates: "Wallet & pledge updates",
-    notif_pledge_reminders: "Pay-it-forward reminders",
-    notif_community_activity: "Community activity feed",
-    notif_exchange_activity: "Exchange activity near me",
-    notif_exchange_digest: "Weekly Exchange digest",
-    notif_exchange_needs: "Exchange needs",
-    notif_exchange_offers: "Exchange offers",
-    notif_exchange_goods: "Exchange goods",
-    notif_exchange_services: "Exchange services",
-    notif_exchange_urgent_aid: "Urgent aid Exchange posts",
-    notif_optional_paused: "Pause optional notifications",
+    notif_nearby_requests: tx("Nearby help requests"),
+    notif_wallet_updates: tx("Wallet & pledge updates"),
+    notif_pledge_reminders: tx("Pay-it-forward reminders"),
+    notif_community_activity: tx("Community activity feed"),
+    notif_exchange_activity: tx("Exchange activity near me"),
+    notif_exchange_digest: tx("Weekly Exchange digest"),
+    notif_exchange_needs: tx("Exchange needs"),
+    notif_exchange_offers: tx("Exchange offers"),
+    notif_exchange_goods: tx("Exchange goods"),
+    notif_exchange_services: tx("Exchange services"),
+    notif_exchange_urgent_aid: tx("Urgent aid Exchange posts"),
+    notif_optional_paused: tx("Pause optional notifications"),
   };
 
   const handleSave = async () => {
@@ -157,7 +159,7 @@ function NotificationPreferences({ userId }: { userId: number }) {
         ...(updatedAt ? { expected_updated_at: updatedAt } : {}),
       });
       setUpdatedAt(typeof saved.updated_at === "string" ? saved.updated_at : updatedAt);
-      toast({ title: "Notification preferences saved" });
+      toast({ title: tx("Notification preferences saved") });
     } catch (error) {
       // A stale settings timestamp means another tab/session won the write.
       // Adopt the server copy instead of leaving a misleading optimistic UI.
@@ -175,8 +177,8 @@ function NotificationPreferences({ userId }: { userId: number }) {
         setUpdatedAt(typeof serverSettings.updated_at === "string" ? serverSettings.updated_at : updatedAt);
       }
       toast({
-        title: serverSettings ? "Preferences changed elsewhere" : "Failed to save. Please reload and try again.",
-        description: serverSettings ? "Your screen now shows the saved preferences." : undefined,
+        title: tx(serverSettings ? k("Preferences changed elsewhere") : k("Failed to save. Please reload and try again.")),
+        description: serverSettings ? tx("Your screen now shows the saved preferences.") : undefined,
         variant: "destructive",
       });
     } finally {
@@ -186,7 +188,7 @@ function NotificationPreferences({ userId }: { userId: number }) {
 
   return (
     <div className="space-y-4">
-      <h2 className="text-xl font-bold">Notification Preferences</h2>
+      <h2 className="text-xl font-bold">{tx("Notification Preferences")}</h2>
       {loading ? (
         <div className="flex items-center justify-center py-8">
           <Loader2 className="w-6 h-6 animate-spin" />
@@ -195,7 +197,7 @@ function NotificationPreferences({ userId }: { userId: number }) {
         <div className="space-y-3">
           <div className="pt-1 border-t border-border/60">
             <p className="text-[10px] text-muted-foreground mb-2 uppercase tracking-wider font-bold">
-              In-App Notification Types
+              {tx("In-App Notification Types")}
             </p>
             {(Object.keys(prefs) as (keyof typeof prefs)[]).map((key) => (
               <div
@@ -215,12 +217,12 @@ function NotificationPreferences({ userId }: { userId: number }) {
                 shown as always-on instead of offering toggles that do nothing. */}
             <div className="flex items-center justify-between p-3 bg-background rounded-xl border border-border mb-2">
               <span className="text-sm">
-                Emergency alerts, task updates &amp; messages
+                {tx("Emergency alerts, task updates & messages")}
                 <span className="block text-[11px] text-muted-foreground">
-                  Always on, so urgent requests, active help coordination, messages, and calls reach you
+                  {tx("Always on, so urgent requests, active help coordination, messages, and calls reach you")}
                 </span>
               </span>
-              <Switch checked disabled aria-label="Emergency alerts, task updates and messages (always on)" />
+              <Switch checked disabled aria-label={tx("Emergency alerts, task updates and messages (always on)")} />
             </div>
           </div>
           <Button
@@ -228,7 +230,7 @@ function NotificationPreferences({ userId }: { userId: number }) {
             onClick={handleSave}
             disabled={saving || loadFailed}
           >
-            {saving ? "Saving…" : loadFailed ? "Couldn't load settings — reload to retry" : "Save Preferences"}
+            {tx(saving ? k("Saving…") : loadFailed ? k("Couldn't load settings — reload to retry") : k("Save Preferences"))}
           </Button>
         </div>
       )}
@@ -237,6 +239,7 @@ function NotificationPreferences({ userId }: { userId: number }) {
 }
 
 function SpiritAnimalSettings({ userId }: { userId: number }) {
+  const tx = useBasics();
   const { currentUser, setCurrentUser } = useAppContext();
   const [selected, setSelected] = useState<SpiritAnimalId>("sankofa_bird");
   const [markerStyle, setMarkerStyle] = useState<LocationMarkerStyle>("puck");
@@ -272,10 +275,10 @@ function SpiritAnimalSettings({ userId }: { userId: number }) {
         setCurrentUser(nextUser);
         safeStorage.local.setItem("niakofa_user", JSON.stringify(nextUser));
       }
-      toast({ title: `${SPIRIT_ANIMAL_LABELS[id]} is now your companion` });
+      toast({ title: tx("{{name}} is now your companion", { name: SPIRIT_ANIMAL_LABELS[id] }) });
     } catch {
       setSelected(previous);
-      toast({ title: "Failed to save", variant: "destructive" });
+      toast({ title: tx("Failed to save"), variant: "destructive" });
     } finally {
       setSaving(false);
     }
@@ -288,10 +291,10 @@ function SpiritAnimalSettings({ userId }: { userId: number }) {
     setSaving(true);
     try {
       await saveSettings(userId, { location_marker_style: style });
-      toast({ title: style === "puck" ? "Blue location puck enabled" : "Spirit companion enabled" });
+      toast({ title: tx(style === "puck" ? k("Blue location puck enabled") : k("Spirit companion enabled")) });
     } catch {
       setMarkerStyle(previous);
-      toast({ title: "Failed to save", variant: "destructive" });
+      toast({ title: tx("Failed to save"), variant: "destructive" });
     } finally {
       setSaving(false);
     }
@@ -299,7 +302,7 @@ function SpiritAnimalSettings({ userId }: { userId: number }) {
 
   return (
     <div className="space-y-4">
-      <h2 className="text-xl font-bold">Spirit Animal</h2>
+      <h2 className="text-xl font-bold">{tx("Spirit Animal")}</h2>
       {loading ? (
         <div className="flex items-center justify-center py-8">
           <Loader2 className="w-6 h-6 animate-spin" />
@@ -307,15 +310,15 @@ function SpiritAnimalSettings({ userId }: { userId: number }) {
       ) : (
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">
-            Each companion changes the entire feel of the app — shadows, transitions, palette, and more. Choose the one that moves with you.
+            {tx("Each companion changes the entire feel of the app — shadows, transitions, palette, and more. Choose the one that moves with you.")}
           </p>
           <div className="space-y-2 border-b border-border pb-4">
             <div className="flex items-center gap-2">
               <MapPin className="h-4 w-4 text-primary" />
-              <h3 className="text-sm font-bold">Location marker</h3>
+              <h3 className="text-sm font-bold">{tx("Location marker")}</h3>
             </div>
             <p className="text-xs text-muted-foreground">
-              The blue puck is the default directional marker. A Spirit Animal is optional and may switch back to the puck when reduced motion or battery saver is active.
+              {tx("The blue puck is the default directional marker. A Spirit Animal is optional and may switch back to the puck when reduced motion or battery saver is active.")}
             </p>
             <div className="grid grid-cols-2 gap-2">
               <button
@@ -327,7 +330,7 @@ function SpiritAnimalSettings({ userId }: { userId: number }) {
                 }`}
               >
                 <LocationPuck heading={0} mapBearing={0} size={42} />
-                Blue puck
+                {tx("Blue puck")}
               </button>
               <button
                 type="button"
@@ -338,7 +341,7 @@ function SpiritAnimalSettings({ userId }: { userId: number }) {
                 }`}
               >
                 <SpiritAnimalAvatar species={selected} heading={0} size={42} mapZoom={16} />
-                Spirit companion
+                {tx("Spirit companion")}
               </button>
             </div>
           </div>
@@ -431,6 +434,7 @@ function SpiritAnimalSettings({ userId }: { userId: number }) {
 // ── Account Privacy ───────────────────────────────────────────────────────────
 
 function LanguageSwitcher({ userId }: { userId: number }) {
+  const tx = useBasics();
   const [lang, setLang] = useState(i18n.language ?? "en");
 
   const languages = [
@@ -451,47 +455,29 @@ function LanguageSwitcher({ userId }: { userId: number }) {
     { code: "zu", label: "Zulu",              native: "isiZulu",         flag: "🇿🇦", region: "South Africa" },
   ];
 
-  // Language was device-local only: preferred_language existed server-side
-  // but was never written or read, so a new phone/browser reset to English.
-  // On open, a device with no local choice adopts the saved account language;
-  // a device with a local choice syncs it up (covers choices made before
-  // server persistence existed, where the server still holds the "en"
-  // default and must not clobber the user's actual pick).
+  // The account's saved language wins; it is applied at sign-in (AppContext).
+  // Keep the highlighted choice in step when that lands after this opens.
   useEffect(() => {
-    let cancelled = false;
-    const local = (() => { try { return localStorage.getItem("niakofa_lang"); } catch { return null; } })();
-    if (local && languages.some((l) => l.code === local)) {
-      saveSettings(userId, { preferred_language: local }).catch(() => { console.warn("language account sync failed"); });
-      return;
-    }
-    fetchSettings(userId).then((data) => {
-      if (cancelled) return;
-      const saved = data?.preferred_language;
-      if (typeof saved === "string" && languages.some((l) => l.code === saved)) {
-        i18n.changeLanguage(saved);
-        try { localStorage.setItem("niakofa_lang", saved); } catch { /* private mode */ }
-        setLang(saved);
-      }
-    }).catch(() => { console.warn("saved language load failed"); });
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId]);
+    const sync = (code: string) => setLang(code);
+    i18n.on("languageChanged", sync);
+    return () => { i18n.off("languageChanged", sync); };
+  }, []);
 
   const handleChange = (code: string) => {
     i18n.changeLanguage(code);
     try { localStorage.setItem("niakofa_lang", code); } catch { /* private mode */ }
     setLang(code);
     saveSettings(userId, { preferred_language: code }).catch(() => {
-      toast({ title: "Language set on this device; account sync failed", variant: "destructive" });
+      toast({ title: tx("Language set on this device; account sync failed"), variant: "destructive" });
     });
     const selected = languages.find(l => l.code === code);
-    toast({ title: `Language changed to ${selected?.label ?? code}` });
+    toast({ title: i18n.t("Language changed to {{name}}", { ns: "basics", keySeparator: false, nsSeparator: false, defaultValue: "Language changed to {{name}}", name: selected?.label ?? code }) });
   };
 
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
-        Choose your preferred language. Nia will respond in your language too.
+        {tx("Choose your preferred language. Nia will respond in your language too.")}
       </p>
       {languages.map(l => (
         <button
@@ -601,6 +587,7 @@ function NiaVoiceSettings(_: { userId: number }) {
 // across Privacy and Notifications into one branded destination, reachable
 // directly from the Map screen's floating nav (see BottomNav.tsx).
 function NiaMissionSettings({ userId }: { userId: number }) {
+  const tx = useBasics();
   const [prefs, setPrefs] = useState({
     privacy_anonymous_giving: false,
     notif_pledge_reminders: true,
@@ -633,13 +620,13 @@ function NiaMissionSettings({ userId }: { userId: number }) {
   const items: { key: keyof typeof prefs; label: string; desc: string }[] = [
     {
       key: "privacy_anonymous_giving",
-      label: "Anonymous giving",
-      desc: "Your Niakofa contributions appear as anonymous to the person you help",
+      label: tx("Anonymous giving"),
+      desc: tx("Your Niakofa contributions appear as anonymous to the person you help"),
     },
     {
       key: "notif_pledge_reminders",
-      label: "Pay-it-forward reminders",
-      desc: "Nudge me when a scheduled pledge is coming due",
+      label: tx("Pay-it-forward reminders"),
+      desc: tx("Nudge me when a scheduled pledge is coming due"),
     },
   ];
 
@@ -647,9 +634,9 @@ function NiaMissionSettings({ userId }: { userId: number }) {
     setSaving(true);
     try {
       await saveSettings(userId, prefs);
-      toast({ title: "Niakofa settings saved" });
+      toast({ title: tx("Niakofa settings saved") });
     } catch {
-      toast({ title: "Failed to save", variant: "destructive" });
+      toast({ title: tx("Failed to save"), variant: "destructive" });
     } finally {
       setSaving(false);
     }
@@ -688,7 +675,7 @@ function NiaMissionSettings({ userId }: { userId: number }) {
             onClick={handleSave}
             disabled={saving || loadFailed}
           >
-            {saving ? "Saving…" : loadFailed ? "Couldn't load settings — reload to retry" : "Save Preferences"}
+            {tx(saving ? k("Saving…") : loadFailed ? k("Couldn't load settings — reload to retry") : k("Save Preferences"))}
           </Button>
         </div>
       )}
@@ -697,6 +684,7 @@ function NiaMissionSettings({ userId }: { userId: number }) {
 }
 
 function AccountPrivacy({ userId }: { userId: number }) {
+  const tx = useBasics();
   const [prefs, setPrefs] = useState({
     privacy_profile_visible: true,
     privacy_live_location: false,
@@ -731,18 +719,18 @@ function AccountPrivacy({ userId }: { userId: number }) {
   const items: { key: keyof typeof prefs; label: string; desc: string }[] = [
     {
       key: "privacy_profile_visible",
-      label: "Profile discoverable",
-      desc: "Others can find your profile when searching for helpers",
+      label: tx("Profile discoverable"),
+      desc: tx("Others can find your profile when searching for helpers"),
     },
     {
       key: "privacy_live_location",
-      label: "Share live location",
-      desc: "Show your real-time position to requesters when helping",
+      label: tx("Share live location"),
+      desc: tx("Show your real-time position to requesters when helping"),
     },
     {
       key: "privacy_activity_sharing",
-      label: "Activity sharing",
-      desc: "Show recent help activity on your public profile",
+      label: tx("Activity sharing"),
+      desc: tx("Show recent help activity on your public profile"),
     },
   ];
 
@@ -750,9 +738,9 @@ function AccountPrivacy({ userId }: { userId: number }) {
     setSaving(true);
     try {
       await saveSettings(userId, prefs);
-      toast({ title: "Privacy settings saved" });
+      toast({ title: tx("Privacy settings saved") });
     } catch {
-      toast({ title: "Failed to save", variant: "destructive" });
+      toast({ title: tx("Failed to save"), variant: "destructive" });
     } finally {
       setSaving(false);
     }
@@ -760,7 +748,7 @@ function AccountPrivacy({ userId }: { userId: number }) {
 
   return (
     <div className="space-y-4">
-      <h2 className="text-xl font-bold">Account Privacy</h2>
+      <h2 className="text-xl font-bold">{tx("Account Privacy")}</h2>
       {loading ? (
         <div className="flex items-center justify-center py-8">
           <Loader2 className="w-6 h-6 animate-spin" />
@@ -788,7 +776,7 @@ function AccountPrivacy({ userId }: { userId: number }) {
             onClick={handleSave}
             disabled={saving || loadFailed}
           >
-            {saving ? "Saving…" : loadFailed ? "Couldn't load settings — reload to retry" : "Save Preferences"}
+            {tx(saving ? k("Saving…") : loadFailed ? k("Couldn't load settings — reload to retry") : k("Save Preferences"))}
           </Button>
         </div>
       )}
@@ -799,6 +787,7 @@ function AccountPrivacy({ userId }: { userId: number }) {
 // ── Change Password ────────────────────────────────────────────────────────────
 
 function ChangePassword({ userId }: { userId: number }) {
+  const tx = useBasics();
   const { setCurrentUser } = useAppContext();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -817,15 +806,15 @@ function ChangePassword({ userId }: { userId: number }) {
     setError(null);
 
     if (newPassword.length < 8) {
-      setError("New password must be at least 8 characters");
+      setError(tx("New password must be at least 8 characters"));
       return;
     }
     if (newPassword !== confirmPassword) {
-      setError("New password and confirmation do not match");
+      setError(tx("New password and confirmation do not match"));
       return;
     }
     if (newPassword === currentPassword) {
-      setError("New password must be different from your current password");
+      setError(tx("New password must be different from your current password"));
       return;
     }
 
@@ -844,9 +833,9 @@ function ChangePassword({ userId }: { userId: number }) {
 
       if (!res.ok) {
         if (data?.error_code === "LEGACY_PASSWORD_REQUIRED") {
-          setError("Your account doesn't have a password set yet. Use \"Forgot password\" on the login screen to set one.");
+          setError(tx("Your account doesn't have a password set yet. Use \"Forgot password\" on the login screen to set one."));
         } else {
-          setError(data?.error ?? "Failed to change password");
+          setError(data?.error ?? tx("Failed to change password"));
         }
         return;
       }
@@ -856,12 +845,12 @@ function ChangePassword({ userId }: { userId: number }) {
       if (data?.token) setToken(data.token);
       if (data?.user) setCurrentUser(data.user);
 
-      toast({ title: "Password changed", description: "Your password has been updated." });
+      toast({ title: tx("Password changed"), description: tx("Your password has been updated.") });
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
     } catch {
-      setError("Network error — please try again");
+      setError(tx("Network error — please try again"));
     } finally {
       setSaving(false);
     }
@@ -869,11 +858,11 @@ function ChangePassword({ userId }: { userId: number }) {
 
   return (
     <div className="space-y-4">
-      <h2 className="text-xl font-bold">Change Password</h2>
+      <h2 className="text-xl font-bold">{tx("Change Password")}</h2>
       <form onSubmit={handleSubmit} className="space-y-3">
         <div className="space-y-1.5">
           <label className="text-xs font-semibold text-muted-foreground" htmlFor="current-password">
-            Current password
+            {tx("Current password")}
           </label>
           <Input
             id="current-password"
@@ -886,7 +875,7 @@ function ChangePassword({ userId }: { userId: number }) {
         </div>
         <div className="space-y-1.5">
           <label className="text-xs font-semibold text-muted-foreground" htmlFor="new-password">
-            New password
+            {tx("New password")}
           </label>
           <Input
             id="new-password"
@@ -897,11 +886,11 @@ function ChangePassword({ userId }: { userId: number }) {
             minLength={8}
             required
           />
-          <p className="text-[10px] text-muted-foreground">At least 8 characters.</p>
+          <p className="text-[10px] text-muted-foreground">{tx("At least 8 characters.")}</p>
         </div>
         <div className="space-y-1.5">
           <label className="text-xs font-semibold text-muted-foreground" htmlFor="confirm-password">
-            Confirm new password
+            {tx("Confirm new password")}
           </label>
           <Input
             id="confirm-password"
@@ -921,7 +910,7 @@ function ChangePassword({ userId }: { userId: number }) {
         )}
 
         <Button type="submit" className="w-full mt-2" disabled={!canSubmit}>
-          {saving ? "Updating…" : "Update Password"}
+          {tx(saving ? k("Updating…") : k("Update Password"))}
         </Button>
       </form>
     </div>
@@ -930,11 +919,11 @@ function ChangePassword({ userId }: { userId: number }) {
 
 // ── Helper Settings ───────────────────────────────────────────────────────────
 
-const AVAILABILITY_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const AVAILABILITY_DAYS = [k("Sun"), k("Mon"), k("Tue"), k("Wed"), k("Thu"), k("Fri"), k("Sat")];
 const AVAILABILITY_SLOTS = [
-  { label: "Morning", start: 360, end: 720 },
-  { label: "Afternoon", start: 720, end: 1080 },
-  { label: "Evening", start: 1080, end: 1320 },
+  { label: k("Morning"), start: 360, end: 720 },
+  { label: k("Afternoon"), start: 720, end: 1080 },
+  { label: k("Evening"), start: 1080, end: 1320 },
 ];
 interface AvailabilityWindow { day_of_week: number; start_min: number; end_min: number }
 
@@ -943,57 +932,58 @@ interface AvailabilityWindow { day_of_week: number; start_min: number; end_min: 
 // skills changed could never update them (re-applying would reset their
 // approved status to pending).
 const HELPER_SKILL_GROUPS = [
-  { label: "Home & Repairs", skills: ["plumbing", "electrical", "carpentry", "painting", "yard_work", "heavy_lifting"] },
-  { label: "Transportation", skills: ["drives_truck", "cdl_driver", "food_delivery"] },
-  { label: "Care & Support", skills: ["childcare", "elder_care", "medical_support", "emergency_first_aid", "pet_care"] },
-  { label: "Errands & Community", skills: ["grocery_shopping", "cooking", "event_setup", "translation", "tutoring"] },
-  { label: "Technology", skills: ["tech_support"] },
+  { label: k("Home & Repairs"), skills: ["plumbing", "electrical", "carpentry", "painting", "yard_work", "heavy_lifting"] },
+  { label: k("Transportation"), skills: ["drives_truck", "cdl_driver", "food_delivery"] },
+  { label: k("Care & Support"), skills: ["childcare", "elder_care", "medical_support", "emergency_first_aid", "pet_care"] },
+  { label: k("Errands & Community"), skills: ["grocery_shopping", "cooking", "event_setup", "translation", "tutoring"] },
+  { label: k("Technology"), skills: ["tech_support"] },
 ];
 const HELPER_SKILL_LABELS: Record<string, string> = {
-  plumbing: "Plumbing", electrical: "Electrical", carpentry: "Carpentry",
-  painting: "Painting", yard_work: "Yard Work", heavy_lifting: "Heavy Lifting",
-  drives_truck: "Drives Truck", cdl_driver: "CDL Driver", food_delivery: "Food Delivery",
-  childcare: "Childcare", elder_care: "Elder Care", medical_support: "Medical Support",
-  emergency_first_aid: "First Aid", pet_care: "Pet Care",
-  grocery_shopping: "Grocery Shopping", cooking: "Cooking", event_setup: "Event Setup",
-  translation: "Translation", tutoring: "Tutoring", tech_support: "Tech Support",
+  plumbing: k("Plumbing"), electrical: k("Electrical"), carpentry: k("Carpentry"),
+  painting: k("Painting"), yard_work: k("Yard Work"), heavy_lifting: k("Heavy Lifting"),
+  drives_truck: k("Drives Truck"), cdl_driver: k("CDL Driver"), food_delivery: k("Food Delivery"),
+  childcare: k("Childcare"), elder_care: k("Elder Care"), medical_support: k("Medical Support"),
+  emergency_first_aid: k("First Aid"), pet_care: k("Pet Care"),
+  grocery_shopping: k("Grocery Shopping"), cooking: k("Cooking"), event_setup: k("Event Setup"),
+  translation: k("Translation"), tutoring: k("Tutoring"), tech_support: k("Tech Support"),
 };
 
 // Same language/transportation vocabulary as helper signup. Bio, languages,
 // and vehicle were likewise uneditable after onboarding (re-applying would
 // reset approved status and wipe languages/vehicle).
 const HELPER_LANGUAGES = [
-  "English", "Spanish", "Vietnamese", "Arabic", "Somali", "Swahili",
-  "French", "Mandarin", "Hindi", "Urdu", "Tagalog", "Portuguese",
-  "Amharic", "Korean", "Japanese", "Russian",
+  k("English"), k("Spanish"), k("Vietnamese"), k("Arabic"), k("Somali"), k("Swahili"),
+  k("French"), k("Mandarin"), k("Hindi"), k("Urdu"), k("Tagalog"), k("Portuguese"),
+  k("Amharic"), k("Korean"), k("Japanese"), k("Russian"),
 ];
 // Same qualification vocabulary as helper signup. Qualifications and
 // social links were likewise uneditable after onboarding.
 const HELPER_QUALIFICATIONS = [
-  "CPR/First Aid certified",
-  "Licensed contractor",
-  "Licensed electrician",
-  "Licensed plumber",
-  "Certified EMT/Paramedic",
-  "Certified teacher/tutor",
-  "Food handler certified",
-  "Commercial driver (CDL)",
-  "Professional caregiver",
-  "Fluent bilingual",
-  "Military/Veteran",
-  "Community volunteer experience",
-  "Social work background",
+  k("CPR/First Aid certified"),
+  k("Licensed contractor"),
+  k("Licensed electrician"),
+  k("Licensed plumber"),
+  k("Certified EMT/Paramedic"),
+  k("Certified teacher/tutor"),
+  k("Food handler certified"),
+  k("Commercial driver (CDL)"),
+  k("Professional caregiver"),
+  k("Fluent bilingual"),
+  k("Military/Veteran"),
+  k("Community volunteer experience"),
+  k("Social work background"),
 ];
 const HELPER_VEHICLE_OPTIONS = [
-  { id: "car", label: "Has a car" },
-  { id: "truck", label: "Drives a truck" },
-  { id: "van", label: "Has a van/SUV" },
-  { id: "motorcycle", label: "Motorcycle" },
-  { id: "bicycle", label: "Bicycle/E-bike" },
-  { id: "none", label: "No vehicle" },
+  { id: "car", label: k("Has a car") },
+  { id: "truck", label: k("Drives a truck") },
+  { id: "van", label: k("Has a van/SUV") },
+  { id: "motorcycle", label: k("Motorcycle") },
+  { id: "bicycle", label: k("Bicycle/E-bike") },
+  { id: "none", label: k("No vehicle") },
 ];
 
 function HelperSettings({ userId }: { userId: number }) {
+  const tx = useBasics();
   const [prefs, setPrefs] = useState({
     service_radius_miles: 5,
     max_travel_miles: 10,
@@ -1078,7 +1068,7 @@ function HelperSettings({ userId }: { userId: number }) {
 
   const handleSave = async () => {
     if (skills.length === 0) {
-      toast({ title: "Choose at least one skill", variant: "destructive" });
+      toast({ title: tx("Choose at least one skill"), variant: "destructive" });
       return;
     }
     setSaving(true);
@@ -1113,9 +1103,9 @@ function HelperSettings({ userId }: { userId: number }) {
         }),
       });
       if (!profileRes.ok) throw new Error("profile");
-      toast({ title: "Helper settings saved" });
+      toast({ title: tx("Helper settings saved") });
     } catch {
-      toast({ title: "Failed to save", variant: "destructive" });
+      toast({ title: tx("Failed to save"), variant: "destructive" });
     } finally {
       setSaving(false);
     }
@@ -1123,7 +1113,7 @@ function HelperSettings({ userId }: { userId: number }) {
 
   return (
     <div className="space-y-4">
-      <h2 className="text-xl font-bold">Helper Settings</h2>
+      <h2 className="text-xl font-bold">{tx("Helper Settings")}</h2>
       {loading ? (
         <div className="flex items-center justify-center py-8">
           <Loader2 className="w-6 h-6 animate-spin" />
@@ -1135,7 +1125,7 @@ function HelperSettings({ userId }: { userId: number }) {
               htmlFor="service_radius"
               className="text-sm font-semibold"
             >
-              Service Radius (miles)
+              {tx("Service Radius (miles)")}
             </label>
             <input
               id="service_radius"
@@ -1159,7 +1149,7 @@ function HelperSettings({ userId }: { userId: number }) {
               htmlFor="max_travel"
               className="text-sm font-semibold"
             >
-              Max Travel Distance (miles)
+              {tx("Max Travel Distance (miles)")}
             </label>
             <input
               id="max_travel"
@@ -1179,15 +1169,14 @@ function HelperSettings({ userId }: { userId: number }) {
             />
           </div>
           <div className="p-3 bg-background rounded-xl border border-border mb-2">
-            <div className="text-sm font-semibold">Weekly Availability</div>
+            <div className="text-sm font-semibold">{tx("Weekly Availability")}</div>
             <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
-              Tap the blocks when you're typically free. This helps match you to
-              nearby requests; you can still help outside these windows.
+              {tx("Tap the blocks when you're typically free. This helps match you to nearby requests; you can still help outside these windows.")}
             </p>
             <div className="space-y-2 mt-3">
               {AVAILABILITY_DAYS.map((day, dayIdx) => (
                 <div key={day} className="flex items-center gap-2">
-                  <span className="w-9 shrink-0 text-xs font-black text-muted-foreground">{day}</span>
+                  <span className="w-9 shrink-0 text-xs font-black text-muted-foreground">{tx(day)}</span>
                   {AVAILABILITY_SLOTS.map((slot) => {
                     const active = availability.some(
                       (w) => w.day_of_week === dayIdx && w.start_min === slot.start && w.end_min === slot.end
@@ -1197,7 +1186,7 @@ function HelperSettings({ userId }: { userId: number }) {
                         key={slot.start}
                         type="button"
                         aria-pressed={active}
-                        aria-label={`${day} ${slot.label} ${active ? "selected" : "not selected"}`}
+                        aria-label={`${tx(day)} ${tx(slot.label)} ${tx(active ? k("selected") : k("not selected"))}`}
                         onClick={() => toggleAvailability(dayIdx, slot)}
                         className={`flex-1 min-h-11 rounded-xl border text-xs font-semibold transition-all ${
                           active
@@ -1205,7 +1194,7 @@ function HelperSettings({ userId }: { userId: number }) {
                             : "bg-muted/50 border-border text-muted-foreground hover:border-primary/40"
                         }`}
                       >
-                        {slot.label}
+                        {tx(slot.label)}
                       </button>
                     );
                   })}
@@ -1214,20 +1203,19 @@ function HelperSettings({ userId }: { userId: number }) {
             </div>
             <p className="text-[11px] text-muted-foreground mt-2">
               {availability.length === 0
-                ? "No windows selected."
-                : `${availability.length} window${availability.length !== 1 ? "s" : ""} selected.`}
+                ? tx("No windows selected.")
+                : tx("Windows selected: {{count}}", { count: availability.length })}
             </p>
           </div>
           <div className="p-3 bg-background rounded-xl border border-border mb-2">
-            <div className="text-sm font-semibold">Your Skills</div>
+            <div className="text-sm font-semibold">{tx("Your Skills")}</div>
             <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
-              Pick all that apply — this helps match you to relevant requests.
-              Updating skills does not affect your approved helper status.
+              {tx("Pick all that apply — this helps match you to relevant requests. Updating skills does not affect your approved helper status.")}
             </p>
             <div className="space-y-3 mt-3">
               {HELPER_SKILL_GROUPS.map((group) => (
                 <div key={group.label}>
-                  <p className="text-[10px] font-black text-muted-foreground uppercase tracking-wider mb-2">{group.label}</p>
+                  <p className="text-[10px] font-black text-muted-foreground uppercase tracking-wider mb-2">{tx(group.label)}</p>
                   <div className="flex flex-wrap gap-2">
                     {group.skills.map((skill) => {
                       const active = skills.includes(skill);
@@ -1244,7 +1232,7 @@ function HelperSettings({ userId }: { userId: number }) {
                               : "bg-card border-border text-muted-foreground hover:border-primary/50"
                           }`}
                         >
-                          {HELPER_SKILL_LABELS[skill] ?? skill}
+                          {tx(HELPER_SKILL_LABELS[skill] ?? skill)}
                         </button>
                       );
                     })}
@@ -1253,14 +1241,14 @@ function HelperSettings({ userId }: { userId: number }) {
               ))}
               {skills.filter((x) => !HELPER_SKILL_LABELS[x]).length > 0 && (
                 <div>
-                  <p className="text-[10px] font-black text-muted-foreground uppercase tracking-wider mb-2">Also on your profile</p>
+                  <p className="text-[10px] font-black text-muted-foreground uppercase tracking-wider mb-2">{tx("Also on your profile")}</p>
                   <div className="flex flex-wrap gap-2">
                     {skills.filter((x) => !HELPER_SKILL_LABELS[x]).map((skill) => (
                       <button
                         key={skill}
                         type="button"
                         aria-pressed={true}
-                        aria-label={`${skill.replace(/_/g, " ")} selected — tap to remove`}
+                        aria-label={tx("{{name}} selected — tap to remove", { name: skill.replace(/_/g, " ") })}
                         disabled={saving || loadFailed}
                         onClick={() => toggleSkill(skill)}
                         className="min-h-11 text-xs px-3 py-1.5 rounded-full border font-semibold bg-primary text-primary-foreground border-primary"
@@ -1274,15 +1262,14 @@ function HelperSettings({ userId }: { userId: number }) {
             </div>
             <p className="text-[11px] text-muted-foreground mt-2">
               {skills.length === 0
-                ? "No skills selected — choose at least one."
-                : `${skills.length} skill${skills.length !== 1 ? "s" : ""} selected.`}
+                ? tx("No skills selected — choose at least one.")
+                : tx("Skills selected: {{count}}", { count: skills.length })}
             </p>
           </div>
           <div className="p-3 bg-background rounded-xl border border-border mb-2">
-            <label htmlFor="helper_bio" className="text-sm font-semibold">Your Bio</label>
+            <label htmlFor="helper_bio" className="text-sm font-semibold">{tx("Your Bio")}</label>
             <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
-              A short bio helps requesters feel comfortable asking for your help.
-              Updating it does not affect your approved helper status.
+              {tx("A short bio helps requesters feel comfortable asking for your help. Updating it does not affect your approved helper status.")}
             </p>
             <textarea
               id="helper_bio"
@@ -1290,12 +1277,12 @@ function HelperSettings({ userId }: { userId: number }) {
               maxLength={500}
               disabled={saving || loadFailed}
               onChange={(e) => setBio(e.target.value)}
-              placeholder="e.g. I'm a retired teacher with a truck. Happy to help with groceries, rides, or home repairs."
+              placeholder={tx("e.g. I'm a retired teacher with a truck. Happy to help with groceries, rides, or home repairs.")}
               className="w-full h-28 bg-muted border border-border rounded-xl p-3 text-sm outline-none focus:ring-1 focus:ring-primary transition-all mt-2 resize-none"
               style={{ fontSize: "16px" }}
             />
             <p className="text-[11px] text-muted-foreground mt-1 text-right">{bio.length}/500</p>
-            <div className="text-sm font-semibold mt-3">Languages Spoken</div>
+            <div className="text-sm font-semibold mt-3">{tx("Languages Spoken")}</div>
             <div className="flex flex-wrap gap-2 mt-2">
               {[...HELPER_LANGUAGES, ...languages.filter(
                 (x) => !HELPER_LANGUAGES.some((y) => y.toLowerCase() === x.toLowerCase()),
@@ -1314,12 +1301,12 @@ function HelperSettings({ userId }: { userId: number }) {
                         : "bg-card border-border text-muted-foreground hover:border-primary/50"
                     }`}
                   >
-                    {language}
+                    {tx(language)}
                   </button>
                 );
               })}
             </div>
-            <div className="text-sm font-semibold mt-4">Transportation</div>
+            <div className="text-sm font-semibold mt-4">{tx("Transportation")}</div>
             <div className="flex flex-wrap gap-2 mt-2">
               {HELPER_VEHICLE_OPTIONS.map((option) => {
                 const active = vehicle === option.id;
@@ -1336,7 +1323,7 @@ function HelperSettings({ userId }: { userId: number }) {
                         : "bg-card border-border text-muted-foreground hover:border-primary/50"
                     }`}
                   >
-                    {option.label}
+                    {tx(option.label)}
                   </button>
                 );
               })}
@@ -1344,7 +1331,7 @@ function HelperSettings({ userId }: { userId: number }) {
                 <button
                   type="button"
                   aria-pressed={true}
-                  aria-label={`${vehicle} selected — tap to clear`}
+                  aria-label={tx("{{name}} selected — tap to clear", { name: vehicle })}
                   disabled={saving || loadFailed}
                   onClick={() => setVehicle("")}
                   className="min-h-11 text-xs px-3 py-1.5 rounded-full border font-semibold bg-primary text-primary-foreground border-primary"
@@ -1353,10 +1340,9 @@ function HelperSettings({ userId }: { userId: number }) {
                 </button>
               )}
             </div>
-            <div className="text-sm font-semibold mt-4">Certifications &amp; Qualifications</div>
+            <div className="text-sm font-semibold mt-4">{tx("Certifications & Qualifications")}</div>
             <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
-              Only pick qualifications you actually hold — requesters see these
-              on your helper profile.
+              {tx("Only pick qualifications you actually hold — requesters see these on your helper profile.")}
             </p>
             <div className="flex flex-wrap gap-2 mt-2">
               {HELPER_QUALIFICATIONS.map((qualification) => {
@@ -1374,13 +1360,13 @@ function HelperSettings({ userId }: { userId: number }) {
                         : "bg-card border-border text-muted-foreground hover:border-primary/50"
                     }`}
                   >
-                    {qualification}
+                    {tx(qualification)}
                   </button>
                 );
               })}
             </div>
             <label htmlFor="helper_social_links" className="text-sm font-semibold block mt-4">
-              Social Media (optional)
+              {tx("Social Media (optional)")}
             </label>
             <input
               id="helper_social_links"
@@ -1389,7 +1375,7 @@ function HelperSettings({ userId }: { userId: number }) {
               maxLength={200}
               disabled={saving || loadFailed}
               onChange={(e) => setSocialLinks(e.target.value)}
-              placeholder="@instagram, Facebook profile, LinkedIn…"
+              placeholder={tx("@instagram, Facebook profile, LinkedIn…")}
               className="w-full bg-muted border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-1 focus:ring-primary transition-all mt-2"
               style={{ fontSize: "16px" }}
             />
@@ -1399,7 +1385,7 @@ function HelperSettings({ userId }: { userId: number }) {
             onClick={handleSave}
             disabled={saving || loadFailed}
           >
-            {saving ? "Saving…" : loadFailed ? "Couldn't load settings — reload to retry" : "Save Helper Settings"}
+            {tx(saving ? k("Saving…") : loadFailed ? k("Couldn't load settings — reload to retry") : k("Save Helper Settings"))}
           </Button>
         </div>
       )}
@@ -1410,6 +1396,7 @@ function HelperSettings({ userId }: { userId: number }) {
 // ── Payout Setup ──────────────────────────────────────────────────────────────
 
 function PayoutSetup({ userId }: { userId: number }) {
+  const tx = useBasics();
   const [loading, setLoading] = useState(false);
   const [stripeAccountStatus, setStripeAccountStatus] = useState<string | null>(
     null
@@ -1461,13 +1448,13 @@ function PayoutSetup({ userId }: { userId: number }) {
         window.location.href = data.url;
       } else {
         toast({
-          title: data.error || "Failed to connect Stripe",
+          title: data.error || tx("Failed to connect Stripe"),
           variant: "destructive",
         });
       }
     } catch {
       toast({
-        title: "Could not connect to Stripe — please try again",
+        title: tx("Could not connect to Stripe — please try again"),
         variant: "destructive",
       });
     } finally {
@@ -1477,7 +1464,7 @@ function PayoutSetup({ userId }: { userId: number }) {
 
   return (
     <div className="space-y-4">
-      <h2 className="text-xl font-bold">Payout Setup</h2>
+      <h2 className="text-xl font-bold">{tx("Payout Setup")}</h2>
       {loading ? (
         <div className="flex items-center justify-center py-8">
           <Loader2 className="w-6 h-6 animate-spin" />
@@ -1488,14 +1475,14 @@ function PayoutSetup({ userId }: { userId: number }) {
             <div className="flex items-center gap-2 p-3 bg-green-500/10 rounded-xl border border-green-500/30">
               <CheckCircle2 className="w-5 h-5 text-green-400" />
               <span className="text-sm font-semibold text-green-400">
-                Stripe Connected
+                {tx("Stripe Connected")}
               </span>
             </div>
           ) : stripeAccountStatus === "pending_requirements" ? (
             <div className="flex items-center gap-2 p-3 bg-yellow-500/10 rounded-xl border border-yellow-500/30">
               <AlertCircle className="w-5 h-5 text-yellow-400" />
               <span className="text-sm font-semibold text-yellow-400">
-                Action Required: Complete Stripe Onboarding
+                {tx("Action Required: Complete Stripe Onboarding")}
               </span>
               <Button
                 variant="outline"
@@ -1504,7 +1491,7 @@ function PayoutSetup({ userId }: { userId: number }) {
                 disabled={loading}
                 className="ml-auto"
               >
-                Continue Setup
+                {tx("Continue Setup")}
               </Button>
             </div>
           ) : (
@@ -1513,12 +1500,11 @@ function PayoutSetup({ userId }: { userId: number }) {
               onClick={handleConnectStripe}
               disabled={loading}
             >
-              Connect with Stripe
+              {tx("Connect with Stripe")}
             </Button>
           )}
           <p className="text-xs text-muted-foreground">
-            Connect your Stripe account to receive payouts for completed help
-            requests.
+            {tx("Connect your Stripe account to receive payouts for completed help requests.")}
           </p>
         </div>
       )}
@@ -1527,22 +1513,23 @@ function PayoutSetup({ userId }: { userId: number }) {
 }
 
 function AppearanceSettings() {
+  const tx = useBasics();
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">Dark mode uses deep navy. Light mode uses the off-white surface. Electric cyan stays the action color, with navy text on those buttons.</p>
-      <ColorModeSwitch ariaLabel="Settings color mode" />
+      <p className="text-sm text-muted-foreground">{tx("Dark mode uses deep navy. Light mode uses the off-white surface. Electric cyan stays the action color, with navy text on those buttons.")}</p>
+      <ColorModeSwitch ariaLabel={tx("Settings color mode")} />
       <div className="grid grid-cols-2 gap-2 text-xs">
         <div className="rounded-xl p-3" style={{ background: "#08182b", color: "#ffffff" }}>
-          <div className="font-black">Dark</div>
-          <div style={{ color: "#8ea6c0" }}>Secondary text</div>
-          <div className="mt-2 inline-block rounded-full px-2 py-1 font-black" style={{ background: "#00cfff", color: "#08182b" }}>Cyan</div>
-          <span className="ml-2 font-black" style={{ color: "#ff5a5f" }}>Alert</span>
+          <div className="font-black">{tx("Dark")}</div>
+          <div style={{ color: "#8ea6c0" }}>{tx("Secondary text")}</div>
+          <div className="mt-2 inline-block rounded-full px-2 py-1 font-black" style={{ background: "#00cfff", color: "#08182b" }}>{tx("Cyan")}</div>
+          <span className="ml-2 font-black" style={{ color: "#ff5a5f" }}>{tx("Alert")}</span>
         </div>
         <div className="rounded-xl border p-3" style={{ background: "#f8fafc", color: "#08182b", borderColor: "#e2e8f0" }}>
-          <div className="font-black">Light</div>
-          <div style={{ color: "#4a627a" }}>Secondary text</div>
-          <div className="mt-2 inline-block rounded-full px-2 py-1 font-black" style={{ background: "#00cfff", color: "#08182b" }}>Cyan</div>
-          <span className="ml-2 font-black" style={{ color: "#ff5a5f" }}>Alert</span>
+          <div className="font-black">{tx("Light")}</div>
+          <div style={{ color: "#4a627a" }}>{tx("Secondary text")}</div>
+          <div className="mt-2 inline-block rounded-full px-2 py-1 font-black" style={{ background: "#00cfff", color: "#08182b" }}>{tx("Cyan")}</div>
+          <span className="ml-2 font-black" style={{ color: "#ff5a5f" }}>{tx("Alert")}</span>
         </div>
       </div>
     </div>
@@ -1563,15 +1550,16 @@ interface SettingsSection {
 }
 
 const GROUP_LABELS: Record<SettingsSection["group"], string> = {
-  mission: "Niakofa Mission",
-  account: "Account",
-  diaspora: "Diaspora & Personalization",
-  helper: "Helper Tools",
+  mission: k("Niakofa Mission"),
+  account: k("Account"),
+  diaspora: k("Diaspora & Personalization"),
+  helper: k("Helper Tools"),
 };
 
 // ── Main Settings Page ────────────────────────────────────────────────────────
 
 export default function SettingsPage() {
+  const tx = useBasics();
   const [, setLocation] = useLocation();
   const search = useSearch();
   const { currentUser, logout } = useAppContext();
@@ -1588,74 +1576,74 @@ export default function SettingsPage() {
   const sections: SettingsSection[] = [
     {
       id: "mission",
-      title: "Niakofa Mission",
+      title: tx("Niakofa Mission"),
       icon: HeartHandshake,
       component: NiaMissionSettings,
-      description: "Help Today, Pay It Forward Tomorrow — giving & pledge preferences",
+      description: tx("Help Today, Pay It Forward Tomorrow — giving & pledge preferences"),
       group: "mission",
     },
     {
       id: "appearance",
-      title: "Appearance",
+      title: tx("Appearance"),
       icon: Sun,
       component: AppearanceSettings,
-      description: "Switch between dark navy and light mode",
+      description: tx("Switch between dark navy and light mode"),
       group: "account",
     },
     {
       id: "notifications",
-      title: "Notification Preferences",
+      title: tx("Notification Preferences"),
       icon: Bell,
       component: NotificationPreferences,
-      description: "Nearby requests, alerts & pledge reminders",
+      description: tx("Nearby requests, alerts & pledge reminders"),
       group: "account",
     },
     {
       id: "privacy",
-      title: "Account Privacy",
+      title: tx("Account Privacy"),
       icon: Lock,
       component: AccountPrivacy,
-      description: "Profile visibility, live location & activity",
+      description: tx("Profile visibility, live location & activity"),
       group: "account",
     },
     {
       id: "change-password",
-      title: "Change Password",
+      title: tx("Change Password"),
       icon: KeyRound,
       component: ChangePassword,
-      description: "Update your account password",
+      description: tx("Update your account password"),
       group: "account",
     },
     {
       id: "spirit-animal",
-      title: "Spirit Animal",
+      title: tx("Spirit Animal"),
       icon: PawPrint,
       component: SpiritAnimalSettings,
-      description: "Choose your map companion",
+      description: tx("Choose your map companion"),
       group: "diaspora",
     },
     {
       id: "language",
-      title: "Language / Idioma",
+      title: tx("Language / Idioma"),
       icon: Globe,
       component: LanguageSwitcher,
-      description: "App language & Nia's response language",
+      description: tx("App language & Nia's response language"),
       group: "diaspora",
     },
     {
       id: "nia-voice",
-      title: "Nia's Voice",
+      title: tx("Nia's Voice"),
       icon: Mic,
       component: NiaVoiceSettings,
-      description: "Choose how Nia speaks to you",
+      description: tx("Choose how Nia speaks to you"),
       group: "diaspora",
     },
     {
       id: "delete-account",
-      title: "Delete Account",
+      title: tx("Delete Account"),
       icon: Trash2,
       component: null,
-      description: "Permanently remove your account and data",
+      description: tx("Permanently remove your account and data"),
       group: "account",
     },
   ];
@@ -1664,18 +1652,18 @@ export default function SettingsPage() {
     sections.splice(2, 0,
       {
         id: "helper-settings",
-        title: "Helper Settings",
+        title: tx("Helper Settings"),
         icon: Sliders,
         component: HelperSettings,
-        description: "Bio, languages, vehicle, skills, radius & availability",
+        description: tx("Bio, languages, vehicle, skills, radius & availability"),
         group: "helper",
       },
       {
         id: "payout-setup",
-        title: "Payout Setup",
+        title: tx("Payout Setup"),
         icon: CreditCard,
         component: PayoutSetup,
-        description: "Connect Stripe to receive payments",
+        description: tx("Connect Stripe to receive payments"),
         group: "helper",
       }
     );
@@ -1708,7 +1696,7 @@ export default function SettingsPage() {
         <Button
           variant="ghost"
           size="icon"
-          aria-label={activeSection ? "Back to settings list" : "Back to profile"}
+          aria-label={tx(activeSection ? k("Back to settings list") : k("Back to profile"))}
           onClick={() =>
             activeSection
               ? setLocation("/settings", { replace: true })
@@ -1720,7 +1708,7 @@ export default function SettingsPage() {
           <ChevronLeft className="w-5 h-5" />
         </Button>
         <h1 className="text-lg font-black">
-          {activeSection ? (activeEntry?.title ?? "Settings") : "Settings"}
+          {activeSection ? (activeEntry?.title ?? tx("Settings")) : tx("Settings")}
         </h1>
       </div>
 
@@ -1736,7 +1724,7 @@ export default function SettingsPage() {
               return (
                 <div key={group} className="space-y-2">
                   <div className="text-[10px] font-black uppercase tracking-widest text-muted-foreground px-1">
-                    {GROUP_LABELS[group]}
+                    {tx(GROUP_LABELS[group])}
                   </div>
                   {groupSections.map((section) => {
                     const isDelete = section.id === "delete-account";
@@ -1787,23 +1775,17 @@ export default function SettingsPage() {
 
             {activeSection === "delete-account" && (
               <div className="space-y-4">
-                <h2 className="text-xl font-bold text-destructive">Delete Account</h2>
+                <h2 className="text-xl font-bold text-destructive">{tx("Delete Account")}</h2>
                 <div className="bg-destructive/10 border border-destructive/30 rounded-2xl p-4">
                   <p className="text-sm text-destructive font-bold mb-1">
-                    This cannot be undone.
+                    {tx("This cannot be undone.")}
                   </p>
                   <p className="text-xs text-muted-foreground leading-relaxed">
-                    Your profile and personal settings will be removed from
-                    active use, push subscriptions will be deleted, scheduled
-                    payments will be cancelled, and your account will be
-                    anonymized before its scheduled purge. Required community
-                    and financial history may be retained in anonymous form.
+                    {tx("Your profile and personal settings will be removed from active use, push subscriptions will be deleted, scheduled payments will be cancelled, and your account will be anonymized before its scheduled purge. Required community and financial history may be retained in anonymous form.")}
                   </p>
                 </div>
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  Under GDPR/CCPA regulations, you have the right to request
-                  deletion of your personal data. Your data will be removed
-                  within 30 days of confirmation. To request deletion, contact:
+                  {tx("Under GDPR/CCPA regulations, you have the right to request deletion of your personal data. Your data will be removed within 30 days of confirmation. To request deletion, contact:")}
                 </p>
                 <a
                   href="mailto:privacy@niakofa.com?subject=Account%20Deletion%20Request"
@@ -1818,7 +1800,7 @@ export default function SettingsPage() {
                     onChange={(event) => setDeleteConfirmed(event.target.checked)}
                     className="mt-0.5 h-4 w-4 accent-destructive"
                   />
-                  <span>I understand that this signs me out immediately and permanently removes my personal account access.</span>
+                  <span>{tx("I understand that this signs me out immediately and permanently removes my personal account access.")}</span>
                 </label>
                 <Button
                   variant="destructive"
@@ -1836,18 +1818,18 @@ export default function SettingsPage() {
                       const payload = await response.json().catch(() => ({})) as { error?: string };
                       if (!response.ok) {
                         toast({
-                          title: response.status === 409 ? "Deletion needs support" : "Could not delete account",
-                          description: payload.error ?? "Please try again.",
+                          title: tx(response.status === 409 ? k("Deletion needs support") : k("Could not delete account")),
+                          description: payload.error ?? tx("Please try again."),
                           variant: "destructive",
                         });
                         return;
                       }
-                      toast({ title: "Account deleted", description: "You have been signed out." });
+                      toast({ title: tx("Account deleted"), description: tx("You have been signed out.") });
                       logout();
                     } catch {
                       toast({
-                        title: "Could not delete account",
-                        description: "Check your connection and try again.",
+                        title: tx("Could not delete account"),
+                        description: tx("Check your connection and try again."),
                         variant: "destructive",
                       });
                     } finally {
@@ -1855,7 +1837,7 @@ export default function SettingsPage() {
                     }
                   }}
                 >
-                  {deletingAccount ? "Deleting…" : "Delete My Account"}
+                  {tx(deletingAccount ? k("Deleting…") : k("Delete My Account"))}
                 </Button>
               </div>
             )}

@@ -1,5 +1,6 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
+import { basicsEs } from "./locales/basics";
 
 const en = {
   nav: {
@@ -420,7 +421,7 @@ i18n
   .init({
     resources: {
       en:  { translation: en },
-      es:  { translation: es },
+      es:  { translation: es, basics: basicsEs },
       fr:  { translation: fr },
       pt:  { translation: pt },
       sw:  { translation: sw },
@@ -439,5 +440,16 @@ i18n
     fallbackLng: "en",
     interpolation: { escapeValue: false },
   });
+
+// Keep <html lang> in step so screen readers and browsers use the right language.
+const setDocumentLanguage = (language: string) => { document.documentElement.lang = language; };
+i18n.on("languageChanged", setDocumentLanguage);
+setDocumentLanguage(i18n.language ?? "en");
+
+/** On sign-out: the next person on this device must not inherit the account's language. */
+export function clearSessionLanguage(): void {
+  try { localStorage.removeItem("niakofa_lang"); } catch { /* storage unavailable */ }
+  void i18n.changeLanguage("en");
+}
 
 export default i18n;

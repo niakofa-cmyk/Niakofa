@@ -21,6 +21,7 @@ import {
 import { useAppContext } from "@/lib/AppContext";
 import { SPIRALS_PATHS } from "@/lib/spirals";
 import { authHeaders } from "@/lib/auth";
+import { useBasics } from "@/lib/basics";
 
 interface RequestRow {
   id: number;
@@ -53,6 +54,7 @@ export default function DashboardPage() {
   const [diasporaActivity, setDiasporaActivity] = useState<DiasporaActivity[]>([]);
   const [pool, setPool] = useState<PoolStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const tx = useBasics();
 
   useEffect(() => {
     if (!currentUser) return;
@@ -91,19 +93,19 @@ export default function DashboardPage() {
   if (!currentUser) return null;
 
   const stats = [
-    { label: "Niakofa Wallet", value: `$${(currentUser.benevolence_wallet ?? 0).toFixed(2)}`, icon: WalletIcon, onClick: () => setLocation("/wallet") },
-    { label: "Trust Score", value: `${(currentUser.trust_score ?? 0).toFixed(0)}%`, icon: Sparkles, onClick: undefined as (() => void) | undefined },
-    { label: "People Helped", value: `${currentUser.help_count ?? 0}`, icon: Heart, onClick: undefined as (() => void) | undefined },
-    { label: "Goodwill", value: `${currentUser.goodwill_score ?? 0}`, icon: Sparkles, onClick: undefined as (() => void) | undefined },
+    { label: tx("Niakofa Wallet"), value: `$${(currentUser.benevolence_wallet ?? 0).toFixed(2)}`, icon: WalletIcon, onClick: () => setLocation("/wallet") },
+    { label: tx("Trust Score"), value: `${(currentUser.trust_score ?? 0).toFixed(0)}%`, icon: Sparkles, onClick: undefined as (() => void) | undefined },
+    { label: tx("People Helped"), value: `${currentUser.help_count ?? 0}`, icon: Heart, onClick: undefined as (() => void) | undefined },
+    { label: tx("Goodwill"), value: `${currentUser.goodwill_score ?? 0}`, icon: Sparkles, onClick: undefined as (() => void) | undefined },
   ];
 
   const quickLinks = [
-    { key: "community", label: "Community", desc: "Feed, heroes, resources & more", icon: Users, href: "/community" },
-    { key: "map", label: "Map", desc: "Nearby requests & live help", icon: MapIcon, href: "/" },
-    { key: "diaspora", label: "Diaspora", desc: "Family spaces, DNA, heritage", icon: Globe2, href: "/diaspora" },
-    { key: "civic", label: "Civic Engagement", desc: "Local needs & civic tasks", icon: Landmark, href: "/civic-needs" },
-    { key: "spirals", label: "Spirals", desc: "Live audio community rooms", icon: Radio, href: SPIRALS_PATHS.discovery },
-    { key: "settings", label: "Settings", desc: "Account & Niakofa preferences", icon: SettingsIcon, href: "/settings" },
+    { key: "community", label: tx("Community"), desc: tx("Feed, heroes, resources & more"), icon: Users, href: "/community" },
+    { key: "map", label: tx("Map"), desc: tx("Nearby requests & live help"), icon: MapIcon, href: "/" },
+    { key: "diaspora", label: tx("Diaspora"), desc: tx("Family spaces, DNA, heritage"), icon: Globe2, href: "/diaspora" },
+    { key: "civic", label: tx("Civic Engagement"), desc: tx("Local needs & civic tasks"), icon: Landmark, href: "/civic-needs" },
+    { key: "spirals", label: tx("Spirals"), desc: tx("Live audio community rooms"), icon: Radio, href: SPIRALS_PATHS.discovery },
+    { key: "settings", label: tx("Settings"), desc: tx("Account & Niakofa preferences"), icon: SettingsIcon, href: "/settings" },
   ];
 
   return (
@@ -111,10 +113,10 @@ export default function DashboardPage() {
       <div className="max-w-5xl mx-auto px-4 pt-8 lg:pt-10 space-y-8">
         {/* Welcome header */}
         <div>
-          <div className="text-xs font-black uppercase tracking-widest text-primary/80">Dashboard</div>
-          <h1 className="text-2xl font-black mt-1">Welcome back, {currentUser.name?.split(" ")[0] ?? "friend"}</h1>
+          <div className="text-xs font-black uppercase tracking-widest text-primary/80">{tx("Dashboard")}</div>
+          <h1 className="text-2xl font-black mt-1">{tx("Welcome back, {{name}}", { name: currentUser.name?.split(" ")[0] ?? tx("friend") })}</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Help Today, Pay It Forward Tomorrow — here's what's happening across Niakofa.
+            {tx("Help Today, Pay It Forward Tomorrow — here's what's happening across Niakofa.")}
           </p>
         </div>
 
@@ -136,7 +138,7 @@ export default function DashboardPage() {
 
         {/* Quick access grid */}
         <div>
-          <div className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-3">Quick Access</div>
+          <div className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-3">{tx("Quick Access")}</div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {quickLinks.map((q) => (
               <button
@@ -166,11 +168,11 @@ export default function DashboardPage() {
             {/* My recent activity */}
             <div>
               <div className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-3">
-                My Recent Activity
+                {tx("My Recent Activity")}
               </div>
               {myRequests.length === 0 ? (
                 <div className="p-4 bg-card border border-border rounded-2xl text-sm text-muted-foreground">
-                  No requests yet — head to the Map to ask for or offer help.
+                  {tx("No requests yet — head to the Map to ask for or offer help.")}
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -183,7 +185,7 @@ export default function DashboardPage() {
                       <div className="min-w-0">
                         <div className="text-sm font-bold truncate">{r.title}</div>
                         <div className="text-[11px] text-muted-foreground">
-                          {r.requester_id === currentUser.id ? "You requested" : "You helped"} · {r.status}
+                          {r.requester_id === currentUser.id ? tx("You requested") : tx("You helped")} · {tx(r.status.replace(/_/g, " "))}
                         </div>
                       </div>
                       <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
@@ -197,7 +199,7 @@ export default function DashboardPage() {
             <div className="space-y-6">
               <div>
                 <div className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-3">
-                  Diaspora Activity
+                  {tx("Diaspora Activity")}
                 </div>
                 {diasporaActivity.length === 0 ? (
                   <button
@@ -205,8 +207,8 @@ export default function DashboardPage() {
                     className="w-full flex items-center justify-between gap-3 p-4 bg-card border border-border rounded-2xl text-left hover:border-primary/40 transition-colors"
                   >
                     <div>
-                      <div className="text-sm font-bold">Start your Family Space</div>
-                      <div className="text-xs text-muted-foreground">Preserve memories, oral histories & your family tree</div>
+                      <div className="text-sm font-bold">{tx("Start your Family Space")}</div>
+                      <div className="text-xs text-muted-foreground">{tx("Preserve memories, oral histories & your family tree")}</div>
                     </div>
                     <ArrowRight className="w-4 h-4 text-primary shrink-0" />
                   </button>
@@ -221,7 +223,7 @@ export default function DashboardPage() {
                         <div className="min-w-0">
                           <div className="text-sm font-bold truncate">{a.title}</div>
                           <div className="text-[11px] text-muted-foreground">
-                            {a.type === "oral_history" ? "Oral history" : "Memory"}
+                            {a.type === "oral_history" ? tx("Oral history") : tx("Memory")}
                           </div>
                         </div>
                         <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
@@ -238,10 +240,10 @@ export default function DashboardPage() {
                 >
                   <div>
                     <div className="text-xs font-black uppercase tracking-widest text-primary/80">
-                      {pool.community_name ?? "My Community Pool"}
+                      {pool.community_name ?? tx("My Community Pool")}
                     </div>
                     <div className="text-lg font-black mt-1">${pool.balance.toFixed(2)}</div>
-                    <div className="text-xs text-muted-foreground">Fueling pay-it-forward help in your community</div>
+                    <div className="text-xs text-muted-foreground">{tx("Fueling pay-it-forward help in your community")}</div>
                   </div>
                   <ArrowRight className="w-4 h-4 text-primary shrink-0" />
                 </button>

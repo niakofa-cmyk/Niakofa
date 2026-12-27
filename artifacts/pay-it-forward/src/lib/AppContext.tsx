@@ -14,7 +14,7 @@ import { safeStorage } from "./safeStorage";
 import { getIpLocation } from "./locale-utils";
 import { toast } from "../hooks/use-toast";
 import { publishMapLocation } from "./spiralLocationStore";
-import i18n from "../i18n";
+import i18n, { clearSessionLanguage } from "../i18n";
 
 export interface Location {
   lat: number;
@@ -106,11 +106,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return null;
   });
 
-  // A device with no local language choice adopts the saved account language
-  // at sign-in, not only once Settings is opened.
+  // The account's saved language wins over whatever this device had.
   const languageUserId = currentUser?.id;
   useEffect(() => {
-    if (!languageUserId || safeStorage.local.getItem("niakofa_lang")) return;
+    if (!languageUserId) return;
+    const atStart = safeStorage.local.getItem("niakofa_lang");
     let cancelled = false;
     const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
     const token = getToken();
@@ -118,7 +118,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { preferred_language?: string } | null) => {
         const saved = data?.preferred_language;
-        if (cancelled || !saved || safeStorage.local.getItem("niakofa_lang")) return;
+        // A choice made while this was loading is newer than the saved one.
+        if (cancelled || !saved || safeStorage.local.getItem("niakofa_lang") !== atStart) return;
         void i18n.changeLanguage(saved);
         safeStorage.local.setItem("niakofa_lang", saved);
       })
@@ -279,6 +280,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     clearToken();
     safeStorage.local.removeItem("niakofa_user");
     safeStorage.local.removeItem("niakofa_active_request");
+    clearSessionLanguage();
     setCurrentUser(null);
     setActiveRequestIdState(null);
     wsUnregister();
@@ -613,6 +615,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           // Token expired or revoked — wipe stored session and show a clear message
           clearToken();
           safeStorage.local.removeItem("niakofa_user");
+          clearSessionLanguage();
           setCurrentUser(null);
           safeStorage.session.setItem("niakofa_session_expired", "1");
           return;

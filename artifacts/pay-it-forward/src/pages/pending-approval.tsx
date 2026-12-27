@@ -5,6 +5,7 @@ import { clearToken } from "@/lib/auth";
 import { safeStorage } from "@/lib/safeStorage";
 import { reportClientSideEffectFailure } from "@/lib/client-error-reporting";
 import { useTranslation } from "react-i18next";
+import { clearSessionLanguage } from "@/i18n";
 import { motion } from "framer-motion";
 
 /**
@@ -36,6 +37,7 @@ export default function PendingApprovalScreen() {
 
   const handleLogout = () => {
     clearToken();
+    clearSessionLanguage();
     setCurrentUser(null);
   };
 

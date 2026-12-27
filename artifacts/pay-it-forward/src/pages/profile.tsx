@@ -1,5 +1,6 @@
 import { reportClientSideEffectFailure } from "@/lib/client-error-reporting";
 
+import { clearSessionLanguage } from "@/i18n";
 import { useState, useEffect, useRef, useCallback, type FormEvent } from "react";
 import "./profile.css";
 import { useAnimationPreference, useOsReducedMotion, useIsAnimationSuppressed } from "@/hooks/useAnimationPreference";
@@ -184,6 +185,7 @@ function DeleteAccountDialog({ onClose, userId }: { onClose: () => void; userId:
                 toast({ title: "Account deleted successfully", description: "You will be logged out." });
                 localStorage.removeItem("niakofa_token");
                 localStorage.removeItem("niakofa_user");
+                clearSessionLanguage();
                 localStorage.removeItem("niakofa_last_location");
                 localStorage.removeItem("niakofa_user_city");
                 localStorage.removeItem("niakofa_last_place");

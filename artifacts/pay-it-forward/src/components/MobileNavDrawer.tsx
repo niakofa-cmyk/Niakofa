@@ -16,6 +16,7 @@ import { X, ChevronDown, LogOut } from "lucide-react";
 import { useAppContext } from "@/lib/AppContext";
 import { NotificationsDrawer } from "./NotificationsDrawer";
 import { getAppNavItems } from "@/lib/appNavItems";
+import { useBasics } from "@/lib/basics";
 
 export function MobileNavDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [location] = useLocation();
@@ -25,6 +26,7 @@ export function MobileNavDrawer({ open, onClose }: { open: boolean; onClose: () 
   useSearch();
   const { currentUser, logout } = useAppContext();
   const [notifOpen, setNotifOpen] = useState(false);
+  const tx = useBasics();
   const [accountOpen, setAccountOpen] = useState(false);
 
   const items = getAppNavItems({ openNotifications: () => setNotifOpen(true) });
@@ -47,7 +49,7 @@ export function MobileNavDrawer({ open, onClose }: { open: boolean; onClose: () 
               transition={{ type: "spring", damping: 30, stiffness: 320 }}
               className="absolute left-0 top-0 bottom-0 w-72 max-w-[85vw] bg-card border-r border-border flex flex-col"
               onClick={(e) => e.stopPropagation()}
-              aria-label="Primary navigation"
+              aria-label={tx("Primary navigation")}
             >
               {/* Brand */}
               <div className="px-5 py-5 border-b border-border flex items-start justify-between">
@@ -60,7 +62,7 @@ export function MobileNavDrawer({ open, onClose }: { open: boolean; onClose: () 
                     Help Today, Pay It Forward Tomorrow.
                   </div>
                 </div>
-                <button onClick={onClose} className="p-1.5 rounded-full hover:bg-muted" aria-label="Close navigation">
+                <button onClick={onClose} className="p-1.5 rounded-full hover:bg-muted" aria-label={tx("Close navigation")}>
                   <X className="w-4 h-4" />
                 </button>
               </div>
@@ -76,7 +78,7 @@ export function MobileNavDrawer({ open, onClose }: { open: boolean; onClose: () 
                     : (currentUser?.name?.[0]?.toUpperCase() ?? "?")}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="text-sm font-bold truncate">{currentUser?.name ?? "Account"}</div>
+                  <div className="text-sm font-bold truncate">{currentUser?.name ?? tx("Account")}</div>
                   <div className="text-[11px] text-muted-foreground truncate">
                     @{(currentUser as (typeof currentUser & { username?: string }) | null)?.username ?? "you"}
                   </div>
@@ -86,14 +88,14 @@ export function MobileNavDrawer({ open, onClose }: { open: boolean; onClose: () 
               {accountOpen && (
                 <div className="px-5 py-2 border-b border-border space-y-1">
                   <Link href="/profile" onClick={onClose}>
-                    <div className="flex min-h-11 items-center text-xs font-bold py-1.5 cursor-pointer hover:text-primary">View Profile</div>
+                    <div className="flex min-h-11 items-center text-xs font-bold py-1.5 cursor-pointer hover:text-primary">{tx("View Profile")}</div>
                   </Link>
                   {typeof logout === "function" && (
                     <button
                       onClick={() => { onClose(); logout(); }}
                       className="flex min-h-11 w-full items-center gap-1.5 text-xs font-bold py-1.5 text-destructive"
                     >
-                      <LogOut className="w-3.5 h-3.5" /> Log Out
+                      <LogOut className="w-3.5 h-3.5" /> {tx("Log Out")}
                     </button>
                   )}
                 </div>
@@ -112,7 +114,7 @@ export function MobileNavDrawer({ open, onClose }: { open: boolean; onClose: () 
                       data-testid={item.testId}
                     >
                       <item.icon className="w-4 h-4 shrink-0" />
-                      <span className="truncate">{item.label}</span>
+                      <span className="truncate">{tx(item.label)}</span>
                     </div>
                   );
                   if (item.href) {

@@ -16,6 +16,7 @@ import { ChevronDown, LogOut } from "lucide-react";
 import { useAppContext } from "@/lib/AppContext";
 import { NotificationsDrawer } from "./NotificationsDrawer";
 import { getAppNavItems } from "@/lib/appNavItems";
+import { useBasics } from "@/lib/basics";
 
 export function DesktopSidebar() {
   const [location] = useLocation();
@@ -25,6 +26,7 @@ export function DesktopSidebar() {
   useSearch();
   const { currentUser, logout } = useAppContext();
   const [notifOpen, setNotifOpen] = useState(false);
+  const tx = useBasics();
   const [accountOpen, setAccountOpen] = useState(false);
 
   const items = getAppNavItems({ openNotifications: () => setNotifOpen(true) });
@@ -33,7 +35,7 @@ export function DesktopSidebar() {
     <>
       <aside
         className="hidden lg:flex flex-col fixed left-0 top-0 bottom-0 w-60 border-r border-border bg-card/60 backdrop-blur z-30"
-        aria-label="Primary navigation"
+        aria-label={tx("Primary navigation")}
       >
         {/* Brand */}
         <div className="px-5 py-5 border-b border-border">
@@ -57,7 +59,7 @@ export function DesktopSidebar() {
               : (currentUser?.name?.[0]?.toUpperCase() ?? "?")}
           </div>
           <div className="flex-1 min-w-0">
-            <div className="text-sm font-bold truncate">{currentUser?.name ?? "Account"}</div>
+            <div className="text-sm font-bold truncate">{currentUser?.name ?? tx("Account")}</div>
             <div className="text-[11px] text-muted-foreground truncate">
               @{(currentUser as (typeof currentUser & { username?: string }) | null)?.username ?? "you"}
             </div>
@@ -67,14 +69,14 @@ export function DesktopSidebar() {
         {accountOpen && (
           <div className="px-5 py-2 border-b border-border space-y-1">
             <Link href="/profile">
-              <div className="flex min-h-11 items-center text-xs font-bold py-1.5 cursor-pointer hover:text-primary">View Profile</div>
+              <div className="flex min-h-11 items-center text-xs font-bold py-1.5 cursor-pointer hover:text-primary">{tx("View Profile")}</div>
             </Link>
             {typeof logout === "function" && (
               <button
                 onClick={() => logout()}
                 className="flex min-h-11 w-full items-center gap-1.5 text-xs font-bold py-1.5 text-destructive"
               >
-                <LogOut className="w-3.5 h-3.5" /> Log Out
+                <LogOut className="w-3.5 h-3.5" /> {tx("Log Out")}
               </button>
             )}
           </div>
@@ -92,7 +94,7 @@ export function DesktopSidebar() {
                 data-testid={item.testId}
               >
                 <item.icon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{item.label}</span>
+                <span className="truncate">{tx(item.label)}</span>
               </div>
             );
             if (item.href) {

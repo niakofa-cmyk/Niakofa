@@ -87,9 +87,9 @@ describe("Park Preview", () => {
     const sharedNav = source("../appNavItems.ts");
     assert.match(app, /<Route path="\/parks" component=\{ParkPreviewPage\} \/>/);
     assert.match(mapNav, /href="\/parks"/);
-    assert.match(mapNav, /aria-label="Open Park Preview"/);
+    assert.match(mapNav, /aria-label=\{tx\("Open Park Preview"\)\}/);
     assert.match(mapNav, /data-testid="link-park-preview-map-menu"/);
-    assert.match(sharedNav, /key: "parks", label: "Park Preview", icon: Trees, href: "\/parks", testId: "link-park-preview"/);
+    assert.match(sharedNav, /key: "parks", label: k\("Park Preview"\), icon: Trees, href: "\/parks", testId: "link-park-preview"/);
   });
 
   test("loads real nearby results and discloses the external location lookup", () => {
