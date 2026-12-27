@@ -305,7 +305,7 @@ No production destructive test, flag change, storage change or device check was 
 | --- | --- | --- |
 | Deletion vs worker completion | Covered in code tests | `media-asset-deletion`, `media-processing-queue-race` (mostly source contracts and mocked interleavings; no real-database race run) |
 | Durable, idempotent cleanup and retry | Covered in code tests | `media-asset-deletion`, `moment-reported-media-cleanup`; provider-side object absence still open |
-| Sparks proximity privacy | Partly covered | Coordinate rounding and radius boundaries in `exchange-location`; no response-level route test for coordinate leaks |
+| Sparks proximity privacy | Covered in code tests | Coordinate rounding, radius bounds/boundaries in `exchange-location`; response serializer (`serializeExchangeRecord`) strips latitude/longitude/geog/lat/lng at any depth, proven in `exchange-location-privacy`; no live two-account proximity run yet |
 | 60-second Exchange Spark limit | Implemented now | Enforced on inspected duration at upload completion and again at publish; Moments stay at 180 s; already-published Sparks are not changed |
 | Playback grant expiry, tamper, scope, byte ranges | Covered in code tests | `exchange-spark-playback`, `community-exchange-sparks-contract`; CDN headers on production still open |
 | Duplicate publish and interrupted upload | Covered in code tests | `community-exchange-spark-drafts`, `media-processing-queue-race`, `resumable-media-upload-contract` |

@@ -31,8 +31,9 @@ import {
   exchangeNearbyCondition,
   exchangeSpatialIndexReady,
   getExchangeMatchingLocation,
+  parseExchangeRadiusMiles as parseRadius,
 } from "../lib/exchange-location";
-import { sanitizePublicPickupArea } from "../lib/exchange-privacy";
+import { sanitizePublicPickupArea, serializeExchangeRecord as serializeListing } from "../lib/exchange-privacy";
 import { selectExchangeActivityRecipients } from "../lib/exchange-activity";
 import { exchangePickupDisputesTable } from "@workspace/db/schema";
 import { requireAdmin } from "../middlewares/authz";
@@ -220,20 +221,6 @@ async function notifyExchangeActivity(listing: typeof exchangeListingsTable.$inf
     exchangeResourceType: listing.resource_type === "services" ? "services" : "goods",
     exchangeUrgentAid: listing.category === "urgent_aid",
   })));
-}
-
-function serialize(value: unknown): unknown {
-  return value instanceof Date ? value.toISOString() : value;
-}
-
-function serializeListing(listing: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(listing)
-      .filter(([key]) => key !== "latitude" && key !== "longitude")
-      // geog is the same point in PostGIS form.
-      .filter(([key]) => key !== "geog")
-      .map(([key, value]) => [key, serialize(value)]),
-  );
 }
 
 type ExchangeListingMediaAssetForBinding = {
@@ -647,12 +634,6 @@ router.get("/community/exchange/sparks", requireAuth, requireApproved, generalAp
     }) : null,
   });
 });
-
-function parseRadius(value: unknown): number | null {
-  if (typeof value !== "string" || value.trim() === "") return null;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) && parsed >= 1 && parsed <= 50 ? parsed : null;
-}
 
 async function isBlockedBetween(firstUserId: number, secondUserId: number): Promise<boolean> {
   const [block] = await db

@@ -13,6 +13,32 @@ const HEMISPHERE_COORDINATE_PAIR = /\b(?:\d{1,3}(?:\.\d+)?\s*°?\s*[NS]\s*(?:[,/
  * All displayed Exchange text must avoid contact details and precise private
  * locations, even if the field is labeled as a title, note or time window.
  */
+function serializeExchangeValue(value: unknown): unknown {
+  if (value instanceof Date) return value.toISOString();
+  if (Array.isArray(value)) return value.map(serializeExchangeValue);
+  if (value != null && typeof value === "object"
+    && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null)) {
+    return serializeExchangeRecord(value as Record<string, unknown>);
+  }
+  return value;
+}
+
+/**
+ * Exchange responses never carry stored coordinates, at any depth: listing
+ * rows, nested media, pickup rows and dispute evidence all pass through here
+ * so an exact point cannot leak via a nested object. Dates become ISO strings.
+ */
+export function serializeExchangeRecord(record: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(record)
+      .filter(([key]) => key !== "latitude" && key !== "longitude")
+      // geog is the same point in PostGIS form; lat/lng are its short names.
+      .filter(([key]) => key !== "geog")
+      .filter(([key]) => key !== "lat" && key !== "lng")
+      .map(([key, value]) => [key, serializeExchangeValue(value)]),
+  );
+}
+
 export function sanitizePublicPickupArea(value: string): boolean {
   const normalized = value.replace(/\s+/g, " ").trim();
   if (!normalized) return true;

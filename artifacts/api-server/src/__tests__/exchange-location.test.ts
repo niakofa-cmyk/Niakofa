@@ -3,6 +3,7 @@ import {
   coarseExchangeCoordinate,
   exchangeDistanceMiles,
   isWithinExchangeRadius,
+  parseExchangeRadiusMiles,
 } from "../lib/exchange-location";
 
 describe("Exchange coarse location matching", () => {
@@ -19,6 +20,15 @@ describe("Exchange coarse location matching", () => {
     const radius = exchangeDistanceMiles(origin, boundary);
     expect(isWithinExchangeRadius(origin, boundary, radius)).toBe(true);
     expect(isWithinExchangeRadius(origin, outside, radius)).toBe(false);
+  });
+
+  it("accepts only a plain 1-50 mile server radius", () => {
+    expect(parseExchangeRadiusMiles("1")).toBe(1);
+    expect(parseExchangeRadiusMiles("15")).toBe(15);
+    expect(parseExchangeRadiusMiles("50")).toBe(50);
+    for (const bad of ["0", "0.5", "50.1", "500", "", "  ", "near", "NaN", "Infinity", undefined, null, 15, ["15"]]) {
+      expect(parseExchangeRadiusMiles(bad)).toBeNull();
+    }
   });
 
   it("does not turn missing or invalid coordinates into a nearby match", () => {

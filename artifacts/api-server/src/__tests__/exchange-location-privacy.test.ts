@@ -1,15 +1,41 @@
 import { describe, expect, it } from "@jest/globals";
 import { readFileSync } from "node:fs";
+import { serializeExchangeRecord } from "../lib/exchange-privacy";
 
 const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const route = source("../routes/community-exchange.ts");
-const feed = route.slice(route.indexOf('router.get("/community/exchange/sparks"'), route.indexOf("function parseRadius"));
+const privacy = source("../lib/exchange-privacy.ts");
+const feed = route.slice(route.indexOf('router.get("/community/exchange/sparks"'), route.indexOf("async function isBlockedBetween"));
 
 describe("Exchange Spark location privacy", () => {
   it("strips every stored coordinate column from listing responses", () => {
-    for (const column of ["latitude", "longitude", "geog"]) {
-      expect(route).toContain(`key !== "${column}"`);
+    for (const column of ["latitude", "longitude", "geog", "lat", "lng"]) {
+      expect(privacy).toContain(`key !== "${column}"`);
     }
+    expect(route).toContain("serializeExchangeRecord as serializeListing");
+  });
+
+  it("removes coordinates at any depth while keeping the rest of the record", () => {
+    const created = new Date("2026-12-27T09:00:00.000Z");
+    const serialized = serializeExchangeRecord({
+      id: 7,
+      title: "Bike",
+      latitude: 32.7767123,
+      longitude: -96.7970456,
+      geog: "0101000020E6100000",
+      created_at: created,
+      media: [{ media_asset_id: 3, lat: 32.7767123, lng: -96.7970456, status: "ready" }],
+      dispute: { evidence: { latitude: 32.7767123, note: "met at the library" } },
+    });
+    expect(serialized).toEqual({
+      id: 7,
+      title: "Bike",
+      created_at: "2026-12-27T09:00:00.000Z",
+      media: [{ media_asset_id: 3, status: "ready" }],
+      dispute: { evidence: { note: "met at the library" } },
+    });
+    expect(JSON.stringify(serialized)).not.toContain("32.7767123");
+    expect(JSON.stringify(serialized)).not.toContain("-96.7970456");
   });
 
   it("strips container metadata, including GPS, from transcoded video", () => {

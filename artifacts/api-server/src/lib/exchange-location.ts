@@ -23,6 +23,13 @@ export function exchangeDistanceMiles(
   return 3958.8 * 2 * Math.asin(Math.sqrt(Math.min(1, haversine)));
 }
 
+/** Server-side nearby radius: only a plain 1–50 mile value is accepted. */
+export function parseExchangeRadiusMiles(value: unknown): number | null {
+  if (typeof value !== "string" || value.trim() === "") return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= 1 && parsed <= 50 ? parsed : null;
+}
+
 export function isWithinExchangeRadius(
   first: { lat: number; lng: number },
   second: { lat: number; lng: number },
