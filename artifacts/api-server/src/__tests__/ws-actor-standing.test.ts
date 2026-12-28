@@ -105,6 +105,11 @@ describe("realtime approved-actor standing", () => {
     for (const type of ["hub_community_post_created", "hub_community_post_updated"]) {
       expect(APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES.has(type)).toBe(true);
     }
+    // Family Legacy broadcasts mirror launch-gated /family/* HTTP; pending/
+    // denied sockets must not enumerate family activity live.
+    for (const type of ["family_memory_created", "family_interview_status_changed"]) {
+      expect(APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES.has(type)).toBe(true);
+    }
     for (const type of ["pool_updated", "account_approval_decided"]) {
       expect(APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES.has(type)).toBe(false);
     }

@@ -97,6 +97,12 @@ export const APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES = new Set([
   // pending/denied socket must not enumerate hub post activity live.
   "hub_community_post_created",
   "hub_community_post_updated",
+  // Family Legacy is launch-gated over HTTP (launch-gate FAMILY_LEGACY on
+  // /family/*) and deferred to last; its broadcasts carry
+  // family_id/memory_id/author_id and interview status, so pending/denied
+  // sockets must not enumerate family activity live either.
+  "family_memory_created",
+  "family_interview_status_changed",
   ...REQUEST_BROADCAST_WS_EVENT_TYPES,
 ]);
 
