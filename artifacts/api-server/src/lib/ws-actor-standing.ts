@@ -150,6 +150,35 @@ export const APPROVED_ONLY_WS_EVENT_TYPES = new Set([
   // exactly like request/DM chat above.
   "hub_message",
   "circle_chat_message",
+  // Spiral session activity is the same participant content: joined/left
+  // carries name + avatar, settings carry topic/description, recording
+  // frames carry recording ids/status, and went-live/invite carry the
+  // session title, topic, and host/inviter name to followers and invitees
+  // whose standing was never checked. Spiral discovery, detail, and join
+  // mount requireApproved over HTTP, so a participant denied/suspended
+  // after joining (or a denied follower/invitee) must stop receiving
+  // these live too. Exit notices a removed participant still needs —
+  // circle_kicked, circle_muted, circle_session_ended — stay deliverable.
+  "circle_participant_joined",
+  "circle_participant_left",
+  "circle_reaction",
+  "circle_active_speaker",
+  "circle_hand_raised",
+  "circle_hands_lowered",
+  "circle_role_changed",
+  "circle_cohost_assigned",
+  "circle_cohost_removed",
+  "circle_host_transfer",
+  "circle_host_disconnected",
+  "circle_host_reconnected",
+  "circle_settings_updated",
+  "circle_recording_authorized",
+  "circle_recording_consent_updated",
+  "circle_recording_changed",
+  "circle_recording_status_updated",
+  "circle_recording_available",
+  "circle_went_live",
+  "circle_invite",
   "typing",
   "direct_call_invite",
   "direct_call_accept",

@@ -44,6 +44,29 @@ describe("realtime approved-actor standing", () => {
       "direct_message",
       "hub_message",
       "circle_chat_message",
+      // Spiral session activity (names/avatars, topic/description,
+      // recording ids) and went-live/invite (session title, host/inviter
+      // name) mirror the approved-only Spiral HTTP reads.
+      "circle_participant_joined",
+      "circle_participant_left",
+      "circle_reaction",
+      "circle_active_speaker",
+      "circle_hand_raised",
+      "circle_hands_lowered",
+      "circle_role_changed",
+      "circle_cohost_assigned",
+      "circle_cohost_removed",
+      "circle_host_transfer",
+      "circle_host_disconnected",
+      "circle_host_reconnected",
+      "circle_settings_updated",
+      "circle_recording_authorized",
+      "circle_recording_consent_updated",
+      "circle_recording_changed",
+      "circle_recording_status_updated",
+      "circle_recording_available",
+      "circle_went_live",
+      "circle_invite",
       "typing",
       "direct_call_invite",
       "direct_call_accept",
@@ -53,7 +76,11 @@ describe("realtime approved-actor standing", () => {
       expect(APPROVED_ONLY_WS_EVENT_TYPES.has(type)).toBe(true);
     }
     // Notices a denied participant still needs stay deliverable.
-    for (const type of ["account_approval_decided", "request_updated", "payment_completed"]) {
+    for (const type of [
+      "account_approval_decided", "request_updated", "payment_completed",
+      // Spiral exit notices a removed participant still needs.
+      "circle_kicked", "circle_muted", "circle_session_ended",
+    ]) {
       expect(APPROVED_ONLY_WS_EVENT_TYPES.has(type)).toBe(false);
     }
   });
