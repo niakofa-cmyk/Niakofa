@@ -87,7 +87,7 @@ router.post(
         type: "call",
         title: mode === "video" ? "Incoming video call" : "Incoming voice call",
         body: "Open Messages to answer the call.",
-        actionUrl: `/messages/direct/${conversationId}`,
+        actionUrl: `/messages?mode=direct&conversation=${conversationId}`,
         metadata: { conversation_id: conversationId, call_id: callId, mode },
       });
       return res.json({

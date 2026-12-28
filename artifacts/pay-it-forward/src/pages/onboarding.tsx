@@ -11,6 +11,7 @@ import { toast } from "@/hooks/use-toast";
 import { safeStorage } from "@/lib/safeStorage";
 import { reportClientSideEffectFailure } from "@/lib/client-error-reporting";
 import { k, useBasics } from "@/lib/basics";
+import { consumeReturnTo } from "@/lib/return-to";
 
 interface Step {
   id: string;
@@ -277,13 +278,13 @@ export default function OnboardingScreen() {
       setStep(s => s + 1);
     } else {
       localStorage.setItem("niakofa_onboarded", "1");
-      setLocation("/");
+      setLocation(consumeReturnTo() ?? "/");
     }
   };
 
   const skip = () => {
     localStorage.setItem("niakofa_onboarded", "1");
-    setLocation("/");
+    setLocation(consumeReturnTo() ?? "/");
   };
 
   const Icon = current.icon;

@@ -175,7 +175,7 @@ async function deliverApprovedMessage(contentType: ModeratedContentType, content
         type: "chat",
         title: sender?.name ? `New message from ${sender.name}` : "New message",
         body: "A message is ready after safety review.",
-        actionUrl: `/messages/direct/${message.conversation_id}`,
+        actionUrl: `/messages?mode=direct&conversation=${message.conversation_id}`,
         metadata: { conversation_id: message.conversation_id, message_id: message.id },
       })
     ));

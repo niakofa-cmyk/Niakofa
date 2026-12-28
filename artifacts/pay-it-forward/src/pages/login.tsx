@@ -29,6 +29,7 @@ import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { toast } from "@/hooks/use-toast";
 import { useTranslation } from "react-i18next";
 import { NiaOrb } from "@/components/NiaDrawer";
+import { consumeReturnTo } from "@/lib/return-to";
 
 type Mode = "login" | "register";
 
@@ -548,8 +549,10 @@ export default function LoginScreen() {
           toast({ title: `Welcome to Niakofa, ${user.name}! 💙`, description: welcomeDesc });
         }
 
+        const approval = (user as { approval_status?: string }).approval_status;
+        if (approval === "pending" || approval === "denied") { setLocation("/pending-approval"); return; }
         const onboarded = localStorage.getItem("niakofa_onboarded");
-        setLocation(onboarded ? "/" : "/onboarding");
+        setLocation(onboarded ? (consumeReturnTo() ?? "/") : "/onboarding");
       } else {
         const res = await fetch("/api/users/login", {
           method: "POST",
@@ -625,7 +628,7 @@ export default function LoginScreen() {
         const approval = (user as { approval_status?: string }).approval_status;
         if (approval === "pending" || approval === "denied") { setLocation("/pending-approval"); return; }
         toast({ title: `Welcome back, ${user.name}!` });
-        setLocation("/");
+        setLocation(consumeReturnTo() ?? "/");
       }
     } catch (err) {
       toast({ title: err instanceof Error ? err.message : t("common.error"), variant: "destructive" });
@@ -667,7 +670,8 @@ export default function LoginScreen() {
       setPasswordSaved(true);
       setTimeout(() => {
         toast({ title: "Password set — welcome, " + data.user!.name + "!" });
-        setLocation("/");
+        const approval = (data.user as { approval_status?: string }).approval_status;
+        setLocation(approval === "pending" || approval === "denied" ? "/pending-approval" : (consumeReturnTo() ?? "/"));
       }, 1400);
     } catch (err) {
       toast({ title: err instanceof Error ? err.message : t("common.error"), variant: "destructive" });
@@ -758,8 +762,10 @@ export default function LoginScreen() {
         }
       }
 
+      const approval = (data.user as { approval_status?: string }).approval_status;
+      if (approval === "pending" || approval === "denied") { setLocation("/pending-approval"); return; }
       const onboarded = localStorage.getItem("niakofa_onboarded");
-      setLocation(data.created && !onboarded ? "/onboarding" : "/");
+      setLocation(data.created && !onboarded ? "/onboarding" : (consumeReturnTo() ?? "/"));
     } catch (err) {
       toast({
         title: err instanceof Error ? err.message : "Google sign-in failed",
@@ -836,7 +842,8 @@ export default function LoginScreen() {
       const resetUserName = data.user.name;
       setTimeout(() => {
         toast({ title: `Welcome back, ${resetUserName}!` });
-        setLocation("/");
+        const approval = (data.user as { approval_status?: string }).approval_status;
+        setLocation(approval === "pending" || approval === "denied" ? "/pending-approval" : (consumeReturnTo() ?? "/"));
       }, 1400);
     } catch (err) {
       toast({ title: err instanceof Error ? err.message : t("common.error"), variant: "destructive" });

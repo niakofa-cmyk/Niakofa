@@ -906,7 +906,7 @@ router.post("/messages/direct", requireAuth, requireApproved, generalApiLimiter,
         type: "chat",
         title: sender?.name ? `New message from ${sender.name}` : "New message",
         body: body || "Sent an attachment",
-        actionUrl: `/messages/direct/${result.conversationId}`,
+        actionUrl: `/messages?mode=direct&conversation=${result.conversationId}`,
         metadata: { conversation_id: result.conversationId, message_id: result.message.id },
       });
     }

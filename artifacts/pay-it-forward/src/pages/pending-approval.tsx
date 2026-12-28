@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useLocation } from "wouter";
+import { consumeReturnTo } from "@/lib/return-to";
 import { Clock, ShieldCheck, XCircle, LogOut, Mail, MessageCircle, RefreshCw, AlertCircle, ChevronRight } from "lucide-react";
 import { useAppContext } from "@/lib/AppContext";
 import { clearToken } from "@/lib/auth";
@@ -33,6 +35,15 @@ export default function PendingApprovalScreen() {
 
   const status = extUser?.approval_status ?? "pending";
   const isDenied = status === "denied";
+  const [, setLocation] = useLocation();
+  // Once approved (recheck, realtime, or a fresh session), leave this screen
+  // for the deep link captured before login/pending, or home. The stored
+  // return-to is only consumed here, never while pending/denied.
+  useEffect(() => {
+    if (currentUser && status !== "pending" && status !== "denied") {
+      setLocation(consumeReturnTo() ?? "/");
+    }
+  }, [currentUser, status, setLocation]);
   const accountType = extUser?.account_type ?? "individual";
   const orgName = extUser?.organization_name ?? "";
 
