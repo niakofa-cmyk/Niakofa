@@ -41,6 +41,7 @@ import {
 import { fuzzRequestCoordinates } from "../lib/request-location";
 import { toNonParticipantRequest, toPublicNearbyRequest } from "../lib/request-nearby-public";
 import { toParticipantRequest } from "../lib/request-participant-public";
+import { canReadRequestDetail, requestListScope } from "../lib/request-read-access";
 import type { TrustTier } from "@workspace/trust-tiers";
 import { stripTags } from "../lib/sanitize";
 import { logger } from "../lib/logger";
@@ -462,9 +463,18 @@ router.get("/requests", requireAuth, async (req, res) => {
   if (params.data.category) {
     conditions.push(eq(requestsTable.category, params.data.category));
   }
-  if (!callerIsAdmin) {
+  // Discovery of other members' requests is approved-only (see
+  // lib/request-read-access): a pending/denied/suspended caller sees only
+  // requests they participate in, not every status with names/descriptions.
+  const listScope = requestListScope(callerRow, callerIsAdmin);
+  if (listScope === "discovery") {
     conditions.push(or(
       eq(requestsTable.moderation_status, "approved"),
+      eq(requestsTable.requester_id, callerId),
+      eq(requestsTable.helper_id, callerId),
+    ));
+  } else if (listScope === "participant-only") {
+    conditions.push(or(
       eq(requestsTable.requester_id, callerId),
       eq(requestsTable.helper_id, callerId),
     ));
@@ -1095,6 +1105,15 @@ router.get("/requests/:id", requireAuth, async (req, res) => {
   const isAdmin          = isActiveApprovedAdmin(authUser);
   const hasFullAccess    = isRequester || isAssignedHelper || isAdmin;
   if (isHeldRequestModeration(request) && !hasFullAccess) {
+    return res.status(404).json({ error: "Not found" });
+  }
+  // Non-participant detail reads are approved-only, matching the list
+  // scope; participants keep access whatever their standing.
+  if (!canReadRequestDetail({
+    caller: authUser,
+    isParticipant: isRequester || isAssignedHelper,
+    isAdmin,
+  })) {
     return res.status(404).json({ error: "Not found" });
   }
 
