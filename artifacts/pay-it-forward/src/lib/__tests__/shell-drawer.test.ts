@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { parseOpaqueId, withOverlayParam, withoutOverlayParam } from "../url-drawer.ts";
 
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
@@ -50,25 +51,32 @@ test("PWA manifest standalone + icons; SW never caches navigation/API", () => {
   const navBlock = sw.slice(sw.indexOf('request.mode === "navigate"'), sw.indexOf("// Static assets"));
   assert.doesNotMatch(navBlock, /cache\.put/);
 });
-test("small bird mark is wired to favicon, PWA, and raster app icons", () => {
-  const smallMark = read("../../../public/favicon.svg");
+test("exact Sankofa bird asset drives favicon and PWA raster icons", () => {
   const html = read("../../../index.html");
   const manifest = JSON.parse(read("../../../public/manifest.json"));
   const sw = read("../../../public/sw.js");
-  const detailedMark = read("../../components/community/NiakofaRiverMark.tsx");
+  const birdAsset = readFileSync(new URL("../../../public/sankofa-bird-new.png", import.meta.url));
+  const publicDir = new URL("../../../public/", import.meta.url);
   assert.equal(manifest.background_color, "#F7F1E3");
   assert.equal(manifest.theme_color, "#0A4A5A");
-  assert.match(smallMark, /viewBox="0 0 512 512"/);
-  assert.equal((smallMark.match(/<path\b/g) ?? []).length, 2);
-  assert.match(smallMark, /fill="#0A4A5A"/);
-  assert.match(smallMark, /fill="#F7F1E3"/);
-  assert.match(smallMark, /stroke="#9FD6EE"/);
-  assert.match(html, /rel="icon" type="image\/svg\+xml" href="\/favicon\.svg"/);
+  assert.equal(
+    createHash("sha256").update(birdAsset).digest("hex"),
+    "2c3fec54d1ee4139d16a9f5802647a730f94dd7dfa6e1a5c052f044f623ab046",
+  );
+  assert.equal(birdAsset.readUInt32BE(16), 1024);
+  assert.equal(birdAsset.readUInt32BE(20), 1536);
+  assert.match(html, /href="\/favicon\.ico"/);
+  assert.match(html, /href="\/favicon-32\.png"/);
+  assert.match(html, /href="\/favicon-16\.png"/);
   assert.match(html, /name="theme-color" content="#0A4A5A"/);
-  assert.ok(manifest.icons.some((icon: { src: string }) => icon.src === "/favicon.svg"));
-  assert.match(sw, /"\/favicon\.svg"/);
-  assert.match(sw, /niakofa-v8/);
-  assert.equal((detailedMark.match(/<path\b/g) ?? []).length, 3);
+  assert.ok(manifest.icons.some((icon: { src: string }) => icon.src === "/icon-512.png"));
+  assert.ok(manifest.icons.some((icon: { src: string }) => icon.src === "/icon-maskable-512.png"));
+  assert.doesNotMatch(html + JSON.stringify(manifest) + sw, /favicon\.svg/);
+  assert.match(sw, /"\/sankofa-bird-new\.png"/);
+  assert.match(sw, /niakofa-v9/);
+  assert.ok(readFileSync(new URL("../../../public/favicon.ico", import.meta.url)).length > 0);
+  assert.equal(existsSync(new URL("../../../public/favicon.svg", import.meta.url)), false);
+  assert.equal(existsSync(new URL("../../components/community/NiakofaRiverMark.tsx", import.meta.url)), false);
   for (const [filename, size] of [
     ["favicon-16.png", 16],
     ["favicon-32.png", 32],
@@ -77,7 +85,7 @@ test("small bird mark is wired to favicon, PWA, and raster app icons", () => {
     ["icon-512.png", 512],
     ["icon-maskable-512.png", 512],
   ] as const) {
-    const png = readFileSync(new URL(`../../../public/${filename}`, import.meta.url));
+    const png = readFileSync(new URL(filename, publicDir));
     assert.equal(png.readUInt32BE(16), size, `${filename} width`);
     assert.equal(png.readUInt32BE(20), size, `${filename} height`);
   }

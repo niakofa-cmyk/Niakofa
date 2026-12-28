@@ -14,12 +14,12 @@
  *  - API requests (/api/) : network-only — never cache, let the app handle errors
  */
 
-const CACHE_NAME = "niakofa-v8";
+const CACHE_NAME = "niakofa-v9";
 
 // Assets to pre-cache during install — ensures core app shell works offline
 const PRECACHE_ASSETS = [
   "/offline.html",
-  "/favicon.svg",
+  "/favicon.ico",
   "/favicon-16.png",
   "/favicon-32.png",
   "/apple-touch-icon.png",
@@ -27,7 +27,7 @@ const PRECACHE_ASSETS = [
   "/icon-192.png",
   "/icon-512.png",
   "/icon-maskable-512.png",
-  "/sankofa-bird.png",
+  "/sankofa-bird-new.png",
 ];
 
 // ── Install ───────────────────────────────────────────────────────────────────

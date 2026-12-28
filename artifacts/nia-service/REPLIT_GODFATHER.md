@@ -1209,10 +1209,15 @@ push do not, by themselves, certify production end to end.
 - Restyled the five-destination shell and Home's Ask, Offer, Community Pool,
   Emergency help, and map surfaces while keeping existing routes, API hooks,
   loading/error/empty states, privacy limits, and deferred gates.
-- Kept the detailed bird-over-waves mark in the shell and added a two-path
-  compact bird/wave favicon and matching PWA raster icons.
-- Added contrast, palette, Home-priority, navigation, logo, and Spanish checks.
-  Mist/Cyan are not used as small cream-background text; River Green appears
-  only on Offer.
+- Used the exact checked-in `/sankofa-bird-new.png` for shell branding, Home,
+  map navigation, and the Helper Mode center Home-return control. The original
+  PNG stays unchanged; favicon and PWA raster icons are crop/scale derivatives
+  of that same asset, with the generated bird-over-waves mark removed.
+- Kept Active Job reachable from Home for helpers with a real active request,
+  using a translated, 44px-minimum link; the center Home control uses the
+  existing English/Spanish navigation label.
+- Added reusable decorative clay pattern bands at shell and Home edges and
+  around Home's empty state, with palette, contrast, Home-priority, navigation,
+  logo-source, and Spanish checks. River Green remains limited to Offer.
 - No API, database, migration, payment, storage, secret, or deployment-flag
   changes were made.

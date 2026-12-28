@@ -4,6 +4,54 @@
   font-family: var(--river-body);
 }
 .nk-river-header { font-family: var(--river-body); }
+.nk-river-pattern-band {
+  display: block;
+  width: 100%;
+  height: 7px;
+  overflow: hidden;
+  opacity: .42;
+  pointer-events: none;
+  user-select: none;
+}
+.nk-river-pattern-band svg { display: block; }
+.nk-river-pattern-band--shell-header { flex: 0 0 7px; }
+.nk-river-pattern-band--community-footer,
+.nk-river-pattern-band--mobile-footer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 0;
+}
+.nk-river-shell .nk-community-dock > :not(.nk-river-pattern-band),
+.nk-river-bottom > :not(.nk-river-pattern-band) {
+  position: relative;
+  z-index: 1;
+}
+.nk-river-shell .nk-community-dock { padding-top: .9rem; }
+.nk-river-pattern-band--home-header {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+.nk-river-pattern-band--home-footer {
+  grid-column: 1 / -1;
+  margin-top: .2rem;
+}
+.nk-river-home-empty {
+  display: grid;
+  gap: .35rem;
+  overflow: hidden;
+  padding: .45rem .75rem;
+}
+.nk-river-home-empty__content {
+  display: grid;
+  justify-items: center;
+  gap: .35rem;
+  padding: .25rem 0;
+  text-align: center;
+}
 
 html .nk-community-v4.nk-river-shell[data-active-nav="home"] {
   background:
@@ -20,7 +68,13 @@ html .nk-community-v4.nk-river-shell[data-active-nav="home"] {
 .nk-river-desktop :focus-visible { outline-color: var(--river-mist); }
 .nk-river-mobile-drawer :focus-visible { outline-color: var(--river-mist); }
 .nk-river-map-panel :focus-visible { outline-color: var(--river-mist); }
-.nk-river-map-toggle:focus-visible { outline-color: var(--river-mist); }
+.nk-river-map-toggle:focus-visible {
+  outline-color: var(--river-deep);
+  box-shadow: inset 0 0 0 3px var(--river-mist), 0 0 0 2px var(--river-deep) !important;
+}
+.nk-river-bottom a:focus-visible .nk-river-bottom-helper {
+  box-shadow: inset 0 0 0 3px var(--river-mist);
+}
 .nk-river-header {
   border-color: rgb(10 74 90 / .18);
   background: rgb(247 241 227 / .96);
@@ -34,8 +88,8 @@ html .nk-community-v4.nk-river-shell[data-active-nav="home"] {
   font-family: var(--river-display);
   letter-spacing: -.045em;
 }
-.nk-river-brand-mark { width: 2.5rem; height: 2.5rem; flex: 0 0 auto; }
-.nk-river-home-mark { width: 2.55rem; height: 2.55rem; }
+.nk-river-brand-mark { width: 2.5rem; height: 2.5rem; flex: 0 0 auto; object-fit: contain; }
+.nk-river-home-mark { width: 2.55rem; height: 2.55rem; object-fit: contain; }
 .nk-river-brand-name { display: block; font-size: 1.35rem; line-height: .95; }
 .nk-river-brand-line {
   display: block;
@@ -374,16 +428,6 @@ html.dark .nk-river-shell .nk-history-skeleton b { background: rgb(10 74 90 / .1
   padding: .5rem .35rem 1rem;
   border-bottom: 1px solid rgb(10 74 90 / .19);
 }
-.nk-river-home .gv-home-panel__intro::after {
-  position: absolute;
-  right: 0;
-  bottom: -2px;
-  width: 7.5rem;
-  height: 4px;
-  border-radius: 100% 0 100% 0;
-  background: var(--river-clay);
-  content: "";
-}
 .nk-river-home .gv-home-orb {
   width: 3.6rem;
   height: 3.6rem;
@@ -393,7 +437,7 @@ html.dark .nk-river-shell .nk-history-skeleton b { background: rgb(10 74 90 / .1
   box-shadow: 0 9px 18px rgb(11 31 51 / .16);
   color: var(--river-cream);
 }
-.nk-river-home .gv-home-orb svg { width: 2.55rem; height: 2.55rem; }
+.nk-river-home .gv-home-orb .nk-river-home-mark { width: 2.55rem; height: 2.55rem; }
 .nk-river-home .gv-home-panel__eyebrow {
   color: var(--river-deep);
   font-family: var(--river-body);

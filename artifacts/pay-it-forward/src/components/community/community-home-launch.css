@@ -150,6 +150,22 @@
   background: color-mix(in srgb, var(--river-clay) 14%, var(--river-cream));
   color: var(--river-deep);
 }
+.gv-home-active-job {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: .65rem;
+  padding: .65rem .8rem;
+  border: 1px solid color-mix(in srgb, var(--river-deep) 28%, var(--river-cream));
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--river-mist) 28%, var(--river-cream));
+  color: var(--river-navy);
+  font-size: .82rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+.gv-home-active-job svg:first-child { width: 1.15rem; height: 1.15rem; flex: 0 0 auto; }
+.gv-home-active-job svg:last-child { width: 1rem; height: 1rem; margin-left: auto; flex: 0 0 auto; }
 .gv-home-action--offer .gv-home-action__icon {
   background: color-mix(in srgb, var(--gv-warm) 17%, var(--gv-surface));
   color: color-mix(in srgb, var(--gv-warm) 68%, var(--gv-ink));

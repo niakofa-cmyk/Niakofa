@@ -25,10 +25,12 @@ const storyStyles = fs.readFileSync(path.join(__dirname, "../../components/commu
 const homeLaunch = fs.readFileSync(path.join(__dirname, "../../components/community/CommunityHomeLaunchPanel.tsx"), "utf8");
 const homeLaunchStyles = fs.readFileSync(path.join(__dirname, "../../components/community/community-home-launch.css"), "utf8");
 const riverSliceStyles = fs.readFileSync(path.join(__dirname, "../../components/community/river-community-slice.css"), "utf8");
-const riverMark = fs.readFileSync(path.join(__dirname, "../../components/community/NiakofaRiverMark.tsx"), "utf8");
+const patternBand = fs.readFileSync(path.join(__dirname, "../../components/community/RiverPatternBand.tsx"), "utf8");
 const bottomNav = fs.readFileSync(path.join(__dirname, "../../components/BottomNav.tsx"), "utf8");
 const desktopSidebar = fs.readFileSync(path.join(__dirname, "../../components/DesktopSidebar.tsx"), "utf8");
 const mobileDrawer = fs.readFileSync(path.join(__dirname, "../../components/MobileNavDrawer.tsx"), "utf8");
+const basicsLocales = fs.readFileSync(path.join(__dirname, "../../locales/basics.ts"), "utf8");
+const i18nCatalog = fs.readFileSync(path.join(__dirname, "../../i18n.ts"), "utf8");
 const sharedTheme = fs.readFileSync(path.join(__dirname, "../../index.css"), "utf8");
 const communityShellStyles = fs.readFileSync(path.join(__dirname, "../../components/community/community-social-v4.css"), "utf8");
 const profile = fs.readFileSync(path.join(__dirname, "../../pages/profile.tsx"), "utf8");
@@ -141,11 +143,13 @@ describe("Community Social V4 view boundaries", () => {
     const offer = homeLaunch.indexOf('data-testid="home-offer-action"');
     const pool = homeLaunch.indexOf('data-testid="home-pool-card"');
     const emergency = homeLaunch.indexOf('data-testid="home-emergency-action"');
+    const activeJob = homeLaunch.indexOf('data-testid="home-active-job"');
     const map = homeLaunch.indexOf('data-testid="home-open-map"');
     const requestFeed = homeLaunch.indexOf('className="gv-open-requests"');
     assert.ok(ask >= 0 && ask < offer && offer < pool && pool < emergency && emergency < map && map < requestFeed);
+    assert.ok(activeJob > emergency && activeJob < map);
     assert.match(riverSliceStyles, /\.gv-home-action--emergency\s*\{\s*grid-column:\s*1 \/ -1;/);
-    assert.match(homeLaunchStyles, /min-height:\s*44px/);
+    assert.match(homeLaunchStyles, /\.gv-home-active-job\s*\{[\s\S]*?min-height:\s*44px;/);
   });
 
   test("Community shell and Home share semantic theme tokens in light and dark modes", () => {
@@ -210,6 +214,7 @@ describe("Community Social V4 view boundaries", () => {
     }
 
     assert.ok(contrastRatio(deep, cream) >= 3, "Deep Flow focus indicator on Cream");
+    assert.ok(contrastRatio(navy, blendHex(mist, cream, 0.28)) >= 4.5, "Active Job text on its Mist/Cream surface");
     assert.ok(contrastRatio(mist, deep) >= 3, "Mist focus indicator on Deep Flow");
     assert.ok(contrastRatio(mist, blendHex(cyan, deep, 0.19)) >= 3, "Mist icon on active dark navigation");
     assert.ok(contrastRatio(cyan, deep) >= 3, "River Cyan icon/focus on Deep Flow");
@@ -247,21 +252,57 @@ describe("Community Social V4 view boundaries", () => {
     assert.doesNotMatch(mobileDrawer, /\?\? "you"/);
   });
 
-  test("shared bird-over-waves mark is decorative and used without sample data", () => {
-    assert.match(riverMark, /aria-hidden="true"/);
-    assert.match(riverMark, /stroke="currentColor"/);
-    assert.match(shell, /NiakofaRiverMark/);
-    assert.match(desktopSidebar, /NiakofaRiverMark/);
-    assert.match(bottomNav, /NiakofaRiverMark/);
-    assert.match(homeLaunch, /NiakofaRiverMark/);
-    assert.match(mobileDrawer, /NiakofaRiverMark/);
+  test("the exact Sankofa bird asset brands the shell and returns Helper Mode Home", () => {
+    for (const source of [shell, desktopSidebar, bottomNav, homeLaunch, mobileDrawer]) {
+      assert.match(source, /src="\/sankofa-bird-new\.png"/);
+    }
+    assert.match(shell, /aria-label=\{tx\(k\("Home"\)\)\}/);
+    const helperTabs = bottomNav.match(/const HELPER_TABS: Tab\[\] = \[([\s\S]*?)\];/)?.[1] ?? "";
+    assert.match(helperTabs, /path: "\/community",\s+icon: House,\s+labelKey: "nav\.home", center: true/);
+    assert.doesNotMatch(bottomNav, /__active_job__/);
+    assert.match(bottomNav, /if \(tab\.center\) \{[\s\S]*?<img src="\/sankofa-bird-new\.png"/);
+    assert.match(bottomNav, /aria-label=\{t\(tab\.labelKey\)\}/);
+    assert.match(i18nCatalog, /home: "Home"/);
+    assert.match(i18nCatalog, /home: "Inicio"/);
+    assert.match(homeLaunch, /helperModeActive && activeRequestId != null/);
+    assert.match(homeLaunch, /href=\{`\/request\/\$\{activeRequestId\}`\}/);
+    assert.match(homeLaunch, /aria-label=\{tx\(k\("Return to active job"\)\)\}/);
+    assert.match(basicsLocales, /"Return to active job": "Volver al trabajo activo"/);
+    assert.match(homeLaunchStyles, /\.gv-home-active-job\s*\{[\s\S]*?min-height:\s*44px;/);
+    const sliceSources = [shell, desktopSidebar, bottomNav, homeLaunch, mobileDrawer].join("\n");
+    assert.doesNotMatch(sliceSources, /NiakofaRiverMark/);
+    assert.match(riverSliceStyles, /\.nk-river-brand-mark\s*\{[^}]*object-fit:\s*contain;/);
+    assert.doesNotMatch(riverSliceStyles, /\.nk-river-(?:brand|home)-mark\s*\{[^}]*\b(?:filter|mix-blend-mode):/);
+    assert.doesNotMatch(sliceSources, /filter=|mixBlendMode|mix-blend-mode/);
     assert.doesNotMatch(homeLaunch, /1284|1500|Grace House|Renée C\./);
+  });
+
+  test("reusable clay pattern bands frame shell and Home edges without covering content", () => {
+    assert.equal((patternBand.match(/aria-hidden="true"/g) ?? []).length, 2);
+    assert.match(patternBand, /focusable="false"/);
+    assert.match(patternBand, /var\(--river-cream\)/);
+    assert.match(patternBand, /var\(--river-clay\)/);
+    assert.match(patternBand, /var\(--river-navy\)/);
+    assert.doesNotMatch(patternBand, /#[\da-f]{3,8}\b|river-green|river-cyan|river-mist|amber|gold/i);
+    assert.match(shell, /nk-river-pattern-band--shell-header/);
+    assert.match(shell, /nk-river-pattern-band--community-footer/);
+    assert.match(bottomNav, /nk-river-pattern-band--mobile-footer/);
+    assert.match(homeLaunch, /nk-river-pattern-band--home-header/);
+    assert.match(homeLaunch, /nk-river-pattern-band--home-footer/);
+    assert.equal((homeLaunch.match(/nk-river-pattern-band--empty/g) ?? []).length, 2);
+    assert.match(riverSliceStyles, /\.nk-river-pattern-band\s*\{[\s\S]*?height:\s*7px;[\s\S]*?pointer-events:\s*none;/);
+    assert.match(riverSliceStyles, /\.nk-river-pattern-band--home-header\s*\{[\s\S]*?bottom:\s*0;/);
+    assert.match(riverSliceStyles, /\.nk-river-pattern-band--community-footer,[\s\S]*?position:\s*absolute;/);
+    assert.match(riverSliceStyles, /\.nk-river-home-empty\s*\{[\s\S]*?overflow:\s*hidden;/);
+    assert.match(riverSliceStyles, /\.nk-river-home-empty__content\s*\{[\s\S]*?text-align:\s*center;/);
   });
 
   test("river navigation keeps accessible targets, focus, and reduced-motion support", () => {
     assert.match(bottomNav, /min-h-\[44px\]/);
     assert.match(desktopSidebar, /min-h-11/);
     assert.match(riverSliceStyles, /:focus-visible/);
+    assert.match(riverSliceStyles, /\.nk-river-map-toggle:focus-visible\s*\{[\s\S]*?outline-color:\s*var\(--river-deep\);[\s\S]*?inset 0 0 0 3px var\(--river-mist\)/);
+    assert.match(riverSliceStyles, /\.nk-river-bottom a:focus-visible \.nk-river-bottom-helper\s*\{[\s\S]*?inset 0 0 0 3px var\(--river-mist\)/);
     assert.match(riverSliceStyles, /prefers-reduced-motion:\s*reduce/);
   });
 
