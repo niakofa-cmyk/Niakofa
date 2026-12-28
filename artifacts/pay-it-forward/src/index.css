@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,560;9..144,700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,560;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap");
 @import "tailwindcss";
 @import "tw-animate-css";
 @plugin "@tailwindcss/typography";
@@ -112,6 +112,17 @@
    Warm accents: Coral Sunset #FF5A5F, Electric Amber #FFB703.
    :root is light mode. html.dark uses the dark map. Cyan button text is navy. */
 :root {
+  /* Community river slice — consumed only by the Community shell and Home. */
+  --river-navy: #0B1F33;
+  --river-teal: #0E7C7B;
+  --river-cyan: #1AB6C9;
+  --river-mist: #9FD6EE;
+  --river-cream: #F7F1E3;
+  --river-clay: #C98A4B;
+  --river-deep: #0A4A5A;
+  --river-green: #2F5D4A;
+  --river-body: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --river-display: "Fraunces", ui-serif, Georgia, serif;
   --nk-navy: #08182b;
   --nk-navy-2: #0f243b;
   --nk-navy-3: #1a334e;

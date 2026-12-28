@@ -7,7 +7,6 @@ import {
   LoaderCircle,
   Map,
   RefreshCw,
-  Sparkles,
 } from "lucide-react";
 import {
   getGetPoolStatsQueryKey,
@@ -25,7 +24,9 @@ import {
   filterHomeRequests,
   type HomeRequestCategoryFilter,
 } from "@/lib/community-home-requests";
+import { NiakofaRiverMark } from "@/components/community/NiakofaRiverMark";
 import "./community-home-launch.css";
+import "./river-community-slice.css";
 
 const OPEN_REQUESTS_PARAMS = { status: "open" as const };
 
@@ -152,9 +153,11 @@ export function CommunityHomeLaunchPanel() {
     : null;
 
   return (
-    <section className="gv-home-panel" aria-label={tx(k("Community help at a glance"))}>
+    <section className="gv-home-panel nk-river-home" aria-label={tx(k("Community help at a glance"))}>
       <header className="gv-home-panel__intro">
-        <span className="gv-home-orb" aria-hidden="true"><Sparkles /></span>
+        <span className="gv-home-orb" aria-hidden="true">
+          <NiakofaRiverMark className="nk-river-home-mark" />
+        </span>
         <div className="gv-home-panel__hero-copy">
           <p className="gv-home-panel__eyebrow">
             {tx(k("The Global Village"))}{city ? ` · ${city}` : ""}

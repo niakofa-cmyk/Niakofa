@@ -16,6 +16,8 @@ import { Z_NAV } from "@/lib/zLayers";
 import { SPIRALS_PATHS } from "@/lib/spirals";
 import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { isPrimaryTabPathActive } from "@/lib/app-nav-active";
+import { NiakofaRiverMark } from "@/components/community/NiakofaRiverMark";
+import "@/components/community/river-community-slice.css";
 
 type Tab = { path: string; icon: React.ElementType; labelKey: string; center?: boolean };
 
@@ -187,7 +189,7 @@ export function BottomNav() {
       <>
         {/* Floating corner nav — LEFT side to avoid Mapbox controls on the right */}
         <div
-          className="lg:hidden fixed bottom-28 left-4 flex flex-col items-start"
+          className="nk-river-nav lg:hidden fixed bottom-28 left-4 flex flex-col items-start"
           style={{ zIndex: Z_NAV }}
         >
           <AnimatePresence>
@@ -204,7 +206,7 @@ export function BottomNav() {
                     Niakofa dark-teal brand rather than individual loose pills.
                     Width is fixed so items don't reflow as the panel opens. */}
                 <div
-                  className="w-[188px] max-h-[calc(100dvh-11rem)] rounded-[20px] overflow-y-auto overscroll-contain"
+                  className="nk-river-map-panel w-[188px] max-h-[calc(100dvh-11rem)] rounded-[20px] overflow-y-auto overscroll-contain"
                   style={{
                     background: "rgba(4,24,25,0.94)",
                     backdropFilter: "blur(24px)",
@@ -381,6 +383,7 @@ export function BottomNav() {
           <button
             onClick={() => setMapNavOpen(!mapNavOpen)}
             aria-label={mapNavOpen ? "Close navigation" : "Open navigation"}
+            className="nk-river-map-toggle"
             style={{
               touchAction: "manipulation",
               width: 56, height: 56,
@@ -410,23 +413,14 @@ export function BottomNav() {
                     className="absolute inset-0 pointer-events-none"
                     style={{ background: "radial-gradient(ellipse at 50% 20%, rgba(0,212,255,0.1) 0%, transparent 70%)" }}
                   />
-                  <img
-                    src="/sankofa-bird-new.png"
-                    alt=""
-                    aria-hidden="true"
-                    className="relative w-14 h-14 object-contain"
-                    style={{
-                      mixBlendMode: "screen",
-                      filter: "drop-shadow(0 0 8px rgba(0,212,255,0.55)) brightness(1.08) saturate(1.15)",
-                    }}
-                  />
+                  <NiakofaRiverMark className="relative h-10 w-10" />
                 </>
               )
             }
             {/* Unread badge */}
             {!mapNavOpen && unreadCount > 0 && (
               <span
-                className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full text-[9px] font-black text-white"
+                className="nk-river-map-badge absolute -top-1 -right-1 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full text-[9px] font-black text-white"
                 style={{
                   background: "rgb(239,68,68)",
                   border: "1.5px solid rgba(4,11,20,0.9)",
@@ -455,7 +449,7 @@ export function BottomNav() {
         onClick={() => setNavDrawerOpen(true)}
         aria-label={tx("Open navigation menu")}
         style={{ touchAction: "manipulation", zIndex: Z_NAV }}
-        className="lg:hidden fixed top-4 left-4 w-11 h-11 rounded-full flex items-center justify-center bg-card/90 backdrop-blur-sm border border-border shadow-lg active:scale-95 transition-transform"
+        className="nk-river-nav nk-river-menu-trigger lg:hidden fixed top-4 left-4 w-11 h-11 rounded-full flex items-center justify-center bg-card/90 backdrop-blur-sm border border-border shadow-lg active:scale-95 transition-transform"
       >
         <Menu className="w-4 h-4" />
       </button>
@@ -463,7 +457,7 @@ export function BottomNav() {
       <nav
         aria-label={tx("Main navigation")}
         style={{ zIndex: Z_NAV }}
-        className="lg:hidden fixed bottom-0 left-0 right-0 bg-card/95 backdrop-blur-xl border-t border-border pb-safe shadow-[0_-4px_30px_rgba(0,0,0,0.4)]"
+        className="nk-river-nav nk-river-bottom lg:hidden fixed bottom-0 left-0 right-0 bg-card/95 backdrop-blur-xl border-t border-border pb-safe shadow-[0_-4px_30px_rgba(0,0,0,0.4)]"
       >
         {/* ── Nav tabs ─────────────────────────────────────────────────────── */}
         <div className="flex items-end justify-around px-2 pt-2 pb-2">
@@ -510,7 +504,7 @@ export function BottomNav() {
                 aria-label={`${t(tab.labelKey)}${isActive ? ` (${tx("current page")})` : ""}`}
                 aria-current={isActive ? "page" : undefined}
               >
-                <div className="flex flex-col items-center justify-center gap-1 px-3 py-1 rounded-xl transition-all min-w-[52px] min-h-[44px] relative">
+                <div className="nk-river-bottom-item flex flex-col items-center justify-center gap-1 px-3 py-1 rounded-xl transition-all min-w-[52px] min-h-[44px] relative" data-active={isActive}>
                   <tab.icon
                     aria-hidden="true"
                     className={`w-5 h-5 transition-colors ${isActive ? "text-primary" : "text-muted-foreground"}`}
@@ -518,7 +512,7 @@ export function BottomNav() {
                   <span className={`text-[10px] font-bold uppercase tracking-wider transition-colors ${isActive ? "text-primary" : "text-muted-foreground"}`}>
                     {t(tab.labelKey)}
                   </span>
-                  {isActive && <div aria-hidden="true" className="w-1 h-1 rounded-full bg-primary" />}
+                  {isActive && <div aria-hidden="true" className="nk-river-active-dot w-1 h-1 rounded-full bg-primary" />}
                 </div>
               </Link>
             );
@@ -529,7 +523,7 @@ export function BottomNav() {
         <button
           onClick={openNotifications}
           aria-label={`${tx("Notifications")}${unreadCount > 0 ? `, ${tx("{{count}} unread", { count: unreadCount })}` : ""}`}
-          className="absolute -top-5 right-3 w-11 h-11 rounded-full bg-card border border-border flex items-center justify-center shadow-lg active:scale-95 transition-transform"
+          className="nk-river-bell absolute -top-5 right-3 w-11 h-11 rounded-full bg-card border border-border flex items-center justify-center shadow-lg active:scale-95 transition-transform"
         >
           <Bell className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
           {unreadCount > 0 && (
@@ -540,7 +534,7 @@ export function BottomNav() {
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0, opacity: 0 }}
                 transition={{ type: "spring", stiffness: 400, damping: 20 }}
-                className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 flex items-center justify-center bg-destructive rounded-full shadow-[0_0_8px_rgba(255,50,50,0.6)] border border-background"
+                className="nk-river-badge absolute -top-1 -right-1 min-w-[16px] h-4 px-1 flex items-center justify-center bg-destructive rounded-full border border-background"
               >
                 <span className="text-[9px] font-black text-white leading-none">
                   {unreadCount > 9 ? "9+" : unreadCount}

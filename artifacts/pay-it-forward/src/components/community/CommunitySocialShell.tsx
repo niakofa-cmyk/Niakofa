@@ -22,7 +22,9 @@ import { useCommunityNotifications } from "@/components/community/useCommunityNo
 import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { useAppContext } from "@/lib/AppContext";
 import { k, useBasics } from "@/lib/basics";
+import { NiakofaRiverMark } from "@/components/community/NiakofaRiverMark";
 import "./community-social-v4.css";
+import "./river-community-slice.css";
 
 export type CommunityNavKey =
   | "home"
@@ -102,7 +104,7 @@ export function CommunitySocialShell({
   const { unreadCount } = useCommunityNotifications();
   const { currentUser } = useAppContext();
   const tx = useBasics();
-  const placeLabel = currentUser?.city?.trim() || "Fort Worth";
+  const placeLabel = currentUser?.city?.trim();
   const menuRef = useRef<HTMLElement>(null);
   const menuCloseRef = useRef<HTMLButtonElement>(null);
 
@@ -150,19 +152,22 @@ export function CommunitySocialShell({
   };
 
   return (
-    <div className="nk-community-v4 min-h-[100dvh]">
-      <header className="nk-community-v4-header-wrap sticky top-0 z-40">
+    <div className="nk-community-v4 nk-river-shell min-h-[100dvh]" data-active-nav={active}>
+      <header className="nk-community-v4-header-wrap nk-river-header sticky top-0 z-40">
         <div className="nk-community-v4-header mx-auto">
           <button
             type="button"
             onClick={() => navigate("home")}
             aria-label="Go to Community home"
-            className="nk-community-v4-wordmark text-left"
+            className="nk-community-v4-wordmark nk-river-brand text-left"
           >
-            <span className="nk-community-brand-name">Niakofa</span>
-            <span className="nk-community-brand-line">{tx(k("The Global Village"))}</span>
+            <NiakofaRiverMark className="nk-river-brand-mark" />
+            <span>
+              <span className="nk-community-brand-name nk-river-brand-name">Niakofa</span>
+              <span className="nk-community-brand-line nk-river-brand-line">{tx(k("The Global Village"))}</span>
+            </span>
           </button>
-          <span className="nk-community-place">{placeLabel}</span>
+          {placeLabel && <span className="nk-community-place nk-river-place">{placeLabel}</span>}
 
           <div className="nk-community-v4-search">
             <label className="relative mx-auto block max-w-[360px]">

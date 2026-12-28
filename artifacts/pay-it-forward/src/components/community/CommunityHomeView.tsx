@@ -6,6 +6,7 @@ import { CommunityMomentsExperience } from "@/components/community/CommunityMome
 import { CommunityHomeLaunchPanel } from "@/components/community/CommunityHomeLaunchPanel";
 import { k, useBasics } from "@/lib/basics";
 import "@/components/community/CommunityHomeView.css";
+import "@/components/community/river-community-slice.css";
 
 type CommunityHomeViewProps = {
   hubId: number | null;
@@ -30,7 +31,7 @@ export function CommunityHomeView({
 
   if (!hubResolved) {
     return (
-      <section className="nia-home" aria-label={tx(k("Community home"))}>
+      <section className="nia-home nk-river-home" aria-label={tx(k("Community home"))}>
         <CommunityHomeLaunchPanel />
         <div className="nia-home__loading" role="status" aria-label={tx(k("Loading Community home"))}>
           <div className="nia-home__skeleton" />
@@ -44,7 +45,7 @@ export function CommunityHomeView({
 
   if (hubId === null) {
     return (
-      <section className="nia-home" aria-label={tx(k("Community home"))}>
+      <section className="nia-home nk-river-home" aria-label={tx(k("Community home"))}>
         <CommunityHomeLaunchPanel />
         <CommunityMomentsExperience
           hubId={null}
@@ -89,7 +90,7 @@ export function CommunityHomeView({
   }
 
   return (
-    <section className="nia-home" aria-label={tx(k("Community home"))}>
+    <section className="nia-home nk-river-home" aria-label={tx(k("Community home"))}>
       <CommunityHomeLaunchPanel />
       <HubCommunityFeedPanel
         hubId={hubId}

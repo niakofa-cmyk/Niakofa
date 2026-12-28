@@ -19,6 +19,8 @@ import { getAppNavItems } from "@/lib/appNavItems";
 import { useBasics } from "@/lib/basics";
 import { useCommunityNotifications } from "@/components/community/useCommunityNotifications";
 import { notificationBadgeCount } from "@/lib/notification-badge";
+import { NiakofaRiverMark } from "@/components/community/NiakofaRiverMark";
+import "@/components/community/river-community-slice.css";
 
 export function DesktopSidebar() {
   const [location] = useLocation();
@@ -34,6 +36,7 @@ export function DesktopSidebar() {
   // Same server unread count as the BottomNav bell, so desktop/drawer
   // users also see waiting notifications without opening the drawer.
   const { unreadCount } = useCommunityNotifications();
+  const username = (currentUser as (typeof currentUser & { username?: string }) | null)?.username?.trim();
   const items = getAppNavItems({
     openNotifications: () => setNotifOpen(true),
     notificationBadge: notificationBadgeCount(unreadCount, 0),
@@ -42,40 +45,36 @@ export function DesktopSidebar() {
   return (
     <>
       <aside
-        className="hidden lg:flex flex-col fixed left-0 top-0 bottom-0 w-60 border-r border-border bg-card/60 backdrop-blur z-30"
+        className="nk-river-nav nk-river-desktop hidden lg:flex flex-col fixed left-0 top-0 bottom-0 w-60 border-r border-border bg-card/60 backdrop-blur z-30"
         aria-label={tx("Primary navigation")}
       >
         {/* Brand */}
-        <div className="px-5 py-5 border-b border-border">
-          <div className="flex items-center gap-2">
-            <span className="text-2xl">🌳</span>
-            <span className="font-black tracking-wide text-primary">NIAKOFA</span>
-          </div>
-          <div className="text-[10px] text-muted-foreground mt-1 font-bold">
-            Help Today, Pay It Forward Tomorrow.
+        <div className="nk-river-sidebar-brand px-5 py-5 border-b border-border">
+          <NiakofaRiverMark className="nk-river-brand-mark" />
+          <div>
+            <strong>Niakofa</strong>
+            <div className="nk-river-sidebar-tagline">{tx("Help Today. Pay It Forward Tomorrow.")}</div>
           </div>
         </div>
 
         {/* Account */}
         <button
           onClick={() => setAccountOpen((v) => !v)}
-          className="flex items-center gap-3 px-5 py-4 border-b border-border hover:bg-muted/40 transition-colors text-left"
+          className="nk-river-account flex items-center gap-3 px-5 py-4 border-b border-border hover:bg-muted/40 transition-colors text-left"
         >
-          <div className="w-9 h-9 rounded-full bg-muted flex items-center justify-center overflow-hidden shrink-0 text-xs font-black">
+          <div className="nk-river-avatar w-9 h-9 rounded-full bg-muted flex items-center justify-center overflow-hidden shrink-0 text-xs font-black">
             {currentUser?.avatar_url
               ? <img src={currentUser.avatar_url} className="w-full h-full object-cover" alt="" />
               : (currentUser?.name?.[0]?.toUpperCase() ?? "?")}
           </div>
           <div className="flex-1 min-w-0">
             <div className="text-sm font-bold truncate">{currentUser?.name ?? tx("Account")}</div>
-            <div className="text-[11px] text-muted-foreground truncate">
-              @{(currentUser as (typeof currentUser & { username?: string }) | null)?.username ?? "you"}
-            </div>
+            {username && <div className="text-[11px] text-muted-foreground truncate">@{username}</div>}
           </div>
           <ChevronDown className={`w-3.5 h-3.5 text-muted-foreground shrink-0 transition-transform ${accountOpen ? "rotate-180" : ""}`} />
         </button>
         {accountOpen && (
-          <div className="px-5 py-2 border-b border-border space-y-1">
+          <div className="nk-river-account-menu px-5 py-2 border-b border-border space-y-1">
             <Link href="/profile">
               <div className="flex min-h-11 items-center text-xs font-bold py-1.5 cursor-pointer hover:text-primary">{tx("View Profile")}</div>
             </Link>
@@ -96,9 +95,10 @@ export function DesktopSidebar() {
             const active = item.isActive ? item.isActive(location) : false;
             const content = (
               <div
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold transition-colors cursor-pointer ${
+                className={`nk-river-nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold transition-colors cursor-pointer ${
                   active ? "bg-primary/15 text-primary" : "text-foreground/80 hover:bg-muted/50"
                 }`}
+                data-active={active}
                 data-testid={item.testId}
               >
                 <item.icon className="w-4 h-4 shrink-0" />

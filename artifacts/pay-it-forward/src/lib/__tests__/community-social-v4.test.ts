@@ -24,6 +24,10 @@ const storyRail = fs.readFileSync(path.join(__dirname, "../../components/communi
 const storyStyles = fs.readFileSync(path.join(__dirname, "../../components/community/community-story-visual.css"), "utf8");
 const homeLaunch = fs.readFileSync(path.join(__dirname, "../../components/community/CommunityHomeLaunchPanel.tsx"), "utf8");
 const homeLaunchStyles = fs.readFileSync(path.join(__dirname, "../../components/community/community-home-launch.css"), "utf8");
+const riverSliceStyles = fs.readFileSync(path.join(__dirname, "../../components/community/river-community-slice.css"), "utf8");
+const riverMark = fs.readFileSync(path.join(__dirname, "../../components/community/NiakofaRiverMark.tsx"), "utf8");
+const bottomNav = fs.readFileSync(path.join(__dirname, "../../components/BottomNav.tsx"), "utf8");
+const desktopSidebar = fs.readFileSync(path.join(__dirname, "../../components/DesktopSidebar.tsx"), "utf8");
 const sharedTheme = fs.readFileSync(path.join(__dirname, "../../index.css"), "utf8");
 const communityShellStyles = fs.readFileSync(path.join(__dirname, "../../components/community/community-social-v4.css"), "utf8");
 const profile = fs.readFileSync(path.join(__dirname, "../../pages/profile.tsx"), "utf8");
@@ -115,6 +119,54 @@ describe("Community Social V4 view boundaries", () => {
       assert.match(sharedTheme, new RegExp(`${token}:`));
       assert.ok(homeLaunchStyles.includes(`var(${token})`) || communityShellStyles.includes(`var(${token})`), token);
     }
+  });
+
+  test("river design tokens match the approved palette and River Green stays on Offer", () => {
+    const tokens = [
+      ["--river-navy", "#0B1F33"],
+      ["--river-teal", "#0E7C7B"],
+      ["--river-cyan", "#1AB6C9"],
+      ["--river-mist", "#9FD6EE"],
+      ["--river-cream", "#F7F1E3"],
+      ["--river-clay", "#C98A4B"],
+      ["--river-deep", "#0A4A5A"],
+      ["--river-green", "#2F5D4A"],
+    ];
+    for (const [token, value] of tokens) {
+      assert.match(sharedTheme, new RegExp(`${token}:\\s*${value}`));
+    }
+    assert.doesNotMatch(riverSliceStyles, /#[\da-f]{3,8}\b/i);
+    const greenUses = riverSliceStyles.split("\n").filter((line) => line.includes("var(--river-green)"));
+    assert.equal(greenUses.length, 2);
+    assert.ok(greenUses.every((line) => line.includes(".gv-home-action--offer")));
+  });
+
+  test("river styling is limited to shared navigation and the active Home canvas", () => {
+    assert.match(shell, /data-active-nav=\{active\}/);
+    assert.match(riverSliceStyles, /html \.nk-community-v4\.nk-river-shell\[data-active-nav="home"\]/);
+    assert.doesNotMatch(riverSliceStyles, /\.nk-river-shell\s*\{[^}]*background:/s);
+    assert.match(shell, /nk-river-header/);
+    assert.match(bottomNav, /nk-river-bottom/);
+    assert.match(desktopSidebar, /nk-river-desktop/);
+    assert.doesNotMatch(shell, /Fort Worth/);
+    assert.doesNotMatch(desktopSidebar, /\?\? "you"/);
+  });
+
+  test("shared bird-over-waves mark is decorative and used without sample data", () => {
+    assert.match(riverMark, /aria-hidden="true"/);
+    assert.match(riverMark, /stroke="currentColor"/);
+    assert.match(shell, /NiakofaRiverMark/);
+    assert.match(desktopSidebar, /NiakofaRiverMark/);
+    assert.match(bottomNav, /NiakofaRiverMark/);
+    assert.match(homeLaunch, /NiakofaRiverMark/);
+    assert.doesNotMatch(homeLaunch, /1284|1500|Grace House|Renée C\./);
+  });
+
+  test("river navigation keeps accessible targets, focus, and reduced-motion support", () => {
+    assert.match(bottomNav, /min-h-\[44px\]/);
+    assert.match(desktopSidebar, /min-h-11/);
+    assert.match(riverSliceStyles, /:focus-visible/);
+    assert.match(riverSliceStyles, /prefers-reduced-motion:\s*reduce/);
   });
 
   test("legacy Build URL opens the canonical Spark Studio composer in Moments", () => {
