@@ -17,7 +17,7 @@ import {
   diasporaHubPledgesTable,
 } from "@workspace/db";
 import { and, eq, isNull, or, sql } from "drizzle-orm";
-import { broadcast, broadcastRequestEvent } from "../lib/ws-hub";
+import { broadcast, broadcastRequestEvent, sendToUsers } from "../lib/ws-hub";
 import { isHeldRequestModeration } from "../lib/post-moderation";
 import { sendPushToUser, sendPushToNearbyHelpers, nearbyRequestAlert } from "./push";
 import { wasRequestFronted, recordPoolContributionSettlement, getPoolBalance, processPendingMinimums, syncHubReservedBalance } from "../lib/community-pool";
@@ -586,16 +586,24 @@ router.post("/stripe/webhook", async (req, res) => {
             logHandledFailure("stripe.lookup-pledge-request-title", error);
           }
 
+          // Full notice only to the payer; the broadcast is a sanitized
+          // refresh trigger (no amount, identities, or request title).
+          if (txRow.requester_id) {
+            void sendToUsers([txRow.requester_id], {
+              type: "pledge_paid",
+              payload: {
+                request_id: txRow.request_id,
+                request_title: requestTitle,
+                helper_id: txRow.helper_id,
+                requester_id: txRow.requester_id,
+                amount,
+                via: "stripe",
+              },
+            });
+          }
           broadcast({
             type: "pledge_paid",
-            payload: {
-              request_id: txRow.request_id,
-              request_title: requestTitle,
-              helper_id: txRow.helper_id,
-              requester_id: txRow.requester_id ?? null,
-              amount,
-              via: "stripe",
-            },
+            payload: { request_id: txRow.request_id },
           });
 
           // Push notification to the helper so they know money arrived.

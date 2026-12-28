@@ -303,6 +303,15 @@ const FINANCIAL_PRIVATE_FIELDS = new Set([
   "paymentIntentId",
   "payment_intent_id",
   "cashout_id",
+  // Who paid/earned, what the help request was called, and when a
+  // repayment is scheduled are the participant's private financial
+  // details too — a broadcast is only a refresh trigger (request_id
+  // stays). Full notices go targeted to the participant.
+  "user_id",
+  "helper_id",
+  "requester_id",
+  "request_title",
+  "scheduled_date",
 ]);
 
 function sanitizeFinancialBroadcastPayload(payload: unknown): unknown {

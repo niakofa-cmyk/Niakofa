@@ -1013,7 +1013,10 @@ router.post("/users/:id/pledge", requireAuth, requireApproved, requireOwnership(
   });
 
   broadcast({ type: "request_updated", payload: { ...updated, requester_name: null, requester_avatar: null, helper_name: null, distance_miles: null, estimated_duration_min: null } });
-  broadcast({ type: "pledge_paid", payload: { user_id: pParsed.data.id, request_id, amount, request_title: request.title } });
+  // Full notice only to the payer; the broadcast is a sanitized refresh
+  // trigger (no amount, identity, or request title to every socket).
+  void sendToUsers([pParsed.data.id], { type: "pledge_paid", payload: { user_id: pParsed.data.id, request_id, amount, request_title: request.title } });
+  broadcast({ type: "pledge_paid", payload: { request_id } });
   // Participant serializer, not the raw row: the requester keeps their own
   // pledge fields but not the Stripe travel-auth intent id, operation keys,
   // moderation reason, or geog (same boundary as lifecycle responses).
@@ -1082,10 +1085,12 @@ router.post("/users/:id/scheduled-payment", requireAuth, requireApproved, requir
     status: "pending",
     note: note ?? null,
   }).returning();
-  broadcast({
+  // Full notice only to the scheduler; broadcast is a sanitized trigger.
+  void sendToUsers([userId], {
     type: "pledge_scheduled",
     payload: { user_id: userId, request_id, amount, scheduled_date },
   });
+  broadcast({ type: "pledge_scheduled", payload: { request_id } });
   return res.status(201).json({ ...scheduled, scheduled_date: scheduled.scheduled_date.toISOString() });
 });
 

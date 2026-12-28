@@ -131,7 +131,10 @@ export function BottomNav() {
         });
       }
     } else if (event.type === "pledge_paid") {
-      const p = event.payload as { amount: number; request_title: string };
+      // Broadcast frames are sanitized refresh triggers with no amount;
+      // only the payer's targeted notice carries amount/title.
+      const p = event.payload as { amount?: number; request_title?: string };
+      if (typeof p.amount !== "number" || !Number.isFinite(p.amount)) return;
       addNotif({
         id: `pledge-paid-${Date.now()}`,
         type: "pledge",
@@ -140,7 +143,8 @@ export function BottomNav() {
         time: new Date(),
       });
     } else if (event.type === "pledge_scheduled") {
-      const p = event.payload as { amount: number; scheduled_date: string };
+      const p = event.payload as { amount?: number; scheduled_date?: string };
+      if (typeof p.amount !== "number" || !Number.isFinite(p.amount) || !p.scheduled_date) return;
       const d = new Date(p.scheduled_date).toLocaleDateString("en-US", { month: "short", day: "numeric" });
       addNotif({
         id: `pledge-sched-${Date.now()}`,

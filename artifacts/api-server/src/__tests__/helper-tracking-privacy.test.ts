@@ -190,6 +190,10 @@ describe("realtime location serialization", () => {
       const sanitized = sanitizeRealtimeBroadcastPayload(type, {
         request_id: 101,
         helper_id: 7,
+        requester_id: 8,
+        user_id: 8,
+        request_title: "Groceries for my family",
+        scheduled_date: "2027-01-15",
         amount: 42.5,
         new_balance: 10,
         transfer_id: "tr_secret",
@@ -197,16 +201,30 @@ describe("realtime location serialization", () => {
         cashout_id: 9,
       }) as Record<string, unknown>;
       expect(sanitized.request_id).toBe(101);
-      expect(sanitized.helper_id).toBe(7);
-      expect(JSON.stringify(sanitized)).not.toMatch(/42\.5|tr_secret|pi_secret/);
-      expect(sanitized).not.toHaveProperty("new_balance");
-      expect(sanitized).not.toHaveProperty("cashout_id");
+      expect(JSON.stringify(sanitized)).not.toMatch(/42\.5|tr_secret|pi_secret|Groceries|2027-01-15/);
+      for (const key of [
+        "helper_id", "requester_id", "user_id", "request_title",
+        "scheduled_date", "new_balance", "cashout_id",
+      ]) {
+        expect(sanitized).not.toHaveProperty(key);
+      }
     }
     const targeted = sanitizeTargetedRealtimePayload("payment_completed", {
       tip_amount_cents: 500,
       request_id: 101,
     });
     expect(targeted).toEqual({ tip_amount_cents: 500, request_id: 101 });
+    // The payer's targeted pledge notice keeps amount/title/schedule.
+    const targetedPledge = sanitizeTargetedRealtimePayload("pledge_paid", {
+      request_id: 101,
+      amount: 42.5,
+      request_title: "Groceries for my family",
+    });
+    expect(targetedPledge).toEqual({
+      request_id: 101,
+      amount: 42.5,
+      request_title: "Groceries for my family",
+    });
   });
 
   it("fuzzes emergency destinations in both legacy and targeted request events", () => {
