@@ -385,6 +385,10 @@ router.post("/admin/users/:id/suspend", requireAuth, requireAdmin(), adminLimite
       suspended_at: new Date(),
       suspended_reason: reason ?? "Suspended by admin",
       helper_mode_active: false,
+      // Revoke existing sessions immediately — otherwise a suspended
+      // account keeps every requireAuth-only route (and, if admin,
+      // admin routes) until its 30-day token expires.
+      token_version: sql`${usersTable.token_version} + 1`,
     })
     .where(eq(usersTable.id, userId))
     .returning({ id: usersTable.id, name: usersTable.name, is_suspended: usersTable.is_suspended });

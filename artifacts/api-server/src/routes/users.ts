@@ -1537,7 +1537,7 @@ router.patch("/users/:id/moderation", requireAuth, requireAdmin(), adminLimiter,
   if (action === "ban") {
     // Set trust_score to -1 as banned flag + hard suspension
     await db.update(usersTable)
-      .set({ trust_score: -1, helper_mode_active: false, is_suspended: true, suspended_at: new Date(), suspended_reason: "Banned by admin" })
+      .set({ trust_score: -1, helper_mode_active: false, is_suspended: true, suspended_at: new Date(), suspended_reason: "Banned by admin", token_version: sql`${usersTable.token_version} + 1` })
       .where(eq(usersTable.id, userId));
     // The DB flip alone doesn't remove this user from maps already open on
     // other clients — GET /helpers/online re-filters on next poll/refetch,
@@ -1549,7 +1549,7 @@ router.patch("/users/:id/moderation", requireAuth, requireAdmin(), adminLimiter,
   } else if (action === "suspend") {
     // Soft suspension
     await db.update(usersTable)
-      .set({ is_suspended: true, suspended_at: new Date(), suspended_reason: req.body.reason ?? "Suspended by admin", helper_mode_active: false })
+      .set({ is_suspended: true, suspended_at: new Date(), suspended_reason: req.body.reason ?? "Suspended by admin", helper_mode_active: false, token_version: sql`${usersTable.token_version} + 1` })
       .where(eq(usersTable.id, userId));
     broadcast({ type: "helper_offline", payload: { id: userId } });
   } else {

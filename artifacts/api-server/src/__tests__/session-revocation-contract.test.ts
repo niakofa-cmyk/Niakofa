@@ -58,6 +58,28 @@ describe("session revocation and spendable pool reconciliation contracts", () =>
     expect(requireAdmin).toMatch(/error_code: "TOKEN_REVOKED"/);
   });
 
+  it("suspended/banned admins lose admin access and sessions on suspension", async () => {
+    // Suspension flips is_suspended without clearing is_admin, and
+    // requireAuth only checks token_version — so a suspended admin kept
+    // full admin powers, and any suspended user kept requireAuth-only
+    // routes, until token expiry unless suspension revokes sessions.
+    const [authz, users, adminAnalytics] = await Promise.all([
+      fs.readFile(new URL("../middlewares/authz.ts", import.meta.url), "utf8"),
+      fs.readFile(usersPath, "utf8"),
+      fs.readFile(new URL("../routes/admin-analytics.ts", import.meta.url), "utf8"),
+    ]);
+    const requireAdmin = authz.slice(authz.indexOf("export function requireAdmin"));
+    expect(requireAdmin).toMatch(/is_suspended: usersTable\.is_suspended/);
+    expect(requireAdmin).toMatch(/deletion_status: usersTable\.deletion_status/);
+    expect(requireAdmin).toMatch(/user\.is_suspended/);
+    expect(requireAdmin).toMatch(/user\.deletion_status !== "active"/);
+    // Ban, moderation suspend, and admin suspend all bump token_version.
+    expect(users).toMatch(/suspended_reason: "Banned by admin", token_version:/);
+    expect(users).toMatch(/"Suspended by admin", helper_mode_active: false, token_version:/);
+    const suspend = adminAnalytics.slice(adminAnalytics.indexOf('"/admin/users/:id/suspend"'));
+    expect(suspend.slice(0, 900)).toMatch(/token_version: sql`\$\{usersTable\.token_version\} \+ 1`/);
+  });
+
   it("keeps platform balance diagnostics separate from pool transaction reconciliation", async () => {
     const [pool, drift] = await Promise.all([
       fs.readFile(poolPath, "utf8"),

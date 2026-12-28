@@ -73,7 +73,13 @@ export function requireAdmin() {
     }
 
     const [user] = await db
-      .select({ is_admin: usersTable.is_admin, token_version: usersTable.token_version })
+      .select({
+        is_admin: usersTable.is_admin,
+        token_version: usersTable.token_version,
+        is_suspended: usersTable.is_suspended,
+        trust_score: usersTable.trust_score,
+        deletion_status: usersTable.deletion_status,
+      })
       .from(usersTable)
       .where(eq(usersTable.id, authenticatedUserId))
       .limit(1);
@@ -88,6 +94,15 @@ export function requireAdmin() {
     }
 
     if (!user.is_admin) {
+      return res.status(403).json({ error: "Forbidden: Admin access required" });
+    }
+
+    // A suspended/banned or pending-deletion admin must not keep admin
+    // powers through an existing token: suspension flips is_suspended
+    // without clearing is_admin, and requireAuth only checks
+    // token_version. Mirror requireApproved's standing checks here.
+    if (user.is_suspended || (user.trust_score !== null && user.trust_score <= -1)
+        || user.deletion_status !== "active") {
       return res.status(403).json({ error: "Forbidden: Admin access required" });
     }
 
