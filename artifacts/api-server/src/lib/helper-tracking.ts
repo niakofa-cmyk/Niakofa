@@ -289,6 +289,8 @@ const FINANCIAL_BROADCAST_TYPES = new Set([
   "pledge_scheduled",
   "tip_paid",
   "payment_completed",
+  "payment_refunded",
+  "payouts_enabled",
   "payment_confirmed",
   "PAYMENT_CONFIRMED",
 ]);
@@ -308,6 +310,7 @@ const FINANCIAL_PRIVATE_FIELDS = new Set([
   // details too — a broadcast is only a refresh trigger (request_id
   // stays). Full notices go targeted to the participant.
   "user_id",
+  "userId",
   "helper_id",
   "requester_id",
   "request_title",

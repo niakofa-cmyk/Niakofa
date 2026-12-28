@@ -186,12 +186,14 @@ describe("realtime location serialization", () => {
   });
 
   it("strips amounts, balances, and Stripe ids from financial broadcasts but not targeted notices", () => {
-    for (const type of ["payout_sent", "wallet_cashout", "pledge_paid", "tip_paid", "payment_completed"]) {
+    for (const type of ["payout_sent", "wallet_cashout", "pledge_paid", "tip_paid", "payment_completed", "payment_refunded", "payouts_enabled"]) {
       const sanitized = sanitizeRealtimeBroadcastPayload(type, {
         request_id: 101,
         helper_id: 7,
         requester_id: 8,
         user_id: 8,
+        userId: 8,
+        payment_intent_id: "pi_secret",
         request_title: "Groceries for my family",
         scheduled_date: "2027-01-15",
         amount: 42.5,
@@ -203,7 +205,7 @@ describe("realtime location serialization", () => {
       expect(sanitized.request_id).toBe(101);
       expect(JSON.stringify(sanitized)).not.toMatch(/42\.5|tr_secret|pi_secret|Groceries|2027-01-15/);
       for (const key of [
-        "helper_id", "requester_id", "user_id", "request_title",
+        "helper_id", "requester_id", "user_id", "userId", "payment_intent_id", "request_title",
         "scheduled_date", "new_balance", "cashout_id",
       ]) {
         expect(sanitized).not.toHaveProperty(key);
