@@ -25,6 +25,10 @@ jest.unstable_mockModule("../middlewares/auth.js", () => ({
     req.authenticatedUserId = 42;
     next();
   },
+  requireApproved: (req: unknown, _res: unknown, next: unknown) => {
+    req.authenticatedUserId = 42;
+    next();
+  },
 }));
 
 let app: express.Express;

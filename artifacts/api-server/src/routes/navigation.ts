@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { GetRouteQueryParams } from "@workspace/api-zod";
 import { logger } from "../lib/logger";
-import { requireAuth } from "../middlewares/auth";
+import { requireApproved, requireAuth } from "../middlewares/auth";
 import { navigationLimiter } from "../middlewares/rate-limit";
 import { getMapboxToken } from "../lib/mapbox-config.js";
 
@@ -141,7 +141,7 @@ function computeBBox(
   return [minLng, minLat, maxLng, maxLat];
 }
 
-router.get("/navigation/route", requireAuth, navigationLimiter, async (req, res) => {
+router.get("/navigation/route", requireAuth, requireApproved, navigationLimiter, async (req, res) => {
   const parsed = GetRouteQueryParams.safeParse({
     start_lat: parseFloat(req.query.start_lat as string),
     start_lng: parseFloat(req.query.start_lng as string),

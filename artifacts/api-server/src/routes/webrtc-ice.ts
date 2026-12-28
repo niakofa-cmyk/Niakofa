@@ -26,7 +26,7 @@
  */
 import { Router } from "express";
 import { createHmac, randomUUID } from "crypto";
-import { requireAuth } from "../middlewares/auth";
+import { requireApproved, requireAuth } from "../middlewares/auth";
 import { generalApiLimiter } from "../middlewares/rate-limit";
 
 const router: Router = Router();
@@ -59,11 +59,11 @@ function mintTurnCredential(secret: string, userId: number): { username: string;
 }
 
 // GET /webrtc-ice-servers — returns the ICE server list this client should
-// use for the WebRTC peer connections in this session. Auth-gated (not
-// rate-limit-exempt) purely to avoid letting an anonymous scraper mint TURN
+// use for the WebRTC peer connections in this session. Approved-account-gated (not
+// rate-limit-exempt) so pending/denied accounts cannot mint TURN
 // credentials for free; the credentials themselves carry no other
 // authorization meaning.
-router.get("/webrtc-ice-servers", requireAuth, generalApiLimiter, (req, res) => {
+router.get("/webrtc-ice-servers", requireAuth, requireApproved, generalApiLimiter, (req, res) => {
   const iceServers: IceServer[] = [...STUN_SERVERS];
 
   const turnUrl = process.env.TURN_URL;
