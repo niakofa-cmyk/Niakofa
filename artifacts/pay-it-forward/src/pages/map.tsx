@@ -1564,9 +1564,9 @@ export default function MapScreen() {
                   colorClass="text-primary" bgClass="bg-card/90 border-border"
                 />
                 <StatRow
-                  icon={<Landmark className="w-3 h-3 text-emerald-400" />}
+                  icon={<Landmark className="w-3 h-3 text-info-foreground" />}
                   label={`${communityResources.length} resource${communityResources.length !== 1 ? "s" : ""}`}
-                  colorClass="text-success-foreground" bgClass="bg-success border-success"
+                  colorClass="text-info-foreground" bgClass="bg-info border-info"
                 />
               </>
             )}
@@ -1671,7 +1671,7 @@ export default function MapScreen() {
                       onClick={() => handleClaim(r)}
                       className={`w-full text-left border rounded-xl p-3 transition-colors ${
                         r.urgency === "emergency"
-                          ? "bg-destructive/10 border-destructive/40 hover:border-destructive"
+                          ? "bg-warning/10 border-[var(--river-deep)] border-l-4 border-l-[var(--river-clay)] hover:border-[var(--river-deep)]"
                           : "bg-card border-border hover:border-primary/50"
                       } disabled:opacity-50 disabled:cursor-not-allowed`}
                     >
@@ -1679,7 +1679,7 @@ export default function MapScreen() {
                       <div className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
                         <span className="capitalize">{r.category.replace(/_/g, " ")}</span>
                         {(r.category === "childcare" || r.category === "senior_care" || r.category === "medical") && (
-                          <span className="text-amber-400">🛡️</span>
+                          <span className="text-foreground">🛡️</span>
                         )}
                         <span>·</span>
                         <span>{r.requester_name}</span>
@@ -2008,7 +2008,7 @@ export default function MapScreen() {
         <div aria-label={tx(k("Map legend and search radius"))} className="absolute left-3 bottom-28 z-20 bg-card/95 backdrop-blur-xl border border-border rounded-2xl px-3 py-2.5 shadow-lg max-w-[220px]">
           <p className="text-[11px] font-bold text-foreground mb-1.5">{tx(k("Approximate areas only"))}</p>
           <ul className="space-y-1 text-xs text-muted-foreground">
-            <li className="flex items-center gap-2"><span aria-hidden="true" className="w-3 h-3 rounded-full bg-amber-500 shrink-0" />{tx(k("Help request"))}</li>
+            <li className="flex items-center gap-2"><span aria-hidden="true" className="w-3 h-3 rounded-full bg-[var(--river-teal)] shrink-0" />{tx(k("Help request"))}</li>
             <li className="flex items-center gap-2"><span aria-hidden="true" className="w-3 h-3 rounded-full bg-[var(--river-teal)] shrink-0" />{tx(k("Helper / neighbor"))}</li>
             <li className="flex items-center gap-2"><span aria-hidden="true" className="w-3 h-3 rounded-full bg-primary shrink-0" />{tx(k("Resource / civic"))}</li>
           </ul>

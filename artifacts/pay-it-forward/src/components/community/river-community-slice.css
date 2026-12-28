@@ -208,11 +208,11 @@ html .nk-community-v4.nk-river-shell[data-active-nav="home"] {
 }
 .nk-river-shell .nk-notification-heading-icon,
 .nk-river-shell .nk-notification-glyph,
-.nk-river-shell .nk-history-mark,
-.nk-river-shell .nk-caught-up-mark {
+.nk-river-shell .nk-history-mark {
   background: color-mix(in srgb, var(--river-mist) 40%, transparent);
-  color: var(--river-teal);
+  color: var(--river-deep);
 }
+.nk-river-shell .nk-caught-up-mark { background: var(--river-deep); color: var(--river-mist); }
 .nk-river-shell .nk-unread-pill { background: color-mix(in srgb, var(--river-clay) 20%, transparent); color: var(--river-deep); }
 .nk-river-shell .nk-text-action,
 .nk-river-shell .nk-view-all { color: var(--river-deep); }

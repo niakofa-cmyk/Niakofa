@@ -254,6 +254,10 @@ describe("Community Social V4 view boundaries", () => {
     assert.match(emergencyStyleSources[10] ?? "", /bg-warning text-warning-foreground/);
     assert.match(emergencyStyleSources[5] ?? "", /RIVER_MAP_COLORS = \{[\s\S]*teal: "#0E7C7B"[\s\S]*clay: "#C98A4B"/);
     assert.match(emergencyStyleSources[5] ?? "", /has_emergency[\s\S]*RIVER_MAP_COLORS\.clay/);
+    assert.match(emergencyStyleSources[5] ?? "", /r\.urgency === "emergency"[\s\S]{0,180}bg-warning\/10[\s\S]{0,140}border-l-\[var\(--river-clay\)\]/);
+    assert.doesNotMatch(emergencyStyleSources[5] ?? "", /(?:text|bg|border)-(?:emerald|amber|yellow|orange|red|green)-/);
+    assert.doesNotMatch(emergencyStyleSources[5] ?? "", /r\.urgency === "emergency"[\s\S]{0,180}bg-destructive/);
+    assert.match(emergencyStyleSources[5] ?? "", /colorClass="text-info-foreground" bgClass="bg-info border-info"/);
     assert.match(emergencyStyleSources[11] ?? "", /bg-warning text-warning-foreground/);
   });
 
