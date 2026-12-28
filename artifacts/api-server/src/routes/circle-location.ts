@@ -31,9 +31,14 @@ const router = Router();
  *   fresh pinpoint GPS → inside promoted city_neighborhoods geometry
  *   → matching neighborhood Spiral ordered #1 in discovery.
  */
+// Approved-only like Spiral discovery/detail/join and the per-Spiral
+// location-check below: the response promotes a verified neighborhood
+// Spiral (id/name/emoji) and reports reviewed-geometry status for a GPS
+// point, so a pending/denied account must not probe it.
 router.post(
   "/audio-circles/location-context",
   requireAuth,
+  requireApproved,
   generalApiLimiter,
   async (req, res) => {
     const parsed = CircleStartLocationBody.safeParse(req.body);

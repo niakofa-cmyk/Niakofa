@@ -4,6 +4,7 @@ import { describe, expect, it } from "@jest/globals";
 const circlesPath = new URL("../routes/audio-circles.ts", import.meta.url);
 const recordingsPath = new URL("../routes/circle-recordings.ts", import.meta.url);
 const heartbeatPath = new URL("../routes/circle-heartbeat.ts", import.meta.url);
+const locationPath = new URL("../routes/circle-location.ts", import.meta.url);
 
 // Starting, joining, chatting, media tokens, and recording
 // authorize/start/finalize already required an approved account, but the
@@ -50,6 +51,17 @@ describe("audio circle approved-account guard", () => {
     const heartbeat = await fs.readFile(heartbeatPath, "utf8");
     expect(heartbeat).toMatch(
       /router\.post\("\/audio-circle-sessions\/:id\/heartbeat", requireAuth, requireApproved,/,
+    );
+
+    // Location context promotes a verified neighborhood Spiral and reports
+    // reviewed-geometry status for a GPS point — discovery-grade data, so
+    // it matches discovery/detail/join and the per-Spiral location-check.
+    const location = await fs.readFile(locationPath, "utf8");
+    expect(location).toMatch(
+      /"\/audio-circles\/location-context",\s+requireAuth,\s+requireApproved,/,
+    );
+    expect(location).toMatch(
+      /"\/audio-circles\/:id\/location-check",\s+requireAuth,\s+requireApproved,/,
     );
 
     const recordings = await fs.readFile(recordingsPath, "utf8");
