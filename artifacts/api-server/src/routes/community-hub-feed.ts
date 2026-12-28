@@ -682,9 +682,9 @@ router.post("/community/hubs/:hubId/posts", requireAuth, requireApproved, commun
     viewer_reacted: false,
   };
   if (post.moderation_status === "approved") {
-    // Refresh trigger only: broadcast reaches every authenticated socket
-    // (pending accounts included), so the post body/author must not ride
-    // it. Clients refetch the feed over HTTP, where approval applies.
+    // Refresh trigger only: dispatch audience-filters this type to
+    // approved actors (ws-actor-standing), and the post body/author must
+    // not ride it regardless. Clients refetch the feed over HTTP.
     broadcast({
       type: "hub_community_post_created",
       payload: { hub_id: hubId, post_id: post.id, change: "created" },

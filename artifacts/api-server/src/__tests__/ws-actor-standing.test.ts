@@ -100,6 +100,11 @@ describe("realtime approved-actor standing", () => {
     for (const type of ["presence_update", "helper_online", "helper_offline"]) {
       expect(APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES.has(type)).toBe(true);
     }
+    // Hub feed refresh triggers mirror the approved-only hub feed HTTP
+    // reads; pending/denied sockets must not enumerate hub post activity.
+    for (const type of ["hub_community_post_created", "hub_community_post_updated"]) {
+      expect(APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES.has(type)).toBe(true);
+    }
     for (const type of ["pool_updated", "account_approval_decided"]) {
       expect(APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES.has(type)).toBe(false);
     }

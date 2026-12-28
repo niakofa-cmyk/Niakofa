@@ -91,6 +91,12 @@ export const APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES = new Set([
   "presence_update",
   "helper_online",
   "helper_offline",
+  // Hub community feed refresh triggers (hub_id/post_id/change, plus the
+  // reaction and its count) mirror the approved-only hub feed reads over
+  // HTTP (GET /community/hubs/:hubId/feed mounts requireApproved), so a
+  // pending/denied socket must not enumerate hub post activity live.
+  "hub_community_post_created",
+  "hub_community_post_updated",
   ...REQUEST_BROADCAST_WS_EVENT_TYPES,
 ]);
 
