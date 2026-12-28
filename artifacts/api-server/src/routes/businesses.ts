@@ -19,6 +19,14 @@ const BusinessApplicationBody = z.object({
   phone: z.string().trim().max(50).optional(),
 });
 
+// Owner update uses the same bounds as the application, all fields optional.
+const BusinessUpdateBody = BusinessApplicationBody.partial();
+
+const BusinessInviteBody = z.object({
+  email: z.string().trim().email().max(254),
+  role: z.enum(["owner", "staff"]).optional(),
+});
+
 // ── Helper: verify caller is an active owner of the business ─────────────────
 async function requireBusinessOwner(
   businessId: number,
@@ -191,12 +199,18 @@ router.patch("/businesses/:id", requireAuth, requireApproved, generalApiLimiter,
   const guard = await requireBusinessOwner(businessId, userId);
   if (!guard.ok) return res.status(guard.status).json({ error: guard.error });
 
-  const { legal_name, display_name, address, phone } = req.body as Record<string, string | undefined>;
+  // Same type/length bounds as the application: unchecked casts let
+  // non-strings crash on .trim() and stored arbitrarily large fields.
+  const parsed = BusinessUpdateBody.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: "Fields must be strings within length limits." });
+  }
+  const { legal_name, display_name, address, phone } = parsed.data;
   const updates: Record<string, string | Date> = { updated_at: new Date() };
-  if (legal_name?.trim()) updates.legal_name = legal_name.trim();
-  if (display_name?.trim()) updates.display_name = display_name.trim();
-  if (address !== undefined) updates.address = address.trim();
-  if (phone !== undefined) updates.phone = phone.trim();
+  if (legal_name) updates.legal_name = legal_name;
+  if (display_name) updates.display_name = display_name;
+  if (address !== undefined) updates.address = address;
+  if (phone !== undefined) updates.phone = phone;
 
   const [updated] = await db
     .update(businessesTable)
@@ -261,15 +275,16 @@ router.post("/businesses/:id/members", requireAuth, requireApproved, generalApiL
     return res.status(403).json({ error: "Business must be approved before inviting members." });
   }
 
-  const { email, role } = req.body as { email?: string; role?: string };
-  if (!email?.trim()) return res.status(400).json({ error: "email is required." });
+  const parsed = BusinessInviteBody.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "A valid email is required." });
+  const { email, role } = parsed.data;
 
   const memberRole = role === "owner" ? "owner" : "staff";
 
   const [invitee] = await db
     .select({ id: usersTable.id })
     .from(usersTable)
-    .where(eq(usersTable.email, email.toLowerCase().trim()))
+    .where(eq(usersTable.email, email.toLowerCase()))
     .limit(1);
   if (!invitee) return res.status(404).json({ error: "No user found with that email." });
   if (invitee.id === userId) return res.status(400).json({ error: "You are already a member." });

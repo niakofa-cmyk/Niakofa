@@ -18,6 +18,18 @@ describe("application endpoint field bounds", () => {
     expect(src).toMatch(/phone: z\.string\(\)\.trim\(\)\.max\(50\)\.optional\(\)/);
   });
 
+  it("validates business updates and member invites with bounded schemas", async () => {
+    const src = await fs.readFile(businessesPath, "utf8");
+    // PATCH /businesses/:id (owner-only) cast the same four fields unchecked.
+    expect(src).toContain("BusinessUpdateBody.safeParse(req.body)");
+    expect(src).toContain("const BusinessUpdateBody = BusinessApplicationBody.partial();");
+    expect(src).not.toContain("req.body as Record<string, string | undefined>");
+    // Invite email crashed on non-strings and had no length/format bound.
+    expect(src).toContain("BusinessInviteBody.safeParse(req.body)");
+    expect(src).toMatch(/email: z\.string\(\)\.trim\(\)\.email\(\)\.max\(254\)/);
+    expect(src).toMatch(/role: z\.enum\(\["owner", "staff"\]\)\.optional\(\)/);
+  });
+
   it("validates gov-sponsor applications with a bounded schema", async () => {
     const src = await fs.readFile(govSponsorsPath, "utf8");
     expect(src).toContain("GovSponsorApplicationBody.safeParse(req.body)");
