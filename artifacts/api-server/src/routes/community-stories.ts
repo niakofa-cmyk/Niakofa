@@ -17,7 +17,7 @@ import {
   type StoryCompositionManifest,
 } from "@workspace/db";
 import { requireApproved, requireAuth } from "../middlewares/auth";
-import { communityPostLimiter } from "../middlewares/rate-limit";
+import { communityDeleteLimiter, communityPostLimiter } from "../middlewares/rate-limit";
 import { moderatePostText, moderationStorage } from "../lib/post-moderation";
 import { recordContentModerationEvent } from "../lib/content-moderation-audit";
 import { deleteAsset, deleteAssetStrict, putAsset, streamAssetRange, streamAssetSameOrigin } from "../lib/storage";
@@ -2256,7 +2256,7 @@ router.get("/community/stories/:id/moment-composition/play", async (req, res) =>
   );
 });
 
-router.delete("/community/stories/:id", requireAuth, requireApproved, communityPostLimiter, async (req, res) => {
+router.delete("/community/stories/:id", requireAuth, requireApproved, communityDeleteLimiter, async (req, res) => {
   const storyId = positiveId(req.params.id);
   if (!storyId) return res.status(400).json({ error: "Invalid Story id." });
   const actorUserId = req.authenticatedUserId!;

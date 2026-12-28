@@ -187,6 +187,24 @@ export const communityPostLimiter = makeLimiter({
   message: { error: "You're posting a little fast — take a short break and try again." },
 });
 
+// ── 5b2. Community Deletes (30 / 15 min per user) ─────────────────────────
+// Deleting your own Moment/media must not share the 5/15 posting budget:
+// a creator who just posted several Moments still needs to remove one.
+// Separate prefix/counter, generous but bounded against scripted deletion.
+export const communityDeleteLimiter = makeLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  prefix: "community-delete",
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  skip: skipLocalhostInDev,
+  keyGenerator: (req) => {
+    const r = req as typeof req & { authenticatedUserId?: number };
+    return `community-delete-${r.authenticatedUserId ?? req.ip ?? "unknown"}`;
+  },
+  message: { error: "Too many deletions in a short period. Please wait a few minutes and try again." },
+});
+
 // ── 5c. Community Likes (60 / 15 min per user) ───────────────────────────────
 // Likes are cheap and now idempotent per-user (gratitude_likes unique index),
 // but still throttled against scripted spam-liking.

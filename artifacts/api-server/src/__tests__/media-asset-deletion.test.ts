@@ -14,7 +14,7 @@ const storagePath = new URL("../lib/storage.ts", import.meta.url);
 describe("V21 media asset deletion safety", () => {
   it("requires authentication and scopes deletion to the asset owner", async () => {
     const route = await fs.readFile(routePath, "utf8");
-    expect(route).toMatch(/router\.delete\("\/media-assets\/:id", requireAuth, requireApproved, generalApiLimiter/);
+    expect(route).toMatch(/router\.delete\("\/media-assets\/:id", requireAuth, requireApproved, communityDeleteLimiter/);
     expect(route).toMatch(/eq\(mediaAssetsTable\.owner_user_id, req\.authenticatedUserId!\)/);
     expect(route).toMatch(/if \(!asset\) return res\.status\(404\)\.json\(\{ error: "Media asset not found\." \}\)/);
     expect(route).toMatch(/locked\.context_kind === "story" && isMomentMusicAsset\(locked\.metadata, req\.authenticatedUserId!\)/);
@@ -38,6 +38,8 @@ describe("V21 media asset deletion safety", () => {
       const line = route.slice(start, route.indexOf("\n", start));
       if (declaration === 'router.post("/media-assets/uploads"') {
         expect(line).toMatch(/requireAuth, requireApproved, mediaUploadLimiter/);
+      } else if (declaration === 'router.delete("/media-assets/:id"') {
+        expect(line).toMatch(/requireAuth, requireApproved, communityDeleteLimiter/);
       } else {
         expect(line).toMatch(/requireAuth, requireApproved, generalApiLimiter/);
       }

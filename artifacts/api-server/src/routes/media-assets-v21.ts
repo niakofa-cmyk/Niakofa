@@ -19,7 +19,7 @@ import {
   usersTable,
 } from "@workspace/db";
 import { requireApproved, requireAuth } from "../middlewares/auth";
-import { generalApiLimiter, mediaUploadLimiter } from "../middlewares/rate-limit";
+import { communityDeleteLimiter, generalApiLimiter, mediaUploadLimiter } from "../middlewares/rate-limit";
 import { deleteAssetStrict, getAssetBuffer, getAssetInfo, putAsset, streamAssetRange } from "../lib/storage";
 import { buildMomentMusicRightsMetadata, isMediaPlatformV21Enabled, isMomentMusicAsset } from "../lib/media-platform";
 import { enqueueMediaAssetProcessing } from "../lib/mediaProcessingQueue";
@@ -1155,7 +1155,7 @@ router.post("/media-assets/:id/complete", requireAuth, requireApproved, generalA
   }
 });
 
-router.delete("/media-assets/:id", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
+router.delete("/media-assets/:id", requireAuth, requireApproved, communityDeleteLimiter, async (req, res) => {
   if (!isMediaPlatformV21Enabled()) return disabled(res);
   const assetId = positiveId(req.params.id);
   if (!assetId) return res.status(400).json({ error: "Invalid media asset id." });
