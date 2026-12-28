@@ -110,7 +110,19 @@ describe("realtime approved-actor standing", () => {
     for (const type of ["family_memory_created", "family_interview_status_changed"]) {
       expect(APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES.has(type)).toBe(true);
     }
-    for (const type of ["pool_updated", "account_approval_decided"]) {
+    // Financial refresh triggers (request_id survives sanitization) and
+    // story expiry mirror approved-only money/story reads; pending/denied
+    // sockets must not enumerate payments or stories live.
+    for (const type of [
+      "payout_sent", "pool_front_paid", "wallet_cashout",
+      "wallet_cashout_reversed", "pledge_paid", "pledge_scheduled",
+      "tip_paid", "payment_completed", "payment_refunded",
+      "payouts_enabled", "payment_confirmed", "PAYMENT_CONFIRMED",
+      "community_story_expired",
+    ]) {
+      expect(APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES.has(type)).toBe(true);
+    }
+    for (const type of ["pool_updated", "account_approval_decided", "crisis_update"]) {
       expect(APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES.has(type)).toBe(false);
     }
     const src = await fs.readFile(wsHubPath, "utf8");

@@ -103,6 +103,26 @@ export const APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES = new Set([
   // sockets must not enumerate family activity live either.
   "family_memory_created",
   "family_interview_status_changed",
+  // Financial broadcasts are sanitized to refresh triggers at dispatch
+  // (helper-tracking strips amount/identity/Stripe ids, request_id
+  // stays), but they still enumerate which requests just paid, tipped,
+  // refunded, or cashed out — member money activity a pending/denied
+  // socket must not track live. Full notices go targeted via
+  // sendToUsers and are unaffected. Story expiry likewise mirrors the
+  // approved-only GET /community/stories read (story_ids).
+  "payout_sent",
+  "pool_front_paid",
+  "wallet_cashout",
+  "wallet_cashout_reversed",
+  "pledge_paid",
+  "pledge_scheduled",
+  "tip_paid",
+  "payment_completed",
+  "payment_refunded",
+  "payouts_enabled",
+  "payment_confirmed",
+  "PAYMENT_CONFIRMED",
+  "community_story_expired",
   ...REQUEST_BROADCAST_WS_EVENT_TYPES,
 ]);
 
