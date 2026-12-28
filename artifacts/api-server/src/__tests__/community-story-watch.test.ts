@@ -76,8 +76,9 @@ describe("independent Community Story watch analytics", () => {
     expect(panel).toMatch(/Retention hidden/);
     expect(panel).toMatch(/retention_minimum_plays/);
     expect(panel).toMatch(/total_recorded_plays/);
-    expect(panel).toMatch(/rolling \{data\?\.retention_window_days \?\? 90\}-day window/);
-    expect(panel).toMatch(/rolling \{data\.retention_window_days\}-day window/);
+    expect(panel).toMatch(/rolling \{\{window\}\}-day window/);
+    expect(panel).toMatch(/window: data\?\.retention_window_days \?\? 90/);
+    expect(panel).toMatch(/window: data\.retention_window_days/);
     expect(panel).toMatch(/\/api\/community\/creator\/watch-insights/);
     expect(panel).not.toMatch(/posthog|youtube|vimeo|storage_key/i);
   });
