@@ -17,7 +17,8 @@ test("every photo and video needs a description before a Moment can be shared", 
   const issues = momentAccessibilityIssues([item("photo"), item("video", { altText: "A dog" })], okVtt);
   assert.equal(issues.length, 1);
   assert.equal(issues[0].position, 1);
-  assert.match(issues[0].message, /Describe photo 1/);
+  assert.equal(issues[0].message, "Describe photo {{position}} for people who can't see it.");
+  assert.deepEqual(issues[0].values, { position: 1 });
   assert.deepEqual(momentAccessibilityIssues([item("photo", { altText: "  a cat " })], okVtt), []);
   assert.equal(momentAccessibilityIssues([item("photo", { altText: "x".repeat(ALT_TEXT_MAX + 1) })], okVtt).length, 1);
   assert.equal(momentAccessibilityIssues([], okVtt).length, 0);
@@ -26,7 +27,8 @@ test("every photo and video needs a description before a Moment can be shared", 
 test("captions are checked only for video, using the injected WebVTT validator", () => {
   const video = item("video", { altText: "x", captionsVtt: "bad" });
   const issues = momentAccessibilityIssues([video], () => "Caption cues need a WEBVTT header.");
-  assert.match(issues[0].message, /captions: Caption cues need a WEBVTT header/);
+  assert.equal(issues[0].message, "Video {{position}} captions: {{problem}}");
+  assert.deepEqual(issues[0].values, { position: 1, problem: "Caption cues need a WEBVTT header." });
   const photo = item("photo", { altText: "x", captionsVtt: "bad" });
   assert.equal(momentAccessibilityIssues([photo], () => "never called").length, 0);
 });

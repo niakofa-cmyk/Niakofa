@@ -66,6 +66,7 @@ export function StoryEditorCanvas({
   onChange,
   children,
   className,
+  translate,
   drawingMode = false,
   drawingColor = "#ffffff",
   drawingWidth = 4,
@@ -74,12 +75,13 @@ export function StoryEditorCanvas({
   onChange: (elements: EditableStoryElement[]) => void;
   children?: ReactNode;
   className?: string;
+  translate?: (source: string, values?: Record<string, string | number>) => string;
   drawingMode?: boolean;
   drawingColor?: string;
   drawingWidth?: number;
 }) {
   const tx = useBasics();
-  const ui = (source: string) => tx(k(source));
+  const ui = translate ?? ((source: string, values?: Record<string, string | number>) => tx(k(source), values));
   const [selectedId, setSelectedId] = useState<string | number | null>(null);
   const [past, setPast] = useState<HistoryState>([]);
   const [future, setFuture] = useState<HistoryState>([]);
@@ -263,7 +265,7 @@ export function StoryEditorCanvas({
     <div
       className={className ?? "relative aspect-[9/16] w-full overflow-hidden rounded-3xl bg-black"}
       data-testid="story-editor"
-      aria-label={tx(k("Spark editor"), { ns: "basics" })}
+      aria-label={ui("Spark editor")}
     >
       <div
         className={`relative h-full w-full touch-none select-none overflow-hidden ${drawingMode ? "cursor-crosshair" : ""}`}

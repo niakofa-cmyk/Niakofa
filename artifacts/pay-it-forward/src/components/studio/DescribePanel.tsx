@@ -15,12 +15,13 @@ type Props = {
   onCaptions: (vtt: string) => void;
   onCover: (timeMs: number) => void;
   onClose: () => void;
+  translate?: (source: string, values?: Record<string, string | number>) => string;
 };
 
 /** Description, captions and cover frame for one item — a drawer over the preview, so the work stays in view. */
-export function DescribePanel({ item, position, url, altRequired, onAlt, onCaptions, onCover, onClose }: Props) {
+export function DescribePanel({ item, position, url, altRequired, onAlt, onCaptions, onCover, onClose, translate }: Props) {
   const tx = useBasics();
-  const ui = (source: string) => tx(k(source));
+  const ui = translate ?? ((source: string, values?: Record<string, string | number>) => tx(k(source), values));
   const alt = item.altText ?? "";
   const vtt = item.captionsVtt ?? "";
   const vttProblem = item.kind === "video" && vtt.trim() ? validateMomentStudioWebVtt(vtt.trim(), item.durationMs) : null;
@@ -29,24 +30,24 @@ export function DescribePanel({ item, position, url, altRequired, onAlt, onCapti
   const [coverPct, setCoverPct] = useState(() => (item.durationMs ? Math.min(100, (item.coverTimeMs / item.durationMs) * 100) : 0));
   useEffect(() => { altRef.current?.focus(); }, [item.id]);
   useEffect(() => { const v = coverVideo.current; if (v && Number.isFinite(item.coverTimeMs)) v.currentTime = item.coverTimeMs / 1000; }, [item.coverTimeMs]);
-  const label = tx(k("{{kind}} {{number}}"), {
+  const label = ui("{{kind}} {{number}}", {
     kind: ui(item.kind === "video" ? "Video" : "Photo"),
     number: position,
   });
 
   return (
-    <section className="nk-studio__describe" role="group" aria-label={tx(k("Details for {{label}}"), { label })}>
-      <header><h2>{tx(k("Details · {{label}}"), { label })}</h2><button type="button" className="nk-studio__pill" onClick={onClose}>{ui("Done")}</button></header>
+    <section className="nk-studio__describe" role="group" aria-label={ui("Details for {{label}}", { label })}>
+      <header><h2>{ui("Details · {{label}}", { label })}</h2><button type="button" className="nk-studio__pill" onClick={onClose}>{ui("Done")}</button></header>
       <label className="nk-studio__field">
         <span>{ui("Description")}{altRequired ? ` ${ui("(required)")}` : ""}</span>
         <textarea ref={altRef} value={alt} maxLength={ALT_TEXT_MAX} rows={3} aria-required={altRequired} aria-invalid={altRequired && !alt.trim()}
           placeholder={ui(item.kind === "video" ? "What happens in this video?" : "What is in this photo?")} onChange={(e) => onAlt(e.target.value)} />
-        <small>{tx(k("{{length}}/{{maximum}} · Read aloud to people using screen readers."), { length: alt.length, maximum: ALT_TEXT_MAX })}</small>
+        <small>{ui("{{length}}/{{maximum}} · Read aloud to people using screen readers.", { length: alt.length, maximum: ALT_TEXT_MAX })}</small>
       </label>
       {item.kind === "video" && (
         <>
           <label className="nk-studio__field">
-            <span>{tx(k("Cover frame · {{time}}"), { time: formatClock(item.coverTimeMs) })}</span>
+            <span>{ui("Cover frame · {{time}}", { time: formatClock(item.coverTimeMs) })}</span>
             <div className="nk-studio__cover">
               <video ref={coverVideo} src={url} muted playsInline preload="metadata" aria-hidden="true" />
               <input type="range" min={0} max={100} step={0.5} value={coverPct} aria-label={ui("Cover frame position")} disabled={!item.durationMs}

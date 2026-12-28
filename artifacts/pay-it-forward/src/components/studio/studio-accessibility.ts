@@ -3,7 +3,12 @@ import type { StudioItem } from "./studio-policy";
 /** Mirrors MOMENT_ACCESSIBILITY_MAX_ALT_LENGTH in ../community/moment-studio-accessibility (pinned by a test). */
 export const ALT_TEXT_MAX = 250;
 
-export type AccessibilityIssue = { itemId: string; position: number; message: string };
+export type AccessibilityIssue = {
+  itemId: string;
+  position: number;
+  message: string;
+  values?: Record<string, string | number>;
+};
 
 /**
  * Moments REQUIRE alternative text for every photo and video (the publish contract throws without it),
@@ -18,14 +23,29 @@ export function momentAccessibilityIssues(
   const issues: AccessibilityIssue[] = [];
   items.forEach((item, index) => {
     const position = index + 1;
-    const label = `${item.kind === "video" ? "Video" : "Photo"} ${position}`;
+    const kind = item.kind === "video" ? "Video" : "Photo";
     const alt = (item.altText ?? "").trim();
-    if (!alt) issues.push({ itemId: item.id, position, message: `Describe ${label.toLowerCase()} for people who can't see it.` });
-    else if (alt.length > ALT_TEXT_MAX) issues.push({ itemId: item.id, position, message: `${label}: keep the description to ${ALT_TEXT_MAX} characters.` });
+    if (!alt) issues.push({
+      itemId: item.id,
+      position,
+      message: `Describe ${kind.toLowerCase()} {{position}} for people who can't see it.`,
+      values: { position },
+    });
+    else if (alt.length > ALT_TEXT_MAX) issues.push({
+      itemId: item.id,
+      position,
+      message: `${kind} {{position}}: keep the description to {{maximum}} characters.`,
+      values: { position, maximum: ALT_TEXT_MAX },
+    });
     const vtt = (item.captionsVtt ?? "").trim();
     if (item.kind === "video" && vtt) {
       const problem = validateVtt(vtt, item.durationMs);
-      if (problem) issues.push({ itemId: item.id, position, message: `${label} captions: ${problem}` });
+      if (problem) issues.push({
+        itemId: item.id,
+        position,
+        message: `Video {{position}} captions: {{problem}}`,
+        values: { position, problem },
+      });
     }
   });
   return issues;

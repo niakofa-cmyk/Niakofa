@@ -130,7 +130,13 @@ export function CommunityStoryRail({
   challengeKey?: string | null;
 }) {
   const tx = useBasics();
-  const ui = (source: string) => hubId === null ? tx(k(source)) : source;
+  const ui = (source: string, values?: Record<string, string | number>) => {
+    if (hubId === null) return tx(k(source), values);
+    return Object.entries(values ?? {}).reduce(
+      (text, [name, value]) => text.replaceAll(`{{${name}}}`, String(value)),
+      source,
+    );
+  };
   const [location, navigate] = useLocation();
   const { currentUser } = useAppContext();
   const userId = currentUser?.id ?? null;
@@ -1957,6 +1963,7 @@ export function CommunityStoryRail({
                 <StoryEditorCanvas
                   elements={editorElements}
                   onChange={setEditorElements}
+                  translate={ui}
                   className="nia-story-editor-surface"
                   drawingMode={tool === "draw"}
                   drawingColor={drawingColor}
@@ -1964,10 +1971,10 @@ export function CommunityStoryRail({
                 >
                   <div className="relative flex h-full w-full items-center justify-center overflow-hidden" style={!selectedFileUrl ? { background: textBackground } : undefined}>
                     {selectedFileUrl ? (
-                      selectedPreviewFile?.type.startsWith("video/") ? <video ref={previewVideo} key={selectedFileUrl} src={selectedFileUrl} controls playsInline preload="metadata" aria-label={momentAccessibility.momentAltTexts[previewFileIndex] || `Spark video attachment ${previewFileIndex + 1}`} className="h-full w-full object-contain" style={{ filter }} onError={() => setError("This video preview could not be loaded. Try selecting the clip again or choose another video.")} onLoadedMetadata={(event) => { setVideoDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0); event.currentTarget.currentTime = trimPreview[previewFileIndex]?.start ?? 0; }} onPlay={(event) => { if (event.currentTarget.currentTime < (trimPreview[previewFileIndex]?.start ?? 0)) event.currentTarget.currentTime = trimPreview[previewFileIndex].start; }} onTimeUpdate={(event) => {
+                      selectedPreviewFile?.type.startsWith("video/") ? <video ref={previewVideo} key={selectedFileUrl} src={selectedFileUrl} controls playsInline preload="metadata" aria-label={momentAccessibility.momentAltTexts[previewFileIndex] || ui("Spark video attachment {{number}}", { number: previewFileIndex + 1 })} className="h-full w-full object-contain" style={{ filter }} onError={() => setError("This video preview could not be loaded. Try selecting the clip again or choose another video.")} onLoadedMetadata={(event) => { setVideoDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0); event.currentTarget.currentTime = trimPreview[previewFileIndex]?.start ?? 0; }} onPlay={(event) => { if (event.currentTarget.currentTime < (trimPreview[previewFileIndex]?.start ?? 0)) event.currentTarget.currentTime = trimPreview[previewFileIndex].start; }} onTimeUpdate={(event) => {
                         const bounds = trimPreview[previewFileIndex];
                         if (bounds && event.currentTarget.currentTime >= bounds.end) { event.currentTarget.pause(); event.currentTarget.currentTime = bounds.start; }
-                      }} >{previewCaptionsTrackUrl && <track kind="captions" src={previewCaptionsTrackUrl} srcLang="und" label={ui("Creator captions")} default />}</video> : <img src={selectedFileUrl} alt={momentAccessibility.momentAltTexts[previewFileIndex] || tx(k("Spark photo attachment {{number}}"), { number: previewFileIndex + 1 })} className="h-full w-full object-contain" style={{ filter }} />
+                      }} >{previewCaptionsTrackUrl && <track kind="captions" src={previewCaptionsTrackUrl} srcLang="und" label={ui("Creator captions")} default />}</video> : <img src={selectedFileUrl} alt={momentAccessibility.momentAltTexts[previewFileIndex] || ui("Spark photo attachment {{number}}", { number: previewFileIndex + 1 })} className="h-full w-full object-contain" style={{ filter }} />
                     ) : !caption ? (
                       <div className="nia-story-text-preview">
                          <span>Niakofa / Spark</span>
@@ -2032,8 +2039,8 @@ export function CommunityStoryRail({
                     />
                   )}
                   {selectedVideo && <div className="nia-story-destination-card nia-story-destination-card--listing">
-                    <div className="nia-story-destination-card__full"><label htmlFor="spark-exchange-listing">Connect an Exchange listing <span>(optional)</span></label><p>Only an active listing you own can be linked. The server checks eligibility.</p>
-                      {exchangeListingsError && <p role="alert">{exchangeListingsError} <button type="button" onClick={() => { setExchangeListingsLoading(true); setExchangeListingsError(""); getExchangeListings({ mine: true, limit: 50 }).then((result) => setOwnedExchangeListings((result.listings ?? []).filter((listing) => listing.status === "active"))).catch((reason: unknown) => setExchangeListingsError(reason instanceof Error ? reason.message : "Could not load listings.")).finally(() => setExchangeListingsLoading(false)); }}>Retry</button></p>}
+                    <div className="nia-story-destination-card__full"><label htmlFor="spark-exchange-listing">{ui("Connect an Exchange listing")} <span>({ui("optional")})</span></label><p>Only an active listing you own can be linked. The server checks eligibility.</p>
+                      {exchangeListingsError && <p role="alert">{ui(exchangeListingsError)} <button type="button" onClick={() => { setExchangeListingsLoading(true); setExchangeListingsError(""); getExchangeListings({ mine: true, limit: 50 }).then((result) => setOwnedExchangeListings((result.listings ?? []).filter((listing) => listing.status === "active"))).catch((reason: unknown) => setExchangeListingsError(reason instanceof Error ? reason.message : "Could not load listings.")).finally(() => setExchangeListingsLoading(false)); }}>{ui("Retry")}</button></p>}
                        <select id="spark-exchange-listing" value={exchangeListingId} onChange={(event) => {
                          const nextListingId = event.target.value;
                          setExchangeListingId(nextListingId);
@@ -2042,15 +2049,22 @@ export function CommunityStoryRail({
                          if (nextListingId) setFamilyStoryDurationMs(null);
                          else void moveToStudioStep("destination", true);
                          if (nextListingId && audience !== "community") { setAudience("community"); uploadedIdsRef.current = []; publishAssetIdsRef.current = []; setUploadedIds([]); }
-                       }} disabled={publishing || exchangeListingsLoading || (!ownedExchangeListings.length && !exchangeDraftRef.current)} data-testid="select-spark-exchange-listing"><option value="">{exchangeListingsLoading ? "Loading listings…" : ownedExchangeListings.length ? "No listing connected" : "No active listings available"}</option>{exchangeDraftRef.current && !ownedExchangeListings.some((listing) => String(listing.id) === exchangeDraftRef.current?.listingId) && <option value={exchangeDraftRef.current.listingId}>Saved listing (no longer active)</option>}{ownedExchangeListings.map((listing) => <option key={listing.id} value={listing.id}>{listing.title} · {listing.neighborhood}</option>)}</select>
+                       }} disabled={publishing || exchangeListingsLoading || (!ownedExchangeListings.length && !exchangeDraftRef.current)} data-testid="select-spark-exchange-listing"><option value="">{exchangeListingsLoading ? ui("Loading listings…") : ownedExchangeListings.length ? ui("No listing connected") : ui("No active listings available")}</option>{exchangeDraftRef.current && !ownedExchangeListings.some((listing) => String(listing.id) === exchangeDraftRef.current?.listingId) && <option value={exchangeDraftRef.current.listingId}>{ui("Saved listing (no longer active)")}</option>}{ownedExchangeListings.map((listing) => <option key={listing.id} value={listing.id}>{listing.title} · {listing.neighborhood}</option>)}</select>
                     </div>
                   </div>}
                   <p className="nia-story-destination-note">{exchangeListingId
                     ? "A linked video appears in Exchange Sparks while its listing remains active. It does not appear in 24-hour Moments. Only the original video and caption are published; editing overlays are not available here."
-                    : `Confirm: ${audience === "hub" ? "this Hub's members" : "your approved community"} can see this Spark for 24 hours. ${selectedFiles.length ? `${selectedFiles.length} media item${selectedFiles.length === 1 ? "" : "s"} in your chosen order.` : "Text-only Spark."}`}</p>
+                    : selectedFiles.length === 0
+                      ? ui("Confirm: {{audience}} can see this Spark for 24 hours. Text-only Spark.", { audience: ui(audience === "hub" ? "this Hub's members" : "your approved community") })
+                      : ui(selectedFiles.length === 1
+                        ? "Confirm: {{audience}} can see this Spark for 24 hours. {{count}} media item in your chosen order."
+                        : "Confirm: {{audience}} can see this Spark for 24 hours. {{count}} media items in your chosen order.", {
+                        audience: ui(audience === "hub" ? "this Hub's members" : "your approved community"),
+                        count: selectedFiles.length,
+                      })}</p>
                 </> : <>
                 {files.length > 0 && <div className="mb-3 flex gap-2 overflow-x-auto pb-1" aria-label={ui("Spark media sequence")}>
-                  {files.map((file, index) => <button key={`${file.name}-${index}`} type="button" disabled={trimming} onClick={() => setPreviewFileIndex(index)} className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2 ${previewFileIndex === index ? "border-primary" : "border-white/20"}`} aria-label={tx(k("Preview Spark item {{number}}"), { number: index + 1 })}>
+                  {files.map((file, index) => <button key={`${file.name}-${index}`} type="button" disabled={trimming} onClick={() => setPreviewFileIndex(index)} className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2 ${previewFileIndex === index ? "border-primary" : "border-white/20"}`} aria-label={ui("Preview Spark item {{number}}", { number: index + 1 })}>
                     {previewUrls[index] ? (file.type.startsWith("video/") ? <video src={previewUrls[index]} muted playsInline className="h-full w-full object-cover" /> : <img src={previewUrls[index]} alt="" className="h-full w-full object-cover" />) : <span className="grid h-full place-items-center text-xs">{index + 1}</span>}
                     <span className="absolute bottom-1 right-1 rounded bg-black/70 px-1 text-[9px] text-white">{index + 1}</span>
                   </button>)}
@@ -2147,11 +2161,11 @@ export function CommunityStoryRail({
                           });
                           setTrimPreview((current) => { const next = { ...current }; delete next[previewFileIndex]; return next; });
                           setPublishStatus(familyStoryOriginalArchivedRef.current
-                            ? "The full original is safely saved in Family Stories."
+                            ? ui("The full original is safely saved in Family Stories.")
                             : "");
                         } catch (reason) {
                           setPublishStatus("");
-                          setError(reason instanceof Error ? reason.message : "Video trimming is not supported.");
+                          setError(ui(reason instanceof Error ? reason.message : "Video trimming is not supported."));
                         } finally {
                           setTrimming(false);
                         }
@@ -2183,7 +2197,7 @@ export function CommunityStoryRail({
                         if (!file) return;
                         const fileError = validateCommunityMomentFile(file);
                         if (fileError || !file.type.startsWith("audio/")) {
-                          setError(fileError || "Choose an MP3, OGG, or WAV music file.");
+                          setError(ui(fileError || "Choose an MP3, OGG, or WAV music file."));
                           event.currentTarget.value = "";
                           return;
                         }

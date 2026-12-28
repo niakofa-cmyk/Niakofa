@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, Upload, X } from "lucide-react";
 import { k, useBasics } from "@/lib/basics";
 import {
@@ -34,7 +34,13 @@ export function CommunityMomentsUploader({
   }) => Promise<void>;
 }) {
   const tx = useBasics();
-  const ui = (source: string) => tx(k(source));
+  const ui = useCallback((source: string, values?: Record<string, string | number>) => {
+    if (contextKind !== "hub" && contextKind !== "hub_moment") return tx(k(source), values);
+    return Object.entries(values ?? {}).reduce(
+      (text, [name, value]) => text.replaceAll(`{{${name}}}`, String(value)),
+      source,
+    );
+  }, [contextKind, tx]);
   const draftId = `${contextKind}:${contextId}:${userId}`;
   const [caption, setCaption] = useState("");
   const [files, setFiles] = useState<File[]>([]);
@@ -82,7 +88,7 @@ export function CommunityMomentsUploader({
     return () => {
       active = false;
     };
-  }, [contextId, contextKind, draftId, userId]);
+  }, [contextId, contextKind, draftId, ui, userId]);
 
   useEffect(() => {
     if (!initialized || loadingDraft || uploading) return;
@@ -101,7 +107,7 @@ export function CommunityMomentsUploader({
         .catch((reason: unknown) => setError(ui(reason instanceof Error ? reason.message : "Draft could not be saved.")));
     }, 250);
     return () => window.clearTimeout(timeout);
-  }, [caption, contextId, contextKind, draftId, files, initialized, loadingDraft, uploading, uploadedMediaAssetIds, userId]);
+  }, [caption, contextId, contextKind, draftId, files, initialized, loadingDraft, ui, uploading, uploadedMediaAssetIds, userId]);
 
   useEffect(() => () => controllerRef.current?.abort(), []);
 
