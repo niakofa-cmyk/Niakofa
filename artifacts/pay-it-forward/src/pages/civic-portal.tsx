@@ -1250,7 +1250,7 @@ export default function CivicPortalPage() {
                   placeholder="Title *"
                   value={bf.title}
                   onChange={e => setBulkForms(fs => fs.map((f, i) => i === idx ? { ...f, title: e.target.value } : f))}
-                  maxLength={120}
+                  maxLength={80}
                 />
                 <div className="grid grid-cols-2 gap-2">
                   <select
@@ -1316,7 +1316,7 @@ export default function CivicPortalPage() {
                 value={form.title}
                 onChange={handleChange}
                 placeholder="e.g. Grocery delivery for elderly residents"
-                maxLength={120}
+                maxLength={80}
                 required
               />
             </div>
@@ -1380,8 +1380,8 @@ export default function CivicPortalPage() {
                 <Input
                   name="estimated_hours"
                   type="number"
-                  min="0.25"
-                  max="40"
+                  min="0.5"
+                  max="24"
                   step="0.25"
                   value={form.estimated_hours}
                   onChange={handleChange}

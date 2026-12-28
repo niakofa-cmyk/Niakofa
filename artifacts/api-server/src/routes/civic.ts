@@ -12,6 +12,7 @@ import { normalizeMapboxStateCode } from "../lib/civic-geo.js";
 import { getMapboxToken } from "../lib/mapbox-config.js";
 import { GetCivicResourcesNearbyQueryParams, GetCivicNeedsNearbyQueryParams } from "@workspace/api-zod";
 import { isCivicFinalCostWithinEstimate, isNonNegativeExactCentAmount } from "../lib/money-amounts";
+import { parseCivicPortalRequestBody } from "../lib/civic-portal-request";
 
 // Matches the per-receipt cap in civic-funding: a civic need's estimated /
 // final cost becomes a NET30 invoice to the sponsor, so it is bounded like
@@ -651,34 +652,27 @@ router.post("/civic/portal/requests", requireAuth, requireApproved, generalApiLi
     });
   }
 
-  const {
-    title, description, category, urgency, neighborhood,
-    lat, lng, estimated_hours,
-  } = req.body as {
-    title?: string; description?: string; category?: string; urgency?: string;
-    neighborhood?: string; lat?: number; lng?: number; estimated_hours?: number;
-  };
-
-  if (!title?.trim()) return res.status(400).json({ error: "title is required." });
-
-  // lat/lng: fall back to 32.7555 / -97.3308 (Fort Worth, TX — platform home base)
-  // if the client doesn't supply coordinates. Helpers nearby will still see it on the map.
-  const resolvedLat = typeof lat === "number" && isFinite(lat) ? lat : 32.7555;
-  const resolvedLng = typeof lng === "number" && isFinite(lng) ? lng : -97.3308;
+  // Same server-side bounds as POST /requests (see civic-portal-request.ts):
+  // estimated_hours scales the pool guaranteed minimum at completion, so it
+  // is capped at 0.5-24 here too instead of creating an unbounded payout
+  // obligation. Coordinates fall back to Fort Worth when no pin is supplied.
+  const parsed = parseCivicPortalRequestBody(req.body);
+  if (!parsed.ok) return res.status(400).json({ error: parsed.error });
+  const fields = parsed.value;
 
   const [created] = await db.insert(requestsTable).values({
-    title: title.trim(),
-    description: description?.trim() || null,
-    category: (category?.trim() || "other").toLowerCase().replace(/\s+/g, "_"),
-    urgency: urgency ?? "medium",
+    title: fields.title,
+    description: fields.description,
+    category: fields.category,
+    urgency: fields.urgency,
     status: "open",
     payment_type: "pay_it_forward",
     requester_id: userId,
-    lat: resolvedLat,
-    lng: resolvedLng,
-    neighborhood: neighborhood?.trim() || null,
+    lat: fields.lat,
+    lng: fields.lng,
+    neighborhood: fields.neighborhood,
     government_sponsor_id: sponsor.id,
-    estimated_hours: typeof estimated_hours === "number" && estimated_hours > 0 ? estimated_hours : null,
+    estimated_hours: fields.estimated_hours,
     moderation_status: "approved", // gov-sponsor requests bypass heuristic moderation
   } as typeof requestsTable.$inferInsert).returning();
 
