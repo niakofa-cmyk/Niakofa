@@ -268,6 +268,7 @@ router.post(
 router.get(
   "/audio-circle-sessions/:sessionId/recording/:recordingId/playback-url",
   requireAuth,
+  requireApproved,
   generalApiLimiter,
   async (req, res) => {
     const sessionId = id(req.params.sessionId);
@@ -291,7 +292,7 @@ router.get(
   },
 );
 
-router.get("/audio-circle-recording-assets", requireAuth, generalApiLimiter, async (req, res) => {
+router.get("/audio-circle-recording-assets", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   let key = "";
   try {
     key = typeof req.query.key === "string" ? decodeURIComponent(req.query.key) : "";

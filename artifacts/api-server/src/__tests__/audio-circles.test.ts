@@ -172,6 +172,16 @@ beforeEach(() => {
   (db.limit as jest.Mock).mockResolvedValueOnce([{ token_version: 0 }]);
 });
 
+// Routes guarded by requireApproved do their own DB lookup
+// (approval_status + token_version) via db.limit() BEFORE the route
+// handler runs any of its own queries — this helper queues that lookup so
+// route-level mocks line up with the actual call order.
+function mockApprovedUser() {
+  (db.limit as jest.Mock).mockImplementationOnce(() =>
+    Promise.resolve([{ is_suspended: false, trust_score: 10, approval_status: "approved", token_version: 0 }])
+  );
+}
+
 describe("Audio Circles — auth gates", () => {
   it("serves the Spirals browse alias through the Circle handler", async () => {
     // Both requests pass through requireAuth concurrently, so each needs its
@@ -206,6 +216,7 @@ describe("Audio Circles — auth gates", () => {
   });
 
   it("404s ending a session that isn't live", async () => {
+    mockApprovedUser();
     (db.limit as jest.Mock).mockImplementationOnce(() => Promise.resolve([])); // no live session
     const res = await request(app)
       .post("/api/audio-circle-sessions/1/end")
@@ -214,6 +225,7 @@ describe("Audio Circles — auth gates", () => {
   });
 
   it("blocks a non-host from ending a live session", async () => {
+    mockApprovedUser();
     (db.limit as jest.Mock)
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live" }])) // session lookup
       .mockImplementationOnce(() => Promise.resolve([])); // requireActiveParticipant("host") finds no matching participant
@@ -224,6 +236,7 @@ describe("Audio Circles — auth gates", () => {
   });
 
   it("blocks a non-host from promoting a listener", async () => {
+    mockApprovedUser();
     (db.limit as jest.Mock)
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live", max_speakers: 13 }]))
       .mockImplementationOnce(() => Promise.resolve([])); // no host participant row for this user
@@ -255,16 +268,6 @@ describe("Audio Circles — auth gates", () => {
     expect(reactRes.status).toBe(401);
     expect(recRes.status).toBe(401);
   });
-
-  // start/join both go through requireApproved, which does its own DB lookup
-  // (approval_status + token_version) via db.limit() BEFORE the route
-  // handler runs any of its own queries — this helper queues that lookup so
-  // route-level mocks line up with the actual call order.
-  function mockApprovedUser() {
-    (db.limit as jest.Mock).mockImplementationOnce(() =>
-      Promise.resolve([{ is_suspended: false, trust_score: 10, approval_status: "approved", token_version: 0 }])
-    );
-  }
 
   it("404s starting a session for a circle that doesn't exist", async () => {
     mockApprovedUser();
@@ -333,6 +336,7 @@ describe("Audio Circles — auth gates", () => {
   });
 
   it("blocks a non-participant from raising a hand", async () => {
+    mockApprovedUser();
     (db.limit as jest.Mock)
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live" }])) // session
       .mockImplementationOnce(() => Promise.resolve([])); // no participant row for caller
@@ -344,6 +348,7 @@ describe("Audio Circles — auth gates", () => {
   });
 
   it("rejects a hand-raise body with a non-boolean value", async () => {
+    mockApprovedUser();
     const res = await request(app)
       .post("/api/audio-circle-sessions/1/hand")
       .set("Authorization", bearerToken(42))
@@ -352,6 +357,7 @@ describe("Audio Circles — auth gates", () => {
   });
 
   it("blocks a non-participant from reacting", async () => {
+    mockApprovedUser();
     (db.limit as jest.Mock)
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live" }])) // session
       .mockImplementationOnce(() => Promise.resolve([])); // no participant row for caller
@@ -363,6 +369,7 @@ describe("Audio Circles — auth gates", () => {
   });
 
   it("rejects an empty-string reaction emoji", async () => {
+    mockApprovedUser();
     const res = await request(app)
       .post("/api/audio-circle-sessions/1/react")
       .set("Authorization", bearerToken(42))
@@ -371,6 +378,7 @@ describe("Audio Circles — auth gates", () => {
   });
 
   it("blocks a non-host from toggling recording", async () => {
+    mockApprovedUser();
     (db.limit as jest.Mock)
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live" }])) // session
       .mockImplementationOnce(() => Promise.resolve([])); // requireActiveParticipant("host") finds nothing
@@ -382,6 +390,7 @@ describe("Audio Circles — auth gates", () => {
   });
 
   it("rejects attaching a recording URL through the legacy endpoint", async () => {
+    mockApprovedUser();
     const res = await request(app)
       .post("/api/audio-circle-sessions/1/recording-url")
       .set("Authorization", bearerToken(42))
@@ -390,6 +399,7 @@ describe("Audio Circles — auth gates", () => {
   });
 
   it("rejects attaching a recording URL even for a missing session", async () => {
+    mockApprovedUser();
     const res = await request(app)
       .post("/api/audio-circle-sessions/1/recording-url")
       .set("Authorization", bearerToken(42))
@@ -398,6 +408,7 @@ describe("Audio Circles — auth gates", () => {
   });
 
   it("rejects malformed recording URL payloads through the legacy endpoint", async () => {
+    mockApprovedUser();
     const res = await request(app)
       .post("/api/audio-circle-sessions/1/recording-url")
       .set("Authorization", bearerToken(42))
@@ -406,6 +417,7 @@ describe("Audio Circles — auth gates", () => {
   });
 
   it("blocks the host from demoting themselves — must end the session instead", async () => {
+    mockApprovedUser();
     (db.limit as jest.Mock)
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live" }])) // session
       .mockImplementationOnce(() => Promise.resolve([{ id: 5, role: "host" }])); // acting participant = host
@@ -417,6 +429,7 @@ describe("Audio Circles — auth gates", () => {
   });
 
   it("blocks one non-host speaker from demoting another", async () => {
+    mockApprovedUser();
     (db.limit as jest.Mock)
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live" }])) // session
       .mockImplementationOnce(() => Promise.resolve([{ id: 5, role: "speaker" }])); // acting participant = speaker, not target
@@ -428,6 +441,7 @@ describe("Audio Circles — auth gates", () => {
   });
 
   it("enforces the max_speakers cap when promoting a listener", async () => {
+    mockApprovedUser();
     (db.limit as jest.Mock)
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live", max_speakers: 13 }])) // session
       .mockImplementationOnce(() => Promise.resolve([{ id: 5, role: "host" }])) // host participant
@@ -443,6 +457,7 @@ describe("Audio Circles — auth gates", () => {
   });
 
   it("lets the host successfully promote a listener to speaker", async () => {
+    mockApprovedUser();
     (db.limit as jest.Mock)
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live", max_speakers: 13 }])) // session
       .mockImplementationOnce(() => Promise.resolve([{ id: 5, role: "host" }])) // host participant
@@ -459,6 +474,7 @@ describe("Audio Circles — auth gates", () => {
   });
 
   it("404s promoting a user who isn't an active participant", async () => {
+    mockApprovedUser();
     (db.limit as jest.Mock)
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live", max_speakers: 13 }])) // session
       .mockImplementationOnce(() => Promise.resolve([{ id: 5, role: "host" }])); // host participant
@@ -473,6 +489,7 @@ describe("Audio Circles — auth gates", () => {
   });
 
   it("lets a participant successfully raise their hand", async () => {
+    mockApprovedUser();
     (db.limit as jest.Mock)
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live" }])) // session
       .mockImplementationOnce(() => Promise.resolve([{ id: 5, role: "listener" }])); // caller's own participant row
@@ -488,6 +505,7 @@ describe("Audio Circles — auth gates", () => {
   });
 
   it("lets a participant successfully send a reaction", async () => {
+    mockApprovedUser();
     (db.limit as jest.Mock)
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live" }])) // session
       .mockImplementationOnce(() => Promise.resolve([{ id: 5, role: "listener" }])); // caller's own participant row
@@ -599,6 +617,7 @@ describe("Audio Circles — auth gates", () => {
 
 describe("Audio Circles — co-host role", () => {
   it("blocks a non-host from assigning a co-host", async () => {
+    mockApprovedUser();
     (db.limit as jest.Mock)
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live" }])) // session
       .mockImplementationOnce(() => Promise.resolve([{ id: 5, role: "speaker" }])); // not host
@@ -610,6 +629,7 @@ describe("Audio Circles — co-host role", () => {
   });
 
   it("blocks a co-host from assigning another co-host (host-only)", async () => {
+    mockApprovedUser();
     (db.limit as jest.Mock)
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live" }])) // session
       .mockImplementationOnce(() => Promise.resolve([{ id: 5, role: "co_host" }])); // co_host, not host
@@ -621,6 +641,7 @@ describe("Audio Circles — co-host role", () => {
   });
 
   it("lets the host successfully assign a co-host", async () => {
+    mockApprovedUser();
     (db.limit as jest.Mock)
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live" }])) // session
       .mockImplementationOnce(() => Promise.resolve([{ id: 5, role: "host" }])) // host participant
@@ -637,6 +658,7 @@ describe("Audio Circles — co-host role", () => {
   });
 
   it("refuses to assign the host as a co-host", async () => {
+    mockApprovedUser();
     (db.limit as jest.Mock)
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live" }])) // session
       .mockImplementationOnce(() => Promise.resolve([{ id: 5, role: "host" }])) // host participant
@@ -649,6 +671,7 @@ describe("Audio Circles — co-host role", () => {
   });
 
   it("blocks a non-host from removing a co-host", async () => {
+    mockApprovedUser();
     (db.limit as jest.Mock)
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live" }])) // session
       .mockImplementationOnce(() => Promise.resolve([{ id: 5, role: "co_host" }])); // co_host, not host
@@ -660,6 +683,7 @@ describe("Audio Circles — co-host role", () => {
   });
 
   it("lets the host remove a co-host", async () => {
+    mockApprovedUser();
     (db.limit as jest.Mock)
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live" }])) // session
       .mockImplementationOnce(() => Promise.resolve([{ id: 5, role: "host" }])) // host participant
@@ -673,6 +697,7 @@ describe("Audio Circles — co-host role", () => {
   });
 
   it("refuses to remove co-host from a user who isn't one", async () => {
+    mockApprovedUser();
     (db.limit as jest.Mock)
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live" }])) // session
       .mockImplementationOnce(() => Promise.resolve([{ id: 5, role: "host" }])) // host participant
@@ -685,6 +710,7 @@ describe("Audio Circles — co-host role", () => {
   });
 
   it("lets a co-host mute a speaker (host_or_cohost gate)", async () => {
+    mockApprovedUser();
     (db.limit as jest.Mock)
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live" }])) // session
       .mockImplementationOnce(() => Promise.resolve([{ id: 5, role: "co_host" }])) // co-host acting
@@ -698,6 +724,7 @@ describe("Audio Circles — co-host role", () => {
   });
 
   it("lets a co-host mute-all speakers (host_or_cohost gate)", async () => {
+    mockApprovedUser();
     (db.limit as jest.Mock)
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live" }])) // session
       .mockImplementationOnce(() => Promise.resolve([{ id: 5, role: "co_host" }])); // co-host acting
@@ -709,6 +736,7 @@ describe("Audio Circles — co-host role", () => {
   });
 
   it("lets a co-host kick a speaker but not the host", async () => {
+    mockApprovedUser();
     (db.limit as jest.Mock)
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live" }])) // session
       .mockImplementationOnce(() => Promise.resolve([{ id: 5, role: "co_host" }])) // co-host acting
@@ -722,6 +750,7 @@ describe("Audio Circles — co-host role", () => {
   });
 
   it("blocks a co-host from kicking the host", async () => {
+    mockApprovedUser();
     (db.limit as jest.Mock)
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live" }])) // session
       .mockImplementationOnce(() => Promise.resolve([{ id: 5, role: "co_host" }])) // co-host acting
@@ -734,6 +763,7 @@ describe("Audio Circles — co-host role", () => {
   });
 
   it("blocks a co-host from ending the session (host-only)", async () => {
+    mockApprovedUser();
     (db.limit as jest.Mock)
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live" }])) // session
       .mockImplementationOnce(() => Promise.resolve([{ id: 5, role: "co_host" }])); // co-host, not host
@@ -744,6 +774,7 @@ describe("Audio Circles — co-host role", () => {
   });
 
   it("blocks a co-host from toggling recording (host-only)", async () => {
+    mockApprovedUser();
     (db.limit as jest.Mock)
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live" }])) // session
       .mockImplementationOnce(() => Promise.resolve([{ id: 5, role: "co_host" }])); // co-host, not host
@@ -755,6 +786,7 @@ describe("Audio Circles — co-host role", () => {
   });
 
   it("blocks a co-host from demoting themselves", async () => {
+    mockApprovedUser();
     (db.limit as jest.Mock)
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live" }])) // session
       .mockImplementationOnce(() => Promise.resolve([{ id: 5, role: "co_host" }])); // co-host acting
@@ -882,6 +914,7 @@ describe("Audio Circles — lower all hands", () => {
   });
 
   it("blocks a listener from lowering all hands (403)", async () => {
+    mockApprovedUser();
     (db.limit as jest.Mock)
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live" }]))
       .mockImplementationOnce(() => Promise.resolve([{ id: 5, role: "listener" }])); // not host/co-host
@@ -892,6 +925,7 @@ describe("Audio Circles — lower all hands", () => {
   });
 
   it("blocks a speaker from lowering all hands (403)", async () => {
+    mockApprovedUser();
     (db.limit as jest.Mock)
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live" }]))
       .mockImplementationOnce(() => Promise.resolve([{ id: 5, role: "speaker" }]));
@@ -902,6 +936,7 @@ describe("Audio Circles — lower all hands", () => {
   });
 
   it("lets the host lower all hands and broadcasts circle_hands_lowered (200)", async () => {
+    mockApprovedUser();
     (db.limit as jest.Mock)
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live" }]))
       .mockImplementationOnce(() => Promise.resolve([{ id: 5, role: "host" }]));
@@ -922,6 +957,7 @@ describe("Audio Circles — lower all hands", () => {
   });
 
   it("lets a co-host lower all hands (200)", async () => {
+    mockApprovedUser();
     (db.limit as jest.Mock)
       .mockImplementationOnce(() => Promise.resolve([{ id: 1, status: "live" }]))
       .mockImplementationOnce(() => Promise.resolve([{ id: 5, role: "co_host" }]));
@@ -939,6 +975,7 @@ describe("Audio Circles — lower all hands", () => {
   });
 
   it("404s when the session is not live", async () => {
+    mockApprovedUser();
     (db.limit as jest.Mock).mockImplementationOnce(() => Promise.resolve([]));
     const res = await request(app)
       .post("/api/audio-circle-sessions/1/lower-all-hands")

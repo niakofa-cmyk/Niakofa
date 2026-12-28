@@ -540,7 +540,7 @@ router.get("/audio-circles/followed", requireAuth, generalApiLimiter, async (req
 });
 
 // GET /audio-circles/:id — one circle + its live session + full participant list.
-router.get("/audio-circles/:id", requireAuth, generalApiLimiter, async (req, res) => {
+router.get("/audio-circles/:id", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const circleId = parseInt(String(req.params.id ?? ""), 10);
   if (isNaN(circleId)) return res.status(400).json({ error: "Invalid id" });
 
@@ -796,7 +796,7 @@ async function endSessionInternal(sessionId: number) {
 }
 
 // POST /audio-circle-sessions/:id/end — host deliberately ends the session.
-router.post("/audio-circle-sessions/:id/end", requireAuth, generalApiLimiter, async (req, res) => {
+router.post("/audio-circle-sessions/:id/end", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const sessionId = parseInt(String(req.params.id ?? ""), 10);
   if (isNaN(sessionId)) return res.status(400).json({ error: "Invalid id" });
   const { session, participant } = await requireActiveParticipant(sessionId, req.authenticatedUserId!, "host");
@@ -813,7 +813,7 @@ const HandRaiseBody = z.object({
   user_id: z.number().int().positive().optional(),
 });
 
-router.post("/audio-circle-sessions/:id/hand", requireAuth, generalApiLimiter, async (req, res) => {
+router.post("/audio-circle-sessions/:id/hand", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const sessionId = parseInt(String(req.params.id ?? ""), 10);
   if (isNaN(sessionId)) return res.status(400).json({ error: "Invalid id" });
   const parsed = HandRaiseBody.safeParse(req.body);
@@ -853,7 +853,7 @@ router.post("/audio-circle-sessions/:id/hand", requireAuth, generalApiLimiter, a
 const RoleChangeBody = z.object({ user_id: z.number().int().positive() });
 
 // POST /audio-circle-sessions/:id/promote — host or co-host promotes a listener.
-router.post("/audio-circle-sessions/:id/promote", requireAuth, generalApiLimiter, async (req, res) => {
+router.post("/audio-circle-sessions/:id/promote", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const sessionId = parseInt(String(req.params.id ?? ""), 10);
   if (isNaN(sessionId)) return res.status(400).json({ error: "Invalid id" });
   const parsed = RoleChangeBody.safeParse(req.body);
@@ -887,7 +887,7 @@ router.post("/audio-circle-sessions/:id/promote", requireAuth, generalApiLimiter
 });
 
 // POST /audio-circle-sessions/:id/demote — host or co-host demotes a speaker.
-router.post("/audio-circle-sessions/:id/demote", requireAuth, generalApiLimiter, async (req, res) => {
+router.post("/audio-circle-sessions/:id/demote", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const sessionId = parseInt(String(req.params.id ?? ""), 10);
   if (isNaN(sessionId)) return res.status(400).json({ error: "Invalid id" });
   const parsed = RoleChangeBody.safeParse(req.body);
@@ -923,7 +923,7 @@ router.post("/audio-circle-sessions/:id/demote", requireAuth, generalApiLimiter,
 // ── Co-host management ──────────────────────────────────────────────────────
 
 // POST /audio-circle-sessions/:id/assign-cohost — host assigns co-host role.
-router.post("/audio-circle-sessions/:id/assign-cohost", requireAuth, generalApiLimiter, async (req, res) => {
+router.post("/audio-circle-sessions/:id/assign-cohost", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const sessionId = parseInt(String(req.params.id ?? ""), 10);
   if (isNaN(sessionId)) return res.status(400).json({ error: "Invalid id" });
   const parsed = RoleChangeBody.safeParse(req.body);
@@ -953,7 +953,7 @@ router.post("/audio-circle-sessions/:id/assign-cohost", requireAuth, generalApiL
 });
 
 // POST /audio-circle-sessions/:id/remove-cohost — host removes co-host role.
-router.post("/audio-circle-sessions/:id/remove-cohost", requireAuth, generalApiLimiter, async (req, res) => {
+router.post("/audio-circle-sessions/:id/remove-cohost", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const sessionId = parseInt(String(req.params.id ?? ""), 10);
   if (isNaN(sessionId)) return res.status(400).json({ error: "Invalid id" });
   const parsed = RoleChangeBody.safeParse(req.body);
@@ -989,7 +989,7 @@ const MuteBody = z.object({
   muted: z.boolean(),
 });
 
-router.post("/audio-circle-sessions/:id/mute", requireAuth, generalApiLimiter, async (req, res) => {
+router.post("/audio-circle-sessions/:id/mute", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const sessionId = parseInt(String(req.params.id ?? ""), 10);
   if (isNaN(sessionId)) return res.status(400).json({ error: "Invalid id" });
   const parsed = MuteBody.safeParse(req.body);
@@ -1019,7 +1019,7 @@ router.post("/audio-circle-sessions/:id/mute", requireAuth, generalApiLimiter, a
 });
 
 // POST /audio-circle-sessions/:id/mute-all — host or co-host mutes every speaker.
-router.post("/audio-circle-sessions/:id/mute-all", requireAuth, generalApiLimiter, async (req, res) => {
+router.post("/audio-circle-sessions/:id/mute-all", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const sessionId = parseInt(String(req.params.id ?? ""), 10);
   if (isNaN(sessionId)) return res.status(400).json({ error: "Invalid id" });
 
@@ -1050,7 +1050,7 @@ router.post("/audio-circle-sessions/:id/mute-all", requireAuth, generalApiLimite
 
 const KickBody = z.object({ user_id: z.number().int().positive() });
 
-router.post("/audio-circle-sessions/:id/kick", requireAuth, generalApiLimiter, async (req, res) => {
+router.post("/audio-circle-sessions/:id/kick", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const sessionId = parseInt(String(req.params.id ?? ""), 10);
   if (isNaN(sessionId)) return res.status(400).json({ error: "Invalid id" });
   const parsed = KickBody.safeParse(req.body);
@@ -1215,7 +1215,7 @@ router.post("/audio-circle-sessions/:id/chat", requireAuth, requireApproved, gen
 });
 
 // POST /audio-circle-sessions/:id/lower-all-hands — host or co-host clears hands.
-router.post("/audio-circle-sessions/:id/lower-all-hands", requireAuth, generalApiLimiter, async (req, res) => {
+router.post("/audio-circle-sessions/:id/lower-all-hands", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const sessionId = parseInt(String(req.params.id ?? ""), 10);
   if (isNaN(sessionId)) return res.status(400).json({ error: "Invalid id" });
 
@@ -1246,7 +1246,7 @@ router.post("/audio-circle-sessions/:id/lower-all-hands", requireAuth, generalAp
 const ReactionBody = z.object({ emoji: z.string().trim().min(1).max(MAX_EMOJI_LEN) });
 
 // POST /audio-circle-sessions/:id/react — ephemeral emoji reaction, WS broadcast only.
-router.post("/audio-circle-sessions/:id/react", requireAuth, generalApiLimiter, async (req, res) => {
+router.post("/audio-circle-sessions/:id/react", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const sessionId = parseInt(String(req.params.id ?? ""), 10);
   if (isNaN(sessionId)) return res.status(400).json({ error: "Invalid id" });
   const parsed = ReactionBody.safeParse(req.body);
@@ -1271,7 +1271,7 @@ const RecordingStateBody = z.object({ is_recording: z.boolean() });
 
 // POST /audio-circle-sessions/:id/recording — host starts/stops recording.
 // Enforces recording_allowed setting — returns 403 if the host has disabled recording.
-router.post("/audio-circle-sessions/:id/recording", requireAuth, generalApiLimiter, async (req, res) => {
+router.post("/audio-circle-sessions/:id/recording", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const sessionId = parseInt(String(req.params.id ?? ""), 10);
   if (isNaN(sessionId)) return res.status(400).json({ error: "Invalid id" });
   const parsed = RecordingStateBody.safeParse(req.body);
@@ -1311,7 +1311,7 @@ router.post("/audio-circle-sessions/:id/recording", requireAuth, generalApiLimit
 });
 
 // POST /audio-circle-sessions/:id/recording-upload — host uploads the raw audio blob.
-router.post("/audio-circle-sessions/:id/recording-upload", requireAuth, generalApiLimiter, async (req, res) => {
+router.post("/audio-circle-sessions/:id/recording-upload", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const sessionId = parseInt(String(req.params.id ?? ""), 10);
   if (isNaN(sessionId)) return res.status(400).json({ error: "Invalid id" });
 
@@ -1445,7 +1445,7 @@ function broadcastRecordingStatus(sessionId: number, status: string) {
     .catch(err => { logger.warn({ err, sessionId }, "audio-circles: recording status WS notification failed"); });
 }
 
-router.post("/audio-circle-sessions/:id/recording-url", requireAuth, generalApiLimiter, async (_req, res) => {
+router.post("/audio-circle-sessions/:id/recording-url", requireAuth, requireApproved, generalApiLimiter, async (_req, res) => {
   return res.status(410).json({
     error: "Recording URLs are server-issued after a private recording is finalized.",
     error_code: "PRIVATE_RECORDING_URLS_REQUIRED",
@@ -1457,7 +1457,7 @@ const RecordingMetadataBody = z.object({
   recording_size_bytes: z.number().int().positive().max(500 * 1024 * 1024).optional(),
 });
 
-router.patch("/audio-circle-sessions/:id/recording-metadata", requireAuth, generalApiLimiter, async (req, res) => {
+router.patch("/audio-circle-sessions/:id/recording-metadata", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const sessionId = parseInt(String(req.params.id ?? ""), 10);
   if (isNaN(sessionId)) return res.status(400).json({ error: "Invalid id" });
   const parsed = RecordingMetadataBody.safeParse(req.body);
@@ -1482,7 +1482,7 @@ router.patch("/audio-circle-sessions/:id/recording-metadata", requireAuth, gener
 });
 
 // GET /audio-circles/:id/recordings — past recordings for this circle.
-router.get("/audio-circles/:id/recordings", requireAuth, generalApiLimiter, async (req, res) => {
+router.get("/audio-circles/:id/recordings", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const circleId = parseInt(String(req.params.id ?? ""), 10);
   if (isNaN(circleId)) return res.status(400).json({ error: "Invalid id" });
 
@@ -1572,7 +1572,7 @@ const UpdateSessionSettingsBody = z.object({
 });
 
 // PATCH /audio-circle-sessions/:id/settings — host updates settings mid-session.
-router.patch("/audio-circle-sessions/:id/settings", requireAuth, generalApiLimiter, async (req, res) => {
+router.patch("/audio-circle-sessions/:id/settings", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const sessionId = parseInt(String(req.params.id ?? ""), 10);
   if (isNaN(sessionId)) return res.status(400).json({ error: "Invalid id" });
   const parsed = UpdateSessionSettingsBody.safeParse(req.body);
@@ -1722,7 +1722,7 @@ router.post("/audio-circle-sessions/:id/transfer-host", requireAuth, requireAppr
 
 // ── Follow / Unfollow ────────────────────────────────────────────────────────
 
-router.post("/audio-circles/:id/follow", requireAuth, generalApiLimiter, async (req, res) => {
+router.post("/audio-circles/:id/follow", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const circleId = parseInt(String(req.params.id ?? ""), 10);
   if (isNaN(circleId)) return res.status(400).json({ error: "Invalid id" });
   const userId = req.authenticatedUserId!;
