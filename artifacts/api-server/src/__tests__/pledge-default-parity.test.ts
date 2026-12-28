@@ -142,11 +142,13 @@ jest.unstable_mockModule("@workspace/db", () => ({
 }));
 
 jest.unstable_mockModule("drizzle-orm", () => ({
-  eq:     jest.fn((_col: unknown, val: unknown) => ({ eq: { _col, val } })),
-  and:    jest.fn((...args: unknown[]) => ({ and: args })),
-  or:     jest.fn((...args: unknown[]) => ({ or: args })),
-  sql:    Object.assign(jest.fn((s: unknown) => s), {
-    raw: jest.fn((s: unknown) => s),
+  // Plain functions, not jest.fn: beforeEach resetAllMocks() would wipe
+  // jest.fn implementations, and tests inspect the eq/and shapes below.
+  eq:     (_col: unknown, val: unknown) => ({ eq: { _col, val } }),
+  and:    (...args: unknown[]) => ({ and: args }),
+  or:     (...args: unknown[]) => ({ or: args }),
+  sql:    Object.assign((s: unknown) => s, {
+    raw: (s: unknown) => s,
   }),
   isNull:     jest.fn((col: unknown) => ({ isNull: col })),
   isNotNull:  jest.fn((col: unknown) => ({ isNotNull: col })),
@@ -280,6 +282,33 @@ describe("processPledgeDefaults (scheduler.ts — sole auto-default owner)", () 
     // First update = requestsTable (pledge_status)
     // If idempotency guard works, NO second update (usersTable trust penalty) should run
     expect(updateCallCount).toBe(1);
+  });
+
+  it("re-checks full eligibility in the atomic update, not just pledge_status", async () => {
+    _overdueRows = [overdueRow()];
+    _updateReturning = [{ id: 1 }];
+
+    const { processPledgeDefaults } = await import("../lib/scheduler.js");
+    await processPledgeDefaults();
+
+    // where() calls: 1st = eligibility scan, 2nd = atomic default update.
+    // A pledge repaid in full or put into hardship review after the scan
+    // must not default, so the update must carry every eligibility
+    // condition (payment_type/status eqs + unpaid/hardship/age sql guards),
+    // not only id + pledge_status='active'.
+    const updateWhere = (mockDb.where.mock.calls[1] as unknown[])[0] as {
+      and: unknown[];
+    };
+    expect(updateWhere.and.length).toBeGreaterThanOrEqual(8);
+    expect(updateWhere.and).toContainEqual({
+      eq: { _col: "payment_type", val: "pay_it_forward" },
+    });
+    expect(updateWhere.and).toContainEqual({
+      eq: { _col: "status", val: "completed" },
+    });
+    expect(updateWhere.and).toContainEqual({
+      eq: { _col: "pledge_status", val: "active" },
+    });
   });
 
   it("processes multiple overdue rows without throwing", async () => {

@@ -1272,6 +1272,24 @@ export async function processPledgeDefaults(): Promise<void> {
   const { db, requestsTable, usersTable } = await import("@workspace/db");
   const { eq, and, sql } = await import("drizzle-orm");
 
+  // Single eligibility definition shared by the scan and the atomic update
+  // below, so the two can never drift: a pledge that stops being eligible
+  // between the scan and its update (repaid in full, hardship filed, admin
+  // resolution) must not be defaulted or penalized.
+  const eligibility = [
+    eq(requestsTable.payment_type, "pay_it_forward"),
+    eq(requestsTable.status, "completed"),
+    eq(requestsTable.pledge_status, "active"), // only active pledges; forgiven/written_off already resolved
+    // Any unpaid balance (partial or zero) — mirrors pledge-worker.ts eligibility
+    sql`COALESCE(${requestsTable.pledge_paid}, 0) < COALESCE(${requestsTable.pledge_amount}, 0)`,
+    // Hardship exemption — admin reviews these separately, never auto-default them
+    sql`${requestsTable.hardship_requested_at} IS NULL`,
+    // Past the grace window since completion.
+    // MAKE_INTERVAL is fully parameterized — avoids sql.raw for interval construction.
+    sql`${requestsTable.completed_at} < NOW() - MAKE_INTERVAL(days => ${PLEDGE_DEFAULT_DAYS})`,
+    sql`${requestsTable.completed_at} IS NOT NULL`,
+  ];
+
   let overdue: { id: number; requester_id: number; completed_at: Date | null }[] = [];
   try {
     overdue = await db
@@ -1281,21 +1299,7 @@ export async function processPledgeDefaults(): Promise<void> {
         completed_at: requestsTable.completed_at,
       })
       .from(requestsTable)
-      .where(
-        and(
-          eq(requestsTable.payment_type, "pay_it_forward"),
-          eq(requestsTable.status, "completed"),
-          eq(requestsTable.pledge_status, "active"), // only active pledges; forgiven/written_off already resolved
-          // Any unpaid balance (partial or zero) — mirrors pledge-worker.ts eligibility
-          sql`COALESCE(${requestsTable.pledge_paid}, 0) < COALESCE(${requestsTable.pledge_amount}, 0)`,
-          // Hardship exemption — admin reviews these separately, never auto-default them
-          sql`${requestsTable.hardship_requested_at} IS NULL`,
-          // More than 90 days since completion — past the grace window
-          // MAKE_INTERVAL is fully parameterized — avoids sql.raw for interval construction.
-          sql`${requestsTable.completed_at} < NOW() - MAKE_INTERVAL(days => ${PLEDGE_DEFAULT_DAYS})`,
-          sql`${requestsTable.completed_at} IS NOT NULL`,
-        )
-      );
+      .where(and(...eligibility));
   } catch (err) {
     logger.error({ err }, "pledge-default: query failed");
     return;
@@ -1307,21 +1311,20 @@ export async function processPledgeDefaults(): Promise<void> {
 
   for (const req of overdue) {
     try {
-      // Atomic conditional update — WHERE pledge_status='active' prevents double-processing
-      // in multi-instance deployments where two workers might race on the same row.
-      const { and: drAnd, eq: drEq } = await import("drizzle-orm");
+      // Atomic conditional update re-checking full eligibility (not just
+      // pledge_status='active'): prevents double-processing across instances
+      // AND defaulting a pledge that was repaid in full, put into hardship
+      // review, or otherwise resolved after the scan above.
       const updated = await db
         .update(requestsTable)
         .set({ pledge_status: "defaulted" })
-        .where(drAnd(
-          drEq(requestsTable.id, req.id),
-          drEq(requestsTable.pledge_status, "active"), // Guard: only process active pledges
-        ))
+        .where(and(eq(requestsTable.id, req.id), ...eligibility))
         .returning({ id: requestsTable.id });
 
-      // If zero rows were updated, another instance already processed this row — skip penalty
+      // If zero rows were updated, another instance already processed this
+      // row or it stopped being eligible — skip penalty either way.
       if (updated.length === 0) {
-        logger.debug({ request_id: req.id }, "pledge-default: row already processed by another worker — skipping");
+        logger.debug({ request_id: req.id }, "pledge-default: row already processed or no longer eligible — skipping");
         continue;
       }
 
@@ -1336,7 +1339,7 @@ export async function processPledgeDefaults(): Promise<void> {
 
       // Fire push + email — mirrors pledge-worker.ts Step 6 so outcome is
       // identical regardless of which cron wins the 90-day race.
-      // The atomic WHERE pledge_status='active' above ensures only one worker
+      // The atomic eligibility re-check above ensures only one worker
       // ever reaches this block for any given row.
       sendPushToUser(req.requester_id, {
         title: "💙 Pay It Forward — Pledge Update",
