@@ -2,9 +2,9 @@
   --nk-social-content-width: 900px;
   min-height: 100dvh;
   background:
-    radial-gradient(ellipse at 12% 3%, rgba(231, 182, 80, .12), transparent 29rem),
-    var(--nk-paper);
-  color: var(--nk-ink);
+    radial-gradient(ellipse at 12% 3%, color-mix(in srgb, var(--gv-warm) 12%, transparent), transparent 29rem),
+    var(--gv-canvas);
+  color: var(--gv-ink);
   font-family: var(--app-font-sans, Inter, sans-serif);
 }
 
@@ -14,9 +14,9 @@
 }
 
 .nk-community-v4-header-wrap {
-  background: rgba(246, 245, 237, .94);
-  border-bottom: 1px solid rgba(24, 61, 59, .13);
-  box-shadow: 0 8px 25px rgba(24, 61, 59, .045);
+  background: color-mix(in srgb, var(--gv-canvas) 94%, transparent);
+  border-bottom: 1px solid var(--gv-border);
+  box-shadow: 0 8px 25px color-mix(in srgb, var(--gv-ink) 5%, transparent);
   backdrop-filter: blur(18px);
 }
 
@@ -30,7 +30,7 @@
 }
 
 .nk-community-v4-wordmark {
-  color: var(--nk-ink);
+  color: var(--gv-ink);
   cursor: pointer;
   font-family: Georgia, "Times New Roman", serif;
   font-size: 1.62rem;
@@ -66,15 +66,15 @@
   align-items: center;
   justify-content: center;
   border-radius: 9999px;
-  background: #e9eee7;
-  color: var(--nk-ink);
+  background: color-mix(in srgb, var(--gv-accent) 9%, var(--gv-surface));
+  color: var(--gv-ink);
   transition: transform .18s ease, opacity .18s ease;
   cursor: pointer;
 }
 
 .nk-community-v4-icon-button:hover {
-  background: #dce9df;
-  color: var(--nk-teal);
+  background: color-mix(in srgb, var(--gv-accent) 16%, var(--gv-surface));
+  color: var(--gv-accent);
 }
 
 .nk-community-v4-icon-button:active {
@@ -89,8 +89,8 @@
 }
 
 .nk-community-v4-search input {
-  background: #e9eee7;
-  color: var(--nk-ink);
+  background: color-mix(in srgb, var(--gv-accent) 9%, var(--gv-surface));
+  color: var(--gv-ink);
 }
 
 .nk-create-spark {
@@ -659,20 +659,20 @@
 .nk-history-skeleton b { background: #1a334e; }
 .nk-drawer-grip { background: #58738d; }
 
-/* Community dock: Home, Moments, camera, Inbox, Profile. */
+/* Community dock: Home, Moments, People, Exchange, Profile. */
 .nk-community-v4 {
   background:
-    radial-gradient(900px 420px at 100% -10%, rgb(0 207 255 / .14), transparent 55%),
-    #08182b;
-  color: #ffffff;
+    radial-gradient(900px 420px at 100% -10%, color-mix(in srgb, var(--gv-accent) 12%, transparent), transparent 55%),
+    var(--gv-canvas);
+  color: var(--gv-ink);
 }
-.nk-community-v4-wordmark { color: #ffffff; font-family: Fraunces, ui-serif, Georgia, serif; }
+.nk-community-v4-wordmark { color: var(--gv-ink); font-family: Fraunces, ui-serif, Georgia, serif; }
 .nk-community-v4-wordmark::after { content: none; }
 .nk-community-brand-name { display: block; font-size: 1.35rem; line-height: 1; }
 .nk-community-brand-line {
   display: block;
   margin-top: .18rem;
-  color: #00cfff;
+  color: var(--gv-accent);
   font-family: Figtree, Inter, sans-serif;
   font-size: .62rem;
   font-weight: 700;
@@ -682,10 +682,10 @@
 }
 .nk-community-place {
   flex: 0 0 auto;
-  border: 1px solid rgb(0 207 255 / .45);
+  border: 1px solid color-mix(in srgb, var(--gv-accent) 45%, var(--gv-border));
   border-radius: 999px;
   padding: .28rem .65rem;
-  color: #f3fffc;
+  color: var(--gv-ink);
   font-size: .72rem;
   font-weight: 650;
   line-height: 1;
@@ -708,17 +708,17 @@
   justify-content: space-between;
   max-width: 900px;
   margin: 0 auto;
-  border-top: 1px solid rgb(243 255 252 / .14);
-  background: rgb(8 24 43 / .95);
+  border-top: 1px solid var(--gv-border);
+  background: color-mix(in srgb, var(--gv-canvas) 96%, transparent);
   padding: .4rem .55rem calc(.55rem + env(safe-area-inset-bottom));
 }
 .nk-community-dock .nk-community-v4-social-item {
   flex: 1;
   min-height: 48px;
-  color: #8ea6c0;
+  color: var(--gv-muted);
   background: transparent;
 }
-.nk-community-dock .nk-community-v4-social-item[data-active="true"] { color: #00cfff; }
+.nk-community-dock .nk-community-v4-social-item[data-active="true"] { color: var(--gv-accent); }
 .nk-community-dock .nk-community-v4-social-item[data-active="true"]::after { display: none; }
 .nk-community-dock-camera {
   display: grid;
@@ -728,36 +728,38 @@
   flex: 0 0 auto;
   place-items: center;
   border-radius: 999px;
-  background: #00cfff;
-  color: #08182b;
-  box-shadow: 0 8px 24px rgb(0 207 255 / .35);
+  background: var(--gv-accent);
+  color: var(--gv-accent-foreground);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--gv-accent) 35%, transparent);
   cursor: pointer;
 }
-.nk-community-dock-camera:hover { background: #66e4ff; }
+.nk-community-dock-camera:hover { background: color-mix(in srgb, var(--gv-accent) 75%, white); }
 .nk-community-dock-camera:active { transform: scale(.97); }
 .nk-community-sheet {
-  background: #0f243b;
-  color: #f3fffc;
-  border-right: 1px solid rgb(243 255 252 / .12);
+  background: var(--gv-surface);
+  color: var(--gv-ink);
+  border-right: 1px solid var(--gv-border);
 }
 
 html:not(.dark) .nk-community-v4 {
-  background: #f8fafc;
-  color: #08182b;
+  background:
+    radial-gradient(900px 420px at 100% -10%, color-mix(in srgb, var(--gv-accent) 9%, transparent), transparent 55%),
+    var(--gv-canvas);
+  color: var(--gv-ink);
 }
 html:not(.dark) .nk-community-v4-wordmark,
-html:not(.dark) .nk-community-place { color: #08182b; }
-html:not(.dark) .nk-community-brand-line { color: #007ea3; }
+html:not(.dark) .nk-community-place { color: var(--gv-ink); }
+html:not(.dark) .nk-community-brand-line { color: var(--gv-accent); }
 html:not(.dark) .nk-community-v4-header-wrap,
 html:not(.dark) .nk-community-dock,
 html:not(.dark) .nk-community-sheet {
-  background: #ffffff;
-  color: #08182b;
-  border-color: #e2e8f0;
+  background: color-mix(in srgb, var(--gv-canvas) 97%, transparent);
+  color: var(--gv-ink);
+  border-color: var(--gv-border);
 }
-html:not(.dark) .nk-community-dock .nk-community-v4-social-item { color: #4a627a; }
+html:not(.dark) .nk-community-dock .nk-community-v4-social-item { color: var(--gv-muted); }
 html:not(.dark) .nk-community-dock .nk-community-v4-social-item[data-active="true"] {
-  color: #08182b;
-  box-shadow: inset 0 -2px 0 #00cfff;
+  color: var(--gv-accent);
+  box-shadow: inset 0 -2px 0 var(--gv-accent);
 }
-html:not(.dark) .nk-community-dock-camera { background: #00cfff; color: #08182b; }
+html:not(.dark) .nk-community-dock-camera { background: var(--gv-accent); color: var(--gv-accent-foreground); }

@@ -15,6 +15,7 @@ const FILES = [
    "components/community/CommunityExchangeSparkComposer.tsx",
    "components/community/ExchangeListingMedia.tsx",
    "components/community/CommunityMomentsExperience.tsx",
+   "components/community/CommunityHomeLaunchPanel.tsx",
    "components/community/CreatorInsightsPanel.tsx",
    "components/community/CommunityStoryRail.tsx",
     "components/community/CommunityStoryVisual.tsx",

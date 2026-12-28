@@ -129,6 +129,16 @@
   --nk-paper: #f8fafc;
   --nk-muted: #4a627a;
 
+  /* Global Village Home and shared Community shell semantic aliases. */
+  --gv-canvas: hsl(var(--background));
+  --gv-surface: hsl(var(--card));
+  --gv-ink: hsl(var(--foreground));
+  --gv-muted: hsl(var(--muted-foreground));
+  --gv-border: hsl(var(--border));
+  --gv-accent: hsl(var(--primary));
+  --gv-accent-foreground: hsl(var(--primary-foreground));
+  --gv-warm: var(--nk-gold);
+
   --button-outline: rgba(255,255,255, .10);
   --badge-outline: rgba(255,255,255, .05);
 

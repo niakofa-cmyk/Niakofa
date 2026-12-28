@@ -21,6 +21,10 @@ const feed = fs.readFileSync(path.join(__dirname, "../../components/community/Hu
 const storyVisual = fs.readFileSync(path.join(__dirname, "../../components/community/CommunityStoryVisual.tsx"), "utf8");
 const storyRail = fs.readFileSync(path.join(__dirname, "../../components/community/CommunityStoryRail.tsx"), "utf8");
 const storyStyles = fs.readFileSync(path.join(__dirname, "../../components/community/community-story-visual.css"), "utf8");
+const homeLaunch = fs.readFileSync(path.join(__dirname, "../../components/community/CommunityHomeLaunchPanel.tsx"), "utf8");
+const homeLaunchStyles = fs.readFileSync(path.join(__dirname, "../../components/community/community-home-launch.css"), "utf8");
+const sharedTheme = fs.readFileSync(path.join(__dirname, "../../index.css"), "utf8");
+const communityShellStyles = fs.readFileSync(path.join(__dirname, "../../components/community/community-social-v4.css"), "utf8");
 const profile = fs.readFileSync(path.join(__dirname, "../../pages/profile.tsx"), "utf8");
 const people = fs.readFileSync(path.join(__dirname, "../../components/community/CommunityPeopleView.tsx"), "utf8");
 const localeUtils = fs.readFileSync(path.join(__dirname, "../locale-utils.ts"), "utf8");
@@ -51,6 +55,38 @@ describe("Community Social V4 view boundaries", () => {
     assert.match(page, /<CommunityHubsView/);
     assert.match(page, /<CommunityMomentsView/);
     assert.match(page, /<CommunityRequestsView/);
+  });
+
+  test("Global Village Home actions and cards use live endpoints and existing routes", () => {
+    const home = fs.readFileSync(path.join(__dirname, "../../components/community/CommunityHomeView.tsx"), "utf8");
+    assert.match(home, /<CommunityHomeLaunchPanel\s*\/>/);
+    assert.match(homeLaunch, /useGetRequests\(OPEN_REQUESTS_PARAMS/);
+    assert.match(homeLaunch, /getGetRequestsQueryKey\(OPEN_REQUESTS_PARAMS\)/);
+    assert.match(homeLaunch, /useGetPoolStats\(/);
+    assert.match(homeLaunch, /getGetPoolStatsQueryKey\(\)/);
+    assert.match(homeLaunch, /href="\/request\/new"/);
+    assert.match(homeLaunch, /href="\/requests"/);
+    assert.match(homeLaunch, /href="\/community\/pool"/);
+    assert.match(homeLaunch, /href=\{`\/request\/\$\{request\.id\}\/view`\}/);
+    assert.doesNotMatch(homeLaunch, /request\.(?:lat|lng|neighborhood|distance_miles)/);
+    assert.doesNotMatch(homeLaunch, /request\.(?:trust|points|reward|badge|rank)/i);
+  });
+
+  test("Global Village cards expose loading, error, empty, and responsive accessible states", () => {
+    assert.match(homeLaunch, /role="status"/);
+    assert.match(homeLaunch, /role="alert"/);
+    assert.match(homeLaunch, /No open requests are listed right now/);
+    assert.match(homeLaunchStyles, /min-height:\s*44px/);
+    assert.match(homeLaunchStyles, /prefers-reduced-motion:\s*reduce/);
+    assert.match(homeLaunchStyles, /@media \(min-width: 640px\)/);
+    assert.match(homeLaunchStyles, /@media \(max-width: 360px\)/);
+  });
+
+  test("Community shell and Home share semantic theme tokens in light and dark modes", () => {
+    for (const token of ["--gv-canvas", "--gv-surface", "--gv-ink", "--gv-muted", "--gv-border", "--gv-accent"]) {
+      assert.match(sharedTheme, new RegExp(`${token}:`));
+      assert.ok(homeLaunchStyles.includes(`var(${token})`) || communityShellStyles.includes(`var(${token})`), token);
+    }
   });
 
   test("legacy Build URL opens the canonical Spark Studio composer in Moments", () => {

@@ -3,6 +3,7 @@ import { Link } from "wouter";
 import HubCommunityFeedPanel from "@/components/community/HubCommunityFeedPanel";
 import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { CommunityMomentsExperience } from "@/components/community/CommunityMomentsExperience";
+import { CommunityHomeLaunchPanel } from "@/components/community/CommunityHomeLaunchPanel";
 import { k, useBasics } from "@/lib/basics";
 import "@/components/community/CommunityHomeView.css";
 
@@ -29,8 +30,9 @@ export function CommunityHomeView({
 
   if (!hubResolved) {
     return (
-      <section className="nia-home" aria-label={tx(k("Loading Community home"))} role="status">
-        <div className="nia-home__loading" aria-hidden="true">
+      <section className="nia-home" aria-label={tx(k("Community home"))}>
+        <CommunityHomeLaunchPanel />
+        <div className="nia-home__loading" role="status" aria-label={tx(k("Loading Community home"))}>
           <div className="nia-home__skeleton" />
           <div className="nia-home__skeleton" />
           <div className="nia-home__skeleton" />
@@ -43,6 +45,7 @@ export function CommunityHomeView({
   if (hubId === null) {
     return (
       <section className="nia-home" aria-label={tx(k("Community home"))}>
+        <CommunityHomeLaunchPanel />
         <CommunityMomentsExperience
           hubId={null}
           openComposerSignal={sparkComposerSignal}
@@ -87,6 +90,7 @@ export function CommunityHomeView({
 
   return (
     <section className="nia-home" aria-label={tx(k("Community home"))}>
+      <CommunityHomeLaunchPanel />
       <HubCommunityFeedPanel
         hubId={hubId}
         socialHomeMode
