@@ -100,6 +100,10 @@ describe("realtime approved-actor standing", () => {
     expect(src.match(/isApprovedWsActorId\(senderId\)/g)).toHaveLength(2);
     expect(src).toMatch(/isApprovedWsActorId\(registeredUserId\)/);
     expect(src).toMatch(/approvedWsActorIds\(\[registeredUserId, to_user_id\]\)/);
+    // Presence is member activity: register-time ONLINE and inbound
+    // presence changes require approved standing, status enum-validated.
+    expect(src).toMatch(/isApprovedWsActor\(currentUser\)/);
+    expect(src).toMatch(/validStatuses\.includes\(status as PresenceStatus\)/);
   });
 
   it("keeps admin-intended broadcasts off non-admin sockets", async () => {

@@ -930,6 +930,7 @@ export function initWebSocketServer(server: HttpServer): WebSocketServer {
             const { userId: verifiedId, valid, tokenVersion } = verifyToken(token);
             const [currentUser] = valid && verifiedId === userId
               ? await db.select({
+                  approval_status: usersTable.approval_status,
                   token_version: usersTable.token_version,
                   is_suspended: usersTable.is_suspended,
                   trust_score: usersTable.trust_score,
@@ -956,8 +957,12 @@ export function initWebSocketServer(server: HttpServer): WebSocketServer {
               clearTimeout(authTimeoutHandle);
               if (!userSockets.has(userId)) userSockets.set(userId, new Set());
               userSockets.get(userId)!.add(socket);
-              // Mark user online immediately on successful registration
-              if (presenceMap.get(userId) === "OFFLINE" || !presenceMap.has(userId)) {
+              // Mark user online immediately on successful registration.
+              // Presence is member activity exposed by the approved-only
+              // People directory, so a pending/denied socket registered
+              // only to hear its approval decision must not appear online.
+              if (isApprovedWsActor(currentUser)
+                && (presenceMap.get(userId) === "OFFLINE" || !presenceMap.has(userId))) {
                 presenceMap.set(userId, "ONLINE");
                 // Broadcast presence without calling setPresence to avoid recursion;
                 // the user is being registered, not yet interacting.
@@ -986,8 +991,13 @@ export function initWebSocketServer(server: HttpServer): WebSocketServer {
           // SECURITY: ignore client-supplied userId; bind status change to the
           // server-verified registeredUserId so a socket can only set presence
           // for the user it authenticated as — not for arbitrary user IDs.
-          const { status } = msg.payload as { userId?: number; status: PresenceStatus };
-          if (registeredUserId !== null && status) setPresence(registeredUserId, status);
+          const { status } = msg.payload as { userId?: number; status?: unknown };
+          const validStatuses: PresenceStatus[] = ["ONLINE", "OFFLINE", "BUSY", "AVAILABLE", "IN_REQUEST"];
+          if (registeredUserId !== null && typeof status === "string"
+            && validStatuses.includes(status as PresenceStatus)
+            && await isApprovedWsActorId(registeredUserId)) {
+            setPresence(registeredUserId, status as PresenceStatus);
+          }
           return;
         }
 
