@@ -14,13 +14,13 @@
 import { Router } from "express";
 import { requireAuth } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/authz";
-import { db, governmentSponsorsTable, usersTable, requestsTable } from "@workspace/db";
-import { eq, sql } from "drizzle-orm";
+import { db, communityPoolLedgerTable, governmentSponsorsTable, usersTable, requestsTable } from "@workspace/db";
+import { and, eq, sql } from "drizzle-orm";
 import { logger } from "../lib/logger";
 import { adminLimiter, generalApiLimiter } from "../middlewares/rate-limit";
 import { recordPoolContribution, processPendingMinimums, getPoolBalance } from "../lib/community-pool";
 import { broadcast } from "../lib/ws-hub";
-import { isExactCentAmount } from "../lib/money-amounts";
+import { isExactCentAmount, resolvePledgeSubsidy } from "../lib/money-amounts";
 
 const router = Router();
 
@@ -329,50 +329,83 @@ router.post(
       return res.status(400).json({ error: `Cannot subsidize a pledge with status '${helpRequest.pledge_status}'.` });
     }
 
-    // Amount defaults to the outstanding balance if not provided
-    const outstanding = (helpRequest.pledge_amount ?? 0) - (helpRequest.pledge_paid ?? 0);
-    const amount = typeof rawAmount === "number" && rawAmount > 0
-      ? rawAmount
-      : (outstanding > 0 ? outstanding : 0);
-    if (amount <= 0) {
-      return res.status(400).json({ error: "amount must be a positive number (dollars) or the pledge must have an outstanding balance." });
-    }
-
-    // Mark pledge as forgiven + restore trust_score in one transaction
-    await db.transaction(async (tx) => {
-      await tx
-        .update(requestsTable)
-        .set({ pledge_status: "forgiven" })
-        .where(eq(requestsTable.id, requestId));
-
-      // Partial trust_score restoration — county co-signing shows community support
-      await tx
-        .update(usersTable)
-        .set({ trust_score: sql`LEAST(100, COALESCE(${usersTable.trust_score}, 5) + 5)` })
-        .where(eq(usersTable.id, helpRequest.requester_id));
-    });
-
-    // Record pool contribution and backfill pending helpers
-    const notes = customNotes || `County pledge subsidy — ${sponsor.entity_name} (Gov Sponsor #${sponsorId}) co-signed request #${requestId}`;
-    const recorded = await recordPoolContribution({
-      amount,
-      userId: req.authenticatedUserId!,
-      notes,
-      governmentSponsorId: sponsorId,
-      communityId: sponsorCommunityId,
-    });
-
-    if (recorded) {
-      await processPendingMinimums().catch((err: unknown) => {
-        logger.error({ err }, "gov-sponsor subsidize-pledge: processPendingMinimums failed (non-fatal)");
+    // Amount defaults to the outstanding balance; an explicit amount must
+    // be exact cents and may not exceed what is still owed. A partial
+    // subsidy pays the pledge down — only full coverage forgives it.
+    const subsidy = resolvePledgeSubsidy(rawAmount, helpRequest.pledge_amount, helpRequest.pledge_paid);
+    if (!subsidy) {
+      return res.status(400).json({
+        error: "amount must be a positive whole-cent amount no greater than the pledge's outstanding balance.",
       });
-      const newBalance = await getPoolBalance();
-      broadcast({ type: "pool_updated", payload: { balance: newBalance } });
+    }
+    const { amount, fullyCovers } = subsidy;
+    const notes = customNotes || `County pledge subsidy — ${sponsor.entity_name} (Gov Sponsor #${sponsorId}) co-signed request #${requestId}`;
+
+    // Pledge pay-down/forgiveness, trust restoration, and the pool ledger
+    // credit commit together or not at all. Previously the pledge was
+    // forgiven first and the contribution recorded afterwards, so a failed
+    // or duplicate contribution left a forgiven pledge with no money in
+    // the pool. The conditional update re-checks eligibility atomically:
+    // a pledge repaid/forgiven/resolved after the fetch above, or paid
+    // down below this amount, matches 0 rows and nothing is credited.
+    let applied = false;
+    await db.transaction(async (tx) => {
+      const [updated] = await tx
+        .update(requestsTable)
+        .set({
+          pledge_paid: sql`COALESCE(${requestsTable.pledge_paid}, 0) + ${amount}`,
+          ...(fullyCovers ? { pledge_status: "forgiven" as const } : {}),
+        })
+        .where(and(
+          eq(requestsTable.id, requestId),
+          eq(requestsTable.payment_type, "pay_it_forward"),
+          sql`${requestsTable.pledge_status} IN ('active', 'defaulted')`,
+          sql`COALESCE(${requestsTable.pledge_amount}, 0) - COALESCE(${requestsTable.pledge_paid}, 0) >= ${amount} - 0.001`,
+        ))
+        .returning({ id: requestsTable.id });
+      if (!updated) return;
+      applied = true;
+
+      if (fullyCovers) {
+        // Partial trust_score restoration — county co-signing shows community support
+        await tx
+          .update(usersTable)
+          .set({ trust_score: sql`LEAST(100, COALESCE(${usersTable.trust_score}, 5) + 5)` })
+          .where(eq(usersTable.id, helpRequest.requester_id));
+      }
+
+      // Same ledger shape as recordPoolContribution, minus the personal
+      // History row: this is the sponsor's money, not the recording
+      // admin's contribution (matches /fund's historyUserId: null).
+      await tx.insert(communityPoolLedgerTable).values({
+        entry_type: "sponsor_contribution",
+        amount,
+        user_id: req.authenticatedUserId!,
+        community_id: sponsorCommunityId,
+        notes,
+        government_sponsor_id: sponsorId,
+      });
+    });
+
+    if (!applied) {
+      return res.status(409).json({
+        error: "This pledge changed while the subsidy was being recorded. Refresh and try again.",
+      });
     }
 
+    // Backfill pending helpers now that the contribution has committed.
+    await processPendingMinimums().catch((err: unknown) => {
+      logger.error({ err }, "gov-sponsor subsidize-pledge: processPendingMinimums failed (non-fatal)");
+    });
+    const newBalance = await getPoolBalance();
+    broadcast({ type: "pool_updated", payload: { balance: newBalance } });
+
+    const pledgeStatus = fullyCovers ? "forgiven" : helpRequest.pledge_status;
     logger.info(
-      { gov_sponsor_id: sponsorId, request_id: requestId, requester_id: helpRequest.requester_id, amount, entity: sponsor.entity_name },
-      "gov-sponsor: county pledge subsidy applied — pledge forgiven, trust_score +5",
+      { gov_sponsor_id: sponsorId, request_id: requestId, requester_id: helpRequest.requester_id, amount, fully_covers: fullyCovers, entity: sponsor.entity_name },
+      fullyCovers
+        ? "gov-sponsor: county pledge subsidy applied — pledge forgiven, trust_score +5"
+        : "gov-sponsor: county pledge subsidy applied — partial pay-down, pledge still outstanding",
     );
 
     return res.status(200).json({
@@ -381,8 +414,9 @@ router.post(
       request_id: requestId,
       requester_id: helpRequest.requester_id,
       amount_subsidized: amount,
-      pledge_status: "forgiven",
-      trust_score_delta: 5,
+      outstanding_remaining: Math.round((subsidy.outstanding - amount) * 100) / 100,
+      pledge_status: pledgeStatus,
+      trust_score_delta: fullyCovers ? 5 : 0,
     });
   },
 );

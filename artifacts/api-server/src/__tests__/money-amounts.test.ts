@@ -1,4 +1,4 @@
-import { HubPledgeBody, RecurringPayAmount, TipWalletBody, isExactCentAmount, isNonNegativeExactCentAmount, isValidCommunityHourlyRate, isValidCommunityTargetReserve, isValidPledgePaymentAmount, isValidPoolGuaranteedMinimum, isValidPoolMinimumHourlyRate } from "../lib/money-amounts";
+import { HubPledgeBody, RecurringPayAmount, TipWalletBody, isExactCentAmount, isNonNegativeExactCentAmount, isValidCommunityHourlyRate, isValidCommunityTargetReserve, isValidPledgePaymentAmount, isValidPoolGuaranteedMinimum, isValidPoolMinimumHourlyRate, resolvePledgeSubsidy } from "../lib/money-amounts";
 
 describe("TipWalletBody", () => {
   it("accepts whole cents in range", () => {
@@ -147,5 +147,37 @@ describe("isValidPledgePaymentAmount", () => {
     expect(isValidPledgePaymentAmount(10, 0, 0)).toBe(false);
     expect(isValidPledgePaymentAmount(0, 50, 0)).toBe(false);
     expect(isValidPledgePaymentAmount(Number.NaN, 50, 0)).toBe(false);
+  });
+});
+
+describe("resolvePledgeSubsidy", () => {
+  it("defaults to the full outstanding balance and fully covers", () => {
+    expect(resolvePledgeSubsidy(undefined, 50, 30.01)).toEqual({
+      amount: 19.99, outstanding: 19.99, fullyCovers: true,
+    });
+    expect(resolvePledgeSubsidy(null, 50, null)).toEqual({
+      amount: 50, outstanding: 50, fullyCovers: true,
+    });
+  });
+
+  it("treats a partial amount as a pay-down, not forgiveness", () => {
+    expect(resolvePledgeSubsidy(1, 50, 0)).toEqual({
+      amount: 1, outstanding: 50, fullyCovers: false,
+    });
+  });
+
+  it("rejects over-outstanding, sub-cent, and non-positive amounts", () => {
+    expect(resolvePledgeSubsidy(500, 50, 0)).toBeNull();
+    expect(resolvePledgeSubsidy(19.995, 50, 30.01)).toBeNull();
+    expect(resolvePledgeSubsidy(0, 50, 0)).toBeNull();
+    expect(resolvePledgeSubsidy(-5, 50, 0)).toBeNull();
+    expect(resolvePledgeSubsidy("10", 50, 0)).toBeNull();
+  });
+
+  it("rejects pledges with nothing outstanding", () => {
+    expect(resolvePledgeSubsidy(undefined, 50, 50)).toBeNull();
+    expect(resolvePledgeSubsidy(10, 50, 60)).toBeNull();
+    expect(resolvePledgeSubsidy(undefined, null, 0)).toBeNull();
+    expect(resolvePledgeSubsidy(undefined, 0, 0)).toBeNull();
   });
 });

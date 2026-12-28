@@ -68,6 +68,33 @@ export function isValidPledgePaymentAmount(
   return Math.round(amount * 100) <= outstandingCents;
 }
 
+// Gov-sponsor pledge subsidy (POST /gov-sponsors/:id/subsidize-pledge). The
+// amount defaults to the full outstanding balance; an explicit amount must
+// be exact cents and may not exceed what is still owed — previously any
+// positive amount was credited to the pool and the whole pledge was marked
+// forgiven, so a $1 subsidy erased a $50 pledge (pool underfunded) and a
+// $500 subsidy over-credited the pool against a $50 obligation. A partial
+// subsidy only pays the pledge down; forgiveness requires full coverage.
+export function resolvePledgeSubsidy(
+  rawAmount: unknown,
+  pledgeAmount: unknown,
+  pledgePaid: unknown,
+): { amount: number; outstanding: number; fullyCovers: boolean } | null {
+  if (typeof pledgeAmount !== "number" || !Number.isFinite(pledgeAmount) || pledgeAmount <= 0) return null;
+  const paid = pledgePaid == null ? 0 : pledgePaid;
+  if (typeof paid !== "number" || !Number.isFinite(paid) || paid < 0) return null;
+  const outstandingCents = Math.round(pledgeAmount * 100) - Math.round(paid * 100);
+  if (outstandingCents <= 0) return null;
+  const amount = rawAmount == null ? outstandingCents / 100 : rawAmount;
+  if (!isValidPledgePaymentAmount(amount, pledgeAmount, pledgePaid)) return null;
+  const amountCents = Math.round(amount * 100);
+  return {
+    amount: amountCents / 100,
+    outstanding: outstandingCents / 100,
+    fullyCovers: amountCents === outstandingCents,
+  };
+}
+
 // Admin community pool settings (POST/PATCH /admin/communities). hourly_rate
 // is the county livable-wage floor behind every guaranteed-minimum payout in
 // that community, so it shares the global pool_minimum_hourly_rate cap (999);
