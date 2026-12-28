@@ -36,8 +36,8 @@ describe("Exchange category and responsive UI contracts", () => {
   });
 
   test("icon-only Exchange controls meet the 44px touch-size minimum", () => {
-    assert.match(exchangeView, /className="[^"]*min-h-11 min-w-11[^"]*" aria-label="Close dialog" data-testid="button-close-dialog"/);
-    assert.match(exchangeView, /className="[^"]*min-h-11 min-w-11[^"]*" aria-label="Dismiss notice" data-testid="button-dismiss-notice"/);
+    assert.match(exchangeView, /className="[^"]*min-h-11 min-w-11[^"]*" aria-label=\{tx\(k\("Close dialog"\)\)\} data-testid="button-close-dialog"/);
+    assert.match(exchangeView, /className="[^"]*min-h-11 min-w-11[^"]*" aria-label=\{tx\(k\("Dismiss notice"\)\)\} data-testid="button-dismiss-notice"/);
   });
 
   test("Spark capture retains its 60-second cap and visible final countdown", () => {

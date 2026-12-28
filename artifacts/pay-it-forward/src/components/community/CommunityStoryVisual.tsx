@@ -46,23 +46,25 @@ export function StoryVisualRail({
   onOpen,
   emptyLabel = "Be the first neighbor to share a Spark.",
   loading = false,
+  ui = (source: string) => source,
 }: {
   authors: StoryVisualAuthor[];
   onCreate: () => void;
   onOpen: (authorIndex: number) => void;
   emptyLabel?: string;
   loading?: boolean;
+  ui?: (source: string) => string;
 }) {
   return (
-    <section className="nia-story-rail" aria-label="Community Moments">
+    <section className="nia-story-rail" aria-label={ui("Community Moments")}>
       <div className="nia-story-rail__header">
         <div>
-          <p className="nia-story-kicker">Moments</p>
-          <h2>Share what is happening now.</h2>
+          <p className="nia-story-kicker">{ui("Moments")}</p>
+          <h2>{ui("Share what is happening now.")}</h2>
         </div>
         <button className="nia-story-pill" type="button" onClick={onCreate}>
           <Camera size={16} />
-          Create Spark
+          {ui("Create Spark")}
         </button>
       </div>
 
@@ -71,12 +73,12 @@ export function StoryVisualRail({
           className="nia-story-author nia-story-author--create"
           type="button"
           onClick={onCreate}
-          aria-label="Create a Spark"
+          aria-label={ui("Create a Spark")}
         >
           <span className="nia-story-avatar nia-story-avatar--create">
             <Camera size={22} />
           </span>
-          <span>Create Spark</span>
+          <span>{ui("Create Spark")}</span>
         </button>
 
         {authors.map((author, index) => (
@@ -85,7 +87,7 @@ export function StoryVisualRail({
             type="button"
             key={author.id}
             onClick={() => onOpen(index)}
-            aria-label={`Open ${author.name}'s Sparks`}
+            aria-label={ui("Open {{name}}'s Sparks").replace("{{name}}", author.name)}
           >
             <span
               className={[
@@ -106,7 +108,7 @@ export function StoryVisualRail({
           </button>
         ))}
         {loading ? (
-          <div className="nia-story-rail__skeleton" role="status" aria-label="Loading Moments"><span /><span /><span /><span /></div>
+          <div className="nia-story-rail__skeleton" role="status" aria-label={ui("Loading Moments")}><span /><span /><span /><span /></div>
         ) : !authors.length ? (
           <p className="nia-story-rail__empty">{emptyLabel}</p>
         ) : null}
@@ -130,6 +132,7 @@ export function StoryViewerChrome({
   children,
   replyPlaceholder = "Reply to this Spark…",
   replyDisabled = false,
+  ui = (source: string) => source,
 }: {
   author: StoryVisualAuthor;
   progress: number;
@@ -145,15 +148,16 @@ export function StoryViewerChrome({
   children: ReactNode;
   replyPlaceholder?: string;
   replyDisabled?: boolean;
+  ui?: (source: string) => string;
 }) {
   return (
     <div className="nia-story-viewer">
-      <div className="nia-story-viewer__progress" aria-label="Spark progress">
+      <div className="nia-story-viewer__progress" aria-label={ui("Spark progress")}>
         <span style={{ width: `${Math.max(0, Math.min(100, progress * 100))}%` }} />
       </div>
 
       <header className="nia-story-viewer__top">
-        <button className="nia-story-icon" type="button" onClick={onPrevious} aria-label="Previous Spark">
+        <button className="nia-story-icon" type="button" onClick={onPrevious} aria-label={ui("Previous Spark")}>
           <ChevronLeft size={21} />
         </button>
         <div className="nia-story-viewer__identity">
@@ -166,16 +170,16 @@ export function StoryViewerChrome({
           </span>
         </div>
         <div className="nia-story-viewer__actions">
-          <button className="nia-story-icon" type="button" onClick={onMore} aria-label="Spark options">
+          <button className="nia-story-icon" type="button" onClick={onMore} aria-label={ui("Spark options")}>
             <MoreHorizontal size={21} />
           </button>
-          <button className="nia-story-icon" type="button" onClick={onClose} aria-label="Close Spark">
+          <button className="nia-story-icon" type="button" onClick={onClose} aria-label={ui("Close Spark")}>
             <X size={22} />
           </button>
         </div>
       </header>
 
-      <button className="nia-story-viewer__tap nia-story-viewer__tap--left" type="button" onClick={onPrevious} aria-label="Previous frame" />
+      <button className="nia-story-viewer__tap nia-story-viewer__tap--left" type="button" onClick={onPrevious} aria-label={ui("Previous frame")} />
       <div
         className="nia-story-viewer__media"
         onPointerDown={(event) => {
@@ -221,14 +225,14 @@ export function StoryViewerChrome({
       >
         {children}
       </div>
-      <button className="nia-story-viewer__tap nia-story-viewer__tap--right" type="button" onClick={onNext} aria-label="Next frame" />
+      <button className="nia-story-viewer__tap nia-story-viewer__tap--right" type="button" onClick={onNext} aria-label={ui("Next frame")} />
 
       <div className="nia-story-viewer__scrim" aria-hidden="true" />
 
       <footer className="nia-story-viewer__bottom">
         <div className="nia-story-viewer__reactions">
-          <button type="button" className="nia-story-round" onClick={onReact} aria-label="React to Spark"><Heart size={20} /></button>
-          <button type="button" className="nia-story-round" onClick={onShare} aria-label="Share Spark"><Share2 size={18} /></button>
+          <button type="button" className="nia-story-round" onClick={onReact} aria-label={ui("React to Spark")}><Heart size={20} /></button>
+          <button type="button" className="nia-story-round" onClick={onShare} aria-label={ui("Share Spark")}><Share2 size={18} /></button>
         </div>
         <form
           className="nia-story-reply"
@@ -242,8 +246,8 @@ export function StoryViewerChrome({
             if (input) input.value = "";
           }}
         >
-          <input name="reply" placeholder={replyPlaceholder} aria-label="Reply to Spark" disabled={replyDisabled} />
-          <button type="submit" aria-label="Send reply" disabled={replyDisabled}><Send size={18} /></button>
+          <input name="reply" placeholder={ui(replyPlaceholder)} aria-label={ui("Reply to Spark")} disabled={replyDisabled} />
+          <button type="submit" aria-label={ui("Send reply")} disabled={replyDisabled}><Send size={18} /></button>
         </form>
       </footer>
     </div>
@@ -270,6 +274,7 @@ export function SparkComposerChrome({
   sourceText = "",
   onSourceTextChange,
   children,
+  ui = (source: string) => source,
 }: {
   preview: ReactNode;
   tools: Array<{ key: StoryVisualTool; label: string; icon?: ReactNode }>;
@@ -290,26 +295,27 @@ export function SparkComposerChrome({
   sourceText?: string;
   onSourceTextChange?: (value: string) => void;
   children?: ReactNode;
+  ui?: (source: string) => string;
 }) {
   const steps = [
-    { key: "source", label: "Start" },
-    { key: "edit", label: "Make it yours" },
-    { key: "destination", label: "Audience" },
+    { key: "source", label: ui("Start") },
+    { key: "edit", label: ui("Make it yours") },
+    { key: "destination", label: ui("Audience") },
   ] as const;
   const activeStep = steps.findIndex((item) => item.key === step);
 
   return (
-    <div className={`nia-story-composer nia-story-composer--${step}`} role="dialog" aria-modal="true" aria-label="Create a Spark">
+    <div className={`nia-story-composer nia-story-composer--${step}`} role="dialog" aria-modal="true" aria-label={ui("Create a Spark")}>
       <header className="nia-story-composer__header">
-        <button className="nia-story-icon nia-story-icon--light" type="button" onClick={step === "destination" ? () => onStep("edit") : onClose} aria-label={step === "destination" ? "Go back to editing" : "Close Spark creator"}>
+        <button className="nia-story-icon nia-story-icon--light" type="button" onClick={step === "destination" ? () => onStep("edit") : onClose} aria-label={ui(step === "destination" ? "Go back to editing" : "Close Spark creator")}>
           {step === "destination" ? <ArrowLeft size={21} /> : <X size={22} />}
         </button>
         <span className="nia-story-composer__mark" aria-hidden="true">N</span>
         <div className="nia-story-composer__title">
-          <strong>Spark Studio</strong>
-          <span>{step === "source" ? "Create a moment for your neighbors" : step === "edit" ? "Shape your moment" : "Choose who can see it"}</span>
+          <strong>{ui("Spark Studio")}</strong>
+          <span>{ui(step === "source" ? "Create a moment for your neighbors" : step === "edit" ? "Shape your moment" : "Choose who can see it")}</span>
         </div>
-        <ol className="nia-story-composer__steps" aria-label="Spark creation steps">
+        <ol className="nia-story-composer__steps" aria-label={ui("Spark creation steps")}>
           {steps.map((item, index) => (
             <li key={item.key} className={[
               "nia-story-composer__step",
@@ -321,59 +327,59 @@ export function SparkComposerChrome({
           ))}
         </ol>
         {step === "edit"
-          ? <button className="nia-story-composer__audience-link" type="button" onClick={onSettings}>Audience <Settings2 size={16} /></button>
+          ? <button className="nia-story-composer__audience-link" type="button" onClick={onSettings}>{ui("Audience")} <Settings2 size={16} /></button>
           : <span className="nia-story-header-end" aria-hidden="true" />}
       </header>
       {step === "source" ? (
         <main className="nia-story-source">
           <div className="nia-story-source__intro">
-            <p className="nia-story-kicker">{sourceContext ? "A moment for your neighbors" : "Your community, in the moment"}</p>
-            <h2>{sourceContext ? <>Add a video<br /><em>response.</em></> : <>Start with what<br /><em>you have.</em></>}</h2>
-            <p>{sourceContext ?? "Choose a photo, a video, or a few words. Your camera stays off until you choose to use it."}</p>
+            <p className="nia-story-kicker">{ui(sourceContext ? "A moment for your neighbors" : "Your community, in the moment")}</p>
+            <h2>{sourceContext ? <> {ui("Add a video")}<br /><em>{ui("response.")}</em></> : <> {ui("Start with what")}<br /><em>{ui("you have.")}</em></>}</h2>
+            <p>{sourceContext ?? ui("Choose a photo, a video, or a few words. Your camera stays off until you choose to use it.")}</p>
           </div>
           <div className="nia-story-source__choices">
             <button type="button" onClick={onCamera} className="nia-story-source__choice nia-story-source__choice--featured" data-testid="button-spark-camera">
-              <span><Camera size={22} /></span><strong>Take a photo or video</strong><small>Use your camera when you’re ready</small><ArrowRight size={18} />
+              <span><Camera size={22} /></span><strong>{ui("Take a photo or video")}</strong><small>{ui("Use your camera when you’re ready")}</small><ArrowRight size={18} />
             </button>
             <button type="button" onClick={onGallery} className="nia-story-source__choice" data-testid="button-spark-gallery">
-              <span><ImagePlus size={22} /></span><strong>{sourceContext ? "Choose a video" : "Choose from your device"}</strong><small>{sourceContext ? "Select a video response" : "Add photos or videos in your chosen order"}</small><ArrowRight size={18} />
+              <span><ImagePlus size={22} /></span><strong>{ui(sourceContext ? "Choose a video" : "Choose from your device")}</strong><small>{ui(sourceContext ? "Select a video response" : "Add photos or videos in your chosen order")}</small><ArrowRight size={18} />
             </button>
             {allowText && <button type="button" onClick={() => document.getElementById("spark-source-words")?.focus()} className="nia-story-source__choice" data-testid="button-spark-text">
-              <span><Type size={22} /></span><strong>Start with words</strong><small>A note for your neighbors</small><ArrowRight size={18} />
+              <span><Type size={22} /></span><strong>{ui("Start with words")}</strong><small>{ui("A note for your neighbors")}</small><ArrowRight size={18} />
             </button>}
           </div>
           {allowText && <div className="nia-story-source__word-start">
-            <label htmlFor="spark-source-words">Or write a few words</label>
+            <label htmlFor="spark-source-words">{ui("Or write a few words")}</label>
             <div className="nia-story-source__word-row">
-              <input id="spark-source-words" type="text" value={sourceText} onChange={(event) => onSourceTextChange?.(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === "Enter" && sourceText.trim()) onStep("edit"); }} placeholder="A few words for your neighbors…" />
-              <button type="button" onClick={() => onStep("edit")} disabled={!sourceText.trim()} data-testid="button-spark-start-with-words">Continue <ArrowRight size={16} /></button>
+              <input id="spark-source-words" type="text" value={sourceText} onChange={(event) => onSourceTextChange?.(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === "Enter" && sourceText.trim()) onStep("edit"); }} placeholder={ui("A few words for your neighbors…")} />
+              <button type="button" onClick={() => onStep("edit")} disabled={!sourceText.trim()} data-testid="button-spark-start-with-words">{ui("Continue")} <ArrowRight size={16} /></button>
             </div>
           </div>}
           {galleryCount ? <button type="button" className="nia-story-source__resume" onClick={() => onStep("edit")} data-testid="button-spark-resume-selection">Continue with {galleryCount} selected item{galleryCount === 1 ? "" : "s"} <ArrowRight size={17} /></button> : null}
-          <p className="nia-story-source__foot">You’ll choose your audience before publishing.</p>
+          <p className="nia-story-source__foot">{ui("You’ll choose your audience before publishing.")}</p>
         </main>
       ) : (
         <>
           <div className={`nia-story-composer__workspace nia-story-composer__workspace--${step}`}>
             {step === "edit" && <section className="nia-story-composer__media-column" aria-label="Spark media preview">
               <div className="nia-story-composer__canvas">
-                <div className="nia-story-composer__preview-heading"><strong>Preview</strong><small>Arrange and edit your moment</small></div>
+                <div className="nia-story-composer__preview-heading"><strong>{ui("Preview")}</strong><small>{ui("Arrange and edit your moment")}</small></div>
                 <div className="nia-story-composer__preview-stage">{preview}</div>
               </div>
               <div className="nia-story-composer__gallery-actions">
-                <button type="button" className="nia-story-gallery-button" onClick={onGallery}><ImagePlus size={17} /> Media {galleryCount ? `(${galleryCount})` : ""}</button>
-                <button type="button" className="nia-story-gallery-button" onClick={onCamera}><Camera size={17} /> Camera</button>
+                <button type="button" className="nia-story-gallery-button" onClick={onGallery}><ImagePlus size={17} /> {ui("Media")} {galleryCount ? `(${galleryCount})` : ""}</button>
+                <button type="button" className="nia-story-gallery-button" onClick={onCamera}><Camera size={17} /> {ui("Camera")}</button>
               </div>
             </section>}
-            {children && <section className="nia-story-composer__details" aria-label={step === "edit" ? "Spark details and editing controls" : "Spark audience and publishing settings"}>{children}</section>}
-            {step === "edit" && <nav className="nia-story-tool-dock" aria-label="Spark editing tools">{tools.map((tool) => (
-              <button key={tool.key} type="button" className={activeTool === tool.key ? "nia-story-tool nia-story-tool--active" : "nia-story-tool"} onClick={() => onTool(tool.key)} aria-pressed={activeTool === tool.key}><span>{tool.icon}</span><small>{tool.label}</small></button>
+            {children && <section className="nia-story-composer__details" aria-label={ui(step === "edit" ? "Spark details and editing controls" : "Spark audience and publishing settings")}>{children}</section>}
+            {step === "edit" && <nav className="nia-story-tool-dock" aria-label={ui("Spark editing tools")}>{tools.map((tool) => (
+              <button key={tool.key} type="button" className={activeTool === tool.key ? "nia-story-tool nia-story-tool--active" : "nia-story-tool"} onClick={() => onTool(tool.key)} aria-pressed={activeTool === tool.key}><span>{tool.icon}</span><small>{ui(tool.label)}</small></button>
             ))}</nav>}
           </div>
           <footer className="nia-story-composer__footer">
-            <span>{step === "edit" ? "Make it yours" : "Ready for your neighbors?"}</span>
+            <span>{ui(step === "edit" ? "Make it yours" : "Ready for your neighbors?")}</span>
             <button type="button" className="nia-story-publish" onClick={step === "edit" ? () => onStep("destination") : onPublish} disabled={publishing || (step === "edit" && !canContinue)} aria-live="polite" data-testid="button-spark-continue">
-              {publishing ? "Publishing…" : step === "edit" ? "Choose audience" : "Publish Spark"} {!publishing && <ArrowRight size={18} />}
+              {ui(publishing ? "Publishing…" : step === "edit" ? "Choose audience" : "Publish Spark")} {!publishing && <ArrowRight size={18} />}
             </button>
           </footer>
         </>
@@ -391,6 +397,7 @@ export function StoryGalleryChrome({
   onCamera,
   onChooseFiles,
   onDone,
+  ui = (source: string) => source,
 }: {
   thumbnails: Array<{ id: string | number; src: string; type?: "photo" | "video" }>;
   selected: Array<string | number>;
@@ -400,26 +407,27 @@ export function StoryGalleryChrome({
   onCamera?: () => void;
   onChooseFiles?: () => void;
   onDone?: () => void;
+  ui?: (source: string) => string;
 }) {
   return (
     <div className="nia-story-gallery">
       <header className="nia-story-gallery__header">
-        <button className="nia-story-icon nia-story-icon--light" type="button" onClick={onClose} aria-label="Close gallery">
+        <button className="nia-story-icon nia-story-icon--light" type="button" onClick={onClose} aria-label={ui("Close gallery")}>
           <X size={23} />
         </button>
         <div>
-          <strong>Your media</strong>
-          <span>{selected.length ? `${selected.length} selected for your Spark` : "Choose Spark media"}</span>
+          <strong>{ui("Your media")}</strong>
+          <span>{selected.length ? ui("{{count}} selected for your Spark").replace("{{count}}", String(selected.length)) : ui("Choose Spark media")}</span>
         </div>
         <div className="nia-story-gallery__header-actions">
           <button type="button" className="nia-story-multiple" onClick={onMultiple}>
-            Select multiple
+            {ui("Select multiple")}
           </button>
-          {onChooseFiles && <button type="button" className="nia-story-multiple" onClick={onChooseFiles}>Add media</button>}
+          {onChooseFiles && <button type="button" className="nia-story-multiple" onClick={onChooseFiles}>{ui("Add media")}</button>}
         </div>
       </header>
 
-       {!thumbnails.length && <div className="nia-story-gallery__empty"><ImagePlus size={32} /><strong>No media selected yet</strong><p>Choose photos or videos from your device. Niakofa cannot browse your camera roll until you pick them.</p><button type="button" onClick={onChooseFiles}>Choose from device</button></div>}
+       {!thumbnails.length && <div className="nia-story-gallery__empty"><ImagePlus size={32} /><strong>{ui("No media selected yet")}</strong><p>{ui("Choose photos or videos from your device. Niakofa cannot browse your camera roll until you pick them.")}</p><button type="button" onClick={onChooseFiles}>{ui("Choose from device")}</button></div>}
        <div className="nia-story-gallery__grid">
         {thumbnails.map((item) => {
           const index = selected.indexOf(item.id);
@@ -430,7 +438,7 @@ export function StoryGalleryChrome({
               type="button"
               className="nia-story-gallery__item"
               onClick={() => onSelect(item.id)}
-               aria-label={`${isSelected ? "Remove" : "Select"} media ${Number(item.id) + 1}`}
+                aria-label={ui(`${isSelected ? "Remove" : "Select"} media {{number}}`).replace("{{number}}", String(Number(item.id) + 1))}
             >
               {item.type === "video" ? (
                 <video src={item.src} muted playsInline preload="metadata" aria-hidden="true" />
@@ -445,8 +453,8 @@ export function StoryGalleryChrome({
       </div>
       {(onCamera || onDone) && (
         <footer className="nia-story-gallery__footer">
-          {onCamera && <button type="button" className="nia-story-gallery__footer-button" onClick={onCamera}><Camera size={18} /> Camera</button>}
-           {onDone && <button type="button" className="nia-story-gallery__footer-button nia-story-gallery__footer-button--primary" onClick={onDone}>Continue{selected.length ? ` (${selected.length})` : ""}</button>}
+          {onCamera && <button type="button" className="nia-story-gallery__footer-button" onClick={onCamera}><Camera size={18} /> {ui("Camera")}</button>}
+           {onDone && <button type="button" className="nia-story-gallery__footer-button nia-story-gallery__footer-button--primary" onClick={onDone}>{ui("Continue")}{selected.length ? ` (${selected.length})` : ""}</button>}
         </footer>
       )}
     </div>

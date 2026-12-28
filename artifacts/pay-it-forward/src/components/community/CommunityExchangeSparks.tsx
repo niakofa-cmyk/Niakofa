@@ -5,10 +5,12 @@ import { ArrowDown, ArrowUp, MapPin, Play, RefreshCw, Store, Volume2, VolumeX } 
 import { authHeaders } from "@/lib/auth";
 import { getExchangeSparks, type ExchangeSpark } from "@/lib/community-exchange-client";
 import { CommunityExchangeSparkComposer } from "./CommunityExchangeSparkComposer";
+import { k, useBasics } from "@/lib/basics";
 
 const SPARKS_PAGE_SIZE = 12;
 
 export function CommunityExchangeSparks({ onOpenListing }: { onOpenListing: (listingId: number) => void }) {
+  const tx = useBasics();
   const [sparks, setSparks] = useState<ExchangeSpark[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
   const [radius, setRadius] = useState(10);
@@ -359,31 +361,31 @@ export function CommunityExchangeSparks({ onOpenListing }: { onOpenListing: (lis
   };
 
   return (
-    <section ref={sectionRef} className="overflow-hidden rounded-3xl border border-border bg-card" aria-label="Exchange Sparks" data-testid="exchange-sparks">
+    <section ref={sectionRef} className="overflow-hidden rounded-3xl border border-border bg-card" aria-label={tx(k("Exchange Sparks"))} data-testid="exchange-sparks">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4 sm:p-5">
         <div>
-          <p className="inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.18em] text-primary"><Play className="h-3.5 w-3.5" aria-hidden="true" /> Exchange Sparks</p>
-          <h2 className="mt-1 text-xl font-black tracking-tight">See what neighbors are sharing</h2>
-          <p className="mt-1 max-w-xl text-xs leading-relaxed text-muted-foreground">Short videos connected to Exchange posts, shown by broad neighborhood and radius—not an exact address.</p>
+          <p className="inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.18em] text-primary"><Play className="h-3.5 w-3.5" aria-hidden="true" /> {tx(k("Exchange Sparks"))}</p>
+          <h2 className="mt-1 text-xl font-black tracking-tight">{tx(k("See what neighbors are sharing"))}</h2>
+          <p className="mt-1 max-w-xl text-xs leading-relaxed text-muted-foreground">{tx(k("Short videos connected to Exchange posts, shown by broad neighborhood and radius—not an exact address."))}</p>
         </div>
         <label className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-background px-3 text-xs font-bold">
           <MapPin className="h-4 w-4 text-primary" aria-hidden="true" />
-          Radius
-          <select aria-label="Exchange Sparks radius" value={radius} onChange={(event) => setRadius(Number(event.target.value))} className="bg-transparent text-foreground outline-none">
+          {tx(k("Radius"))}
+          <select aria-label={tx(k("Exchange Sparks radius"))} value={radius} onChange={(event) => setRadius(Number(event.target.value))} className="bg-transparent text-foreground outline-none">
             {[1, 5, 10, 15, 25, 50].map((miles) => <option key={miles} value={miles}>{miles} mi</option>)}
           </select>
         </label>
       </header>
 
       <div className="space-y-3 p-4 sm:p-5">
-        {publishNotice && <p role="status" className="rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-sm">{publishNotice}</p>}
+        {publishNotice && <p role="status" className="rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-sm">{tx(publishNotice)}</p>}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/25 bg-primary/5 p-4">
           <div>
-            <p className="text-sm font-black text-foreground">Create an Exchange Spark</p>
-            <p className="mt-1 text-xs text-muted-foreground">Connect a video of 60 seconds or shorter to an active Exchange post you own. (Moments Sparks are separate and can be up to 180 seconds.)</p>
+            <p className="text-sm font-black text-foreground">{tx(k("Create an Exchange Spark"))}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{tx(k("Connect a video of 60 seconds or shorter to an active Exchange post you own. (Moments Sparks are separate and can be up to 180 seconds.)"))}</p>
           </div>
-          <a href="#exchange-spark-composer" className="inline-flex min-h-11 shrink-0 items-center justify-center whitespace-nowrap gap-2 rounded-xl bg-[#00cfff] px-4 py-2 text-sm font-black leading-none text-[#08182b] transition hover:bg-[#66e4ff] focus:outline-none focus:ring-2 focus:ring-[#00cfff] focus:ring-offset-2 focus:ring-offset-background" aria-label="Create an Exchange Spark (60 seconds or shorter)" data-testid="button-create-exchange-spark-studio">
-            Create Exchange Spark
+          <a href="#exchange-spark-composer" className="inline-flex min-h-11 shrink-0 items-center justify-center whitespace-nowrap gap-2 rounded-xl bg-[#00cfff] px-4 py-2 text-sm font-black leading-none text-[#08182b] transition hover:bg-[#66e4ff] focus:outline-none focus:ring-2 focus:ring-[#00cfff] focus:ring-offset-2 focus:ring-offset-background" aria-label={tx(k("Create an Exchange Spark (60 seconds or shorter)"))} data-testid="button-create-exchange-spark-studio">
+            {tx(k("Create Exchange Spark"))}
           </a>
         </div>
         <CommunityExchangeSparkComposer onPublished={(status) => {
@@ -394,24 +396,24 @@ export function CommunityExchangeSparks({ onOpenListing }: { onOpenListing: (lis
         }} />
       </div>
 
-      {error && <div className="mx-4 mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm" role="alert"><span>{error}</span><button type="button" onClick={retryFeed} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border px-3 font-bold"><RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Retry</button></div>}
+      {error && <div className="mx-4 mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm" role="alert"><span>{tx(error)}</span><button type="button" onClick={retryFeed} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border px-3 font-bold"><RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> {tx(k("Retry"))}</button></div>}
 
       {loading ? (
-        <div className="grid min-h-64 place-items-center p-8 text-sm text-muted-foreground" role="status">Loading nearby Exchange Sparks…</div>
+        <div className="grid min-h-64 place-items-center p-8 text-sm text-muted-foreground" role="status">{tx(k("Loading nearby Exchange Sparks…"))}</div>
       ) : sparks.length === 0 ? (
         <div className="grid min-h-64 place-items-center p-8 text-center">
-          <div><Store className="mx-auto h-8 w-8 text-primary" aria-hidden="true" /><h3 className="mt-3 font-black">No nearby Exchange videos yet</h3><p className="mt-1 max-w-sm text-sm text-muted-foreground">Try a wider radius or check back when a neighbor shares a video with an Exchange post.</p></div>
+          <div><Store className="mx-auto h-8 w-8 text-primary" aria-hidden="true" /><h3 className="mt-3 font-black">{tx(k("No nearby Exchange videos yet"))}</h3><p className="mt-1 max-w-sm text-sm text-muted-foreground">{tx(k("Try a wider radius or check back when a neighbor shares a video with an Exchange post."))}</p></div>
         </div>
       ) : (
         <>
           <div className="flex items-center justify-between gap-3 border-b border-border/70 px-4 py-2 text-xs text-muted-foreground">
-            <span aria-live="polite" data-testid="text-exchange-spark-position">Spark {activeIndex + 1} of {sparks.length}</span>
+            <span aria-live="polite" data-testid="text-exchange-spark-position">{tx(k("Spark {{index}} of {{count}}"), { index: activeIndex + 1, count: sparks.length })}</span>
             <div className="flex gap-1">
-              <button type="button" onClick={() => moveTo(Math.max(0, activeIndex - 1))} disabled={activeIndex === 0} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border disabled:opacity-40" aria-label="Previous Exchange Spark" data-testid="button-previous-exchange-spark"><ArrowUp className="h-4 w-4" aria-hidden="true" /></button>
-              <button type="button" onClick={() => moveTo(Math.min(sparks.length - 1, activeIndex + 1))} disabled={activeIndex === sparks.length - 1} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border disabled:opacity-40" aria-label="Next Exchange Spark" data-testid="button-next-exchange-spark"><ArrowDown className="h-4 w-4" aria-hidden="true" /></button>
+              <button type="button" onClick={() => moveTo(Math.max(0, activeIndex - 1))} disabled={activeIndex === 0} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border disabled:opacity-40" aria-label={tx(k("Previous Exchange Spark"))} data-testid="button-previous-exchange-spark"><ArrowUp className="h-4 w-4" aria-hidden="true" /></button>
+              <button type="button" onClick={() => moveTo(Math.min(sparks.length - 1, activeIndex + 1))} disabled={activeIndex === sparks.length - 1} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border disabled:opacity-40" aria-label={tx(k("Next Exchange Spark"))} data-testid="button-next-exchange-spark"><ArrowDown className="h-4 w-4" aria-hidden="true" /></button>
             </div>
           </div>
-          <div ref={cardListRef} onScroll={() => savePosition()} className="mx-auto flex h-[min(78dvh,780px)] max-h-[780px] max-w-md snap-y snap-mandatory flex-col overflow-y-auto overscroll-contain bg-black scroll-smooth sm:my-5 sm:rounded-2xl" aria-label="Swipe or scroll through Exchange videos" role="feed" aria-busy={loadingMore} data-testid="list-exchange-sparks">
+           <div ref={cardListRef} onScroll={() => savePosition()} className="mx-auto flex h-[min(78dvh,780px)] max-h-[780px] max-w-md snap-y snap-mandatory flex-col overflow-y-auto overscroll-contain bg-black scroll-smooth sm:my-5 sm:rounded-2xl" aria-label={tx(k("Swipe or scroll through Exchange videos"))} role="feed" aria-busy={loadingMore} data-testid="list-exchange-sparks">
             {sparks.map((spark, index) => (
               <article
                  key={`${spark.durable ? "durable" : "legacy"}:${spark.id}`}
@@ -421,7 +423,7 @@ export function CommunityExchangeSparks({ onOpenListing }: { onOpenListing: (lis
                 }}
                 data-spark-index={index}
                 className="relative flex h-full min-h-full w-full shrink-0 snap-start items-center justify-center overflow-hidden bg-neutral-950"
-                aria-label={`Exchange Spark ${index + 1}`}
+                 aria-label={tx(k("Exchange Spark {{index}}"), { index: index + 1 })}
                 aria-posinset={index + 1}
                 aria-setsize={cursor ? -1 : sparks.length}
                 data-testid={`card-exchange-spark-${spark.id}`}
@@ -437,30 +439,30 @@ export function CommunityExchangeSparks({ onOpenListing }: { onOpenListing: (lis
                 )}
                  {index === activeIndex && (
                    <div className="absolute right-4 top-4 z-30 flex items-center gap-2">
-                     <button type="button" onClick={() => setMuted((value) => !value)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-black/75 px-3 text-xs font-bold text-white focus:outline-none focus:ring-2 focus:ring-white" aria-label={muted ? "Unmute Exchange Spark" : "Mute Exchange Spark"} aria-pressed={!muted} data-testid="button-toggle-exchange-spark-sound">
+                      <button type="button" onClick={() => setMuted((value) => !value)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-black/75 px-3 text-xs font-bold text-white focus:outline-none focus:ring-2 focus:ring-white" aria-label={tx(k(muted ? "Unmute Exchange Spark" : "Mute Exchange Spark"))} aria-pressed={!muted} data-testid="button-toggle-exchange-spark-sound">
                        {muted ? <VolumeX className="h-4 w-4" aria-hidden="true" /> : <Volume2 className="h-4 w-4" aria-hidden="true" />}
-                       {muted ? "Sound off" : "Sound on"}
+                        {tx(k(muted ? "Sound off" : "Sound on"))}
                      </button>
                    </div>
                  )}
-                 {index === activeIndex && playbackLoading && <p role="status" className="absolute left-4 top-16 z-30 rounded-lg bg-black/75 px-3 py-2 text-xs text-white">Loading video…</p>}
-                 {index === activeIndex && !spark.media_url && <p role="status" className="absolute left-4 right-4 top-16 z-30 rounded-lg bg-black/75 px-3 py-2 text-xs text-white">This Spark video is no longer available.</p>}
-                {index === activeIndex && playbackError && <div className="absolute left-4 right-4 top-4 z-30 rounded-xl border border-white/20 bg-black/80 p-3 text-sm text-white" role="status"><p>{playbackError}</p>{playbackError !== "Refreshing secure playback…" && <button type="button" onClick={retryPlayback} className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-3 font-bold text-primary-foreground focus:outline-none focus:ring-2 focus:ring-white"><RefreshCw className="h-4 w-4" aria-hidden="true" /> Retry video</button>}</div>}
+                  {index === activeIndex && playbackLoading && <p role="status" className="absolute left-4 top-16 z-30 rounded-lg bg-black/75 px-3 py-2 text-xs text-white">{tx(k("Loading video…"))}</p>}
+                  {index === activeIndex && !spark.media_url && <p role="status" className="absolute left-4 right-4 top-16 z-30 rounded-lg bg-black/75 px-3 py-2 text-xs text-white">{tx(k("This Spark video is no longer available."))}</p>}
+                 {index === activeIndex && playbackError && <div className="absolute left-4 right-4 top-4 z-30 rounded-xl border border-white/20 bg-black/80 p-3 text-sm text-white" role="status"><p>{tx(playbackError)}</p>{playbackError !== "Refreshing secure playback…" && <button type="button" onClick={retryPlayback} className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-3 font-bold text-primary-foreground focus:outline-none focus:ring-2 focus:ring-white"><RefreshCw className="h-4 w-4" aria-hidden="true" /> {tx(k("Retry video"))}</button>}</div>}
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/90 via-black/45 to-transparent p-5 pt-24 text-white">
-                   <p className="mb-1 text-xs font-black">{spark.author_name || "A neighbor"}</p>
+                    <p className="mb-1 text-xs font-black">{spark.author_name || tx(k("A neighbor"))}</p>
                   <p className="flex items-center gap-1.5 text-xs font-bold text-white/80"><MapPin className="h-3.5 w-3.5" aria-hidden="true" />{spark.neighborhood}</p>
                   {spark.caption && <p className="mt-2 text-sm font-semibold leading-relaxed">{spark.caption}</p>}
                 </div>
-                 <button type="button" onClick={() => { savePosition(`${spark.durable ? "durable" : "legacy"}:${spark.id}`); onOpenListing(spark.listing_id); }} className="absolute bottom-4 right-4 z-30 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-3 py-2 text-xs font-black text-primary-foreground shadow-lg focus:outline-none focus:ring-2 focus:ring-white" aria-label="Open connected Exchange listing">
-                  <Store className="h-4 w-4" aria-hidden="true" /> View Exchange post
+                  <button type="button" onClick={() => { savePosition(`${spark.durable ? "durable" : "legacy"}:${spark.id}`); onOpenListing(spark.listing_id); }} className="absolute bottom-4 right-4 z-30 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-3 py-2 text-xs font-black text-primary-foreground shadow-lg focus:outline-none focus:ring-2 focus:ring-white" aria-label={tx(k("Open connected Exchange listing"))}>
+                   <Store className="h-4 w-4" aria-hidden="true" /> {tx(k("View Exchange post"))}
                 </button>
               </article>
             ))}
           </div>
-          {cursor && <div className="flex justify-center p-4"><button type="button" onClick={() => void loadMore()} disabled={loadingMore} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-bold disabled:opacity-60" data-testid="button-load-more-exchange-sparks">{loadingMore ? "Loading…" : "Load more Sparks"}</button></div>}
+          {cursor && <div className="flex justify-center p-4"><button type="button" onClick={() => void loadMore()} disabled={loadingMore} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-bold disabled:opacity-60" data-testid="button-load-more-exchange-sparks">{loadingMore ? tx(k("Loading…")) : tx(k("Load more Sparks"))}</button></div>}
         </>
       )}
-      <p className="border-t border-border px-4 py-3 text-[11px] leading-relaxed text-muted-foreground">Videos start muted. Only the Spark in view plays; moving away stops and releases its media. Location is shown as a neighborhood area only.</p>
+      <p className="border-t border-border px-4 py-3 text-[11px] leading-relaxed text-muted-foreground">{tx(k("Videos start muted. Only the Spark in view plays; moving away stops and releases its media. Location is shown as a neighborhood area only."))}</p>
     </section>
   );
 }

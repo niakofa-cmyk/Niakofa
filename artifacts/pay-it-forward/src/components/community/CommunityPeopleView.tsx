@@ -5,6 +5,7 @@ import { authHeaders } from "@/lib/auth";
 import { useAppContext } from "@/lib/AppContext";
 import { resolvePeopleCity } from "@/lib/people-city";
 import { MessageAvatar } from "@/components/messages/MessageAvatar";
+import { k, useBasics } from "@/lib/basics";
 import "@/components/community/CommunityHomeView.css";
 
 type Person = {
@@ -22,6 +23,7 @@ type Person = {
  */
 export function CommunityPeopleView() {
   const { currentUser } = useAppContext();
+  const tx = useBasics();
   const peopleCity = resolvePeopleCity(currentUser?.city);
   const [query, setQuery] = useState("");
   const [people, setPeople] = useState<Person[]>([]);
@@ -50,17 +52,17 @@ export function CommunityPeopleView() {
         signal: controller.signal,
       })
         .then(async (response) => {
-          const data = await response.json().catch(() => ({})) as { users?: Person[]; error?: string };
-          if (!response.ok) throw new Error(data.error || "Could not load approved neighbors.");
+          const data = await response.json().catch(() => ({})) as { users?: Person[] };
+          if (!response.ok) throw new Error("Could not load approved neighbors.");
           return Array.isArray(data.users) ? data.users : [];
         })
         .then((users) => {
           if (!controller.signal.aborted) setPeople(users);
         })
-        .catch((reason: unknown) => {
+        .catch(() => {
           if (!controller.signal.aborted) {
             setPeople([]);
-            setError(reason instanceof Error ? reason.message : "Could not load approved neighbors.");
+            setError("Could not load approved neighbors.");
           }
         })
         .finally(() => {
@@ -76,20 +78,20 @@ export function CommunityPeopleView() {
   const searching = query.trim().length >= 2;
 
   return (
-    <section aria-label="Community people" className="nia-people">
+    <section aria-label={tx(k("Community people"))} className="nia-people">
       <header className="nia-people__hero">
-        <p className="nia-people__eyebrow">Niakofa · Community</p>
-        <h1 className="nia-people__title">People in {peopleCity}</h1>
+        <p className="nia-people__eyebrow">{tx(k("Niakofa · Community"))}</p>
+        <h1 className="nia-people__title">{tx(k("People in {{city}}"), { city: peopleCity })}</h1>
         <p className="nia-people__lede">
-          Find approved neighbors in {peopleCity} and begin a private conversation. No connection status—just a way to say hello.
+          {tx(k("Find approved neighbors in {{city}} and begin a private conversation. No connection status—just a way to say hello."), { city: peopleCity })}
         </p>
         <label className="nia-people__search">
           <Search className="nia-people__search-icon h-4 w-4" aria-hidden="true" />
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search people by name"
-            aria-label="Search approved neighbors by name"
+            placeholder={tx(k("Search people by name"))}
+            aria-label={tx(k("Search approved neighbors by name"))}
             className="nia-people__input"
             data-testid="input-community-people-search"
           />
@@ -97,7 +99,7 @@ export function CommunityPeopleView() {
             <button
               type="button"
               onClick={() => setQuery("")}
-              aria-label="Clear people search"
+              aria-label={tx(k("Clear people search"))}
               className="nia-people__clear"
               data-testid="button-clear-people-search"
             >
@@ -105,12 +107,12 @@ export function CommunityPeopleView() {
             </button>
           )}
         </label>
-        <p className="nia-people__privacy"><LockKeyhole className="h-3.5 w-3.5" aria-hidden="true" /> Only approved neighbors appear here. Email addresses stay private.</p>
+        <p className="nia-people__privacy"><LockKeyhole className="h-3.5 w-3.5" aria-hidden="true" /> {tx(k("Only approved neighbors appear here. Email addresses stay private."))}</p>
       </header>
 
       <div className="mt-3" aria-live="polite">
           {loading && (
-            <div className="nia-people__results" role="status" aria-label="Loading approved neighbors">
+            <div className="nia-people__results" role="status" aria-label={tx(k("Loading approved neighbors"))}>
               {[0, 1, 2, 3].map((item) => (
                 <div key={item} className="nia-people__person" aria-hidden="true">
                   <div className="h-10 w-10 animate-pulse rounded-full bg-[#edf1f4]" />
@@ -121,22 +123,22 @@ export function CommunityPeopleView() {
           )}
           {!loading && error && (
             <div className="nia-people__result-box" role="alert">
-              <p>{error}</p>
+              <p>{tx(k("Could not load approved neighbors."))}</p>
               <button
                 type="button"
                 onClick={() => setRetryKey((value) => value + 1)}
                 className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl border border-[#e8b99f] bg-white px-4 font-bold text-[#a94f25] transition hover:bg-[#fff3eb]"
                 data-testid="button-retry-people-search"
               >
-                Try again
+                {tx(k("Try again"))}
               </button>
             </div>
           )}
           {!loading && !error && people.length === 0 && (
             <div className="nia-people__result-box">
               {searching
-                ? `No approved neighbors in ${peopleCity} found for that search. Try another name.`
-                : `No approved neighbors in ${peopleCity} yet. As neighbors join and are approved, they will appear here.`}
+                ? tx(k("No approved neighbors in {{city}} found for that search. Try another name."), { city: peopleCity })
+                : tx(k("No approved neighbors in {{city}} yet. As neighbors join and are approved, they will appear here."), { city: peopleCity })}
             </div>
           )}
           {!loading && people.length > 0 && (
@@ -148,24 +150,24 @@ export function CommunityPeopleView() {
                     <p className="nia-people__person-name" data-testid={`text-neighbor-name-${person.id}`}>{person.name}</p>
                     <p className="flex items-center gap-1 text-xs text-muted-foreground">
                       <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
-                      {person.city?.trim() || "City not listed"}
+                       {person.city?.trim() || tx(k("City not listed"))}
                     </p>
                   </div>
                   <Link
                     href={`/messages?mode=direct&recipientId=${encodeURIComponent(String(person.id))}`}
                     className="nia-people__message"
-                    aria-label={`Message ${person.name}`}
+                    aria-label={tx(k("Message {{name}}"), { name: person.name })}
                     data-testid={`link-message-neighbor-${person.id}`}
                   >
                     <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                    Message
+                    {tx(k("Message"))}
                   </Link>
                 </article>
               ))}
             </div>
           )}
           {query.trim().length === 1 && (
-            <p className="nia-people__status">Search with at least two characters to find an approved neighbor.</p>
+            <p className="nia-people__status">{tx(k("Search with at least two characters to find an approved neighbor."))}</p>
           )}
       </div>
     </section>

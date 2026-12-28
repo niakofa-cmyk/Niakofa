@@ -30,6 +30,7 @@ import { directToUnified, hubToUnified, requestToUnified, sortUnified, type Unif
 import { applyUnifiedRealtimeEvent, createConversationState, markConversationRead, shouldNotifyConversation, type ConversationEvent, type ConversationState } from "@/lib/conversationState";
 import type { UnifiedRealtimeEvent } from "@/lib/unifiedRealtime";
 import { wsGetConnectionSnapshot, wsSubscribe, wsSubscribeConnection, type WsEvent, type WsConnectionState } from "@/lib/wsClient";
+import { k, useBasics } from "@/lib/basics";
 
 type DirectUser = { id: number; name: string; avatar_url: string | null };
 type MessageSearchResult = { conversation_id: number; message_id: number; sender_id: number; sender_name: string; sender_avatar: string | null; body: string; created_at: string | null; peer?: DirectUser };
@@ -167,6 +168,7 @@ export default function MessagesPage() {
   const routeSearch = useSearch();
   const location = routeSearch ? `${pathname}?${routeSearch}` : pathname;
   const { currentUser } = useAppContext();
+  const tx = useBasics();
   const activeMode = modeFromLocation(location);
   const [directConversations, setDirectConversations] = useState<DirectConversation[]>([]);
   const [hubConversations, setHubConversations] = useState<HubConversation[]>([]);
@@ -756,7 +758,7 @@ export default function MessagesPage() {
     />
   ) : (
     <div className="flex h-full items-center justify-center p-8 text-center">
-      <div><p className="font-black">Your messages</p><p className="mt-1 text-xs text-muted-foreground">Select a conversation to open its thread.</p></div>
+       <div><p className="font-black">{tx(k("Your messages"))}</p><p className="mt-1 text-xs text-muted-foreground">{tx(k("Select a conversation to open its thread."))}</p></div>
     </div>
   );
 
@@ -764,18 +766,18 @@ export default function MessagesPage() {
     <>
       {error && (
         <div role="alert" className="mx-auto mt-3 flex max-w-7xl items-start gap-2 rounded-2xl border border-rose-300/25 bg-rose-300/10 px-4 py-3 text-sm text-rose-100">
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" /><span className="flex-1">{error}{inboxLoadFailed && visibleItems.length === 0 ? " This doesn't mean you have no conversations." : ""}</span>
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" /><span className="flex-1">{error}{inboxLoadFailed && visibleItems.length === 0 ? ` ${tx(k("This doesn't mean you have no conversations."))}` : ""}</span>
           {inboxLoadFailed && (
-            <button type="button" onClick={() => void loadInbox()} className="min-h-11 shrink-0 rounded-xl border border-rose-300/40 px-3 text-sm font-bold">Try again</button>
+            <button type="button" onClick={() => void loadInbox()} className="min-h-11 shrink-0 rounded-xl border border-rose-300/40 px-3 text-sm font-bold">{tx(k("Try again"))}</button>
           )}
-          <button type="button" onClick={() => setError(null)} aria-label="Dismiss error" className="flex min-h-11 min-w-11 shrink-0 items-center justify-center"><X className="h-4 w-4" /></button>
+          <button type="button" onClick={() => setError(null)} aria-label={tx(k("Dismiss error"))} className="flex min-h-11 min-w-11 shrink-0 items-center justify-center"><X className="h-4 w-4" /></button>
         </div>
       )}
       {searchLoadFailed && (
         <div role="alert" className="mx-auto mt-3 flex max-w-7xl items-center gap-2 rounded-2xl border border-rose-300/25 bg-rose-300/10 px-4 py-3 text-sm text-rose-100">
           <ShieldAlert className="h-4 w-4 shrink-0" />
-          <span className="flex-1">Search couldn't load — that doesn't mean there are no matches.</span>
-          <button type="button" onClick={() => setSearchRetry((value) => value + 1)} className="min-h-11 shrink-0 rounded-xl border border-rose-300/40 px-3 text-sm font-bold">Try again</button>
+          <span className="flex-1">{tx(k("Search couldn't load — that doesn't mean there are no matches."))}</span>
+          <button type="button" onClick={() => setSearchRetry((value) => value + 1)} className="min-h-11 shrink-0 rounded-xl border border-rose-300/40 px-3 text-sm font-bold">{tx(k("Try again"))}</button>
         </div>
       )}
       {loading ? (
@@ -784,14 +786,14 @@ export default function MessagesPage() {
         <>
           <div className="mx-auto hidden w-full max-w-[82rem] items-center justify-between px-3 pb-2 pt-3 lg:flex">
             <div className="flex items-center gap-2">
-              <button type="button" onClick={() => navigate("/")} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-bold text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Back to Niakofa app">
+              <button type="button" onClick={() => navigate("/")} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-bold text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={tx(k("Back to Niakofa app"))}>
                 <ArrowLeft className="h-4 w-4" /> Niakofa
               </button>
               <span className="text-border">/</span>
-              <h1 className="text-xl font-black">Messages</h1>
+               <h1 className="text-xl font-black">{tx(k("Messages"))}</h1>
             </div>
-            <button type="button" onClick={() => navigate("/community")} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-bold text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Open Niakofa Community">
-              <UsersRound className="h-4 w-4" /> Community
+             <button type="button" onClick={() => navigate("/community")} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-bold text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={tx(k("Open Niakofa Community"))}>
+               <UsersRound className="h-4 w-4" /> {tx(k("Community"))}
             </button>
           </div>
           {!showThread && (
@@ -821,7 +823,7 @@ export default function MessagesPage() {
             <MessagesShell
               showThread={showThread}
               showInfo={showInfo}
-              list={<ConversationList activeMode={activeMode} counts={unreadCounts} onModeChange={(mode) => { clearSelection(); navigate(messagesPath(mode)); }} items={visibleItems} selectedKey={selectedKey} search={search} searchResults={searchResults} messageSearchResults={messageSearchResults} onSearchChange={setSearch} onSelect={selectUnified} onSelectPerson={startDirectWithUser} onSelectMessageSearch={selectSearchMessage} onCompose={() => setShowNewMessage(true)} emptyLabel={inboxLoadFailed ? "Conversations couldn't load. This doesn't mean you have none — use Try again above." : "No conversations yet."} />}
+               list={<ConversationList activeMode={activeMode} counts={unreadCounts} onModeChange={(mode) => { clearSelection(); navigate(messagesPath(mode)); }} items={visibleItems} selectedKey={selectedKey} search={search} searchResults={searchResults} messageSearchResults={messageSearchResults} onSearchChange={setSearch} onSelect={selectUnified} onSelectPerson={startDirectWithUser} onSelectMessageSearch={selectSearchMessage} onCompose={() => setShowNewMessage(true)} emptyLabel={inboxLoadFailed ? tx(k("Conversations couldn't load. This doesn't mean you have none — use Try again above.")) : tx(k("No conversations yet."))} />}
               thread={thread}
               info={
              activeRecipient ? (
@@ -846,11 +848,11 @@ export default function MessagesPage() {
                </>
             ) : selectedRequest ? (
               <ConversationInfoPanel
-                name={selectedRequest.requester_id === currentUser?.id ? selectedRequest.helper_name || "Your helper" : selectedRequest.requester_name || "Request owner"}
+                    name={selectedRequest.requester_id === currentUser?.id ? selectedRequest.helper_name || tx(k("Your helper")) : selectedRequest.requester_name || tx(k("Request owner"))}
                 kind="request"
                 contextTitle={selectedRequest.title}
                 contextStatus={selectedRequest.status}
-                contextMeta="Request chat stays tied to the existing request authorization."
+                    contextMeta={tx(k("Request chat stays tied to the existing request authorization."))}
                 onOpenContext={() => currentUser && navigate(getRequestNavigationPath({ id: selectedRequest.id, status: selectedRequest.status, requesterId: selectedRequest.requester_id, helperId: selectedRequest.helper_id, currentUserId: currentUser.id }))}
                 onClose={() => setShowInfo(false)}
               />
@@ -898,12 +900,12 @@ export default function MessagesPage() {
       {showReport && activeRecipient && selectedDirectId && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center">
           <div className="w-full max-w-md rounded-3xl border border-border bg-card p-4 shadow-xl">
-            <h2 className="font-black">Report conversation</h2>
-            <p className="mt-1 text-xs text-muted-foreground">Reports are reviewed through the existing safety workflow.</p>
-            <textarea value={reportReason} onChange={(event) => setReportReason(event.target.value)} maxLength={500} rows={4} className="mt-3 w-full resize-none rounded-2xl border border-border bg-background p-3 text-sm outline-none focus:border-primary" placeholder="Tell us what happened" />
+             <h2 className="font-black">{tx(k("Report conversation"))}</h2>
+             <p className="mt-1 text-xs text-muted-foreground">{tx(k("Reports are reviewed through the existing safety workflow."))}</p>
+             <textarea value={reportReason} onChange={(event) => setReportReason(event.target.value)} maxLength={500} rows={4} className="mt-3 w-full resize-none rounded-2xl border border-border bg-background p-3 text-sm outline-none focus:border-primary" placeholder={tx(k("Tell us what happened"))} />
             <div className="mt-3 flex justify-end gap-2">
-              <button type="button" onClick={() => { setShowReport(false); setReportReason(""); }} className="min-h-11 rounded-xl px-3 text-sm font-bold text-muted-foreground">Cancel</button>
-              <button type="button" disabled={working || !reportReason.trim()} onClick={() => void reportConversation()} className="min-h-11 rounded-xl bg-rose-500 px-3 text-sm font-black text-white disabled:opacity-50">Submit report</button>
+               <button type="button" onClick={() => { setShowReport(false); setReportReason(""); }} className="min-h-11 rounded-xl px-3 text-sm font-bold text-muted-foreground">{tx(k("Cancel"))}</button>
+               <button type="button" disabled={working || !reportReason.trim()} onClick={() => void reportConversation()} className="min-h-11 rounded-xl bg-rose-500 px-3 text-sm font-black text-white disabled:opacity-50">{tx(k("Submit report"))}</button>
             </div>
           </div>
         </div>

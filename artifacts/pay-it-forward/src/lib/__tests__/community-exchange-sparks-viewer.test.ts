@@ -21,7 +21,7 @@ describe("Exchange Sparks viewer reliability", () => {
   test("starts muted and exposes an accessible sound toggle", () => {
     assert.match(viewer, /useState\(true\);\s*const \[viewerVisible/);
     assert.match(viewer, /muted=\{muted\}/);
-    assert.match(viewer, /aria-label=\{muted \? "Unmute Exchange Spark" : "Mute Exchange Spark"\}/);
+    assert.match(viewer, /aria-label=\{tx\(k\(muted \? "Unmute Exchange Spark" : "Mute Exchange Spark"\)\)\}/);
     assert.match(viewer, /aria-pressed=\{!muted\}/);
   });
 

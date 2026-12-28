@@ -4,6 +4,7 @@ import { ClipboardList, Clock, ExternalLink, Loader2, MapPin, Phone, Search } fr
 import { useAppContext } from "@/lib/AppContext";
 import { formatOpenHours } from "@/lib/open-hours";
 import { useCivicResources } from "@/hooks/useCivicResources";
+import { k, useBasics } from "@/lib/basics";
 
 /**
  * Resources section for /community?tab=resources (and /community/resources).
@@ -12,6 +13,7 @@ import { useCivicResources } from "@/hooks/useCivicResources";
  */
 export function CommunityResourcesView() {
   const { myLocation } = useAppContext();
+  const tx = useBasics();
   const { data, loading, hasLocation } = useCivicResources(myLocation);
   const [query, setQuery] = useState("");
 
@@ -27,26 +29,26 @@ export function CommunityResourcesView() {
   }, [data, query]);
 
   return (
-    <section className="space-y-4" aria-label="Community resources">
+    <section className="space-y-4" aria-label={tx(k("Community resources"))}>
       <header className="space-y-1 px-1">
         <h2 className="flex items-center gap-2 text-xl font-black tracking-tight">
           <ClipboardList className="h-5 w-5 text-primary" aria-hidden="true" />
-          Resources
+          {tx(k("Resources"))}
         </h2>
         <p className="text-sm text-muted-foreground">
           {data?.place_name && data.place_name !== "location required"
-            ? `Local resources near ${data.place_name}.`
-            : "Local resources for your area."}
+            ? tx(k("Local resources near {{place}}."), { place: data.place_name })
+            : tx(k("Local resources for your area."))}
         </p>
       </header>
 
       <label className="flex items-center gap-2 rounded-xl border border-border bg-background px-3">
         <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <span className="sr-only">Search resources</span>
+        <span className="sr-only">{tx(k("Search resources"))}</span>
         <input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search food, housing, health…"
+          placeholder={tx(k("Search food, housing, health…"))}
           className="h-11 w-full bg-transparent text-sm outline-none"
           data-testid="input-resources-search"
         />
@@ -54,28 +56,28 @@ export function CommunityResourcesView() {
 
       {!hasLocation && (
         <div className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground">
-          <p className="font-bold text-foreground">Location needed</p>
+          <p className="font-bold text-foreground">{tx(k("Location needed"))}</p>
           <p className="mt-1">
-            Resources are matched to your area. Open the{" "}
-            <Link href="/" className="font-bold text-primary underline">map</Link>{" "}
-            and allow location, then come back here.
+            {tx(k("Resources are matched to your area. Open the"))}{" "}
+            <Link href="/" className="font-bold text-primary underline">{tx(k("map"))}</Link>{" "}
+            {tx(k("and allow location, then come back here."))}
           </p>
         </div>
       )}
 
       {hasLocation && loading && !data && (
         <p className="flex items-center gap-2 px-1 text-sm text-muted-foreground" role="status">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Finding resources near you…
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> {tx(k("Finding resources near you…"))}
         </p>
       )}
 
       {hasLocation && data && resources.length === 0 && (
         <div className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground">
-          <p className="font-bold text-foreground">No resources found</p>
+          <p className="font-bold text-foreground">{tx(k("No resources found"))}</p>
           <p className="mt-1">
             {query.trim()
-              ? "Nothing matches that search yet. Try a broader term."
-              : "No resources are listed for this area yet."}
+              ? tx(k("Nothing matches that search yet. Try a broader term."))
+              : tx(k("No resources are listed for this area yet."))}
           </p>
         </div>
       )}
@@ -93,7 +95,7 @@ export function CommunityResourcesView() {
                 )}
                 {resource.coverage_status === "verified" && (
                   <span className="rounded-full bg-green-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-green-500">
-                    Verified listing
+                    {tx(k("Verified listing"))}
                   </span>
                 )}
               </span>
@@ -123,7 +125,7 @@ export function CommunityResourcesView() {
                   rel="noreferrer"
                   className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-primary px-3 py-1.5 text-xs font-black text-primary-foreground hover:bg-primary/90"
                 >
-                  Visit <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  {tx(k("Visit"))} <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                 </a>
               )}
               {resource.phone && (

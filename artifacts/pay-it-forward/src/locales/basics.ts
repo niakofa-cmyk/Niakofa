@@ -1,9 +1,11 @@
+import { coreSurfacesEs } from "./core-surfaces";
+
 /**
  * Spanish for the basic screens (navigation, dashboard, Settings). The English
  * text is the key, so anything missing falls back to English. Pay Now, Pay It
  * Forward and Goodwill stay in English until a glossary is agreed.
  */
-export const basicsEs: Record<string, string> = {
+const existingBasicsEs: Record<string, string> = {
   "Diaspora Activity": "Actividad de la diáspora",
   "Start your Family Space": "Crea tu espacio familiar",
   "Preserve memories, oral histories & your family tree": "Guarda recuerdos, historias orales y tu árbol familiar",
@@ -287,3 +289,8 @@ export const basicsEs: Record<string, string> = {
   "Couldn't load your community pool — your balance hasn't changed.": "No se pudo cargar tu fondo comunitario: tu saldo no ha cambiado.",
   "Try again": "Inténtalo de nuevo"
 };
+
+export const basicsEs: Record<string, string> = { ...existingBasicsEs, ...coreSurfacesEs };
+export const basicsEn: Record<string, string> = Object.fromEntries(
+  Object.keys(basicsEs).map((english) => [english, english]),
+);

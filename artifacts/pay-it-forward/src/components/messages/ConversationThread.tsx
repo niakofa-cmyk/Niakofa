@@ -5,6 +5,7 @@ import { MessageBubble } from "./MessageBubble";
 import { MessageAttachment, type MessageAttachmentData } from "./MessageAttachment";
 import { MessageComposerWithAttachments, type PendingAttachment, type PendingContext } from "./MessageComposerWithAttachments";
 import { MessageAvatar } from "./MessageAvatar";
+import { k, useBasics } from "@/lib/basics";
 
 export function ConversationThread({
   title,
@@ -65,6 +66,7 @@ export function ConversationThread({
   onSend: () => void;
   highlightedMessageId?: number | null;
 }) {
+  const tx = useBasics();
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const messageRefs = useRef<Record<number, HTMLDivElement | null>>({});
   useEffect(() => {
@@ -88,7 +90,7 @@ export function ConversationThread({
         onVideoCall={onVideoCall}
       />
       {searchOpen && (
-        <div className="flex items-center gap-2 border-b border-border bg-muted/30 px-3 py-2" role="search" aria-label="Search this conversation">
+        <div className="flex items-center gap-2 border-b border-border bg-muted/30 px-3 py-2" role="search" aria-label={tx(k("Search this conversation"))}>
           <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <input
             autoFocus
@@ -102,20 +104,20 @@ export function ConversationThread({
               }
               if (event.key === "Escape") onCloseSearch?.();
             }}
-            placeholder="Search in conversation"
-            aria-label="Search in conversation"
+            placeholder={tx(k("Search in conversation"))}
+            aria-label={tx(k("Search in conversation"))}
             className="min-h-11 min-w-0 flex-1 rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary"
           />
           <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground" aria-live="polite">
-            {searchMatchCount ? `${(searchMatchIndex ?? 0) + 1}/${searchMatchCount}` : "No matches"}
+            {searchMatchCount ? `${(searchMatchIndex ?? 0) + 1}/${searchMatchCount}` : tx(k("No matches"))}
           </span>
-          <button type="button" onClick={onPreviousSearchMatch} disabled={!searchMatchCount} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl hover:bg-muted disabled:opacity-40" aria-label="Previous search match"><ChevronUp className="h-4 w-4" /></button>
-          <button type="button" onClick={onNextSearchMatch} disabled={!searchMatchCount} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl hover:bg-muted disabled:opacity-40" aria-label="Next search match"><ChevronDown className="h-4 w-4" /></button>
-          <button type="button" onClick={onCloseSearch} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl hover:bg-muted" aria-label="Close conversation search"><X className="h-4 w-4" /></button>
+          <button type="button" onClick={onPreviousSearchMatch} disabled={!searchMatchCount} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl hover:bg-muted disabled:opacity-40" aria-label={tx(k("Previous search match"))}><ChevronUp className="h-4 w-4" /></button>
+          <button type="button" onClick={onNextSearchMatch} disabled={!searchMatchCount} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl hover:bg-muted disabled:opacity-40" aria-label={tx(k("Next search match"))}><ChevronDown className="h-4 w-4" /></button>
+          <button type="button" onClick={onCloseSearch} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl hover:bg-muted" aria-label={tx(k("Close conversation search"))}><X className="h-4 w-4" /></button>
         </div>
       )}
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-4" aria-live="polite">
-        {messages.length === 0 ? <p className="py-12 text-center text-xs text-muted-foreground">Say hello to start the conversation.</p> : messages.map((message) => (
+        {messages.length === 0 ? <p className="py-12 text-center text-xs text-muted-foreground">{tx(k("Say hello to start the conversation."))}</p> : messages.map((message) => (
           <div key={message.id} ref={(node) => { messageRefs.current[message.id] = node; }} className={`flex items-end gap-1.5 ${message.sender_id === currentUserId ? "justify-end" : "justify-start"}`}>
             {message.sender_id !== currentUserId && <MessageAvatar name={message.sender_name ?? title} avatarUrl={message.sender_avatar} size={28} />}
             <div className="max-w-[85%] space-y-2">

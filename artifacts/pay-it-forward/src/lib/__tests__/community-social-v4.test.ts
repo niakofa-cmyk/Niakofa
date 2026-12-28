@@ -124,7 +124,7 @@ describe("Community Social V4 view boundaries", () => {
     assert.match(feed, /Create a Spark/);
     assert.match(storyVisual, /Create a Spark/);
     assert.match(storyVisual, /Publish Spark/);
-    assert.match(storyVisual, /aria-label="Community Moments"/);
+    assert.match(storyVisual, /aria-label=\{ui\("Community Moments"\)\}/);
   });
 
   test("Moments keeps the existing immersive viewer controls and reduced-motion support", () => {

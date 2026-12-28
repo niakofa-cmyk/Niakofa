@@ -8,11 +8,13 @@ import { toast } from "@/hooks/use-toast";
 import { authHeaders } from "@/lib/auth";
 import { reportClientSideEffectFailure } from "@/lib/client-error-reporting";
 import { paymentPromptKind } from "@/lib/payment-due";
+import { k, useBasics } from "@/lib/basics";
 
 const apiBase = () => (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
 
 /** Requester-only "Complete Payment" button and checkout for Pay Now requests. */
 export function PaymentPrompt({ request, userId }: { request: HelpRequest; userId: number | null | undefined }) {
+  const tx = useBasics();
   const queryClient = useQueryClient();
   const [due, setDue] = useState(false);
   const [checkout, setCheckout] = useState<{ clientSecret: string; amount: number } | null>(null);
@@ -37,11 +39,11 @@ export function PaymentPrompt({ request, userId }: { request: HelpRequest; userI
   const startCheckout = async () => {
     const amount = request.pay_it_forward_amount;
     if (!amount || amount <= 0) {
-      toast({ title: "Payment amount missing", description: "Please contact support so we can fix this request.", variant: "destructive" });
+      toast({ title: tx(k("Payment amount missing")), description: tx(k("Please contact support so we can fix this request.")), variant: "destructive" });
       return;
     }
     if (!isStripeConfigured()) {
-      toast({ title: "Stripe not configured", description: "Ask the admin to add the Stripe API key to enable real payments.", variant: "destructive" });
+      toast({ title: tx(k("Stripe not configured")), description: tx(k("Ask the admin to add the Stripe API key to enable real payments.")), variant: "destructive" });
       return;
     }
     setStarting(true);
@@ -57,13 +59,13 @@ export function PaymentPrompt({ request, userId }: { request: HelpRequest; userI
       } else {
         const err = await res.json().catch(() => ({})) as { error?: string; setup?: string };
         toast({
-          title: res.status === 503 ? "Stripe not configured" : "Could not create payment",
-          description: err.setup ?? err.error ?? "Please try again.",
+          title: res.status === 503 ? tx(k("Stripe not configured")) : tx(k("Could not create payment")),
+          description: err.setup ?? err.error ?? tx(k("Please try again.")),
           variant: "destructive",
         });
       }
     } catch {
-      toast({ title: "Network error — payment not started", description: "Please try again.", variant: "destructive" });
+      toast({ title: tx(k("Network error — payment not started")), description: tx(k("Please try again.")), variant: "destructive" });
     } finally {
       setStarting(false);
     }
@@ -75,27 +77,29 @@ export function PaymentPrompt({ request, userId }: { request: HelpRequest; userI
     <>
       {kind === "go_live" && (
         <p className="text-xs text-muted-foreground text-center leading-relaxed">
-          Helpers can't see this request yet. Complete your payment and it goes live right away — your helper is paid when the work is done.
+          {tx(k("Helpers can't see this request yet. Complete your payment and it goes live right away — your helper is paid when the work is done."))}
         </p>
       )}
       <Button className="w-full h-12 font-black gap-2" onClick={startCheckout} disabled={starting}>
         <DollarSign className="w-4 h-4" />
-        {starting ? "Opening secure checkout…" : `Complete Payment${amountText}${kind === "go_live" ? " to Go Live" : ""}`}
+        {starting
+          ? tx(k("Opening secure checkout…"))
+          : `${tx(k("Complete Payment"))}${amountText}${kind === "go_live" ? tx(k(" to Go Live")) : ""}`}
       </Button>
       {checkout && (
         <StripePaymentModal
           clientSecret={checkout.clientSecret}
           amount={checkout.amount}
-          description={`Pay your helper for: "${request.title}". Your helper receives the funds when the request is completed.`}
+          description={tx(k("Pay your helper for: {{title}}. Your helper receives the funds when the request is completed."), { title: request.title })}
           onSuccess={() => {
             setCheckout(null);
-            toast({ title: "Payment confirmed!", description: kind === "go_live" ? "Your request is going live — nearby helpers are being notified." : "Thank you — your helper's pay is funded." });
+            toast({ title: tx(k("Payment confirmed!")), description: kind === "go_live" ? tx(k("Your request is going live — nearby helpers are being notified.")) : tx(k("Thank you — your helper's pay is funded.")) });
             queryClient.invalidateQueries({ queryKey: getGetRequestQueryKey(requestId) });
             queryClient.invalidateQueries({ queryKey: getGetRequestsQueryKey() });
           }}
           onSkip={() => {
             setCheckout(null);
-            toast({ title: "Payment not completed", description: kind === "go_live" ? "Your request stays hidden from helpers until payment is confirmed." : "You can complete it from this page later." });
+            toast({ title: tx(k("Payment not completed")), description: kind === "go_live" ? tx(k("Your request stays hidden from helpers until payment is confirmed.")) : tx(k("You can complete it from this page later.")) });
           }}
           onClose={() => setCheckout(null)}
         />

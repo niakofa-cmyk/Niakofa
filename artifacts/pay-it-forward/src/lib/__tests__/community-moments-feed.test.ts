@@ -59,7 +59,7 @@ describe("authorized Community Moments browsing feed", () => {
   test("each Moment and Hub post exposes its own shareable link", () => {
     assert.match(storyShareSheet, /buildMomentsSparkHref\(storyId, audience, hubId\)/);
     assert.match(storyShareSheet, /navigator\.clipboard\.writeText\(sparkUrl\)/);
-    assert.match(storyShareSheet, /navigator\.share\(\{ title: "Niakofa · Community Spark", url: sparkUrl \}\)/);
+    assert.match(storyShareSheet, /navigator\.share\(\{ title: tx\(k\("Niakofa · Community Spark"\)\), url: sparkUrl \}\)/);
     assert.match(storyShareSheet, /data-testid="button-copy-spark-link"/);
     assert.match(moments, /storyId=\{shareSpark\.id\}/);
     assert.match(moments, /audience=\{shareSpark\.audience === "hub" \? "hub" : "community"\}/);
@@ -138,7 +138,7 @@ describe("authorized Community Moments browsing feed", () => {
     assert.match(moments, /query\.set\("search", filters\.search\)/);
     assert.match(moments, /query\.set\("tag", filters\.tag\)/);
     assert.match(moments, /query\.set\("authorId", filters\.authorId\)/);
-    assert.match(moments, /aria-label="Discover Moments"/);
+    assert.match(moments, /aria-label=\{ui\("Discover Moments"\)\}/);
     assert.match(storiesRoute, /hasDiscoveryFilter \? isNull\(communityStoriesTable\.exchange_listing_id\)/);
     assert.match(storiesRoute, /escapeMomentSearchTerm\(search\)/);
   });
@@ -190,7 +190,7 @@ describe("authorized Community Moments browsing feed", () => {
     assert.match(moments, /spark\.media\.length > 1/);
     assert.match(moments, /button-moment-media-previous-/);
     assert.match(moments, /button-moment-media-next-/);
-    assert.match(moments, /itemIndex \+ 1\} of \{spark\.media\.length/);
+    assert.match(moments, /ui\("{{index}} of {{count}}"\)\.replace\("{{index}}", String\(itemIndex \+ 1\)\)\.replace\("{{count}}", String\(spark\.media\.length\)\)/);
   });
 
   test("Exchange Sparks retains its own accessible mobile browse feed", () => {

@@ -1,6 +1,6 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
-import { basicsEs } from "./locales/basics";
+import { basicsEn, basicsEs } from "./locales/basics";
 
 const en = {
   nav: {
@@ -428,7 +428,7 @@ i18n
   .use(initReactI18next)
   .init({
     resources: {
-      en:  { translation: en },
+      en:  { translation: en, basics: basicsEn },
       es:  { translation: es, basics: basicsEs },
       fr:  { translation: fr },
       pt:  { translation: pt },

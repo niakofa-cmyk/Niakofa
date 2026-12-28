@@ -25,6 +25,7 @@ import type { Transaction, HelpRequest, ScheduledPayment } from "@workspace/api-
 type ScheduledPaymentEx = ScheduledPayment & { request_id?: number };
 import { useQueryClient, useMutation, keepPreviousData } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
+import { k, useBasics } from "@/lib/basics";
 
 function txIcon(type: Transaction["type"]) {
   if (type === "earned") return { Icon: ArrowDownLeft, color: "text-green-400" };
@@ -36,20 +37,20 @@ function txIcon(type: Transaction["type"]) {
   return { Icon: DollarSign, color: "text-muted-foreground" };
 }
 
-function fmtDate(iso: string) {
+function fmtDate(iso: string, tx: ReturnType<typeof useBasics>) {
   const d = new Date(iso);
   const now = new Date();
   const diffMs = now.getTime() - d.getTime();
   const diffH = diffMs / 3600000;
-  if (diffH < 1) return "Just now";
-  if (diffH < 24) return `${Math.floor(diffH)} hr ago`;
-  if (diffH < 48) return "Yesterday";
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  if (diffH < 1) return tx(k("Just now"));
+  if (diffH < 24) return tx(k("{{count}} hr ago"), { count: Math.floor(diffH) });
+  if (diffH < 48) return tx(k("Yesterday"));
+  return d.toLocaleDateString(document.documentElement.lang || "en", { month: "short", day: "numeric" });
 }
 
 function fmtScheduledDate(iso: string) {
   const d = new Date(iso);
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return d.toLocaleDateString(document.documentElement.lang || "en", { month: "short", day: "numeric", year: "numeric" });
 }
 
 // Cancels a scheduled payment via DELETE /api/users/:id/scheduled-payment/:paymentId
@@ -64,6 +65,7 @@ async function cancelScheduledPaymentFetch(userId: number, paymentId: number): P
 
 export default function WalletScreen() {
   const { currentUser } = useAppContext();
+  const translate = useBasics();
   const queryClient = useQueryClient();
   const [walletTab, setWalletTab] = useState<"activity" | "earnings">("activity");
   const [pledgeOpen, setPledgeOpen] = useState(false);
@@ -779,7 +781,7 @@ export default function WalletScreen() {
                     : "text-muted-foreground"
                 }`}
               >
-                {tab === "activity" ? "Activity" : "Earnings"}
+                {translate(tab === "activity" ? k("Activity") : k("Earnings"))}
               </button>
             ))}
           </div>
@@ -794,7 +796,7 @@ export default function WalletScreen() {
             <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center">
               <Heart className="w-5 h-5 text-primary" />
             </div>
-            <div className="text-sm font-black">Pay Forward</div>
+              <div className="text-sm font-black">Pay Forward</div>
             <div className="text-[10px] text-muted-foreground text-center">Pay what you can</div>
           </button>
           <button
@@ -808,16 +810,16 @@ export default function WalletScreen() {
             <div className="w-10 h-10 rounded-full bg-purple-500/20 flex items-center justify-center">
               <Calendar className="w-5 h-5 text-purple-400" />
             </div>
-            <div className="text-sm font-black text-purple-400">Schedule</div>
-            <div className="text-[10px] text-muted-foreground text-center">Plan repayment</div>
+              <div className="text-sm font-black text-purple-400">{translate(k("Schedule"))}</div>
+            <div className="text-[10px] text-muted-foreground text-center">{translate(k("Plan repayment"))}</div>
           </button>
         </div>
 
         {(pledgesLoadFailed || scheduledLoadFailed) && (
           <div role="alert" className="rounded-2xl border border-border bg-card p-4 text-sm">
-            <p className="font-bold">Couldn't load {pledgesLoadFailed && scheduledLoadFailed ? "your pledges and scheduled payments" : pledgesLoadFailed ? "your outstanding pledges" : "your scheduled payments"}</p>
-            <p className="text-muted-foreground mt-1">Nothing was paid, cancelled, or forgiven — any balance or scheduled payment you have is unchanged.</p>
-            <button type="button" onClick={() => { if (pledgesLoadFailed) void refetchPledges(); if (scheduledLoadFailed) void refetchScheduled(); }} className="mt-3 min-h-11 px-4 rounded-xl border border-border font-bold">Try again</button>
+            <p className="font-bold">{translate(k("Couldn't load {{items}}"), { items: pledgesLoadFailed && scheduledLoadFailed ? translate(k("your pledges and scheduled payments")) : pledgesLoadFailed ? translate(k("your outstanding pledges")) : translate(k("your scheduled payments")) })}</p>
+            <p className="text-muted-foreground mt-1">{translate(k("Nothing was paid, cancelled, or forgiven — any balance or scheduled payment you have is unchanged."))}</p>
+            <button type="button" onClick={() => { if (pledgesLoadFailed) void refetchPledges(); if (scheduledLoadFailed) void refetchScheduled(); }} className="mt-3 min-h-11 px-4 rounded-xl border border-border font-bold">{translate(k("Try again"))}</button>
           </div>
         )}
 
@@ -825,7 +827,7 @@ export default function WalletScreen() {
         {pendingScheduled.length > 0 && (
           <div>
             <h2 className="text-sm font-black uppercase tracking-widest text-muted-foreground mb-3 flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-purple-400" /> Upcoming Payments
+              <Calendar className="w-4 h-4 text-purple-400" /> {translate(k("Upcoming Payments"))}
             </h2>
             <div className="space-y-2.5">
               {pendingScheduled.map(sp => {
@@ -842,10 +844,10 @@ export default function WalletScreen() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="font-semibold text-sm text-purple-300">
-                          ${sp.amount.toFixed(2)} scheduled
+                          {translate(k("${{amount}} scheduled"), { amount: sp.amount.toFixed(2) })}
                         </div>
                         <div className="text-xs text-muted-foreground mt-0.5">
-                          Due {fmtScheduledDate(sp.scheduled_date)}
+                          {translate(k("Due {{date}}"), { date: fmtScheduledDate(sp.scheduled_date) })}
                           {sp.note && <> · <span className="italic opacity-70">{sp.note}</span></>}
                         </div>
                       </div>
@@ -854,7 +856,7 @@ export default function WalletScreen() {
                         onClick={() => cancelMutation.mutate({ paymentId: sp.id })}
                         disabled={cancelMutation.isPending || isPayingFromBalance}
                         className="w-7 h-7 rounded-full bg-muted hover:bg-destructive/10 hover:text-destructive border border-border flex items-center justify-center transition-colors shrink-0"
-                        title="Cancel scheduled payment"
+                        title={translate(k("Cancel scheduled payment"))}
                       >
                         {cancelMutation.isPending ? (
                           <Loader2 className="w-3 h-3 animate-spin" />
@@ -879,7 +881,7 @@ export default function WalletScreen() {
                           ) : (
                             <BanknoteIcon className="w-3 h-3" />
                           )}
-                          Pay from Balance
+                          {translate(k("Pay from Balance"))}
                         </button>
                       ) : (
                         <div
@@ -887,7 +889,7 @@ export default function WalletScreen() {
                           title={`Balance ${wallet.toFixed(2)} is less than ${sp.amount.toFixed(2)}`}
                         >
                           <BanknoteIcon className="w-3 h-3" />
-                          Balance too low
+                          {translate(k("Balance too low"))}
                         </div>
                       )}
 
@@ -896,21 +898,21 @@ export default function WalletScreen() {
                         onClick={() => handlePayNowScheduled(spEx)}
                         disabled={isPayingThis && (creatingPayNowIntent || pledgeMutation.isPending)}
                         className="flex items-center justify-center gap-1.5 text-[11px] font-black text-primary bg-primary/10 border border-primary/30 hover:border-primary/60 active:scale-95 px-3 py-2 rounded-lg transition-all shrink-0"
-                        title="Pay via card"
+                        title={translate(k("Pay via card"))}
                       >
                         {isPayingThis && (creatingPayNowIntent || pledgeMutation.isPending) ? (
                           <Loader2 className="w-3 h-3 animate-spin" />
                         ) : (
                           <Play className="w-3 h-3" />
                         )}
-                        Pay by Card
+                        {translate(k("Pay by Card"))}
                       </button>
                     </div>
 
                     {/* Balance hint */}
                     {canPayFromBalance && (
                       <div className="text-[10px] text-purple-400/70 text-center">
-                        Your Goodwill Fund balance: <span className="font-bold">${wallet.toFixed(2)}</span> — no card needed
+                        {translate(k("Your Goodwill Fund balance:"))} <span className="font-bold">${wallet.toFixed(2)}</span> — {translate(k("no card needed"))}
                       </div>
                     )}
                   </div>
@@ -924,7 +926,7 @@ export default function WalletScreen() {
         {outstandingPledges.length > 0 && (
           <div>
             <h2 className="text-sm font-black uppercase tracking-widest text-muted-foreground mb-3 flex items-center gap-2">
-              <Clock className="w-4 h-4" /> Outstanding Pledges
+              <Clock className="w-4 h-4" /> {translate(k("Outstanding Pledges"))}
             </h2>
 
             {/* Hardship submission modal — inline */}
@@ -1190,30 +1192,30 @@ export default function WalletScreen() {
         {(!currentUser?.is_helper || walletTab === "activity") && (
           <div>
             <h2 className="text-sm font-black uppercase tracking-widest text-muted-foreground mb-3 flex items-center gap-2">
-              <Clock className="w-4 h-4" /> Activity History
+              <Clock className="w-4 h-4" /> {translate(k("Activity History"))}
             </h2>
             {txLoading && (
               <div className="flex items-center justify-center py-8 text-muted-foreground gap-2">
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span className="text-sm">Loading history...</span>
+                <span className="text-sm">{translate(k("Loading history..."))}</span>
               </div>
             )}
             {!txLoading && txLoadFailed && transactions.length === 0 && (
               <div role="alert" className="text-center py-8 text-sm">
-                <p className="font-bold">Couldn't load your activity history</p>
-                <p className="text-muted-foreground mt-1">This doesn't mean you have no transactions or earnings — your balance is unchanged.</p>
-                <button type="button" onClick={() => void fetchTransactions(0, false)} className="mt-3 min-h-11 px-4 rounded-xl border border-border font-bold">Try again</button>
+                <p className="font-bold">{translate(k("Couldn't load your activity history"))}</p>
+                <p className="text-muted-foreground mt-1">{translate(k("This doesn't mean you have no transactions or earnings — your balance is unchanged."))}</p>
+                <button type="button" onClick={() => void fetchTransactions(0, false)} className="mt-3 min-h-11 px-4 rounded-xl border border-border font-bold">{translate(k("Try again"))}</button>
               </div>
             )}
             {!txLoading && txLoadFailed && transactions.length > 0 && (
               <div role="alert" className="mb-2 rounded-xl border border-border bg-card p-3 text-sm">
-                Couldn't refresh your activity — showing your last loaded history.{" "}
-                <button type="button" onClick={() => void fetchTransactions(0, false)} className="min-h-11 font-bold underline underline-offset-4">Try again</button>
+                {translate(k("Couldn't refresh your activity — showing your last loaded history."))}{" "}
+                <button type="button" onClick={() => void fetchTransactions(0, false)} className="min-h-11 font-bold underline underline-offset-4">{translate(k("Try again"))}</button>
               </div>
             )}
             {!txLoading && !txLoadFailed && transactions.length === 0 && (
               <div className="text-center py-8 text-muted-foreground text-sm">
-                No transactions yet. Complete a job to see earnings here.
+                {translate(k("No transactions yet. Complete a job to see earnings here."))}
               </div>
             )}
             <div className="space-y-2">
@@ -1225,8 +1227,8 @@ export default function WalletScreen() {
                       <Icon className={`w-4 h-4 ${color}`} />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="text-sm font-semibold truncate">{tx.description ?? tx.type}</div>
-                      <div className="text-[10px] text-muted-foreground">{fmtDate(tx.created_at)}</div>
+                      <div className="text-sm font-semibold truncate">{translate(tx.description ?? tx.type)}</div>
+                      <div className="text-[10px] text-muted-foreground">{fmtDate(tx.created_at, translate)}</div>
                     </div>
                     {tx.type === "goodwill" ? (
                       <div className="text-[10px] text-purple-400 font-bold shrink-0">GOODWILL</div>
@@ -1251,8 +1253,8 @@ export default function WalletScreen() {
                 className="w-full mt-2 py-3 rounded-xl border border-border text-sm font-bold text-muted-foreground hover:text-foreground hover:border-primary/40 transition-all active:scale-[0.98] flex items-center justify-center gap-2"
               >
                 {txLoadingMore
-                  ? <><Loader2 className="w-4 h-4 animate-spin" /> Loading…</>
-                  : "Load more transactions"}
+                  ? <><Loader2 className="w-4 h-4 animate-spin" /> {translate(k("Loading…"))}</>
+                  : translate(k("Load more transactions"))}
               </button>
             )}
           </div>
@@ -1265,15 +1267,15 @@ export default function WalletScreen() {
             <div className="grid grid-cols-2 gap-3">
               <div className="bg-green-500/10 border border-green-500/30 rounded-2xl p-4 text-center">
                 <div className="text-2xl font-black text-green-400">${totalEarned.toFixed(2)}</div>
-                <div className="text-[10px] text-muted-foreground uppercase tracking-wider mt-1">Paid Jobs</div>
+                <div className="text-[10px] text-muted-foreground uppercase tracking-wider mt-1">{translate(k("Paid Jobs"))}</div>
               </div>
               <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-2xl p-4 text-center">
                 <div className="text-2xl font-black text-yellow-400">${totalTips.toFixed(2)}</div>
-                <div className="text-[10px] text-muted-foreground uppercase tracking-wider mt-1">Tips Received</div>
+                <div className="text-[10px] text-muted-foreground uppercase tracking-wider mt-1">{translate(k("Tips Received"))}</div>
               </div>
             </div>
             <div className="bg-primary/10 border border-primary/30 rounded-2xl p-4 text-center">
-              <div className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">Total Lifetime Earnings</div>
+              <div className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">{translate(k("Total Lifetime Earnings"))}</div>
               <div className="text-3xl font-black text-primary">${(totalEarned + totalTips).toFixed(2)}</div>
             </div>
 
@@ -1282,13 +1284,13 @@ export default function WalletScreen() {
               stripeStatus.payoutsEnabled ? (
                 <div className="bg-green-500/10 border border-green-500/30 rounded-xl p-3.5 flex items-center gap-3">
                   <CheckCircle className="w-4 h-4 text-green-400 shrink-0" />
-                  <div className="text-sm font-bold text-green-400">Bank payouts active via Stripe Connect</div>
+                  <div className="text-sm font-bold text-green-400">{translate(k("Bank payouts active via Stripe Connect"))}</div>
                 </div>
               ) : (
                 <div className="bg-card border border-primary/30 rounded-xl p-3.5 space-y-2">
-                  <div className="text-sm font-bold">Connect your bank to receive payouts</div>
+                  <div className="text-sm font-bold">{translate(k("Connect your bank to receive payouts"))}</div>
                   <p className="text-xs text-muted-foreground">
-                    Immediate-pay earnings stay in your goodwill balance until you connect a bank account via Stripe.
+                    {translate(k("Immediate-pay earnings stay in your goodwill balance until you connect a bank account via Stripe."))}
                   </p>
                   <Button className="w-full h-11 font-black text-sm" onClick={handleStripeOnboard} disabled={stripeOnboarding}>
                     {stripeOnboarding ? (
@@ -1309,26 +1311,26 @@ export default function WalletScreen() {
               {txLoading && (
                 <div className="flex items-center justify-center py-8 text-muted-foreground gap-2">
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span className="text-sm">Loading…</span>
+                      <span className="text-sm">{translate(k("Loading…"))}</span>
                 </div>
               )}
               {!txLoading && earningsTransactions.length === 0 && (
                 <div className="text-center py-8 text-muted-foreground text-sm">
-                  No earnings yet. Complete a paid job to see them here.
+                  {translate(k("No earnings yet. Complete a paid job to see them here."))}
                 </div>
               )}
               <div className="space-y-2">
                 {earningsTransactions.map(tx => {
                   const { Icon, color } = txIcon(tx.type);
-                  const label = (tx.type as string) === "tip_received" ? "Tip" : "Earned";
+                  const label = (tx.type as string) === "tip_received" ? k("Tip") : k("Earned");
                   return (
                     <div key={tx.id} className="flex items-center gap-3 bg-card border border-border rounded-xl p-3.5">
                       <div className="w-8 h-8 rounded-full bg-card flex items-center justify-center border border-border shrink-0">
                         <Icon className={`w-4 h-4 ${color}`} />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="text-sm font-semibold truncate">{tx.description ?? tx.type}</div>
-                        <div className="text-[10px] text-muted-foreground">{fmtDate(tx.created_at)} · {label}</div>
+                        <div className="text-sm font-semibold truncate">{translate(tx.description ?? tx.type)}</div>
+                        <div className="text-[10px] text-muted-foreground">{fmtDate(tx.created_at, translate)} · {translate(label)}</div>
                       </div>
                       <div className="font-black text-sm text-green-400 shrink-0">
                         +${Math.abs(tx.amount).toFixed(2)}

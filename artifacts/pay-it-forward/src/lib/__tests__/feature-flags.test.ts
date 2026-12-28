@@ -101,7 +101,7 @@ describe("launch deferral flags", () => {
     // Mobile search must not promise Nia while the flag is off.
     assert.match(
       source("../../components/messages/MessengerMobileHome.tsx"),
-      /isLaunchFeatureEnabled\("nia"\) \? "Ask Nia or search" : "Search messages"/,
+      /isLaunchFeatureEnabled\("nia"\) \? tx\(k\("Ask Nia or search"\)\) : tx\(k\("Search messages"\)\)/,
     );
   });
 

@@ -1,6 +1,7 @@
 import { StoryMediaPlayer } from "./StoryMediaPlayer";
 import { StoryShareSheet } from "./StoryShareSheet";
 import type { CommunityStory, StoryAuthor, StoryMedia } from "./story-rail-types";
+import { k, useBasics } from "@/lib/basics";
 import {
   StoryGalleryChrome,
   StoryViewerChrome,
@@ -53,14 +54,16 @@ export function CommunityStoryViewerOverlay({
   onSwipe: (direction: "next" | "previous" | "close") => void;
   onHoldChange: (paused: boolean) => void;
 }) {
+  const tx = useBasics();
+  const ui = (source: string) => story.hub_id === null ? tx(k(source)) : source;
   return (
-    <div className="nia-story-viewer-overlay" role="dialog" aria-modal="true" aria-label={`${author.author.name}'s Spark`}>
+    <div className="nia-story-viewer-overlay" role="dialog" aria-modal="true" aria-label={ui("Spark by {{name}}").replace("{{name}}", author.author.name)}>
       <StoryViewerChrome
         author={{
           id: author.author_user_id,
           name: author.author.name,
           avatarUrl: author.author.avatar_url,
-          contextLabel: story.hub_id ? "Hub Spark" : "Community",
+          contextLabel: story.hub_id ? "Hub Spark" : ui("Community"),
         }}
         progress={progress}
         onPrevious={onPrevious}
@@ -74,15 +77,16 @@ export function CommunityStoryViewerOverlay({
         onShare={onShare}
         replyPlaceholder={story.reply_enabled ? "Reply to this Spark…" : "Replies are off"}
         replyDisabled={!story.reply_enabled}
+        ui={ui}
       >
         <div className="nia-story-viewer__player-shell">
           <StoryMediaPlayer
             media={playerMedia}
             elements={story.elements}
             fallbackText={reelStatus && reelStatus !== "ready"
-              ? reelStatus === "failed" ? "Camera reel stitching failed." : "Camera reel is being stitched."
-              : story.moment_video && reelStatus === "ready" && !playerMedia ? "Loading camera reel…"
-              : media ? "Loading Spark media…" : story.caption || "Community Spark"}
+              ? reelStatus === "failed" ? ui("Camera reel stitching failed.") : ui("Camera reel is being stitched.")
+              : story.moment_video && reelStatus === "ready" && !playerMedia ? ui("Loading camera reel…")
+              : media ? ui("Loading Spark media…") : story.caption || ui("Community Spark")}
             onComplete={onNext}
             onProgress={onProgress}
             paused={paused || Boolean(reelStatus && reelStatus !== "ready" && !media)}
@@ -92,13 +96,13 @@ export function CommunityStoryViewerOverlay({
           {reelStatus && reelStatus !== "ready" && (
             <p role={reelStatus === "failed" ? "alert" : "status"} className="absolute inset-x-4 top-1/2 z-10 -translate-y-1/2 rounded-xl bg-black/80 p-4 text-center text-sm font-semibold text-white">
               {reelStatus === "failed"
-                ? `Camera reel stitching failed${reelFailureCode ? ` (${reelFailureCode})` : ""}. The original clips are still available in this Moment.`
-                : "Camera reel is being stitched. The original clips remain attached to this Moment."}
+                ? ui("Camera reel stitching failed{{code}}. The original clips are still available in this Moment.").replace("{{code}}", reelFailureCode ? ` (${reelFailureCode})` : "")
+                : ui("Camera reel is being stitched. The original clips remain attached to this Moment.")}
             </p>
           )}
           {reelStatus === "ready" && reelPlaybackError && (
             <p role="alert" className="absolute inset-x-4 bottom-4 z-10 rounded-xl bg-black/85 p-3 text-center text-xs text-white">
-              {reelPlaybackError} {onRetryReel && <button type="button" onClick={onRetryReel} className="ml-2 underline">Retry playback</button>}
+              {ui(reelPlaybackError)} {onRetryReel && <button type="button" onClick={onRetryReel} className="ml-2 underline">{ui("Retry playback")}</button>}
             </p>
           )}
           {story.moment_video && story.media.length > 0 && (
@@ -125,6 +129,7 @@ export function CommunityStoryGalleryOverlay({
   onCamera,
   onChooseFiles,
   onDone,
+  hubId = null,
 }: {
   thumbnails: Array<{ id: string | number; src: string; type?: "photo" | "video" }>;
   selected: Array<string | number>;
@@ -134,7 +139,10 @@ export function CommunityStoryGalleryOverlay({
   onCamera: () => void;
   onChooseFiles: () => void;
   onDone: () => void;
+  hubId?: number | null;
 }) {
+  const tx = useBasics();
+  const ui = (source: string) => hubId === null ? tx(k(source)) : source;
   return (
     <div className="nia-story-gallery-overlay">
       <StoryGalleryChrome
@@ -146,6 +154,7 @@ export function CommunityStoryGalleryOverlay({
         onCamera={onCamera}
         onChooseFiles={onChooseFiles}
         onDone={onDone}
+        ui={ui}
       />
     </div>
   );

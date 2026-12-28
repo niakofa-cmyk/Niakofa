@@ -29,6 +29,7 @@ import {
   isExchangeSparkFeatureUnavailable,
   validateExchangeSparkVideo,
 } from "@/lib/exchange-spark-upload-rules";
+import { k, useBasics } from "@/lib/basics";
 
 function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(bytes < 1024 * 1024 ? 2 : 1)} MiB`;
@@ -42,6 +43,7 @@ function unavailableMessage(code: string | undefined, message: string): string {
 }
 
 export function CommunityExchangeSparkComposer({ onPublished }: { onPublished: (status: "published" | "pending") => void }) {
+  const tx = useBasics();
   const [open, setOpen] = useState(false);
   const [hasSavedDraft, setHasSavedDraft] = useState(false);
   const [listings, setListings] = useState<ExchangeListing[]>([]);
@@ -416,33 +418,33 @@ export function CommunityExchangeSparkComposer({ onPublished }: { onPublished: (
   };
 
   return (
-    <section id="exchange-spark-composer" className="scroll-mt-24 overflow-hidden rounded-2xl border border-primary/25 bg-card" aria-label="Create an Exchange Spark">
+    <section id="exchange-spark-composer" className="scroll-mt-24 overflow-hidden rounded-2xl border border-primary/25 bg-card" aria-label={tx(k("Create an Exchange Spark"))}>
       <div className="flex flex-wrap items-center justify-between gap-3 p-4">
         <div>
-          <p className="inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.16em] text-primary"><Video className="h-4 w-4" aria-hidden="true" /> Exchange video draft</p>
-          <p className="mt-1 text-sm text-muted-foreground">Create or resume an Exchange Spark video, then connect it to an active post you own.</p>
+          <p className="inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.16em] text-primary"><Video className="h-4 w-4" aria-hidden="true" /> {tx(k("Exchange video draft"))}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{tx(k("Create or resume an Exchange Spark video, then connect it to an active post you own."))}</p>
         </div>
         <button type="button" onClick={() => setOpen((value) => !value)} disabled={busy} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-3.5 py-2 text-sm font-black text-primary-foreground disabled:opacity-60" aria-expanded={open}>
           {open ? <X className="h-4 w-4" aria-hidden="true" /> : <Video className="h-4 w-4" aria-hidden="true" />}
-          {open ? "Close composer" : hasSavedDraft ? "Resume saved video draft" : "Open Spark composer"}
+          {tx(k(open ? "Close composer" : hasSavedDraft ? "Resume saved video draft" : "Open Spark composer"))}
         </button>
       </div>
       {open && (
         <div className="space-y-4 border-t border-border p-4">
-          <p className="text-xs leading-relaxed text-muted-foreground">Exchange Sparks: MP4 or WebM, 64 MiB or smaller, and 60 seconds or shorter. (Moments Sparks can be up to 180 seconds.) Your video is checked before upload and won’t be shown while processing.</p>
-          {unavailable && <div className="rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-sm" role="alert"><p className="font-bold">{unavailable}</p><p className="mt-1 text-xs text-muted-foreground">Direct-binary publishing is currently gated for this environment.</p><Link href="/community/moments" className="mt-2 inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-xs font-black text-primary hover:bg-primary/10">Continue in the legacy Moments composer</Link></div>}
-          {listingsError && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm">{listingsError}</p>}
+          <p className="text-xs leading-relaxed text-muted-foreground">{tx(k("Exchange Sparks: MP4 or WebM, 64 MiB or smaller, and 60 seconds or shorter. (Moments Sparks can be up to 180 seconds.) Your video is checked before upload and won’t be shown while processing."))}</p>
+          {unavailable && <div className="rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-sm" role="alert"><p className="font-bold">{tx(unavailable)}</p><p className="mt-1 text-xs text-muted-foreground">{tx(k("Direct-binary publishing is currently gated for this environment."))}</p><Link href="/community/moments" className="mt-2 inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-xs font-black text-primary hover:bg-primary/10">{tx(k("Continue in the legacy Moments composer"))}</Link></div>}
+          {listingsError && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm">{tx(listingsError)}</p>}
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="space-y-1.5 text-xs font-bold">
-              <span>Connect an active Exchange post</span>
+              <span>{tx(k("Connect an active Exchange post"))}</span>
               <select value={listingId} onChange={(event) => setListingId(event.target.value)} disabled={busy || restoringDraft || Boolean(draftId) || listingsLoading || !listings.length} className="min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm font-normal" data-testid="select-exchange-spark-listing">
-                <option value="">{listingsLoading ? "Loading your posts…" : listings.length ? "Choose your post" : "No active owned posts"}</option>
+                <option value="">{listingsLoading ? tx(k("Loading your posts…")) : listings.length ? tx(k("Choose your post")) : tx(k("No active owned posts"))}</option>
                 {listings.map((listing) => <option key={listing.id} value={listing.id}>{listing.title} · {listing.neighborhood}</option>)}
               </select>
             </label>
             <label className="space-y-1.5 text-xs font-bold">
-              <span>Caption <span className="font-normal text-muted-foreground">(optional)</span></span>
-              <input value={caption} onChange={(event) => setCaption(event.target.value)} maxLength={1000} disabled={busy} className="min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm font-normal" placeholder="What should neighbors know?" data-testid="input-exchange-spark-caption" />
+              <span>{tx(k("Caption"))} <span className="font-normal text-muted-foreground">({tx(k("optional"))})</span></span>
+              <input value={caption} onChange={(event) => setCaption(event.target.value)} maxLength={1000} disabled={busy} className="min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm font-normal" placeholder={tx(k("What should neighbors know?"))} data-testid="input-exchange-spark-caption" />
             </label>
           </div>
           {cameraOpen && <StoryCameraRecorder
@@ -458,28 +460,28 @@ export function CommunityExchangeSparkComposer({ onPublished }: { onPublished: (
           />}
           <input ref={galleryInputRef} type="file" accept="video/mp4,video/webm" className="sr-only" data-testid="input-exchange-spark-video" onChange={(event) => { selectFile(event.target.files?.[0] ?? null); event.target.value = ""; }} />
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => setCameraOpen(true)} disabled={busy} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-xs font-bold disabled:opacity-60" data-testid="button-record-exchange-spark"><Camera className="h-4 w-4 text-primary" aria-hidden="true" /> Record video</button>
-            <button type="button" onClick={() => galleryInputRef.current?.click()} disabled={busy} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-xs font-bold disabled:opacity-60" data-testid="button-choose-exchange-spark"><ImagePlus className="h-4 w-4 text-primary" aria-hidden="true" /> Choose video</button>
-            {file && <div className="flex min-h-10 items-center rounded-xl bg-muted px-3 text-xs" data-testid="text-exchange-spark-file">{file.name} · {formatBytes(file.size)}{durationSeconds !== null ? ` · ${Math.ceil(durationSeconds)} sec` : ""}</div>}
-            {draftId && draftMedia?.status === "pending" && !file && <p className="text-xs text-muted-foreground" role="status">Your upload draft is saved. Select the original video again to resume its secure upload.</p>}
-            {draftId && draftMedia?.status === "ready" && !file && <p className="text-xs text-muted-foreground" role="status">Your video is safely uploaded and ready. You can publish this saved draft without selecting the file again.</p>}
-            {draftId && <button type="button" onClick={() => void startFreshDraft()} disabled={busy} className="min-h-11 rounded-lg border border-border px-3 text-xs font-bold disabled:opacity-60" data-testid="button-start-fresh-exchange-spark">Discard draft and start another</button>}
+            <button type="button" onClick={() => setCameraOpen(true)} disabled={busy} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-xs font-bold disabled:opacity-60" data-testid="button-record-exchange-spark"><Camera className="h-4 w-4 text-primary" aria-hidden="true" /> {tx(k("Record video"))}</button>
+            <button type="button" onClick={() => galleryInputRef.current?.click()} disabled={busy} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-xs font-bold disabled:opacity-60" data-testid="button-choose-exchange-spark"><ImagePlus className="h-4 w-4 text-primary" aria-hidden="true" /> {tx(k("Choose video"))}</button>
+            {file && <div className="flex min-h-10 items-center rounded-xl bg-muted px-3 text-xs" data-testid="text-exchange-spark-file">{file.name} · {formatBytes(file.size)}{durationSeconds !== null ? ` · ${tx(k("{{count}} sec"), { count: Math.ceil(durationSeconds) })}` : ""}</div>}
+            {draftId && draftMedia?.status === "pending" && !file && <p className="text-xs text-muted-foreground" role="status">{tx(k("Your upload draft is saved. Select the original video again to resume its secure upload."))}</p>}
+            {draftId && draftMedia?.status === "ready" && !file && <p className="text-xs text-muted-foreground" role="status">{tx(k("Your video is safely uploaded and ready. You can publish this saved draft without selecting the file again."))}</p>}
+            {draftId && <button type="button" onClick={() => void startFreshDraft()} disabled={busy} className="min-h-11 rounded-lg border border-border px-3 text-xs font-bold disabled:opacity-60" data-testid="button-start-fresh-exchange-spark">{tx(k("Discard draft and start another"))}</button>}
           </div>
-          {fileError && <p role="alert" className="text-sm text-destructive">{fileError}</p>}
-          {error && <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm" data-testid="text-exchange-spark-error">{error}</div>}
+          {fileError && <p role="alert" className="text-sm text-destructive">{tx(fileError)}</p>}
+          {error && <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm" data-testid="text-exchange-spark-error">{tx(error)}</div>}
           {busy && (
             <div className="space-y-2" role="status" aria-live="polite">
-              <div className="flex items-center justify-between gap-3 text-xs"><span className="inline-flex items-center gap-2 font-bold"><Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden="true" />{statusText}</span>{progress > 0 && <span>{progress}% · try {uploadAttempt}/{EXCHANGE_SPARK_UPLOAD_ATTEMPTS}</span>}</div>
-              {progress > 0 && <progress className="h-2 w-full accent-primary" value={progress} max={100} aria-label="Video upload progress" />}
-              <button type="button" onClick={cancelUpload} className="min-h-11 rounded-lg border border-border px-3 text-xs font-bold" data-testid="button-cancel-exchange-spark">Cancel upload</button>
+              <div className="flex items-center justify-between gap-3 text-xs"><span className="inline-flex items-center gap-2 font-bold"><Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden="true" />{tx(statusText)}</span>{progress > 0 && <span>{progress}% · {tx(k("try"))} {uploadAttempt}/{EXCHANGE_SPARK_UPLOAD_ATTEMPTS}</span>}</div>
+              {progress > 0 && <progress className="h-2 w-full accent-primary" value={progress} max={100} aria-label={tx(k("Video upload progress"))} />}
+              <button type="button" onClick={cancelUpload} className="min-h-11 rounded-lg border border-border px-3 text-xs font-bold" data-testid="button-cancel-exchange-spark">{tx(k("Cancel upload"))}</button>
             </div>
           )}
-          {restoringDraft && <p role="status" className="text-sm text-muted-foreground" data-testid="status-restoring-exchange-spark">Restoring your saved Spark draft…</p>}
-          {statusText && !busy && <p role="status" className="rounded-xl border border-primary/30 bg-primary/10 p-3 text-sm" data-testid="status-exchange-spark">{statusText}</p>}
+          {restoringDraft && <p role="status" className="text-sm text-muted-foreground" data-testid="status-restoring-exchange-spark">{tx(k("Restoring your saved Spark draft…"))}</p>}
+          {statusText && !busy && <p role="status" className="rounded-xl border border-primary/30 bg-primary/10 p-3 text-sm" data-testid="status-exchange-spark">{tx(statusText)}</p>}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] text-muted-foreground">Maximum size: {formatBytes(EXCHANGE_SPARK_MAX_BYTES)}</span>
+            <span className="text-[11px] text-muted-foreground">{tx(k("Maximum size: {{size}}"), { size: formatBytes(EXCHANGE_SPARK_MAX_BYTES) })}</span>
             <button type="button" onClick={() => void publish()} disabled={busy || restoringDraft || !listingId || (draftMedia?.status !== "ready" && draftMedia?.status !== "processing" && (!file || Boolean(fileError) || durationSeconds === null)) || draftMedia?.status === "failed"} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-black text-primary-foreground disabled:opacity-50" data-testid="button-publish-exchange-spark">
-              {busy ? "Publishing…" : "Publish Exchange Spark"}
+              {busy ? tx(k("Publishing…")) : tx(k("Publish Exchange Spark"))}
             </button>
           </div>
         </div>

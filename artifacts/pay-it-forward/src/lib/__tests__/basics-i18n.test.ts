@@ -1,18 +1,90 @@
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { expect } from "expect";
-import { basicsEs } from "../../locales/basics";
+import { basicsEn, basicsEs } from "../../locales/basics";
 
 const src = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 const FILES = [
-  "pages/settings.tsx", "pages/dashboard.tsx", "lib/appNavItems.ts",
+  "pages/settings.tsx", "pages/dashboard.tsx", "pages/map.tsx", "lib/appNavItems.ts",
   "components/DesktopSidebar.tsx", "components/MobileNavDrawer.tsx", "components/BottomNav.tsx",
+  "pages/onboarding.tsx", "components/community/CommunityHomeView.tsx",
+  "components/community/CommunityPeopleView.tsx", "components/community/CommunityNotificationsPage.tsx",
+   "components/community/CommunityResourcesView.tsx", "components/community/StoryShareSheet.tsx",
+   "components/community/CommunityExchangeView.tsx",
+   "components/community/CommunityExchangeSparks.tsx",
+   "components/community/CommunityExchangeSparkComposer.tsx",
+   "components/community/ExchangeListingMedia.tsx",
+   "components/community/CommunityMomentsExperience.tsx",
+   "components/community/CreatorInsightsPanel.tsx",
+   "components/community/CommunityStoryRail.tsx",
+    "components/community/CommunityStoryVisual.tsx",
+    "components/community/CommunityStoryRailOverlays.tsx",
+    "components/community/StoryCameraRecorder.tsx",
+  "pages/request-detail.tsx", "pages/request-track.tsx", "components/RequestLifecycleTimeline.tsx",
+  "components/request/ArrivalState.tsx", "components/request/NavigationContext.tsx",
+  "components/request/PaymentPrompt.tsx", "pages/messages.tsx",
+  "components/InAppChat.tsx", "components/messages/ConversationHeader.tsx",
+  "components/messages/ConversationInfoPanel.tsx", "components/messages/ConversationList.tsx",
+  "components/messages/ConversationThread.tsx", "components/messages/MessageComposerWithAttachments.tsx",
+   "components/messages/MessengerMobileHome.tsx", "components/messages/ExchangePickupContextPanel.tsx",
+  "pages/profile.tsx", "pages/wallet.tsx", "pages/request-new.tsx",
 ];
 /** Excluded areas that stay in English. */
 const ENGLISH_ONLY = new Set(["Niakofa Kids", "AI Assistant (Nia)", "Niakofa"]);
+const DYNAMIC_KEYS = [
+  "Add a video",
+  "response.",
+  "Start with what",
+  "you have.",
+  "Choose a video",
+  "Choose from your device",
+  "Select a video response",
+  "Add photos or videos in your chosen order",
+  "Close Spark creator",
+  "Go back to editing",
+  "Create a moment for your neighbors",
+  "Shape your moment",
+  "Choose who can see it",
+  "Open {{name}}'s Sparks",
+  "Choose a photo, a video, or a few words. Your camera stays off until you choose to use it.",
+  "Choose a video",
+  "Choose from your device",
+  "Select a video response",
+  "Add photos or videos in your chosen order",
+  "{{count}} selected for your Spark",
+  "Remove media {{number}}",
+  "Select media {{number}}",
+  "Replies are off",
+  "Reply to this Spark…",
+  "Camera reel stitching failed{{code}}. The original clips are still available in this Moment.",
+  "Exchange Spark · up to 60 seconds",
+  "Moments Spark · up to 180 seconds, in 60-second clips",
+  "Switch to front camera",
+  "Switch to back camera",
+  "Turn torch off",
+  "Turn torch on",
+  "Pause recording",
+  "Resume recording",
+  "Retake Spark video",
+  "Retake Spark photo",
+  "Opening camera…",
+  "Switch to front camera",
+  "Switch to back camera",
+  "Turn torch off",
+  "Turn torch on",
+  "Pause recording",
+  "Resume recording",
+  "Playback was blocked by your browser. Use the video controls to try again.",
+  "The recorded clip preview could not be loaded. Retake it or choose another video.",
+  "Camera or microphone permission was denied. Allow access in your browser settings and try again.",
+  "No camera or microphone was found on this device.",
+  "The camera or microphone is in use by another app. Close it and try again.",
+  "This device cannot use the requested camera. Try another camera.",
+  "Camera access could not be started. Try again.",
+];
 
 function markedStrings(source: string): string[] {
-  return [...source.matchAll(/\b(?:tx|k)\(\s*("(?:[^"\\]|\\.)*")/g)].map((m) => JSON.parse(m[1]!) as string);
+  return [...source.matchAll(/\b(?:tx|k|ui)\(\s*("(?:[^"\\]|\\.)*")/g)].map((m) => JSON.parse(m[1]!) as string);
 }
 
 describe("Spanish basics", () => {
@@ -29,12 +101,28 @@ describe("Spanish basics", () => {
     for (const [english, spanish] of Object.entries(basicsEs)) expect(slots(spanish)).toEqual(slots(english));
   });
 
+  it("registers every source string in both English and Spanish resources", () => {
+    expect(Object.keys(basicsEn).sort()).toEqual(Object.keys(basicsEs).sort());
+    for (const english of Object.keys(basicsEs)) expect(basicsEn[english]).toBe(english);
+  });
+
+  it("has Spanish labels for conditional Spark composer branches", () => {
+    expect(DYNAMIC_KEYS.filter((key) => !(key in basicsEs))).toEqual([]);
+  });
+
   it("leaves payment type names in English", () => {
     for (const [english, spanish] of Object.entries(basicsEs)) {
       for (const name of ["Pay Now", "Pay It Forward", "Goodwill"]) {
         if (english.includes(name)) expect(spanish).toContain(name);
       }
     }
+  });
+
+  it("leaves the user-approved onboarding trust-policy paragraph unchanged", () => {
+    const source = src("pages/onboarding.tsx");
+    const paragraph = "Niakofa uses a trust tier system. The more you help, the higher your tier — unlocking emergency requests and community recognition.";
+    expect(source).toContain(paragraph);
+    expect(markedStrings(source)).not.toContain(paragraph);
   });
 
   it("clears the language on logout and sets the document language", () => {

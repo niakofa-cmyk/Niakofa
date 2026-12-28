@@ -79,6 +79,7 @@ import {
 } from "./CommunityStoryRailOverlays";
 import type { CommunityStory, Effect, StoryAuthor, StoryMedia } from "./story-rail-types";
 import { TEXT_STORY_BACKGROUNDS } from "./story-rail-types";
+import { k, useBasics } from "@/lib/basics";
 import { StoryCameraRecorder } from "./StoryCameraRecorder";
 import { MediaStudio } from "../studio/MediaStudio";
 import { trimVideoFile } from "./story-media-tools";
@@ -128,6 +129,8 @@ export function CommunityStoryRail({
   responseToStoryId?: number | null;
   challengeKey?: string | null;
 }) {
+  const tx = useBasics();
+  const ui = (source: string) => hubId === null ? tx(k(source)) : source;
   const [location, navigate] = useLocation();
   const { currentUser } = useAppContext();
   const userId = currentUser?.id ?? null;
@@ -1815,31 +1818,31 @@ export function CommunityStoryRail({
   };
 
   const toolButtons: Array<{ key: StoryVisualTool; label: string; icon: ReactNode }> = [
-    { key: "music", label: "Audio", icon: <Volume2 size={22} /> },
-    { key: "templates", label: "Templates", icon: <Layers3 size={22} /> },
-    { key: "draw", label: "Draw", icon: <Brush size={22} /> },
-    { key: "stickers", label: "Stickers", icon: <Sticker size={22} /> },
-    { key: "text", label: "Text", icon: <Type size={22} /> },
-    { key: "effects", label: "Effects", icon: <Sparkles size={22} /> },
-    { key: "mention", label: "Mention", icon: <AtSign size={22} /> },
+    { key: "music", label: ui("Audio"), icon: <Volume2 size={22} /> },
+    { key: "templates", label: ui("Templates"), icon: <Layers3 size={22} /> },
+    { key: "draw", label: ui("Draw"), icon: <Brush size={22} /> },
+    { key: "stickers", label: ui("Stickers"), icon: <Sticker size={22} /> },
+    { key: "text", label: ui("Text"), icon: <Type size={22} /> },
+    { key: "effects", label: ui("Effects"), icon: <Sparkles size={22} /> },
+    { key: "mention", label: ui("Mention"), icon: <AtSign size={22} /> },
   ];
 
   return (
     <>
-      {error && !composerOpen && <div role="alert" className="nia-story-error">{error} <button type="button" onClick={() => { setError(null); setRefreshNonce((value) => value + 1); }}>Retry</button></div>}
-      <section className="nia-community-stories-shell" aria-label="Niakofa Community Moments">
+      {error && !composerOpen && <div role="alert" className="nia-story-error">{ui(error)} <button type="button" onClick={() => { setError(null); setRefreshNonce((value) => value + 1); }}>{ui("Retry")}</button></div>}
+      <section className="nia-community-stories-shell" aria-label={ui("Niakofa Community Moments")}>
         {!compact && <header className="nia-community-stories-hero">
           <div className="nia-community-stories-brand">
             <div className="nia-community-stories-mark" aria-hidden="true">N</div>
             <div>
-              <p className="nia-story-kicker">Niakofa Community</p>
-              <h1>Moments</h1>
-              <p>Share • Connect • Build Together</p>
+              <p className="nia-story-kicker">{ui("Niakofa Community")}</p>
+              <h1>{ui("Moments")}</h1>
+              <p>{ui("Share • Connect • Build Together")}</p>
             </div>
           </div>
           <button className="nia-story-pill" type="button" onClick={beginCreateSpark}>
             <span aria-hidden="true">＋</span>
-            Create a Spark
+            {ui("Create a Spark")}
           </button>
         </header>}
 
@@ -1848,7 +1851,8 @@ export function CommunityStoryRail({
           loading={loading}
           onCreate={beginCreateSpark}
           onOpen={openStory}
-          emptyLabel="No Sparks yet. Create the first Spark."
+          emptyLabel={ui("No Sparks yet. Create the first Spark.")}
+          ui={ui}
         />
       </section>
 
@@ -1925,13 +1929,13 @@ export function CommunityStoryRail({
           <div className="nia-story-composer-shell p-8 text-center text-white">
             {draftRecoveryFailed ? (
               <div className="space-y-4">
-                <p>Your saved Spark could not be recovered. The camera is closed so the existing draft is not overwritten.</p>
+                <p>{ui("Your saved Spark could not be recovered. The camera is closed so the existing draft is not overwritten.")}</p>
                 <div className="flex justify-center gap-3">
-                  <button type="button" className="nia-story-gallery-button" onClick={retryDraftRecovery}>Try again</button>
-                  <button type="button" className="nia-story-gallery-button" onClick={closeComposer}>Close Spark Studio</button>
+                  <button type="button" className="nia-story-gallery-button" onClick={retryDraftRecovery}>{ui("Try again")}</button>
+                  <button type="button" className="nia-story-gallery-button" onClick={closeComposer}>{ui("Close Spark Studio")}</button>
                 </div>
               </div>
-            ) : "Recovering your saved Spark…"}
+            ) : ui("Recovering your saved Spark…")}
           </div>
         </div>
       )}
@@ -1939,13 +1943,14 @@ export function CommunityStoryRail({
         <div className="nia-story-composer-overlay">
           <input ref={galleryInput} type="file" accept={responseTargetId ? "video/*" : "image/*,video/*"} multiple className="sr-only" onChange={onFileChange} aria-label={responseTargetId ? "Choose video response clips" : "Choose Spark media"} disabled={trimming} />
           <div className="nia-story-composer-shell">
-            {exchangeDraftRef.current && <div className="flex items-center justify-between gap-3 border-b border-white/20 bg-[#08182b] px-4 py-3 text-xs text-white" role="status"><span>A listing-owned Exchange video draft is saved. Resume with its original listing and video, or discard it.</span><button type="button" onClick={() => void discardDraft()} className="min-h-11 shrink-0 rounded-lg border border-white/40 px-3 font-bold" data-testid="button-discard-exchange-draft">Discard</button></div>}
+            {exchangeDraftRef.current && <div className="flex items-center justify-between gap-3 border-b border-white/20 bg-[#08182b] px-4 py-3 text-xs text-white" role="status"><span>{ui("A listing-owned Exchange video draft is saved. Resume with its original listing and video, or discard it.")}</span><button type="button" onClick={() => void discardDraft()} className="min-h-11 shrink-0 rounded-lg border border-white/40 px-3 font-bold" data-testid="button-discard-exchange-draft">{ui("Discard")}</button></div>}
             <SparkComposerChrome
               step={studioStep}
               onStep={(next) => { void moveToStudioStep(next); }}
               canContinue={Boolean(caption.trim() || gallerySelection.length)}
               allowText={!responseTargetId}
-              sourceContext={responseTargetId ? `This is a video response to Moment ${responseTargetId}.` : undefined}
+              sourceContext={responseTargetId ? ui("This is a video response to Moment {{id}}.").replace("{{id}}", String(responseTargetId)) : undefined}
+              ui={ui}
               sourceText={caption}
               onSourceTextChange={updateSourceCaption}
               preview={(
@@ -1965,9 +1970,9 @@ export function CommunityStoryRail({
                       }} >{previewCaptionsTrackUrl && <track kind="captions" src={previewCaptionsTrackUrl} srcLang="und" label="Creator captions" default />}</video> : <img src={selectedFileUrl} alt={momentAccessibility.momentAltTexts[previewFileIndex] || `Spark photo attachment ${previewFileIndex + 1}`} className="h-full w-full object-contain" style={{ filter }} />
                     ) : !caption ? (
                       <div className="nia-story-text-preview">
-                        <span>Niakofa / Spark</span>
-                        <p>Your words belong here.</p>
-                        <small>Write a few words below to begin</small>
+                         <span>Niakofa / Spark</span>
+                         <p>{ui("Your words belong here.")}</p>
+                         <small>{ui("Write a few words below to begin")}</small>
                       </div>
                     ) : null}
                   </div>
@@ -1989,28 +1994,28 @@ export function CommunityStoryRail({
               galleryCount={files.length}
             >
               <div className="nia-story-composer__form">
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-white/75" aria-live="polite">
-                  <span>{draftReady ? draftError ? "Local save unavailable" : draftSaved ? "Draft saved on this device" : "Saving draft…" : "Recovering your draft…"}</span>
-                  {(files.length > 0 || caption.trim() || momentAccessibility.momentTagsInput.trim() || exchangeDraftRef.current) && <button type="button" className="min-h-11 rounded-lg border border-white/30 px-3 py-2 font-semibold" onClick={() => void discardDraft()} disabled={publishing || pendingCameraReelStoryId !== null} data-testid="button-discard-studio-draft">Discard draft</button>}
+               <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-white/75" aria-live="polite">
+                 <span>{ui(draftReady ? draftError ? "Local save unavailable" : draftSaved ? "Draft saved on this device" : "Saving draft…" : "Recovering your draft…")}</span>
+                 {(files.length > 0 || caption.trim() || momentAccessibility.momentTagsInput.trim() || exchangeDraftRef.current) && <button type="button" className="min-h-11 rounded-lg border border-white/30 px-3 py-2 font-semibold" onClick={() => void discardDraft()} disabled={publishing || pendingCameraReelStoryId !== null} data-testid="button-discard-studio-draft">{ui("Discard draft")}</button>}
                 </div>
                 {draftError && <p role="alert" className="mb-2 rounded-xl border border-amber-300/40 bg-amber-300/10 p-3 text-xs text-amber-100">{draftError} Keep this tab open or try editing again to save.</p>}
                 {error && <p role="alert" className="mb-2 rounded-xl border border-rose-300/20 bg-rose-300/10 px-3 py-2 text-xs text-rose-100">{error}</p>}
-                {checkingStudioDuration && <p role="status" className="mb-2 rounded-xl border border-primary/30 bg-primary/10 p-3 text-xs">Checking selected video lengths…</p>}
-                {validCameraClipReel && <p role="status" className="mb-2 rounded-xl border border-primary/30 bg-primary/10 p-3 text-xs">Camera-recorded clips will be stitched into one Spark video. Reordering or removing these clips keeps the stitch sequence; adding library media turns camera-only stitching off.</p>}
-                {pendingCameraReelStoryId !== null && <button type="button" onClick={() => void retryCameraClipStitching()} disabled={publishing} className="mb-3 min-h-11 rounded-xl border border-amber-300/50 px-4 text-xs font-bold text-amber-100 disabled:opacity-50" data-testid="button-retry-camera-reel">Retry stitching — Spark already posted</button>}
-                {publishing && publishStatus && <div role="status" aria-live="polite" className="mb-3 rounded-xl border border-primary/30 bg-primary/10 p-3 text-xs"><p>{publishStatus}{publishProgress ? ` ${publishProgress}%` : ""}</p>{publishProgress > 0 && <progress aria-label="Spark upload progress" value={publishProgress} max={100} className="mt-2 w-full" />}<button type="button" className="mt-2 min-h-11 rounded-lg border border-white/20 px-3 font-bold" onClick={() => publishControllerRef.current?.abort()}>Cancel upload</button></div>}
+                 {checkingStudioDuration && <p role="status" className="mb-2 rounded-xl border border-primary/30 bg-primary/10 p-3 text-xs">{ui("Checking selected video lengths…")}</p>}
+                 {validCameraClipReel && <p role="status" className="mb-2 rounded-xl border border-primary/30 bg-primary/10 p-3 text-xs">{ui("Camera-recorded clips will be stitched into one Spark video. Reordering or removing these clips keeps the stitch sequence; adding library media turns camera-only stitching off.")}</p>}
+                 {pendingCameraReelStoryId !== null && <button type="button" onClick={() => void retryCameraClipStitching()} disabled={publishing} className="mb-3 min-h-11 rounded-xl border border-amber-300/50 px-4 text-xs font-bold text-amber-100 disabled:opacity-50" data-testid="button-retry-camera-reel">{ui("Retry stitching — Spark already posted")}</button>}
+                 {publishing && publishStatus && <div role="status" aria-live="polite" className="mb-3 rounded-xl border border-primary/30 bg-primary/10 p-3 text-xs"><p>{ui(publishStatus)}{publishProgress ? ` ${publishProgress}%` : ""}</p>{publishProgress > 0 && <progress aria-label={ui("Spark upload progress")} value={publishProgress} max={100} className="mt-2 w-full" />}<button type="button" className="mt-2 min-h-11 rounded-lg border border-white/20 px-3 font-bold" onClick={() => publishControllerRef.current?.abort()}>{ui("Cancel upload")}</button></div>}
                 {studioStep === "destination" ? <>
-                  <div className="nia-story-destination-intro"><p className="nia-story-kicker">The final step</p><h2>Where should<br /><em>this Spark land?</em></h2><p>Choose who gets to see your moment before it goes live.</p></div>
-                    {responseTargetId && <p className="mb-3 rounded-xl border border-primary/30 bg-primary/10 p-3 text-xs text-white/85" role="status" data-testid="status-video-response-context">Video response to Moment {responseTargetId}. This will be shared with your Community using the existing Studio upload and review flow.</p>}
-                    {activeChallengeKey && <p className="mb-3 rounded-xl border border-secondary/30 bg-secondary/10 p-3 text-xs text-white/85" role="status" data-testid="status-weekly-challenge-context">Your Spark will join this week’s community prompt.</p>}
+                   <div className="nia-story-destination-intro"><p className="nia-story-kicker">{ui("The final step")}</p><h2>{ui("Where should this Spark land?")}</h2><p>{ui("Choose who gets to see your moment before it goes live.")}</p></div>
+                     {responseTargetId && <p className="mb-3 rounded-xl border border-primary/30 bg-primary/10 p-3 text-xs text-white/85" role="status" data-testid="status-video-response-context">{ui("Video response to Moment {{id}}. This will be shared with your Community using the existing Studio upload and review flow.").replace("{{id}}", String(responseTargetId))}</p>}
+                     {activeChallengeKey && <p className="mb-3 rounded-xl border border-secondary/30 bg-secondary/10 p-3 text-xs text-white/85" role="status" data-testid="status-weekly-challenge-context">{ui("Your Spark will join this week’s community prompt.")}</p>}
                   <div className="nia-story-destination-card">
                     <Users size={22} />
-                    <div><label htmlFor="story-audience">Your audience</label><p data-testid="status-community-posting-scope" role="status">{audience === "hub" ? "Posting to: This Hub — only its members" : "Posting to: Your Community — approved community members"}</p></div>
-                    <select id="story-audience" value={audience} onChange={(event) => { setAudience(event.target.value as "community" | "hub"); uploadedIdsRef.current = []; publishAssetIdsRef.current = []; setUploadedIds([]); }} disabled={!hubId || publishing || Boolean(responseTargetId)} aria-label="Spark audience"><option value="community">Community</option>{hubId && <option value="hub">This Hub</option>}</select>
+                     <div><label htmlFor="story-audience">{ui("Your audience")}</label><p data-testid="status-community-posting-scope" role="status">{ui(audience === "hub" ? "Posting to: This Hub — only its members" : "Posting to: Your Community — approved community members")}</p></div>
+                     <select id="story-audience" value={audience} onChange={(event) => { setAudience(event.target.value as "community" | "hub"); uploadedIdsRef.current = []; publishAssetIdsRef.current = []; setUploadedIds([]); }} disabled={!hubId || publishing || Boolean(responseTargetId)} aria-label={ui("Spark audience")}><option value="community">{ui("Community")}</option>{hubId && <option value="hub">{ui("This Hub")}</option>}</select>
                   </div>
                   {!exchangeListingId && <div className="nia-story-destination-card nia-story-destination-card__full">
-                    <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={archiveEnabled} onChange={(event) => setArchiveEnabled(event.target.checked)} disabled={publishing} className="h-4 w-4 accent-teal-500" data-testid="input-archive-moment-setting" /><span><strong>Keep a private archive copy</strong><small className="mt-0.5 block text-xs text-white/60">Only you can browse Moments you choose to save.</small></span></label>
-                    <label className="mt-3 flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={remixEnabled} onChange={(event) => setRemixEnabled(event.target.checked)} disabled={publishing} className="h-4 w-4 accent-teal-500" data-testid="input-remix-moment-setting" /><span><strong>Allow video responses</strong><small className="mt-0.5 block text-xs text-white/60">Neighbors can add a short, kind video response in your Community.</small></span></label>
+                     <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={archiveEnabled} onChange={(event) => setArchiveEnabled(event.target.checked)} disabled={publishing} className="h-4 w-4 accent-teal-500" data-testid="input-archive-moment-setting" /><span><strong>{ui("Keep a private archive copy")}</strong><small className="mt-0.5 block text-xs text-white/60">{ui("Only you can browse Moments you choose to save.")}</small></span></label>
+                     <label className="mt-3 flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={remixEnabled} onChange={(event) => setRemixEnabled(event.target.checked)} disabled={publishing} className="h-4 w-4 accent-teal-500" data-testid="input-remix-moment-setting" /><span><strong>{ui("Allow video responses")}</strong><small className="mt-0.5 block text-xs text-white/60">{ui("Neighbors can add a short, kind video response in your Community.")}</small></span></label>
                   </div>}
                   {familyStoryDurationMs !== null
                     && familyStoryDurationMs > FAMILY_STORY_CANDIDATE_DURATION_MS && (
@@ -2300,27 +2305,27 @@ export function CommunityStoryRail({
                 <textarea value={caption} onChange={(event) => updateCaption(event.target.value)} maxLength={1000} rows={2} className="mt-3 w-full resize-none rounded-2xl border border-white/20 bg-white/10 p-3 text-sm text-white outline-none focus:border-primary" placeholder="Add text to your Spark…" />
                  <div className="mt-4 space-y-4 rounded-2xl border border-white/15 bg-black/15 p-3" data-testid="panel-moment-accessibility">
                    <div>
-                     <label htmlFor="spark-moment-tags" className="block text-xs font-bold text-white/85">Moment tags <span className="font-normal text-white/55">(optional, up to 10)</span></label>
-                     <input id="spark-moment-tags" value={momentAccessibility.momentTagsInput} onChange={(event) => setMomentAccessibility((current) => ({ ...current, momentTagsInput: event.target.value.slice(0, 320) }))} maxLength={320} className="mt-2 min-h-11 w-full rounded-xl border border-white/20 bg-slate-950/60 px-3 text-sm text-white placeholder:text-white/35" placeholder="community, art, celebration" aria-describedby="spark-moment-tags-help" data-testid="input-spark-moment-tags" />
-                     <p id="spark-moment-tags-help" className="mt-1 text-[11px] leading-4 text-white/55">Separate tags with commas. Letters, numbers, and hyphens only; saved as lowercase.</p>
+                      <label htmlFor="spark-moment-tags" className="block text-xs font-bold text-white/85">{ui("Moment tags")} <span className="font-normal text-white/55">{ui("(optional, up to 10)")}</span></label>
+                      <input id="spark-moment-tags" value={momentAccessibility.momentTagsInput} onChange={(event) => setMomentAccessibility((current) => ({ ...current, momentTagsInput: event.target.value.slice(0, 320) }))} maxLength={320} className="mt-2 min-h-11 w-full rounded-xl border border-white/20 bg-slate-950/60 px-3 text-sm text-white placeholder:text-white/35" placeholder={ui("community, art, celebration")} aria-describedby="spark-moment-tags-help" data-testid="input-spark-moment-tags" />
+                      <p id="spark-moment-tags-help" className="mt-1 text-[11px] leading-4 text-white/55">{ui("Separate tags with commas. Letters, numbers, and hyphens only; saved as lowercase.")}</p>
                    </div>
                    {selectedPreviewFile && (selectedPreviewFile.type.startsWith("image/") || selectedPreviewFile.type.startsWith("video/")) && (
                      <div className="space-y-3 border-t border-white/10 pt-3">
-                       <p className="text-xs font-bold text-white/85">Accessibility for attachment {previewFileIndex + 1}: <span className="font-normal text-white/65">{selectedPreviewFile.name}</span></p>
-                       <label htmlFor="spark-moment-alt" className="block text-xs font-bold text-white/85">Alternative text <span className="font-normal text-white/55">(required, up to 250 characters)</span>
-                         <textarea id="spark-moment-alt" value={momentAccessibility.momentAltTexts[previewFileIndex] ?? ""} onChange={(event) => setMomentAccessibility((current) => ({ ...current, momentAltTexts: { ...current.momentAltTexts, [previewFileIndex]: event.target.value } }))} maxLength={250} rows={2} className="mt-2 w-full rounded-xl border border-white/20 bg-slate-950/60 px-3 py-2 text-sm text-white placeholder:text-white/35" placeholder="Describe the important visual information" data-testid="input-spark-moment-alt" />
+                        <p className="text-xs font-bold text-white/85">{ui("Accessibility for attachment {{number}}:").replace("{{number}}", String(previewFileIndex + 1))} <span className="font-normal text-white/65">{selectedPreviewFile.name}</span></p>
+                        <label htmlFor="spark-moment-alt" className="block text-xs font-bold text-white/85">{ui("Alternative text")} <span className="font-normal text-white/55">{ui("(required, up to 250 characters)")}</span>
+                          <textarea id="spark-moment-alt" value={momentAccessibility.momentAltTexts[previewFileIndex] ?? ""} onChange={(event) => setMomentAccessibility((current) => ({ ...current, momentAltTexts: { ...current.momentAltTexts, [previewFileIndex]: event.target.value } }))} maxLength={250} rows={2} className="mt-2 w-full rounded-xl border border-white/20 bg-slate-950/60 px-3 py-2 text-sm text-white placeholder:text-white/35" placeholder={ui("Describe the important visual information")} data-testid="input-spark-moment-alt" />
                        </label>
-                       {selectedPreviewFile.type.startsWith("video/") && <label htmlFor="spark-moment-captions" className="block text-xs font-bold text-white/85">Creator video captions <span className="font-normal text-white/55">(optional plain-text WebVTT)</span>
+                        {selectedPreviewFile.type.startsWith("video/") && <label htmlFor="spark-moment-captions" className="block text-xs font-bold text-white/85">{ui("Creator video captions")} <span className="font-normal text-white/55">{ui("(optional plain-text WebVTT)")}</span>
                          <textarea id="spark-moment-captions" value={momentAccessibility.momentCaptionsVtt[previewFileIndex] ?? ""} onChange={(event) => setMomentAccessibility((current) => ({ ...current, momentCaptionsVtt: { ...current.momentCaptionsVtt, [previewFileIndex]: event.target.value } }))} maxLength={64 * 1024} rows={4} className="mt-2 w-full rounded-xl border border-white/20 bg-slate-950/60 px-3 py-2 font-mono text-xs text-white placeholder:text-white/35" placeholder={"WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nSpoken words"} aria-describedby="spark-moment-captions-help" data-testid="input-spark-moment-captions" />
-                         <span id="spark-moment-captions-help" className="mt-1 block font-normal text-white/55">Plain-text cues only, ending within this video and the 180-second Moment limit.</span>
+                          <span id="spark-moment-captions-help" className="mt-1 block font-normal text-white/55">{ui("Plain-text cues only, ending within this video and the 180-second Moment limit.")}</span>
                        </label>}
                      </div>
                    )}
-                   {exchangeListingId && <p role="status" className="text-[11px] leading-4 text-amber-100">Moment tags and attachment descriptions are not sent to Exchange Sparks. Clear these fields or unlink the listing before publishing.</p>}
+                    {exchangeListingId && <p role="status" className="text-[11px] leading-4 text-amber-100">{ui("Moment tags and attachment descriptions are not sent to Exchange Sparks. Clear these fields or unlink the listing before publishing.")}</p>}
                  </div>
                 <div className="mt-3 flex items-center justify-between gap-2">
-                  <p className="text-[10px] leading-relaxed text-white/55">Original audio is preserved. Apply trim to replace the clip before upload; visual effects remain preview-only. Text and stickers stay with your Spark.</p>
-                  {files.length > 0 && <button type="button" disabled={trimming} onClick={() => { setFiles([]); setGallerySelection([]); setCameraClipReelMarker(null); if (pendingCameraReelStoryId === null) cameraReelAssetIdsRef.current = []; setMomentAccessibility((current) => ({ ...current, momentAltTexts: {}, momentCaptionsVtt: {} })); setTrimPreview({}); setCoverTimes({}); }} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-white/20 px-3 text-xs font-bold"><Trash2 className="h-4 w-4" /> Clear</button>}
+                   <p className="text-[10px] leading-relaxed text-white/55">{ui("Original audio is preserved. Apply trim to replace the clip before upload; visual effects remain preview-only. Text and stickers stay with your Spark.")}</p>
+                   {files.length > 0 && <button type="button" disabled={trimming} onClick={() => { setFiles([]); setGallerySelection([]); setCameraClipReelMarker(null); if (pendingCameraReelStoryId === null) cameraReelAssetIdsRef.current = []; setMomentAccessibility((current) => ({ ...current, momentAltTexts: {}, momentCaptionsVtt: {} })); setTrimPreview({}); setCoverTimes({}); }} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-white/20 px-3 text-xs font-bold"><Trash2 className="h-4 w-4" /> {ui("Clear")}</button>}
                 </div>
                 </>}
               </div>
@@ -2334,6 +2339,7 @@ export function CommunityStoryRail({
         onGallery={() => { setCameraOpen(false); setGalleryOpen(true); }}
         onText={() => { setCameraOpen(false); setStudioStep("edit"); setTool(null); }}
         allowText={!responseTargetId}
+        ui={ui}
       />}
 
       {selectedStory && selectedAuthor && (
@@ -2401,6 +2407,7 @@ export function CommunityStoryRail({
           onCamera={() => { if (!trimming) { setGalleryOpen(false); setCameraOpen(true); } }}
           onChooseFiles={() => galleryInput.current?.click()}
           onDone={() => setGalleryOpen(false)}
+          hubId={hubId}
         />
       )}
       {shareStoryId !== null && selectedStory?.id === shareStoryId && (

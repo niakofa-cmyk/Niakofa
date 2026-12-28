@@ -127,7 +127,7 @@ test("fresh Sparks open the camera after scoped draft recovery, while restored w
   assert.match(storyRail, /draftRecoveryFailed \|\| activeScopeRef\.current !== scopeKey \|\| recoveredScopeRef\.current !== scopeKey\) return draftQueueRef\.current/);
   assert.match(storyRail, /draftRecoveryFailed \|\| !userId \|\| activeScopeRef\.current !== scopeKey \|\| recoveredScopeRef\.current !== scopeKey\) return;/);
   assert.match(storyRail, /Your saved Spark could not be recovered\. The camera is closed so the existing draft is not overwritten\./);
-  assert.match(storyRail, /onClick=\{retryDraftRecovery\}>Try again/);
+  assert.match(storyRail, /onClick=\{retryDraftRecovery\}>\{ui\("Try again"\)\}/);
   assert.match(storyRail, /if \(hasStudioWork\) setStudioStep\("edit"\);\s*else closeComposer\(\);/);
   assert.match(storyRail, /if \(cameraOpen\) \{ cancelCamera\(\); return; \}/);
   assert.match(storyRail, /composerOpen && !cameraOpen && draftReady && !draftRecoveryFailed && activeScopeRef\.current === scopeKey && recoveredScopeRef\.current === scopeKey && studioEntryInitializedRef\.current/);

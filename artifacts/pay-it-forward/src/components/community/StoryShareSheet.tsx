@@ -6,6 +6,7 @@ import { MessageAvatar } from "@/components/messages/MessageAvatar";
 import { authHeaders } from "@/lib/auth";
 import { sendStoryContextMessage, shareStory } from "@/lib/community-story-client";
 import { trackCommunityContent } from "@/lib/communityMediaAnalytics";
+import { k, useBasics } from "@/lib/basics";
 import { buildMomentsSparkHref } from "./CommunityExperienceContract";
 
 type Person = { id: number; name: string; avatar_url: string | null };
@@ -23,6 +24,7 @@ export function StoryShareSheet({
   onClose: () => void;
   onShared?: () => void;
 }) {
+  const tx = useBasics();
   const [query, setQuery] = useState("");
   const [people, setPeople] = useState<Person[]>([]);
   const [message, setMessage] = useState("");
@@ -41,7 +43,7 @@ export function StoryShareSheet({
       onShared?.();
       trackCommunityContent("community_spark_shared", { spark_id: storyId });
     } catch {
-      setLinkStatus(`${successMessage} The share count could not be updated.`);
+      setLinkStatus(`${successMessage} ${tx(k("The share count could not be updated."))}`);
     }
   }
 
@@ -49,10 +51,10 @@ export function StoryShareSheet({
     setLinkStatus("");
     try {
       await navigator.clipboard.writeText(sparkUrl);
-      setLinkStatus("Spark link copied.");
-      await recordLinkShare("Spark link copied.");
+      setLinkStatus(tx(k("Spark link copied.")));
+      await recordLinkShare(tx(k("Spark link copied.")));
     } catch {
-      setLinkStatus("Could not copy the link. Select the link above and copy it.");
+      setLinkStatus(tx(k("Could not copy the link. Select the link above and copy it.")));
     }
   }
 
@@ -64,11 +66,11 @@ export function StoryShareSheet({
 
     setLinkStatus("");
     try {
-      await navigator.share({ title: "Niakofa · Community Spark", url: sparkUrl });
-      await recordLinkShare("Spark link shared.");
+      await navigator.share({ title: tx(k("Niakofa · Community Spark")), url: sparkUrl });
+      await recordLinkShare(tx(k("Spark link shared.")));
     } catch (reason) {
       if (!(reason instanceof Error && reason.name === "AbortError")) {
-        setLinkStatus("Could not open the sharing menu. Copy the link above instead.");
+        setLinkStatus(tx(k("Could not open the sharing menu. Copy the link above instead.")));
       }
     }
   }
@@ -114,27 +116,27 @@ export function StoryShareSheet({
       trackCommunityContent("community_spark_shared", { spark_id: storyId });
       onClose();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not share the Spark.");
+      setError(tx(k("Could not share the Spark.")));
     } finally {
       setSendingTo(null);
     }
   }
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/70 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label="Share Spark">
+    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/70 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label={tx(k("Share Spark"))}>
       <div className="w-full max-w-md rounded-3xl border border-border bg-background p-4 shadow-2xl">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-primary">Community Spark</p>
-            <h2 className="mt-1 font-black">Share this Spark</h2>
+            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-primary">{tx(k("Community Spark"))}</p>
+            <h2 className="mt-1 font-black">{tx(k("Share this Spark"))}</h2>
           </div>
-          <button type="button" onClick={onClose} className="rounded-full p-2 text-muted-foreground hover:bg-muted" aria-label="Close Spark share sheet">
+          <button type="button" onClick={onClose} className="rounded-full p-2 text-muted-foreground hover:bg-muted" aria-label={tx(k("Close Spark share sheet"))}>
             <X className="h-5 w-5" />
           </button>
         </div>
         <div className="mt-4 rounded-2xl border border-border bg-card p-3">
           <label htmlFor={`spark-share-link-${storyId}`} className="text-xs font-bold text-muted-foreground">
-            Link to this Spark
+             {tx(k("Link to this Spark"))}
           </label>
           <div className="mt-2 flex gap-2">
             <input
@@ -143,7 +145,7 @@ export function StoryShareSheet({
               value={sparkUrl}
               readOnly
               onFocus={(event) => event.currentTarget.select()}
-              aria-label="Shareable Spark link"
+              aria-label={tx(k("Shareable Spark link"))}
               className="min-h-11 min-w-0 flex-1 rounded-lg border border-border bg-background px-2 text-xs"
             />
             <button
@@ -153,7 +155,7 @@ export function StoryShareSheet({
               data-testid="button-copy-spark-link"
             >
               <Copy className="h-4 w-4" aria-hidden="true" />
-              Copy link
+              {tx(k("Copy link"))}
             </button>
           </div>
           {typeof navigator !== "undefined" && typeof navigator.share === "function" && (
@@ -164,11 +166,11 @@ export function StoryShareSheet({
               data-testid="button-share-spark-link"
             >
               <Share2 className="h-4 w-4" aria-hidden="true" />
-              Share with another app
+              {tx(k("Share with another app"))}
             </button>
           )}
           <p className="mt-2 text-xs text-muted-foreground">
-            Only people allowed to view this Community or Hub Spark can open its link.
+            {tx(k("Only people allowed to view this Community or Hub Spark can open its link."))}
           </p>
           {linkStatus && <p className="mt-2 text-xs text-muted-foreground" role="status" aria-live="polite">{linkStatus}</p>}
         </div>
@@ -177,7 +179,7 @@ export function StoryShareSheet({
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search a neighbor"
+            placeholder={tx(k("Search a neighbor"))}
             className="min-h-11 w-full rounded-xl border border-border bg-card pl-9 pr-3 text-sm outline-none focus:border-primary"
             autoFocus
           />
@@ -187,12 +189,12 @@ export function StoryShareSheet({
           onChange={(event) => setMessage(event.target.value)}
           maxLength={500}
           rows={3}
-          placeholder="Add a message (optional)"
+          placeholder={tx(k("Add a message (optional)"))}
           className="mt-2 w-full resize-none rounded-xl border border-border bg-card p-3 text-sm outline-none focus:border-primary"
         />
         {error && <p role="alert" className="mt-2 rounded-xl bg-rose-500/10 px-3 py-2 text-xs text-rose-200">{error}</p>}
         <div className="mt-3 max-h-64 overflow-y-auto">
-          {query.trim().length >= 2 && !people.length && <p className="px-3 py-4 text-center text-xs text-muted-foreground">No approved neighbors found.</p>}
+          {query.trim().length >= 2 && !people.length && <p className="px-3 py-4 text-center text-xs text-muted-foreground">{tx(k("No approved neighbors found."))}</p>}
           {people.map((person) => (
             <button
               key={person.id}

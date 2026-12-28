@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { FileImage, FileText, Link2, Loader2, MapPinned, Paperclip, Send, Sparkles, X } from "lucide-react";
+import { k, useBasics } from "@/lib/basics";
 
 export type PendingAttachment = {
   data_url: string;
@@ -47,6 +48,7 @@ export function MessageComposerWithAttachments(props: {
   onContextsChange: (value: PendingContext[]) => void;
   onSend: () => void;
 }) {
+  const tx = useBasics();
   const inputRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -57,15 +59,15 @@ export function MessageComposerWithAttachments(props: {
 
     for (const file of Array.from(files)) {
       if (next.length >= MAX_ATTACHMENTS) {
-        setError(`You can attach up to ${MAX_ATTACHMENTS} files per message.`);
+        setError(tx(k("You can attach up to {{count}} files per message."), { count: MAX_ATTACHMENTS }));
         break;
       }
       if (!ACCEPTED_TYPES.has(file.type)) {
-        setError(`${file.name} is not a supported attachment type.`);
+        setError(tx(k("{{file}} is not a supported attachment type."), { file: file.name }));
         continue;
       }
       if (file.size > MAX_BYTES) {
-        setError(`${file.name} is larger than 5 MB.`);
+        setError(tx(k("{{file}} is larger than 5 MB."), { file: file.name }));
         continue;
       }
       try {
@@ -75,7 +77,7 @@ export function MessageComposerWithAttachments(props: {
           mime_type: file.type,
         });
       } catch {
-        setError(`Could not read ${file.name}.`);
+        setError(tx(k("Could not read {{file}}."), { file: file.name }));
       }
     }
     props.onAttachmentsChange(next);
@@ -83,44 +85,44 @@ export function MessageComposerWithAttachments(props: {
   }
 
   function addLink() {
-    const rawUrl = window.prompt("Paste a link to share");
+    const rawUrl = window.prompt(tx(k("Paste a link to share")));
     if (!rawUrl?.trim()) return;
     try {
       const url = new URL(rawUrl.trim());
       if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("unsupported protocol");
       if (props.attachments.length + props.contexts.length >= MAX_ATTACHMENTS) {
-        setError(`You can attach up to ${MAX_ATTACHMENTS} items per message.`);
+        setError(tx(k("You can attach up to {{count}} items per message."), { count: MAX_ATTACHMENTS }));
         return;
       }
-      const label = window.prompt("Link label (optional)", url.hostname) || url.hostname;
+      const label = window.prompt(tx(k("Link label (optional)")), url.hostname) || url.hostname;
       props.onContextsChange([...props.contexts, { type: "link", url: url.toString(), label: label.trim().slice(0, 255) || url.hostname }]);
       setError(null);
     } catch {
-      setError("Enter a valid HTTP or HTTPS link.");
+      setError(tx(k("Enter a valid HTTP or HTTPS link.")));
     }
   }
 
   function addLocation() {
     if (!navigator.geolocation) {
-      setError("Location sharing is not available in this browser.");
+      setError(tx(k("Location sharing is not available in this browser.")));
       return;
     }
     if (props.attachments.length + props.contexts.length >= MAX_ATTACHMENTS) {
-      setError(`You can attach up to ${MAX_ATTACHMENTS} items per message.`);
+      setError(tx(k("You can attach up to {{count}} items per message."), { count: MAX_ATTACHMENTS }));
       return;
     }
     setError(null);
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
-        const label = window.prompt("Location label (optional)", "Shared location") || "Shared location";
+        const label = window.prompt(tx(k("Location label (optional)")), tx(k("Shared location"))) || tx(k("Shared location"));
         props.onContextsChange([...props.contexts, {
           type: "location",
           latitude: Number(coords.latitude.toFixed(6)),
           longitude: Number(coords.longitude.toFixed(6)),
-          label: label.trim().slice(0, 255) || "Shared location",
+          label: label.trim().slice(0, 255) || tx(k("Shared location")),
         }]);
       },
-      () => setError("Location permission was not granted."),
+      () => setError(tx(k("Location permission was not granted."))),
       { enableHighAccuracy: true, timeout: 10_000, maximumAge: 60_000 },
     );
   }
@@ -134,7 +136,7 @@ export function MessageComposerWithAttachments(props: {
       onSubmit={(event) => { event.preventDefault(); if (canSend) props.onSend(); }}
     >
       {props.attachments.length > 0 && (
-        <div className="flex flex-wrap gap-2" aria-label="Pending attachments">
+        <div className="flex flex-wrap gap-2" aria-label={tx(k("Pending attachments"))}>
           {props.attachments.map((file, index) => (
             <div key={`${file.original_name}-${index}`} className="flex max-w-full items-center gap-2 rounded-xl border border-border px-2 py-1.5 text-xs">
               {file.mime_type?.startsWith("image/") ? <FileImage className="h-3.5 w-3.5 shrink-0" /> : <FileText className="h-3.5 w-3.5 shrink-0" />}
@@ -142,7 +144,7 @@ export function MessageComposerWithAttachments(props: {
               <button
                 type="button"
                 onClick={() => props.onAttachmentsChange(props.attachments.filter((_, itemIndex) => itemIndex !== index))}
-                aria-label={`Remove ${file.original_name}`}
+                aria-label={tx(k("Remove {{name}}"), { name: file.original_name })}
                 className="rounded p-1 hover:bg-muted"
               >
                 <X className="h-3.5 w-3.5" />
@@ -152,12 +154,12 @@ export function MessageComposerWithAttachments(props: {
         </div>
       )}
       {props.contexts.length > 0 && (
-        <div className="flex flex-wrap gap-2" aria-label="Pending shared context">
+        <div className="flex flex-wrap gap-2" aria-label={tx(k("Pending shared context"))}>
           {props.contexts.map((context, index) => (
             <div key={`${context.type}-${index}`} className="flex max-w-full items-center gap-2 rounded-xl border border-primary/20 bg-primary/5 px-2 py-1.5 text-xs text-primary">
               {context.type === "link" ? <Link2 className="h-3.5 w-3.5 shrink-0" /> : context.type === "location" ? <MapPinned className="h-3.5 w-3.5 shrink-0" /> : <Sparkles className="h-3.5 w-3.5 shrink-0" />}
               <span className="max-w-40 truncate">{context.label}</span>
-              <button type="button" onClick={() => props.onContextsChange(props.contexts.filter((_, itemIndex) => itemIndex !== index))} aria-label={`Remove ${context.label}`} className="rounded p-1 hover:bg-muted">
+              <button type="button" onClick={() => props.onContextsChange(props.contexts.filter((_, itemIndex) => itemIndex !== index))} aria-label={tx(k("Remove {{name}}"), { name: context.label })} className="rounded p-1 hover:bg-muted">
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
@@ -181,14 +183,14 @@ export function MessageComposerWithAttachments(props: {
           onClick={() => inputRef.current?.click()}
           disabled={props.working || props.attachments.length >= MAX_ATTACHMENTS}
           className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-2xl border border-border disabled:opacity-50"
-          aria-label="Add attachment"
+          aria-label={tx(k("Add attachment"))}
         >
           <Paperclip className="h-4 w-4" />
         </button>
-        <button type="button" onClick={addLink} disabled={props.working} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border text-muted-foreground hover:bg-muted disabled:opacity-50" aria-label="Share a link">
+        <button type="button" onClick={addLink} disabled={props.working} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border text-muted-foreground hover:bg-muted disabled:opacity-50" aria-label={tx(k("Share a link"))}>
           <Link2 className="h-4 w-4" />
         </button>
-        <button type="button" onClick={addLocation} disabled={props.working} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border text-muted-foreground hover:bg-muted disabled:opacity-50" aria-label="Share your location">
+        <button type="button" onClick={addLocation} disabled={props.working} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border text-muted-foreground hover:bg-muted disabled:opacity-50" aria-label={tx(k("Share your location"))}>
           <MapPinned className="h-4 w-4" />
         </button>
         <textarea
@@ -196,8 +198,8 @@ export function MessageComposerWithAttachments(props: {
           onChange={(event) => props.onBodyChange(event.target.value)}
           rows={1}
           maxLength={4000}
-          placeholder="Write a message…"
-          aria-label="Message"
+          placeholder={tx(k("Write a message…"))}
+          aria-label={tx(k("Message"))}
           aria-describedby="message-composer-hint"
           enterKeyHint="send"
           autoComplete="off"
@@ -209,11 +211,11 @@ export function MessageComposerWithAttachments(props: {
             }
           }}
         />
-        <button type="submit" disabled={!canSend} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-2xl bg-primary text-primary-foreground disabled:opacity-50" aria-label="Send message">
+        <button type="submit" disabled={!canSend} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-2xl bg-primary text-primary-foreground disabled:opacity-50" aria-label={tx(k("Send message"))}>
           {props.working ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
         </button>
       </div>
-      <p id="message-composer-hint" className="sr-only">Press Enter to send. Press Shift plus Enter for a new line.</p>
+      <p id="message-composer-hint" className="sr-only">{tx(k("Press Enter to send. Press Shift plus Enter for a new line."))}</p>
     </form>
   );
 }

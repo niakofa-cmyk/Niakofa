@@ -30,6 +30,7 @@ import { freshGrant, nextPreloadIndex, shouldWarmVideoBytes, type CachedGrant } 
 import { StoryElementLayer, storyEffectFilter, type StoryElement } from "./StoryElementLayer";
 import { KeepForMyFamilyDialog } from "@/components/family/KeepForMyFamilyDialog";
 import { getWeeklyMomentChallenge } from "@/lib/community-moments-collection-client";
+import { k, useBasics } from "@/lib/basics";
 
 const MOMENTS_PAGE_SIZE = 12;
 
@@ -147,6 +148,8 @@ export function CommunityMomentsExperience({
   compact?: boolean;
   fullBleed?: boolean;
 }) {
+  const tx = useBasics();
+  const ui = (source: string) => hubId === null ? tx(k(source)) : source;
   const [sparks, setSparks] = useState<MomentSpark[]>([]);
   const [viewerId, setViewerId] = useState<number | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -1027,7 +1030,7 @@ export function CommunityMomentsExperience({
   return (
     <section
       className={`nia-moments ${fullBleed ? "nia-moments--fullbleed" : "space-y-4"}`}
-      aria-label="Community Moments"
+      aria-label={ui("Community Moments")}
       data-testid="community-moments-experience"
       data-fullbleed={fullBleed ? "true" : "false"}
     >
@@ -1035,7 +1038,7 @@ export function CommunityMomentsExperience({
         <button
           type="button"
           className="nia-moments__context-backdrop"
-          aria-label="Close community tools"
+          aria-label={ui("Close community tools")}
           onClick={() => setContextPanelOpen(false)}
         />
       )}
@@ -1043,21 +1046,21 @@ export function CommunityMomentsExperience({
         id="moment-context-panel"
         className="nia-moments__context"
         data-open={contextPanelOpen ? "true" : "false"}
-        aria-label="Community Moments tools"
+        aria-label={ui("Community Moments tools")}
       >
         {!compact && (
           <header className="rounded-2xl border border-border bg-card p-4 sm:p-6">
             <div>
-              <p className="text-xs font-black uppercase tracking-[0.16em] text-primary">{"Community"}</p>
-              <h1 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">Moments</h1>
-              <p className="mt-1 text-sm text-muted-foreground">A vertical feed of Sparks shared with you.</p>
+               <p className="text-xs font-black uppercase tracking-[0.16em] text-primary">{ui("Community")}</p>
+               <h1 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">{ui("Moments")}</h1>
+               <p className="mt-1 text-sm text-muted-foreground">{ui("A vertical feed of Sparks shared with you.")}</p>
             </div>
             {fullBleed && (
               <button
                 type="button"
                 className="nia-moments__context-close"
                 onClick={() => setContextPanelOpen(false)}
-                aria-label="Close community tools"
+                 aria-label={ui("Close community tools")}
                 data-testid="button-close-moment-context"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
@@ -1066,26 +1069,26 @@ export function CommunityMomentsExperience({
           </header>
         )}
 
-        <section className="relative overflow-hidden rounded-2xl border border-primary/20 bg-card p-4 sm:p-5" aria-label="Weekly community prompt" data-testid="card-weekly-moment-prompt">
+        <section className="relative overflow-hidden rounded-2xl border border-primary/20 bg-card p-4 sm:p-5" aria-label={ui("Weekly community prompt")} data-testid="card-weekly-moment-prompt">
         <div className="absolute -right-8 -top-16 h-40 w-40 rounded-full bg-primary/10 blur-2xl" aria-hidden="true" />
         {weeklyChallengeQuery.isLoading ? (
-          <div className="animate-pulse" role="status" aria-label="Loading this week’s prompt"><div className="h-3 w-28 rounded bg-muted" /><div className="mt-3 h-5 w-2/3 rounded bg-muted" /></div>
+          <div className="animate-pulse" role="status" aria-label={ui("Loading this week’s prompt")}><div className="h-3 w-28 rounded bg-muted" /><div className="mt-3 h-5 w-2/3 rounded bg-muted" /></div>
         ) : weeklyChallengeQuery.isError ? (
           <div className="relative flex flex-wrap items-center justify-between gap-3">
-            <div><p className="text-xs font-bold uppercase tracking-[.15em] text-primary">This week in your Community</p><p className="mt-1 text-sm text-muted-foreground">The weekly prompt could not load.</p></div>
-            <button type="button" onClick={() => void weeklyChallengeQuery.refetch()} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold hover:bg-muted" data-testid="button-retry-weekly-prompt"><RefreshCw className="h-4 w-4" aria-hidden="true" /> Retry</button>
+            <div><p className="text-xs font-bold uppercase tracking-[.15em] text-primary">{ui("This week in your Community")}</p><p className="mt-1 text-sm text-muted-foreground">{ui("The weekly prompt could not load.")}</p></div>
+            <button type="button" onClick={() => void weeklyChallengeQuery.refetch()} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold hover:bg-muted" data-testid="button-retry-weekly-prompt"><RefreshCw className="h-4 w-4" aria-hidden="true" /> {ui("Retry")}</button>
           </div>
         ) : weeklyChallengeQuery.data?.challenge ? (
           <div className="nia-moments__weekly-content relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="max-w-2xl">
-              <p className="text-xs font-bold uppercase tracking-[.15em] text-primary">A small prompt for the week</p>
+              <p className="text-xs font-bold uppercase tracking-[.15em] text-primary">{ui("A small prompt for the week")}</p>
               <h2 className="mt-1 text-lg font-bold tracking-tight sm:text-xl" data-testid="text-weekly-prompt">{weeklyChallengeQuery.data.challenge.prompt}</h2>
-              <p className="mt-1 text-xs text-muted-foreground">{weeklyChallengeQuery.data.challenge.participant_count} neighbors have a live Moment for this prompt</p>
+              <p className="mt-1 text-xs text-muted-foreground">{ui("{{count}} neighbors have a live Moment for this prompt").replace("{{count}}", String(weeklyChallengeQuery.data.challenge.participant_count))}</p>
             </div>
-            <button type="button" onClick={() => { setResponseToStoryId(null); setChallengeKey(weeklyChallengeQuery.data!.challenge.key); setComposerActionSignal((value) => value + 1); }} className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground transition hover:brightness-105" data-testid="button-join-weekly-prompt">Share your Moment</button>
+            <button type="button" onClick={() => { setResponseToStoryId(null); setChallengeKey(weeklyChallengeQuery.data!.challenge.key); setComposerActionSignal((value) => value + 1); }} className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground transition hover:brightness-105" data-testid="button-join-weekly-prompt">{ui("Share your Moment")}</button>
           </div>
         ) : (
-          <p className="relative text-sm text-muted-foreground">There is no active community prompt right now.</p>
+          <p className="relative text-sm text-muted-foreground">{ui("There is no active community prompt right now.")}</p>
         )}
         </section>
 
@@ -1098,7 +1101,7 @@ export function CommunityMomentsExperience({
           compact
         />
 
-        <section className="overflow-hidden rounded-2xl border border-border bg-card" aria-label="Creator analytics">
+        <section className="overflow-hidden rounded-2xl border border-border bg-card" aria-label={ui("Creator analytics")}>
           <button
             type="button"
             className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-muted/40"
@@ -1107,14 +1110,14 @@ export function CommunityMomentsExperience({
             data-testid="button-toggle-creator-insights"
           >
             <span>
-              <span className="block text-sm font-bold">Creator insights</span>
-              <span className="mt-0.5 block text-xs text-muted-foreground">Daily Moment watch time and completion retention</span>
+               <span className="block text-sm font-bold">{ui("Creator insights")}</span>
+               <span className="mt-0.5 block text-xs text-muted-foreground">{ui("Daily Moment watch time and completion retention")}</span>
             </span>
             {creatorInsightsOpen
               ? <ArrowUp className="h-4 w-4 shrink-0" aria-hidden="true" />
               : <ArrowDown className="h-4 w-4 shrink-0" aria-hidden="true" />}
           </button>
-          {creatorInsightsOpen && <div className="border-t border-border p-3 sm:p-4"><CreatorInsightsPanel /></div>}
+          {creatorInsightsOpen && <div className="border-t border-border p-3 sm:p-4"><CreatorInsightsPanel hubId={hubId} /></div>}
         </section>
       </aside>
 
@@ -1122,7 +1125,7 @@ export function CommunityMomentsExperience({
       <section
         ref={feedPanelRef}
         className="nia-moments__feed-panel overflow-hidden rounded-2xl border border-border bg-card"
-        aria-label={fullScreenOpen ? "Full-screen Moments viewer" : "Spark feed"}
+        aria-label={ui(fullScreenOpen ? "Full-screen Moments viewer" : "Spark feed")}
         aria-modal={fullScreenOpen ? "true" : undefined}
         data-fullscreen={fullScreenOpen ? "true" : "false"}
         role={fullScreenOpen ? "dialog" : undefined}
@@ -1131,12 +1134,12 @@ export function CommunityMomentsExperience({
         <div className="nia-moments__feed-header flex min-h-12 items-center justify-between gap-3 border-b border-border px-4 py-2">
           <div className="nia-moments__feed-heading">
             {fullBleed && (
-              <Link href="/community" className="nia-moments__back-link" aria-label="Back to Community" data-testid="link-back-from-moments">
+              <Link href="/community" className="nia-moments__back-link" aria-label={ui("Back to Community")} data-testid="link-back-from-moments">
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                <span>Community</span>
+                <span>{ui("Community")}</span>
               </Link>
             )}
-            <p className="text-sm font-bold">Sparks shared with you</p>
+            <p className="text-sm font-bold">{ui("Sparks shared with you")}</p>
           </div>
           <div className="nia-moments__feed-controls flex items-center gap-2">
             {fullBleed && (
@@ -1150,11 +1153,11 @@ export function CommunityMomentsExperience({
                     setComposerActionSignal((value) => value + 1);
                   }}
                   className="nia-moments__create-button inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-xs font-bold"
-                  aria-label="Create a Spark"
+                  aria-label={ui("Create a Spark")}
                   data-testid="button-create-moment-fullbleed"
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
-                  <span>Create</span>
+                  <span>{ui("Create")}</span>
                 </button>
                 <button
                   type="button"
@@ -1162,11 +1165,11 @@ export function CommunityMomentsExperience({
                   className="nia-moments__tools-button inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-bold hover:bg-muted"
                   aria-expanded={contextPanelOpen}
                   aria-controls="moment-context-panel"
-                  aria-label={contextPanelOpen ? "Close community tools" : "Open community tools"}
+                  aria-label={ui(contextPanelOpen ? "Close community tools" : "Open community tools")}
                   data-testid="button-toggle-moment-context"
                 >
                   <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-                  <span>Tools</span>
+                  <span>{ui("Tools")}</span>
                 </button>
               </>
             )}
@@ -1178,32 +1181,32 @@ export function CommunityMomentsExperience({
                 setFullScreenOpen((open) => !open);
               }}
               className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-bold hover:bg-muted"
-              aria-label={fullScreenOpen ? "Exit full-screen Moments" : "Open full-screen Moments"}
+              aria-label={ui(fullScreenOpen ? "Exit full-screen Moments" : "Open full-screen Moments")}
               aria-pressed={fullScreenOpen}
               data-testid="button-toggle-fullscreen-moments"
             >
               {fullScreenOpen
                 ? <Minimize2 className="h-4 w-4" aria-hidden="true" />
                 : <Maximize2 className="h-4 w-4" aria-hidden="true" />}
-              <span className="sr-only">{fullScreenOpen ? "Exit full screen" : "View full screen"}</span>
+              <span className="sr-only">{ui(fullScreenOpen ? "Exit full screen" : "View full screen")}</span>
             </button>
             <button type="button" onClick={() => setFiltersOpen((open) => !open)} aria-expanded={filtersOpen} aria-controls="moment-filters" className="nia-moments__filters-toggle inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-bold hover:bg-muted active:bg-muted" data-testid="button-toggle-moment-filters">
-              Filters
+              {ui("Filters")}
             </button>
-            <button type="button" onClick={() => setMutedAuthorsOpen(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-bold hover:bg-muted" aria-label="Manage hidden Moment authors" data-testid="button-manage-hidden-authors">
+            <button type="button" onClick={() => setMutedAuthorsOpen(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-bold hover:bg-muted" aria-label={ui("Manage hidden Moment authors")} data-testid="button-manage-hidden-authors">
               <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
-              Hidden authors
+              {ui("Hidden authors")}
             </button>
-            <button type="button" onClick={() => setBlockedUsersOpen(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-bold hover:bg-muted" aria-label="Manage accounts you blocked" data-testid="button-manage-blocked-users">
-              Blocked accounts
+            <button type="button" onClick={() => setBlockedUsersOpen(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-bold hover:bg-muted" aria-label={ui("Manage accounts you blocked")} data-testid="button-manage-blocked-users">
+              {ui("Blocked accounts")}
             </button>
             {!loading && sparks.length > 0 && (
               <>
-                <span className="hidden text-xs text-muted-foreground sm:inline" aria-live="polite">Spark {activeIndex + 1} of {sparks.length}</span>
-                <button type="button" onClick={() => moveTo(Math.max(0, activeIndex - 1))} disabled={activeIndex === 0} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border disabled:opacity-40" aria-label="Previous Spark" data-testid="button-previous-spark">
+                <span className="hidden text-xs text-muted-foreground sm:inline" aria-live="polite">{ui("Spark {{index}} of {{count}}").replace("{{index}}", String(activeIndex + 1)).replace("{{count}}", String(sparks.length))}</span>
+                <button type="button" onClick={() => moveTo(Math.max(0, activeIndex - 1))} disabled={activeIndex === 0} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border disabled:opacity-40" aria-label={ui("Previous Spark")} data-testid="button-previous-spark">
                   <ArrowUp className="h-4 w-4" aria-hidden="true" />
                 </button>
-                <button type="button" onClick={() => moveTo(Math.min(sparks.length - 1, activeIndex + 1))} disabled={activeIndex === sparks.length - 1} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border disabled:opacity-40" aria-label="Next Spark" data-testid="button-next-spark">
+                <button type="button" onClick={() => moveTo(Math.min(sparks.length - 1, activeIndex + 1))} disabled={activeIndex === sparks.length - 1} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border disabled:opacity-40" aria-label={ui("Next Spark")} data-testid="button-next-spark">
                   <ArrowDown className="h-4 w-4" aria-hidden="true" />
                 </button>
               </>
@@ -1216,7 +1219,7 @@ export function CommunityMomentsExperience({
           data-moment-filters
           data-open={filtersOpen}
           className="grid gap-2 border-b border-border bg-muted/20 p-3 sm:grid-cols-[minmax(10rem,1fr)_minmax(8rem,0.7fr)_minmax(10rem,0.8fr)_auto]"
-          aria-label="Discover Moments"
+          aria-label={ui("Discover Moments")}
           onSubmit={(event) => {
             event.preventDefault();
             setDiscoveryFilters({
@@ -1226,61 +1229,61 @@ export function CommunityMomentsExperience({
             });
           }}
         >
-          <label className="sr-only" htmlFor="moment-search">Search Moments</label>
+          <label className="sr-only" htmlFor="moment-search">{ui("Search Moments")}</label>
           <input id="moment-search" value={searchInput} onChange={(event) => setSearchInput(event.target.value)}
-            maxLength={100} placeholder="Search Moments" className="min-h-11 rounded-lg border border-border bg-background px-3 text-sm" data-testid="input-moment-search" />
-          <label className="sr-only" htmlFor="moment-tag-filter">Filter by tag</label>
+            maxLength={100} placeholder={ui("Search Moments")} className="min-h-11 rounded-lg border border-border bg-background px-3 text-sm" data-testid="input-moment-search" />
+          <label className="sr-only" htmlFor="moment-tag-filter">{ui("Filter by tag")}</label>
           <input id="moment-tag-filter" value={tagInput} onChange={(event) => setTagInput(event.target.value)}
-            maxLength={31} placeholder="Tag (e.g. garden)" className="min-h-11 rounded-lg border border-border bg-background px-3 text-sm" data-testid="input-moment-tag-filter" />
-          <label className="sr-only" htmlFor="moment-author-filter">Filter by author</label>
+            maxLength={31} placeholder={ui("Tag (e.g. garden)")} className="min-h-11 rounded-lg border border-border bg-background px-3 text-sm" data-testid="input-moment-tag-filter" />
+          <label className="sr-only" htmlFor="moment-author-filter">{ui("Filter by author")}</label>
           <select id="moment-author-filter" value={authorInput} onChange={(event) => setAuthorInput(event.target.value)}
             className="min-h-11 rounded-lg border border-border bg-background px-3 text-sm" data-testid="select-moment-author-filter">
-            <option value="">All authors</option>
-            {authorInput && !sparks.some((spark) => String(spark.author_user_id) === authorInput) && <option value={authorInput}>Selected author</option>}
+             <option value="">{ui("All authors")}</option>
+             {authorInput && !sparks.some((spark) => String(spark.author_user_id) === authorInput) && <option value={authorInput}>{ui("Selected author")}</option>}
             {Array.from(new Map(sparks.map((spark) => [spark.author_user_id, spark.author.name])).entries()).map(([id, name]) => (
-              <option key={id} value={id}>{name || `Author ${id}`}</option>
+               <option key={id} value={id}>{name || ui("Author {{id}}").replace("{{id}}", String(id))}</option>
             ))}
           </select>
-          <button type="submit" className="min-h-11 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground" data-testid="button-discover-moments">Discover</button>
+          <button type="submit" className="min-h-11 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground" data-testid="button-discover-moments">{ui("Discover")}</button>
         </form>
 
         {error && (
           <div className="mx-4 mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm" role="alert" data-testid="status-moments-error">
-            <span>{error}</span>
+             <span>{ui(error)}</span>
             <button type="button" onClick={() => sparks.length === 0 ? setRetry((value) => value + 1) : void loadMore()} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border px-3 font-bold" data-testid="button-retry-moments">
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Retry
+               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> {ui("Retry")}
             </button>
           </div>
         )}
         {interactionError && (
           <div className="mx-4 mt-4 flex items-center justify-between gap-2 rounded-xl border border-white/15 bg-black/80 px-3 py-2 text-sm text-white" role="alert">
-            <span>{interactionError}</span>
-            <button type="button" onClick={() => setInteractionError("")} className="min-h-11 rounded-lg px-3 py-1 font-bold hover:bg-white/10" aria-label="Dismiss interaction error">Dismiss</button>
+             <span>{ui(interactionError)}</span>
+             <button type="button" onClick={() => setInteractionError("")} className="min-h-11 rounded-lg px-3 py-1 font-bold hover:bg-white/10" aria-label={ui("Dismiss interaction error")}>{ui("Dismiss")}</button>
           </div>
         )}
         {moderationNotice && (
           <div className="mx-4 mt-3 flex items-center justify-between gap-2 rounded-xl border border-primary/25 bg-primary/5 px-3 py-2 text-sm" role="status" data-testid="status-moment-moderation">
-            <span>{moderationNotice}</span>
-            <button type="button" onClick={() => setModerationNotice("")} className="min-h-11 rounded-lg px-3 py-1 font-bold hover:bg-muted" aria-label="Dismiss moderation notice" data-testid="button-dismiss-moderation-notice">Dismiss</button>
+             <span>{ui(moderationNotice)}</span>
+             <button type="button" onClick={() => setModerationNotice("")} className="min-h-11 rounded-lg px-3 py-1 font-bold hover:bg-muted" aria-label={ui("Dismiss moderation notice")} data-testid="button-dismiss-moderation-notice">{ui("Dismiss")}</button>
           </div>
         )}
 
         {loading ? (
           <div className="grid min-h-64 place-items-center p-8 text-sm text-muted-foreground" role="status" data-testid="status-loading-moments">
-            <span className="inline-flex items-center gap-2"><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading Sparks shared with you…</span>
+             <span className="inline-flex items-center gap-2"><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> {ui("Loading Sparks shared with you…")}</span>
           </div>
         ) : sparks.length === 0 && error ? (
-          <div className="grid min-h-48 place-items-center p-8 text-center text-sm text-muted-foreground" role="status">Moments could not be loaded. Retry the request to try again.</div>
+           <div className="grid min-h-48 place-items-center p-8 text-center text-sm text-muted-foreground" role="status">{ui("Moments could not be loaded. Retry the request to try again.")}</div>
         ) : sparks.length === 0 ? (
           <div className="grid min-h-64 place-items-center p-8 text-center" data-testid="status-empty-moments">
-            <div><Play className="mx-auto h-8 w-8 text-primary" aria-hidden="true" /><h2 className="mt-3 font-black">No Sparks to show yet</h2><p className="mt-1 max-w-sm text-sm text-muted-foreground">New community Moments shared with you will appear here.</p></div>
+             <div><Play className="mx-auto h-8 w-8 text-primary" aria-hidden="true" /><h2 className="mt-3 font-black">{ui("No Sparks to show yet")}</h2><p className="mt-1 max-w-sm text-sm text-muted-foreground">{ui("New community Moments shared with you will appear here.")}</p></div>
           </div>
         ) : (
           <>
             <div
               ref={feedRef}
               className="mx-auto flex h-[min(78dvh,780px)] max-h-[780px] max-w-2xl snap-y snap-mandatory flex-col overflow-y-auto overscroll-contain bg-neutral-950 scroll-smooth"
-              aria-label="Scroll vertically through Sparks"
+               aria-label={ui("Scroll vertically through Sparks")}
               role="feed"
               aria-busy={loadingMore}
               data-testid="list-moments-feed"
@@ -1385,7 +1388,7 @@ export function CommunityMomentsExperience({
                     {current && playbackAllowed && currentMediaUrl && media?.media_type === "audio" && (
                       <div className="absolute inset-0 grid place-items-center bg-gradient-to-br from-teal-950 via-emerald-950 to-slate-950 p-8">
                         <div className="w-full max-w-md rounded-2xl bg-black/40 p-5 text-center">
-                          <p className="mb-3 font-bold">Audio Moment</p>
+                           <p className="mb-3 font-bold">{ui("Audio Moment")}</p>
                           <audio src={currentMediaUrl} controls preload="metadata" className="w-full" aria-label={spark.caption || `Audio Moment shared by ${spark.author.name}`} />
                         </div>
                       </div>
@@ -1399,44 +1402,44 @@ export function CommunityMomentsExperience({
                       <div className="absolute inset-x-5 top-1/2 z-20 -translate-y-1/2 rounded-xl bg-black/85 p-4 text-center text-sm font-semibold text-white"
                         role={activeMomentVideoState?.status === "failed" ? "alert" : "status"}
                         data-testid={`status-moment-reel-${spark.id}`}>
-                        {activeMomentVideoState?.status === "failed"
-                          ? `Camera reel stitching failed${activeMomentVideoState.failureCode ? ` (${activeMomentVideoState.failureCode})` : ""}. The original clips remain attached to this Moment; the author can retry stitching from the Studio.`
-                          : "Camera reel is being stitched. Its original clips remain attached to this Moment."}
+                         {ui(activeMomentVideoState?.status === "failed"
+                           ? `Camera reel stitching failed${activeMomentVideoState.failureCode ? ` (${activeMomentVideoState.failureCode})` : ""}. The original clips remain attached to this Moment; the author can retry stitching from the Studio.`
+                           : "Camera reel is being stitched. Its original clips remain attached to this Moment.")}
                       </div>
                     )}
                     {current && visualElements.length > 0 && <StoryElementLayer elements={visualElements} />}
                     {current && !playbackAllowed && media && (
-                      <div className="absolute inset-0 grid place-items-center text-sm text-white/80" role="status">Playback paused while Moments are offscreen or this tab is hidden.</div>
+                       <div className="absolute inset-0 grid place-items-center text-sm text-white/80" role="status">{ui("Playback paused while Moments are offscreen or this tab is hidden.")}</div>
                     )}
                     {current && playbackAllowed && !currentMediaUrl && media && !mediaError && (
-                      <div className="absolute inset-0 grid place-items-center text-sm text-white/80" role="status"><LoaderCircle className="mr-2 inline h-4 w-4 animate-spin" aria-hidden="true" />Opening Spark media…</div>
+                       <div className="absolute inset-0 grid place-items-center text-sm text-white/80" role="status"><LoaderCircle className="mr-2 inline h-4 w-4 animate-spin" aria-hidden="true" />{ui("Opening Spark media…")}</div>
                     )}
                     {current && mediaError && (
                       <div className="absolute left-4 right-4 top-4 z-20 rounded-xl border border-white/20 bg-black/80 p-3 text-sm text-white" role="alert" data-testid="status-spark-media-error">
-                        <p>{mediaError}</p>
-                        <button type="button" onClick={() => { setMediaError(""); setMediaRetry((value) => value + 1); }} className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-3 font-bold text-primary-foreground focus:outline-none focus:ring-2 focus:ring-white" data-testid="button-retry-spark-media"><RefreshCw className="h-4 w-4" aria-hidden="true" /> Retry video</button>
+                         <p>{ui(mediaError)}</p>
+                         <button type="button" onClick={() => { setMediaError(""); setMediaRetry((value) => value + 1); }} className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-3 font-bold text-primary-foreground focus:outline-none focus:ring-2 focus:ring-white" data-testid="button-retry-spark-media"><RefreshCw className="h-4 w-4" aria-hidden="true" /> {ui("Retry video")}</button>
                       </div>
                     )}
                     {current && media?.media_type === "video" && currentMediaUrl && playbackAllowed && (
-                      <button type="button" onClick={() => setVideoMuted((muted) => !muted)} className="absolute right-4 top-4 z-20 min-h-11 rounded-full bg-black/75 px-4 text-sm font-bold text-white focus:outline-none focus:ring-2 focus:ring-white" aria-label={videoMuted ? "Turn Spark sound on" : "Mute Spark sound"} aria-pressed={!videoMuted} data-testid={`button-moment-sound-${spark.id}`}>
-                        {videoMuted ? "Turn sound on" : "Mute sound"}
+                       <button type="button" onClick={() => setVideoMuted((muted) => !muted)} className="absolute right-4 top-4 z-20 min-h-11 rounded-full bg-black/75 px-4 text-sm font-bold text-white focus:outline-none focus:ring-2 focus:ring-white" aria-label={ui(videoMuted ? "Turn Spark sound on" : "Mute Spark sound")} aria-pressed={!videoMuted} data-testid={`button-moment-sound-${spark.id}`}>
+                         {ui(videoMuted ? "Turn sound on" : "Mute sound")}
                       </button>
                     )}
                     {current && !showReel && spark.media.length > 1 && (
-                      <div className="absolute inset-x-4 top-1/2 z-20 flex -translate-y-1/2 items-center justify-between" aria-label="Moment attachments">
-                        <button type="button" onClick={() => setActiveMediaIndex((value) => Math.max(0, value - 1))} disabled={activeMediaIndex <= 0} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full bg-black/70 text-white shadow-lg disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-white" aria-label="Show previous attachment" data-testid={`button-moment-media-previous-${spark.id}`}>
+                       <div className="absolute inset-x-4 top-1/2 z-20 flex -translate-y-1/2 items-center justify-between" aria-label={ui("Moment attachments")}>
+                         <button type="button" onClick={() => setActiveMediaIndex((value) => Math.max(0, value - 1))} disabled={activeMediaIndex <= 0} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full bg-black/70 text-white shadow-lg disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-white" aria-label={ui("Show previous attachment")} data-testid={`button-moment-media-previous-${spark.id}`}>
                           <ChevronLeft className="h-6 w-6" aria-hidden="true" />
                         </button>
-                        <span className="rounded-full bg-black/75 px-3 py-1 text-xs font-bold text-white" aria-live="polite" data-testid={`status-moment-media-index-${spark.id}`}>{itemIndex + 1} of {spark.media.length}</span>
-                        <button type="button" onClick={() => setActiveMediaIndex((value) => Math.min(spark.media.length - 1, value + 1))} disabled={activeMediaIndex >= spark.media.length - 1} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full bg-black/70 text-white shadow-lg disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-white" aria-label="Show next attachment" data-testid={`button-moment-media-next-${spark.id}`}>
+                         <span className="rounded-full bg-black/75 px-3 py-1 text-xs font-bold text-white" aria-live="polite" data-testid={`status-moment-media-index-${spark.id}`}>{ui("{{index}} of {{count}}").replace("{{index}}", String(itemIndex + 1)).replace("{{count}}", String(spark.media.length))}</span>
+                         <button type="button" onClick={() => setActiveMediaIndex((value) => Math.min(spark.media.length - 1, value + 1))} disabled={activeMediaIndex >= spark.media.length - 1} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full bg-black/70 text-white shadow-lg disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-white" aria-label={ui("Show next attachment")} data-testid={`button-moment-media-next-${spark.id}`}>
                           <ChevronRight className="h-6 w-6" aria-hidden="true" />
                         </button>
                       </div>
                     )}
                     <div data-moment-caption className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/90 via-black/45 to-transparent p-5 pt-28 text-white sm:p-7 sm:pt-32">
-                      <Link href={`/community/creators/${spark.author_user_id}`} className="pointer-events-auto inline-flex min-h-8 items-center rounded-md text-sm font-black underline decoration-white/45 underline-offset-4 hover:decoration-white focus:outline-none focus:ring-2 focus:ring-white" data-testid={`link-moment-creator-${spark.author_user_id}`}>{spark.author.name || "A neighbor"}<span className="sr-only">’s Moments</span></Link>
+                       <Link href={`/community/creators/${spark.author_user_id}`} className="pointer-events-auto inline-flex min-h-8 items-center rounded-md text-sm font-black underline decoration-white/45 underline-offset-4 hover:decoration-white focus:outline-none focus:ring-2 focus:ring-white" data-testid={`link-moment-creator-${spark.author_user_id}`}>{spark.author.name || ui("A neighbor")}<span className="sr-only">{ui("’s Moments")}</span></Link>
                       
-                      {spark.response_to && <p className="mt-1 max-w-xl text-xs font-semibold text-white/75" data-testid={`text-moment-response-attribution-${spark.id}`}>Video response to {spark.response_to.author_name || "a neighbor"}’s Moment</p>}
+                       {spark.response_to && <p className="mt-1 max-w-xl text-xs font-semibold text-white/75" data-testid={`text-moment-response-attribution-${spark.id}`}>{ui("Video response to {{name}}’s Moment").replace("{{name}}", spark.response_to.author_name || ui("a neighbor"))}</p>}
                       {spark.caption && media && <p className="mt-2 max-w-xl text-sm font-semibold leading-relaxed sm:text-base">{spark.caption}</p>}
                     </div>
                     {current && (
@@ -1452,7 +1455,7 @@ export function CommunityMomentsExperience({
                             className="pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full border border-white/20 bg-black/75 px-4 text-sm font-bold text-white shadow-xl backdrop-blur hover:bg-black/90"
                             data-testid={`button-video-response-${spark.id}`}
                           >
-                            <Play className="h-4 w-4" aria-hidden="true" /> Make a video response
+                             <Play className="h-4 w-4" aria-hidden="true" /> {ui("Make a video response")}
                           </button>
                         )}
                         {replyOpenId === spark.id && (
@@ -1468,12 +1471,12 @@ export function CommunityMomentsExperience({
                               onChange={(event) => setReplyDraft(event.target.value)}
                               maxLength={500}
                               autoFocus
-                              placeholder={spark.reply_enabled === false ? "Replies are off" : "Reply to this Spark…"}
+                              placeholder={ui(spark.reply_enabled === false ? "Replies are off" : "Reply to this Spark…")}
                               disabled={spark.reply_enabled === false || replySendingId === spark.id}
                               className="min-h-11 min-w-0 flex-1 rounded-xl border border-white/15 bg-white/10 px-3 text-sm text-white outline-none placeholder:text-white/55 focus:border-primary"
-                              aria-label="Reply to Spark"
+                              aria-label={ui("Reply to Spark")}
                             />
-                            <button type="submit" disabled={!replyDraft.trim() || spark.reply_enabled === false || replySendingId === spark.id} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl bg-primary text-primary-foreground disabled:opacity-50" aria-label="Send reply">
+                            <button type="submit" disabled={!replyDraft.trim() || spark.reply_enabled === false || replySendingId === spark.id} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl bg-primary text-primary-foreground disabled:opacity-50" aria-label={ui("Send reply")}>
                               {replySendingId === spark.id ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                             </button>
                           </form>
@@ -1484,7 +1487,7 @@ export function CommunityMomentsExperience({
                             onClick={() => void toggleReaction(spark)}
                             disabled={reactionPendingId === spark.id}
                             className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-bold transition-colors ${metricsById[spark.id]?.viewer_reaction ? "bg-rose-500/25 text-rose-100" : "text-white hover:bg-white/10"}`}
-                            aria-label={metricsById[spark.id]?.viewer_reaction ? "Remove reaction from Spark" : "React to Spark"}
+                            aria-label={ui(metricsById[spark.id]?.viewer_reaction ? "Remove reaction from Spark" : "React to Spark")}
                             aria-pressed={Boolean(metricsById[spark.id]?.viewer_reaction)}
                           >
                             {reactionPendingId === spark.id ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Heart className={`h-4 w-4 ${metricsById[spark.id]?.viewer_reaction ? "fill-current" : ""}`} />}
@@ -1494,7 +1497,7 @@ export function CommunityMomentsExperience({
                             type="button"
                             onClick={() => openComments(spark.id)}
                             className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-bold text-white hover:bg-white/10"
-                            aria-label={`View comments for Spark${metricsById[spark.id]?.comment_count ? `, ${metricsById[spark.id]?.comment_count} comments` : ""}`}
+                            aria-label={ui("View comments for Spark {{count}}").replace("{{count}}", String(metricsById[spark.id]?.comment_count ?? 0))}
                             data-testid={`button-spark-comments-${spark.id}`}
                           >
                             <MessageCircle className="h-4 w-4" />
@@ -1509,16 +1512,16 @@ export function CommunityMomentsExperience({
                             }}
                             disabled={spark.reply_enabled === false}
                             className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-bold text-white hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-45"
-                            aria-label={spark.reply_enabled === false ? "Replies are off" : "Reply to Spark"}
+                            aria-label={ui(spark.reply_enabled === false ? "Replies are off" : "Reply to Spark")}
                           >
                             <MessageCircle className="h-4 w-4" />
-                            <span>Reply</span>
+                            <span>{ui("Reply")}</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => setShareSparkId(spark.id)}
                             className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-bold text-white hover:bg-white/10"
-                            aria-label="Share Spark"
+                            aria-label={ui("Share Spark")}
                           >
                             <Share2 className="h-4 w-4" />
                             <span>{metricsById[spark.id]?.shares ?? 0}</span>
@@ -1529,7 +1532,7 @@ export function CommunityMomentsExperience({
                                 type="button"
                                 onClick={() => setActionMenuSparkId((currentId) => currentId === spark.id ? null : spark.id)}
                                 className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-white hover:bg-white/10"
-                                aria-label={`More actions for ${spark.author_user_id === viewerId ? "your Moment" : `Moment by ${spark.author.name || "this author"}`}`}
+                                aria-label={ui(spark.author_user_id === viewerId ? "More actions for your Moment" : "More actions for {{name}}").replace("{{name}}", spark.author.name || ui("this author"))}
                                 aria-expanded={actionMenuSparkId === spark.id}
                                 data-testid={`button-moment-actions-${spark.id}`}
                               >
@@ -1540,30 +1543,30 @@ export function CommunityMomentsExperience({
                                   if (event.key === "Escape") setActionMenuSparkId(null);
                                 }}>
                                   <button type="button" onClick={() => { setReportSparkId(spark.id); setActionMenuSparkId(null); }} className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-bold text-white hover:bg-white/10" data-testid={`button-report-moment-${spark.id}`}>
-                                    <Flag className="h-4 w-4" aria-hidden="true" /> Report Moment
+                                    <Flag className="h-4 w-4" aria-hidden="true" /> {ui("Report Moment")}
                                   </button>
                                   {spark.author_user_id !== viewerId ? (
                                     <>
                                       <button type="button" onClick={() => void muteAuthor(spark)} disabled={moderationPendingAuthorId === spark.author_user_id} className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-bold text-white hover:bg-white/10 disabled:opacity-50" data-testid={`button-mute-moment-author-${spark.id}`}>
                                         {moderationPendingAuthorId === spark.author_user_id ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <VolumeX className="h-4 w-4" aria-hidden="true" />}
-                                        Hide this author
+                                         {ui("Hide this author")}
                                       </button>
                                       <button type="button" onClick={() => void blockAuthor(spark)} disabled={blockPendingAuthorId === spark.author_user_id} className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-bold text-white hover:bg-white/10 disabled:opacity-50" data-testid={`button-block-moment-author-${spark.id}`}>
                                         {blockPendingAuthorId === spark.author_user_id ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-                                        Block author
+                                         {ui("Block author")}
                                       </button>
                                     </>
                                   ) : isLaunchFeatureEnabled("familyLegacy") && (
                                     <button type="button" onClick={() => { setKeepMomentId(spark.id); setActionMenuSparkId(null); }} className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-bold text-white hover:bg-white/10" data-testid={`button-keep-moment-${spark.id}`}>
                                       <BookHeart className="h-4 w-4" aria-hidden="true" />
-                                      Keep caption for my family
+                                       {ui("Keep caption for my family")}
                                     </button>
                                   )}
                                 </div>
                               )}
                             </div>
                           )}
-                          <span className="inline-flex min-h-10 items-center gap-1.5 px-2 text-xs font-bold text-white/70" aria-label={`${metricsById[spark.id]?.views ?? 0} views`}>
+                          <span className="inline-flex min-h-10 items-center gap-1.5 px-2 text-xs font-bold text-white/70" aria-label={ui("{{count}} views").replace("{{count}}", String(metricsById[spark.id]?.views ?? 0))}>
                             <Eye className="h-4 w-4" />
                             <span>{metricsById[spark.id]?.views ?? 0}</span>
                           </span>
@@ -1578,14 +1581,14 @@ export function CommunityMomentsExperience({
               <div className="flex justify-center p-4">
                 <button type="button" onClick={() => void loadMore()} disabled={loadingMore} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-bold disabled:opacity-60" data-testid="button-load-more-moments">
                   {loadingMore && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />}
-                  {loadingMore ? "Loading Sparks…" : "Load more Sparks"}
+                   {loadingMore ? ui("Loading Sparks…") : ui("Load more Sparks")}
                 </button>
               </div>
             )}
           </>
         )}
       </section>
-      <p className="text-xs leading-relaxed text-muted-foreground">Only the Spark in view plays; the next one is prepared in the background (not on Data Saver or slow connections). Videos start muted, and secure playback is authorized for your account.</p>
+       <p className="text-xs leading-relaxed text-muted-foreground">{ui("Only the Spark in view plays; the next one is prepared in the background (not on Data Saver or slow connections). Videos start muted, and secure playback is authorized for your account.")}</p>
       </div>
       {shareSpark && (
         <StoryShareSheet
@@ -1602,7 +1605,7 @@ export function CommunityMomentsExperience({
       {reportSpark && (
         <ReportModal
           reportedCommunityStoryId={reportSpark.id}
-          reportedName={`Moment by ${reportSpark.author.name || "a neighbor"}`}
+          reportedName={ui("Moment by {{name}}").replace("{{name}}", reportSpark.author.name || ui("a neighbor"))}
           onClose={() => setReportSparkId(null)}
         />
       )}
@@ -1612,36 +1615,36 @@ export function CommunityMomentsExperience({
         }} onKeyDown={(event) => {
           if (event.key === "Escape") setMutedAuthorsOpen(false);
         }}>
-          <section className="max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-border bg-card p-4 shadow-2xl sm:rounded-2xl" aria-label="Hidden Moment authors">
+           <section className="max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-border bg-card p-4 shadow-2xl sm:rounded-2xl" aria-label={ui("Hidden Moment authors")}>
             <div className="flex items-center justify-between gap-3">
               <div>
-                <h2 id="muted-authors-title" className="text-lg font-black">Hidden authors</h2>
-                <p className="mt-1 text-sm text-muted-foreground">Their Moments stay out of your feed until you restore them.</p>
+                 <h2 id="muted-authors-title" className="text-lg font-black">{ui("Hidden authors")}</h2>
+                 <p className="mt-1 text-sm text-muted-foreground">{ui("Their Moments stay out of your feed until you restore them.")}</p>
               </div>
-              <button type="button" onClick={() => setMutedAuthorsOpen(false)} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border hover:bg-muted" aria-label="Close hidden authors" data-testid="button-close-hidden-authors">
+               <button type="button" onClick={() => setMutedAuthorsOpen(false)} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border hover:bg-muted" aria-label={ui("Close hidden authors")} data-testid="button-close-hidden-authors">
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
             {mutedAuthorsQuery.isLoading ? (
-              <p className="mt-5 text-sm text-muted-foreground" role="status">Loading hidden authors…</p>
+               <p className="mt-5 text-sm text-muted-foreground" role="status">{ui("Loading hidden authors…")}</p>
             ) : mutedAuthorsQuery.isError ? (
               <div className="mt-5 flex items-center justify-between gap-3 text-sm" role="alert">
-                <span>Hidden authors could not be loaded.</span>
-                <button type="button" onClick={() => void mutedAuthorsQuery.refetch()} className="font-bold underline" data-testid="button-retry-hidden-authors">Retry</button>
+                 <span>{ui("Hidden authors could not be loaded.")}</span>
+                 <button type="button" onClick={() => void mutedAuthorsQuery.refetch()} className="font-bold underline" data-testid="button-retry-hidden-authors">{ui("Retry")}</button>
               </div>
             ) : (mutedAuthorsQuery.data?.muted_authors.length ?? 0) === 0 ? (
-              <p className="mt-5 rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground" data-testid="status-no-hidden-authors">You have not hidden any authors.</p>
+               <p className="mt-5 rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground" data-testid="status-no-hidden-authors">{ui("You have not hidden any authors.")}</p>
             ) : (
               <ul className="mt-4 space-y-2">
                 {mutedAuthorsQuery.data?.muted_authors.map((author) => (
                   <li key={author.user_id} className="flex items-center justify-between gap-3 rounded-xl border border-border p-3" data-testid={`row-hidden-author-${author.user_id}`}>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-bold" data-testid={`text-hidden-author-${author.user_id}`}>{author.name}</p>
-                      <p className="text-xs text-muted-foreground">Moments hidden</p>
+                       <p className="text-xs text-muted-foreground">{ui("Moments hidden")}</p>
                     </div>
                     <button type="button" onClick={() => void unmuteAuthor(author.user_id)} disabled={moderationPendingAuthorId === author.user_id} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-bold hover:bg-muted disabled:opacity-50" data-testid={`button-unmute-author-${author.user_id}`}>
                       {moderationPendingAuthorId === author.user_id ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : null}
-                      Restore
+                       {ui("Restore")}
                     </button>
                   </li>
                 ))}
@@ -1656,28 +1659,28 @@ export function CommunityMomentsExperience({
         }} onKeyDown={(event) => {
           if (event.key === "Escape") setBlockedUsersOpen(false);
         }}>
-          <section className="max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-border bg-card p-4 shadow-2xl sm:rounded-2xl" aria-label="Accounts you blocked">
+           <section className="max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-border bg-card p-4 shadow-2xl sm:rounded-2xl" aria-label={ui("Accounts you blocked")}>
             <div className="flex items-center justify-between gap-3">
               <div>
-                <h2 id="blocked-users-title" className="text-lg font-black">Blocked accounts</h2>
-                <p className="mt-1 text-sm text-muted-foreground">Accounts you blocked. Unblocking lets direct messages between you resume.</p>
+                 <h2 id="blocked-users-title" className="text-lg font-black">{ui("Blocked accounts")}</h2>
+                 <p className="mt-1 text-sm text-muted-foreground">{ui("Accounts you blocked. Unblocking lets direct messages between you resume.")}</p>
               </div>
-              <button type="button" onClick={() => setBlockedUsersOpen(false)} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border hover:bg-muted" aria-label="Close blocked accounts" data-testid="button-close-blocked-users">
+               <button type="button" onClick={() => setBlockedUsersOpen(false)} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border hover:bg-muted" aria-label={ui("Close blocked accounts")} data-testid="button-close-blocked-users">
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
             {interactionError && (
-              <p className="mt-4 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm" role="alert" data-testid="status-blocked-users-error">{interactionError}</p>
+                 <p className="mt-4 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm" role="alert" data-testid="status-blocked-users-error">{ui(interactionError)}</p>
             )}
             {blockedUsersQuery.isLoading ? (
-              <p className="mt-5 text-sm text-muted-foreground" role="status">Loading blocked accounts…</p>
+               <p className="mt-5 text-sm text-muted-foreground" role="status">{ui("Loading blocked accounts…")}</p>
             ) : blockedUsersQuery.isError ? (
               <div className="mt-5 flex items-center justify-between gap-3 text-sm" role="alert">
-                <span>Blocked accounts could not be loaded.</span>
-                <button type="button" onClick={() => void blockedUsersQuery.refetch()} className="font-bold underline" data-testid="button-retry-blocked-users">Retry</button>
+                 <span>{ui("Blocked accounts could not be loaded.")}</span>
+                 <button type="button" onClick={() => void blockedUsersQuery.refetch()} className="font-bold underline" data-testid="button-retry-blocked-users">{ui("Retry")}</button>
               </div>
             ) : (blockedUsersQuery.data?.blocked_users.length ?? 0) === 0 ? (
-              <p className="mt-5 rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground" data-testid="status-no-blocked-users">You have not blocked any accounts.</p>
+               <p className="mt-5 rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground" data-testid="status-no-blocked-users">{ui("You have not blocked any accounts.")}</p>
             ) : (
               <ul className="mt-4 space-y-2">
                 {blockedUsersQuery.data?.blocked_users.map((user) => (
@@ -1690,7 +1693,7 @@ export function CommunityMomentsExperience({
                     </div>
                     <button type="button" onClick={() => void unblockUser(user.id)} disabled={blockPendingAuthorId === user.id} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-bold hover:bg-muted disabled:opacity-50" data-testid={`button-unblock-user-${user.id}`}>
                       {blockPendingAuthorId === user.id ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : null}
-                      Unblock
+                       {ui("Unblock")}
                     </button>
                   </li>
                 ))}
@@ -1708,20 +1711,20 @@ export function CommunityMomentsExperience({
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="spark-comments-title" onMouseDown={(event) => { if (event.target === event.currentTarget) setCommentsOpenId(null); }}>
           <section ref={commentsDialogRef} tabIndex={-1} className="max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-border bg-card p-4 shadow-2xl sm:rounded-2xl" data-testid="spark-comments-panel">
             <div className="flex items-center justify-between gap-3">
-              <h2 id="spark-comments-title" className="text-lg font-black">Comments <span className="text-sm font-normal text-muted-foreground">({commentsTotal})</span></h2>
-              <button type="button" onClick={() => setCommentsOpenId(null)} className="min-h-11 rounded-lg px-3 font-bold hover:bg-muted" aria-label="Close comments">Close</button>
+               <h2 id="spark-comments-title" className="text-lg font-black">{ui("Comments")} <span className="text-sm font-normal text-muted-foreground">({commentsTotal})</span></h2>
+               <button type="button" onClick={() => setCommentsOpenId(null)} className="min-h-11 rounded-lg px-3 font-bold hover:bg-muted" aria-label={ui("Close comments")}>{ui("Close")}</button>
             </div>
-            {commentsError && <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm" role="alert"><span>{commentsError}</span><button type="button" onClick={() => void loadComments(commentsSpark.id)} className="font-bold underline">Retry</button></div>}
-            {commentNotice && <p className="mt-3 rounded-lg bg-primary/10 p-3 text-sm" role="status" aria-live="polite">{commentNotice}</p>}
-            {commentsLoading ? <p className="grid min-h-24 place-items-center text-sm text-muted-foreground" role="status">Loading comments…</p>
-              : comments.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">No public comments yet. Start the conversation.</p>
-              : <ul className="mt-3 space-y-3" aria-live="polite">{comments.map((comment) => <li key={comment.id} className="rounded-xl bg-muted/50 p-3"><div className="flex items-start justify-between gap-3"><p className="text-xs font-bold">{comment.author.name}</p>{comment.viewer_can_delete && <button type="button" onClick={() => void removeComment(comment.id)} className="text-xs font-bold text-destructive underline" aria-label={`Delete comment by ${comment.author.name}`}>Delete</button>}</div><p className="mt-1 whitespace-pre-wrap text-sm">{comment.body}</p></li>)}</ul>}
+             {commentsError && <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm" role="alert"><span>{ui(commentsError)}</span><button type="button" onClick={() => void loadComments(commentsSpark.id)} className="font-bold underline">{ui("Retry")}</button></div>}
+             {commentNotice && <p className="mt-3 rounded-lg bg-primary/10 p-3 text-sm" role="status" aria-live="polite">{ui(commentNotice)}</p>}
+             {commentsLoading ? <p className="grid min-h-24 place-items-center text-sm text-muted-foreground" role="status">{ui("Loading comments…")}</p>
+               : comments.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">{ui("No public comments yet. Start the conversation.")}</p>
+               : <ul className="mt-3 space-y-3" aria-live="polite">{comments.map((comment) => <li key={comment.id} className="rounded-xl bg-muted/50 p-3"><div className="flex items-start justify-between gap-3"><p className="text-xs font-bold">{comment.author.name}</p>{comment.viewer_can_delete && <button type="button" onClick={() => void removeComment(comment.id)} className="text-xs font-bold text-destructive underline" aria-label={ui("Delete comment by {{name}}").replace("{{name}}", comment.author.name)}>{ui("Delete")}</button>}</div><p className="mt-1 whitespace-pre-wrap text-sm">{comment.body}</p></li>)}</ul>}
             <form className="mt-4 flex gap-2 border-t border-border pt-4" onSubmit={(event) => { event.preventDefault(); void submitComment(); }}>
-              <label className="sr-only" htmlFor="spark-comment-input">Write a public comment</label>
-              <input id="spark-comment-input" autoFocus value={commentDraft} onChange={(event) => setCommentDraft(event.target.value)} maxLength={500} placeholder="Write a public comment…" disabled={commentPosting} className="min-h-11 min-w-0 flex-1 rounded-xl border border-border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary" aria-describedby="spark-comment-status" />
-              <button type="submit" disabled={!commentDraft.trim() || commentPosting} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl bg-primary text-primary-foreground disabled:opacity-50" aria-label="Post public comment">{commentPosting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}</button>
+               <label className="sr-only" htmlFor="spark-comment-input">{ui("Write a public comment")}</label>
+               <input id="spark-comment-input" autoFocus value={commentDraft} onChange={(event) => setCommentDraft(event.target.value)} maxLength={500} placeholder={ui("Write a public comment…")} disabled={commentPosting} className="min-h-11 min-w-0 flex-1 rounded-xl border border-border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary" aria-describedby="spark-comment-status" />
+               <button type="submit" disabled={!commentDraft.trim() || commentPosting} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl bg-primary text-primary-foreground disabled:opacity-50" aria-label={ui("Post public comment")}>{commentPosting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}</button>
             </form>
-            <p id="spark-comment-status" className="mt-2 text-xs text-muted-foreground">Comments are public to people who can view this Spark.</p>
+             <p id="spark-comment-status" className="mt-2 text-xs text-muted-foreground">{ui("Comments are public to people who can view this Spark.")}</p>
           </section>
         </div>
       )}

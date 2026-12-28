@@ -20,6 +20,7 @@ import { toast } from "@/hooks/use-toast";
 import { createRequest, useCreateRequest, getGetRequestsQueryKey, getGetNearbyRequestsQueryKey } from "@workspace/api-client-react";
 import { newOperationKey } from "@/lib/retryableMutation";
 import { useAppContext } from "@/lib/AppContext";
+import { k, useBasics } from "@/lib/basics";
 import { useQueryClient } from "@tanstack/react-query";
 import { resolveRequestCategory } from "@/lib/request-category-handoff";
 import { StripePaymentModal, isStripeConfigured } from "@/components/StripePaymentModal";
@@ -148,6 +149,7 @@ function checkWebGL(): boolean {
 export default function NewRequestScreen() {
   const [, setLocation] = useLocation();
   const { t } = useTranslation();
+  const translate = useBasics();
   const { currentUser, myLocation, userPlace } = useAppContext();
   const queryClient = useQueryClient();
   const createMutation = useCreateRequest();
@@ -787,8 +789,8 @@ export default function NewRequestScreen() {
           <ChevronLeft className="w-6 h-6" />
         </Button>
         <div>
-          <h1 className="text-xl font-bold uppercase tracking-widest">New Request</h1>
-          <p className="text-xs text-muted-foreground">Helpers are notified in real time</p>
+          <h1 className="text-xl font-bold uppercase tracking-widest">{translate(k("New Request"))}</h1>
+          <p className="text-xs text-muted-foreground">{translate(k("Helpers are notified in real time"))}</p>
         </div>
       </div>
 
@@ -809,8 +811,8 @@ export default function NewRequestScreen() {
             <div className="bg-destructive/10 border border-destructive/40 rounded-xl p-3 flex items-center gap-3 text-destructive">
               <AlertTriangle className="w-5 h-5 shrink-0 animate-pulse" />
               <div>
-                <div className="font-bold text-sm">Emergency Request</div>
-                <div className="text-xs opacity-80">This will be dispatched to helpers with highest priority</div>
+                <div className="font-bold text-sm">{translate(k("Emergency Request"))}</div>
+                <div className="text-xs opacity-80">{translate(k("This will be dispatched to helpers with highest priority"))}</div>
               </div>
             </div>
           )}
@@ -822,9 +824,9 @@ export default function NewRequestScreen() {
                 name="title"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="uppercase tracking-wider text-xs text-muted-foreground">What do you need?</FormLabel>
+                    <FormLabel className="uppercase tracking-wider text-xs text-muted-foreground">{translate(k("What do you need?"))}</FormLabel>
                     <FormControl>
-                      <Input placeholder="e.g. Ride to pharmacy, grocery pickup..." className="bg-card border-border text-base py-5" {...field} />
+                      <Input placeholder={translate(k("e.g. Ride to pharmacy, grocery pickup..."))} className="bg-card border-border text-base py-5" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -837,21 +839,21 @@ export default function NewRequestScreen() {
                   name="category"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel className="uppercase tracking-wider text-xs text-muted-foreground">Category</FormLabel>
+                      <FormLabel className="uppercase tracking-wider text-xs text-muted-foreground">{translate(k("Category"))}</FormLabel>
                       <Select onValueChange={field.onChange} defaultValue={field.value}>
                         <FormControl>
                           <SelectTrigger className="bg-card border-border h-11">
-                            <SelectValue placeholder="Select..." />
+                            <SelectValue placeholder={translate(k("Select..."))} />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          <div className="px-2 py-1 text-[10px] font-black uppercase tracking-wider text-muted-foreground">Community</div>
+                          <div className="px-2 py-1 text-[10px] font-black uppercase tracking-wider text-muted-foreground">{translate(k("Community"))}</div>
                           {COMMUNITY_CATS.map(c => (
                             <SelectItem key={c.value} value={c.value}>
                               {categoryOptionLabel(c)}{isSensitiveCategory(c.value) ? " 🛡️" : ""}
                             </SelectItem>
                           ))}
-                          <div className="px-2 py-1 text-[10px] font-black uppercase tracking-wider text-muted-foreground border-t border-border mt-1 pt-2">Business</div>
+                          <div className="px-2 py-1 text-[10px] font-black uppercase tracking-wider text-muted-foreground border-t border-border mt-1 pt-2">{translate(k("Business"))}</div>
                           {BUSINESS_CATS.map(c => (
                             <SelectItem key={c.value} value={c.value}>{categoryOptionLabel(c)}</SelectItem>
                           ))}
@@ -867,18 +869,18 @@ export default function NewRequestScreen() {
                   name="urgency"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel className="uppercase tracking-wider text-xs text-muted-foreground">Urgency</FormLabel>
+                      <FormLabel className="uppercase tracking-wider text-xs text-muted-foreground">{translate(k("Urgency"))}</FormLabel>
                       <Select onValueChange={field.onChange} defaultValue={field.value}>
                         <FormControl>
                           <SelectTrigger className={`bg-card border-border h-11 ${field.value === 'emergency' ? 'text-destructive font-bold' : ''}`}>
-                            <SelectValue placeholder="Select..." />
+                            <SelectValue placeholder={translate(k("Select..."))} />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          <SelectItem value="low">Low</SelectItem>
-                          <SelectItem value="medium">Medium</SelectItem>
-                          <SelectItem value="high" className="text-orange-500">High</SelectItem>
-                          <SelectItem value="emergency" className="text-destructive font-bold">🚨 Emergency</SelectItem>
+                          <SelectItem value="low">{translate(k("Low"))}</SelectItem>
+                          <SelectItem value="medium">{translate(k("Medium"))}</SelectItem>
+                          <SelectItem value="high" className="text-orange-500">{translate(k("High"))}</SelectItem>
+                          <SelectItem value="emergency" className="text-destructive font-bold">🚨 {translate(k("Emergency"))}</SelectItem>
                         </SelectContent>
                       </Select>
                       <FormMessage />
@@ -988,10 +990,10 @@ export default function NewRequestScreen() {
                 name="description"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="uppercase tracking-wider text-xs text-muted-foreground">Details (optional)</FormLabel>
+                    <FormLabel className="uppercase tracking-wider text-xs text-muted-foreground">{translate(k("Details (optional)"))}</FormLabel>
                     <FormControl>
                       <Textarea
-                        placeholder="Specific instructions, building code, special considerations..."
+                         placeholder={translate(k("Specific instructions, building code, special considerations..."))}
                         className="bg-card border-border min-h-[90px] resize-none"
                         {...field}
                       />
@@ -1009,9 +1011,9 @@ export default function NewRequestScreen() {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel className="uppercase tracking-wider text-xs text-muted-foreground">
-                        Estimated Hours{" "}
+                        {translate(k("Estimated Hours"))}{" "}
                         <span className="normal-case font-normal tracking-normal text-muted-foreground/60">
-                          (optional — helps ensure fair pay)
+                          {translate(k("(optional — helps ensure fair pay)"))}
                         </span>
                       </FormLabel>
                       <FormControl>
@@ -1020,14 +1022,14 @@ export default function NewRequestScreen() {
                           step="0.5"
                           min="0.5"
                           max="24"
-                          placeholder="e.g. 1.5"
+                          placeholder={translate(k("e.g. 1.5"))}
                           className="bg-card border-border text-base"
                           {...field}
                           onChange={e => field.onChange(e.target.value ? parseFloat(e.target.value) : undefined)}
                         />
                       </FormControl>
                       <p className="text-[11px] text-muted-foreground mt-1">
-                        The Community Pool uses this estimate when calculating a helper minimum. The amount and timing depend on the local pool's available funds and rate.
+                         {translate(k("The Community Pool uses this estimate when calculating a helper minimum. The amount and timing depend on the local pool's available funds and rate."))}
                       </p>
                       <FormMessage />
                     </FormItem>
@@ -1038,7 +1040,7 @@ export default function NewRequestScreen() {
               {/* Item Checklist — §3.1.4 Request specificity */}
               {checklistItems.length > 0 || true ? (
                 <div>
-                  <div className="uppercase tracking-wider text-xs text-muted-foreground mb-2 font-medium">Item Checklist (optional)</div>
+                   <div className="uppercase tracking-wider text-xs text-muted-foreground mb-2 font-medium">{translate(k("Item Checklist (optional)"))}</div>
                   <div className="space-y-2">
                     {checklistItems.map((item, i) => (
                       <div key={i} className="flex items-center gap-2">
@@ -1046,14 +1048,14 @@ export default function NewRequestScreen() {
                           type="text"
                           value={item}
                           onChange={e => setChecklistItems(prev => prev.map((v, j) => j === i ? e.target.value : v))}
-                          placeholder={`Item ${i + 1}`}
+                           placeholder={translate(k("Item {{number}}"), { number: i + 1 })}
                           className="flex-1 bg-card border border-border rounded-xl px-3 py-2 text-sm outline-none focus:border-primary transition-colors"
                           style={{ fontSize: "16px" }}
                         />
                         <button
                           type="button"
                           onClick={() => setChecklistItems(prev => prev.filter((_, j) => j !== i))}
-                          aria-label="Remove checklist item"
+                           aria-label={translate(k("Remove checklist item"))}
                           className="w-11 h-11 shrink-0 flex items-center justify-center rounded-lg bg-muted hover:bg-destructive/20 text-muted-foreground hover:text-destructive transition-all"
                         >
                           <Minus className="w-3.5 h-3.5" />
@@ -1075,13 +1077,13 @@ export default function NewRequestScreen() {
 
               {/* Accessibility Needs — §4.5 */}
               <div>
-                <div className="uppercase tracking-wider text-xs text-muted-foreground mb-2 font-medium">Accessibility Needs</div>
+                <div className="uppercase tracking-wider text-xs text-muted-foreground mb-2 font-medium">{translate(k("Accessibility Needs"))}</div>
                 <div className="grid grid-cols-2 gap-2">
                   {[
-                    { id: "wheelchair", label: "♿ Wheelchair access" },
-                    { id: "female_helper", label: "👩 Prefer female helper" },
-                    { id: "pet_friendly", label: "🐾 Pet-friendly" },
-                    { id: "non_smoking", label: "🚭 Non-smoking" },
+                    { id: "wheelchair", label: translate(k("♿ Wheelchair access")) },
+                    { id: "female_helper", label: translate(k("👩 Prefer female helper")) },
+                    { id: "pet_friendly", label: translate(k("🐾 Pet-friendly")) },
+                    { id: "non_smoking", label: translate(k("🚭 Non-smoking")) },
                   ].map(opt => (
                     <label
                       key={opt.id}
@@ -1109,12 +1111,12 @@ export default function NewRequestScreen() {
               <div>
                 <div className="uppercase tracking-wider text-xs text-muted-foreground mb-2 font-medium flex items-center gap-1.5">
                   <Camera className="w-3.5 h-3.5" />
-                  Add a Photo <span className="ml-1 text-[10px] text-muted-foreground/60 normal-case font-normal tracking-normal">(optional — helps your helper)</span>
+                  {translate(k("Add a Photo"))} <span className="ml-1 text-[10px] text-muted-foreground/60 normal-case font-normal tracking-normal">{translate(k("(optional — helps your helper)"))}</span>
                 </div>
                 {photoDataUrl ? (
                   <div className="space-y-2">
                     <div className="relative rounded-xl overflow-hidden border border-border">
-                      <img src={photoDataUrl} alt="Request photo" className="w-full max-h-48 object-cover" />
+                      <img src={photoDataUrl} alt={translate(k("Request photo"))} className="w-full max-h-48 object-cover" />
                       <button
                         type="button"
                         onClick={() => { setPhotoDataUrl(null); setNiaAnalysis(null); }}
@@ -1132,9 +1134,9 @@ export default function NewRequestScreen() {
                         className="flex items-center gap-2 w-full px-3 py-2 rounded-xl bg-primary/10 border border-primary/30 hover:border-primary/60 text-primary text-xs font-bold transition-all active:scale-95"
                       >
                         {niaAnalyzing ? (
-                          <><Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" /> Nia is analyzing…</>
+                          <><Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" /> {translate(k("Nia is analyzing…"))}</>
                         ) : (
-                          <><Sparkles className="w-3.5 h-3.5 shrink-0" /> Let Nia describe this to helpers</>
+                          <><Sparkles className="w-3.5 h-3.5 shrink-0" /> {translate(k("Let Nia describe this to helpers"))}</>
                         )}
                       </button>
                     )}
@@ -1150,11 +1152,11 @@ export default function NewRequestScreen() {
                               const cur = form.getValues("description") ?? "";
                               form.setValue("description", cur ? `${cur}\n\n${niaAnalysis}` : niaAnalysis);
                               setNiaAnalysis(null);
-                              toast({ title: "Nia's description added to details ✓" });
+                             toast({ title: translate(k("Nia's description added to details ✓")) });
                             }}
                             className="text-[10px] font-black text-primary bg-primary/10 px-2 py-0.5 rounded-md hover:bg-primary/20 transition-all"
                           >
-                            Add to details
+                            {translate(k("Add to details"))}
                           </button>
                         </div>
                         <p className="text-xs text-foreground/80 leading-relaxed">{niaAnalysis}</p>
@@ -1163,7 +1165,7 @@ export default function NewRequestScreen() {
                           onClick={() => setNiaAnalysis(null)}
                           className="text-[10px] text-muted-foreground hover:text-foreground transition-colors"
                         >
-                          Dismiss
+                          {translate(k("Dismiss"))}
                         </button>
                       </div>
                     )}
@@ -1171,7 +1173,7 @@ export default function NewRequestScreen() {
                 ) : (
                   <label className="flex flex-col items-center justify-center gap-2 w-full h-24 rounded-xl border-2 border-dashed border-border hover:border-primary/50 cursor-pointer transition-colors bg-card">
                     <Camera className="w-5 h-5 text-muted-foreground" />
-                    <span className="text-xs text-muted-foreground">Tap to take or upload a photo</span>
+                    <span className="text-xs text-muted-foreground">{translate(k("Tap to take or upload a photo"))}</span>
                     <input
                       type="file"
                       accept="image/*"
@@ -1188,8 +1190,8 @@ export default function NewRequestScreen() {
               <div>
                 <div className="uppercase tracking-wider text-xs text-muted-foreground mb-2 font-medium flex items-center gap-1.5">
                   <MapPin className="w-3.5 h-3.5" />
-                  Pickup Location
-                  <span className="ml-1 text-[10px] text-muted-foreground/60 normal-case font-normal tracking-normal">Tap or drag pin to adjust</span>
+                   {translate(k("Pickup Location"))}
+                   <span className="ml-1 text-[10px] text-muted-foreground/60 normal-case font-normal tracking-normal">{translate(k("Tap or drag pin to adjust"))}</span>
                 </div>
                 {/* Address search box */}
                 <div className="relative mb-2">
@@ -1203,7 +1205,7 @@ export default function NewRequestScreen() {
                       onChange={e => handleAddressSearch(e.target.value)}
                       onFocus={() => addressSuggestions.length > 0 && setShowAddressSuggestions(true)}
                       onBlur={() => setTimeout(() => setShowAddressSuggestions(false), 200)}
-                      placeholder="Type an address or place name…"
+                       placeholder={translate(k("Type an address or place name…"))}
                       className="flex-1 bg-transparent text-sm placeholder:text-muted-foreground outline-none"
                       style={{ fontSize: "16px" }}
                     />
@@ -1266,7 +1268,7 @@ export default function NewRequestScreen() {
                         >
                           <span className="text-white text-xs font-semibold px-3 py-1.5 rounded-full"
                             style={{ background: "rgba(0,0,0,0.55)", backdropFilter: "blur(4px)" }}>
-                            📍 Tap map to place your location
+                             📍 {translate(k("Tap map to place your location"))}
                           </span>
                         </div>
                       )}
@@ -1275,7 +1277,7 @@ export default function NewRequestScreen() {
                     // WebGL available but IP lookup still in flight
                     <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-muted-foreground">
                       <MapPin className="w-8 h-8 text-primary animate-pulse" />
-                      <span className="text-xs">Locating you…</span>
+                       <span className="text-xs">{translate(k("Locating you…"))}</span>
                     </div>
                   ) : (
                     // No WebGL — fall back to coordinate display
@@ -1284,7 +1286,7 @@ export default function NewRequestScreen() {
                       <span className="text-xs">
                         {pinLocation
                           ? `${pinLocation.lat.toFixed(5)}, ${pinLocation.lng.toFixed(5)}`
-                          : "Enable location or tap to set manually"}
+                           : translate(k("Enable location or tap to set manually"))}
                       </span>
                     </div>
                   )}
@@ -1300,7 +1302,7 @@ export default function NewRequestScreen() {
                       onClick={() => setPinLocation({ lat: myLocation.lat, lng: myLocation.lng })}
                       className="text-[10px] text-primary underline"
                     >
-                      Reset to my GPS
+                       {translate(k("Reset to my GPS"))}
                     </button>
                   )}
                 </div>
@@ -1309,7 +1311,7 @@ export default function NewRequestScreen() {
               {/* Posting As Switcher — appears only when user belongs to ≥1 approved business */}
               {myBusinesses.length > 0 && (
                 <div>
-                  <div className="uppercase tracking-wider text-xs text-muted-foreground mb-2 font-medium">Posting As</div>
+                  <div className="uppercase tracking-wider text-xs text-muted-foreground mb-2 font-medium">{translate(k("Posting As"))}</div>
                   <div className="flex flex-col gap-2">
                     <button
                       type="button"
@@ -1324,8 +1326,8 @@ export default function NewRequestScreen() {
                         <User className="w-4 h-4" />
                       </div>
                       <div>
-                        <div className={`text-xs font-black ${selectedBusinessId === null ? "text-primary" : "text-foreground"}`}>Myself</div>
-                        <div className="text-[10px] text-muted-foreground">Personal request</div>
+                         <div className={`text-xs font-black ${selectedBusinessId === null ? "text-primary" : "text-foreground"}`}>{translate(k("Myself"))}</div>
+                         <div className="text-[10px] text-muted-foreground">{translate(k("Personal request"))}</div>
                       </div>
                     </button>
                     {myBusinesses.map(biz => (
@@ -1344,7 +1346,7 @@ export default function NewRequestScreen() {
                         </div>
                         <div>
                           <div className={`text-xs font-black ${selectedBusinessId === biz.id ? "text-blue-500" : "text-foreground"}`}>{biz.display_name}</div>
-                          <div className="text-[10px] text-muted-foreground">Business request · pay-it-forward unavailable</div>
+                           <div className="text-[10px] text-muted-foreground">{translate(k("Business request · Pay It Forward unavailable"))}</div>
                         </div>
                       </button>
                     ))}

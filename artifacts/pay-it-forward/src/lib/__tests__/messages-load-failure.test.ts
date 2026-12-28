@@ -10,7 +10,7 @@ const messages = fs.readFileSync(path.join(__dirname, "../../pages/messages.tsx"
 describe("messages load failure", () => {
   test("a failed inbox load is not rendered as no conversations", () => {
     assert.match(messages, /setInboxLoadFailed\(failures\.length > 0\)/);
-    assert.match(messages, /inboxLoadFailed \? "Conversations couldn't load/);
+    assert.match(messages, /inboxLoadFailed \? tx\(k\("Conversations couldn.t load\. This doesn.t mean you have none — use Try again above\."\)\)/);
     assert.match(messages, /doesn't mean you have no conversations/);
     assert.match(messages, /onClick=\{\(\) => void loadInbox\(\)\}/);
   });

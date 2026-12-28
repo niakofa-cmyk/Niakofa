@@ -1,4 +1,5 @@
 import { CheckCircle2, HeartHandshake, Navigation2 } from "lucide-react";
+import { k, useBasics } from "@/lib/basics";
 
 export function ArrivalState({
   status,
@@ -11,6 +12,7 @@ export function ArrivalState({
   role: "helper" | "requester";
   onComplete?: () => void;
 }) {
+  const tx = useBasics();
   const arrived = status === "arrived";
   const completed = status === "completed";
   if (!arrived && !completed) return null;
@@ -45,17 +47,17 @@ export function ArrivalState({
         <div className="min-w-0 flex-1">
           <p className="text-sm font-black">
             {completed
-              ? "Help completed"
+              ? tx(k("Help completed"))
               : role === "helper"
-                ? "You’ve arrived"
-                : "Your helper has arrived"}
+                ? tx(k("You’ve arrived"))
+                : tx(k("Your helper has arrived"))}
           </p>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
             {completed
-              ? "Thank you for making this neighbor-to-neighbor connection."
+              ? tx(k("Thank you for making this neighbor-to-neighbor connection."))
               : role === "helper"
-                ? `Meet ${personName ?? "your neighbor"} and complete the request when the help is delivered.`
-                : `${personName ?? "Your helper"} is here. Confirm the handoff before closing the request.`}
+                ? tx(k("Meet {{name}} and complete the request when the help is delivered."), { name: personName ?? "your neighbor" })
+                : tx(k("{{name}} is here. Confirm the handoff before closing the request."), { name: personName ?? tx(k("Your helper")) })}
           </p>
         </div>
       </div>
@@ -66,7 +68,7 @@ export function ArrivalState({
           className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-green-500 px-3 text-xs font-black text-white hover:bg-green-600"
         >
           <Navigation2 className="h-3.5 w-3.5" aria-hidden="true" />
-          Mark help complete
+          {tx(k("Mark help complete"))}
         </button>
       )}
     </section>

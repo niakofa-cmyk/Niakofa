@@ -23,6 +23,7 @@ import { ArrivalState } from "@/components/request/ArrivalState";
 import { NavigationContext } from "@/components/request/NavigationContext";
 import { lineStringToFeatureCollection } from "@/lib/map-geojson";
 import { PaymentPrompt } from "@/components/request/PaymentPrompt";
+import { k, useBasics } from "@/lib/basics";
 
 function distanceMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const R = 6371000;
@@ -36,6 +37,7 @@ export default function RequesterTrackingScreen() {
   const [, params] = useRoute("/request/:id/track");
   const [, setLocation] = useLocation();
   const { currentUser } = useAppContext();
+  const tx = useBasics();
   const suppressed = useIsAnimationSuppressed();
   const queryClient = useQueryClient();
   const requestId = parseInt(params?.id || "0", 10);
@@ -161,14 +163,14 @@ export default function RequesterTrackingScreen() {
   const handleShare = async () => {
     const url = window.location.href;
     if (navigator.share) {
-      await navigator.share({ title: "Track my helper", url }).catch(reportClientSideEffectFailure("pages.request-track.share"));
+      await navigator.share({ title: tx(k("Track my helper")), url }).catch(reportClientSideEffectFailure("pages.request-track.share"));
     } else {
       try {
         await navigator.clipboard.writeText(url);
-        toast({ title: "Link copied!" });
+        toast({ title: tx(k("Link copied!")) });
       } catch (error: unknown) {
         reportClientSideEffectFailure("pages.request-track.clipboard")(error);
-        toast({ title: "Couldn't copy the link", description: "Please try again or share it another way.", variant: "destructive" });
+        toast({ title: tx(k("Couldn't copy the link")), description: tx(k("Please try again or share it another way.")), variant: "destructive" });
       }
     }
   };
@@ -187,8 +189,8 @@ export default function RequesterTrackingScreen() {
         <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mb-2">
           <MapPin className="w-8 h-8 text-muted-foreground" />
         </div>
-        <p className="font-bold text-lg">Request not found</p>
-        <Button variant="outline" onClick={() => setLocation("/")}>Back to map</Button>
+        <p className="font-bold text-lg">{tx(k("Request not found"))}</p>
+        <Button variant="outline" onClick={() => setLocation("/")}>{tx(k("Back to map"))}</Button>
       </div>
     );
   }
@@ -210,6 +212,7 @@ export default function RequesterTrackingScreen() {
           variant="ghost" size="icon"
           onClick={() => setLocation("/")}
           className="rounded-full bg-card/80 backdrop-blur-sm border border-border"
+          aria-label={tx(k("Back to map"))}
         >
           <ChevronLeft className="w-6 h-6" />
         </Button>
@@ -223,7 +226,7 @@ export default function RequesterTrackingScreen() {
               className="flex items-center gap-1.5 bg-primary/20 backdrop-blur-md border border-primary/40 px-3 py-1.5 rounded-full shadow-lg"
             >
               <Navigation2 className="w-3 h-3 text-primary" />
-              <span className="text-xs font-black text-primary">{etaMin} min away</span>
+              <span className="text-xs font-black text-primary">{tx(k("{{minutes}} min away"), { minutes: etaMin })}</span>
             </motion.div>
           )}
 
@@ -235,7 +238,7 @@ export default function RequesterTrackingScreen() {
               className="flex items-center gap-1.5 bg-green-500/20 backdrop-blur-md border border-green-500/40 px-3 py-1.5 rounded-full shadow-lg"
             >
               <CheckCircle2 className="w-3 h-3 text-green-400" />
-              <span className="text-xs font-black text-green-400">Helper arrived!</span>
+              <span className="text-xs font-black text-green-400">{tx(k("Helper arrived!"))}</span>
             </motion.div>
           )}
 
@@ -273,7 +276,7 @@ export default function RequesterTrackingScreen() {
               }
               <div className="w-4 h-4 bg-primary rounded-full shadow-[0_0_12px_rgba(0,212,255,0.9)] border-2 border-background" />
               <div className="absolute -bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap">
-                <span className="text-[10px] font-bold text-primary bg-card/90 px-1.5 py-0.5 rounded-full border border-primary/30">You</span>
+                <span className="text-[10px] font-bold text-primary bg-card/90 px-1.5 py-0.5 rounded-full border border-primary/30">{tx(k("You"))}</span>
               </div>
             </div>
           </Marker>
@@ -329,8 +332,8 @@ export default function RequesterTrackingScreen() {
         <div className="absolute inset-0 bg-background flex items-center justify-center">
           <div className="text-center px-6">
             <MapPin className="w-12 h-12 text-primary mx-auto mb-3" />
-            <p className="font-bold">Map needs WebGL</p>
-            <p className="text-sm text-muted-foreground mt-1">Open in Chrome or Firefox for live tracking</p>
+            <p className="font-bold">{tx(k("Map needs WebGL"))}</p>
+            <p className="text-sm text-muted-foreground mt-1">{tx(k("Open in Chrome or Firefox for live tracking"))}</p>
           </div>
         </div>
       )}
@@ -340,11 +343,13 @@ export default function RequesterTrackingScreen() {
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 pointer-events-none">
           <div className="bg-card/90 backdrop-blur-md border border-border rounded-2xl px-6 py-4 text-center shadow-2xl">
             <div className={`w-2 h-2 rounded-full bg-primary mx-auto mb-2${suppressed ? "" : " animate-pulse"}`} />
-            <p className="font-bold text-sm">Finding a helper nearby…</p>
+            <p className="font-bold text-sm">{tx(k("Finding a helper nearby…"))}</p>
             <p className="text-xs text-muted-foreground mt-1">
               {nearbyHelpers.length > 0
-                ? `${nearbyHelpers.length} helper${nearbyHelpers.length === 1 ? "" : "s"} online near you`
-                : "You'll be notified when someone accepts"}
+                ? nearbyHelpers.length === 1
+                  ? tx(k("{{count}} helper online near you"), { count: 1 })
+                  : tx(k("{{count}} helpers online near you"), { count: nearbyHelpers.length })
+                : tx(k("You'll be notified when someone accepts"))}
             </p>
           </div>
         </div>
@@ -378,18 +383,18 @@ export default function RequesterTrackingScreen() {
                 </span>
               </div>
               <div className="flex-1 min-w-0">
-                <div className="font-black text-sm">{request.helper_name ?? "Helper"}</div>
+                <div className="font-black text-sm">{request.helper_name ?? tx(k("Helper"))}</div>
                 <div className="text-xs text-muted-foreground">
-                  {request.status === "en_route" ? "On their way to you" :
-                   request.status === "arrived" ? "Has arrived" :
-                   request.status === "completed" ? "Completed your request" :
-                   "Accepted your request"}
+                  {request.status === "en_route" ? tx(k("On their way to you")) :
+                   request.status === "arrived" ? tx(k("Has arrived")) :
+                   request.status === "completed" ? tx(k("Completed your request")) :
+                   tx(k("Accepted your request"))}
                 </div>
               </div>
               {distToHelper && !isArrived && (
                 <div className="text-right shrink-0">
                   <div className="text-xs font-black text-primary">{distToHelper} mi</div>
-                  <div className="text-[10px] text-muted-foreground">away</div>
+                  <div className="text-[10px] text-muted-foreground">{tx(k("away"))}</div>
                 </div>
               )}
             </div>
@@ -397,7 +402,7 @@ export default function RequesterTrackingScreen() {
 
           {/* Request title */}
           <div className="bg-muted/50 rounded-xl px-3 py-2.5">
-            <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-0.5">Your Request</div>
+            <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-0.5">{tx(k("Your Request"))}</div>
             <div className="font-bold text-sm truncate">{request.title}</div>
           </div>
 
@@ -412,7 +417,7 @@ export default function RequesterTrackingScreen() {
                 onClick={() => setShowChat(p => !p)}
               >
                 <MessageCircle className="w-4 h-4" />
-                Chat
+                {tx(k("Chat"))}
               </Button>
             )}
             {isCompleted && (
@@ -429,7 +434,7 @@ export default function RequesterTrackingScreen() {
                 className="flex-1 h-11 text-sm"
                 onClick={() => setLocation("/")}
               >
-                Back to Map
+                {tx(k("Back to Map"))}
               </Button>
             )}
           </div>

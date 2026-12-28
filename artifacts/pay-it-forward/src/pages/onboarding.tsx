@@ -10,6 +10,7 @@ import { useUpdateUser } from "@workspace/api-client-react";
 import { toast } from "@/hooks/use-toast";
 import { safeStorage } from "@/lib/safeStorage";
 import { reportClientSideEffectFailure } from "@/lib/client-error-reporting";
+import { k, useBasics } from "@/lib/basics";
 
 interface Step {
   id: string;
@@ -24,42 +25,42 @@ const STEPS: Step[] = [
   {
     id: "welcome",
     icon: Heart,
-    title: "Welcome to Niakofa",
-    description: "A community platform where neighbors help neighbors. Request help, offer help, and optionally make a Pay It Forward pledge.",
+    title: k("Welcome to Niakofa"),
+    description: k("A community platform where neighbors help neighbors. Request help, offer help, and optionally make a Pay It Forward pledge."),
     color: "text-primary",
-    action: "Get Started",
+    action: k("Get Started"),
   },
   {
     id: "location",
     icon: MapPin,
-    title: "Enable Location",
-    description: "Niakofa uses your location to show nearby requests and helpers. Your exact location is never shared publicly.",
+    title: k("Enable Location"),
+    description: k("Niakofa uses your location to show nearby requests and helpers. Your exact location is never shared publicly."),
     color: "text-yellow-400",
-    action: "Allow Location",
+    action: k("Allow Location"),
   },
   {
     id: "notifications",
     icon: Bell,
-    title: "Stay Notified",
-    description: "Get instant alerts when someone nearby needs help, or when a helper accepts your request.",
+    title: k("Stay Notified"),
+    description: k("Get instant alerts when someone nearby needs help, or when a helper accepts your request."),
     color: "text-green-400",
-    action: "Enable Notifications",
+    action: k("Enable Notifications"),
   },
   {
     id: "city",
     icon: Building2,
-    title: "Your City",
-    description: "Tell Nia where you are so she can surface local resources, food banks, shelters, and support programs near you — even before GPS activates.",
+    title: k("Your City"),
+    description: k("Tell Nia where you are so she can surface local resources, food banks, shelters, and support programs near you — even before GPS activates."),
     color: "text-blue-400",
-    action: "Save My City",
+    action: k("Save My City"),
   },
   {
     id: "trust",
     icon: Shield,
-    title: "Community Trust",
+    title: k("Community Trust"),
     description: "Niakofa uses a trust tier system. The more you help, the higher your tier — unlocking emergency requests and community recognition.",
     color: "text-purple-400",
-    action: "I Understand",
+    action: k("I Understand"),
   },
 ];
 
@@ -193,6 +194,7 @@ const GLOBAL_CITY_SUGGESTIONS = [
 export default function OnboardingScreen() {
   const [, setLocation] = useLocation();
   const { currentUser, userPlace } = useAppContext();
+  const tx = useBasics();
   const [step, setStep] = useState(0);
   const [locationGranted, setLocationGranted] = useState(false);
   const [notifGranted, setNotifGranted] = useState(false);
@@ -262,8 +264,8 @@ export default function OnboardingScreen() {
         // Save failed — store locally so Nia still has context, but notify user
         safeStorage.local.setItem("niakofa_user_city", cityInput.trim());
         toast({
-          title: "Couldn't save city to your profile",
-          description: "Your city is saved locally for this session. You can update it later in your profile settings.",
+          title: tx(k("Couldn't save city to your profile")),
+          description: tx(k("Your city is saved locally for this session. You can update it later in your profile settings.")),
           variant: "destructive",
         });
       }
@@ -303,7 +305,7 @@ export default function OnboardingScreen() {
       {/* Skip */}
       <div className="flex justify-end px-4">
         <button onClick={skip} className="min-h-11 text-xs text-muted-foreground px-3 py-2 active:text-foreground transition-colors">
-          Skip
+          {tx(k("Skip"))}
         </button>
       </div>
 
@@ -322,14 +324,16 @@ export default function OnboardingScreen() {
               <Icon className={`w-12 h-12 ${current.color}`} />
             </div>
 
-            <h2 className="text-2xl font-black mb-4 leading-tight">{current.title}</h2>
-            <p className="text-muted-foreground leading-relaxed max-w-xs mb-4">{current.description}</p>
+            <h2 className="text-2xl font-black mb-4 leading-tight">{tx(current.title)}</h2>
+            <p className="text-muted-foreground leading-relaxed max-w-xs mb-4">
+              {current.id === "trust" ? current.description : tx(current.description)}
+            </p>
 
             {/* City input — only on city step */}
             {current.id === "city" && (
               <div className="w-full mt-2 relative">
                 <Input
-                  placeholder="e.g. Atlanta, GA"
+                  placeholder={tx(k("e.g. Atlanta, GA"))}
                   value={cityInput}
                   onChange={(e) => handleCityInput(e.target.value)}
                   className="h-12 text-base text-center"
@@ -359,7 +363,7 @@ export default function OnboardingScreen() {
                 animate={{ scale: 1 }}
                 className="flex items-center gap-2 mt-4 text-green-400 text-sm font-bold"
               >
-                <Check className="w-4 h-4" /> Location enabled
+                <Check className="w-4 h-4" /> {tx(k("Location enabled"))}
               </motion.div>
             )}
             {current.id === "notifications" && notifGranted && (
@@ -368,7 +372,7 @@ export default function OnboardingScreen() {
                 animate={{ scale: 1 }}
                 className="flex items-center gap-2 mt-4 text-green-400 text-sm font-bold"
               >
-                <Check className="w-4 h-4" /> Notifications enabled
+                <Check className="w-4 h-4" /> {tx(k("Notifications enabled"))}
               </motion.div>
             )}
             {current.id === "city" && citySaved && (
@@ -377,7 +381,7 @@ export default function OnboardingScreen() {
                 animate={{ scale: 1 }}
                 className="flex items-center gap-2 mt-4 text-green-400 text-sm font-bold"
               >
-                <Check className="w-4 h-4" /> City saved!
+                <Check className="w-4 h-4" /> {tx(k("City saved!"))}
               </motion.div>
             )}
           </motion.div>
@@ -395,7 +399,7 @@ export default function OnboardingScreen() {
             <Loader2 className="w-5 h-5 animate-spin" />
           ) : (
             <>
-              {current.action}
+              {current.action ? tx(current.action) : null}
               <ChevronRight className="w-5 h-5" />
             </>
           )}
@@ -405,7 +409,7 @@ export default function OnboardingScreen() {
             onClick={() => setStep(s => s + 1)}
             className="w-full text-sm text-muted-foreground py-2 active:text-foreground transition-colors"
           >
-            {current.id === "city" ? "Skip for now" : "Not now"}
+            {current.id === "city" ? tx(k("Skip for now")) : tx(k("Not now"))}
           </button>
         )}
       </div>

@@ -36,28 +36,29 @@ import { useCivicResources } from "@/hooks/useCivicResources";
 import { usePoolHistoryRefresh } from "@/lib/usePoolHistoryRefresh";
 import { CommunityPoolFinancialBreakdown } from "@/components/CommunityPoolFinancialBreakdown";
 import { ColorModeSwitch } from "@/components/appearance/ColorModeSwitch";
+import { k, useBasics } from "@/lib/basics";
 
 type ProfileTab = "overview" | "history" | "settings";
 
-function fmtDate(iso: string) {
+function fmtDate(iso: string, tx: ReturnType<typeof useBasics>) {
   const d = new Date(iso);
   const now = new Date();
   const diffH = (now.getTime() - d.getTime()) / 3600000;
-  if (diffH < 1) return "Just now";
-  if (diffH < 24) return `${Math.floor(diffH)} hr ago`;
-  if (diffH < 48) return "Yesterday";
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  if (diffH < 1) return tx(k("Just now"));
+  if (diffH < 24) return tx(k("{{count}} hr ago"), { count: Math.floor(diffH) });
+  if (diffH < 48) return tx(k("Yesterday"));
+  return d.toLocaleDateString(document.documentElement.lang || "en", { month: "short", day: "numeric" });
 }
 
 function txTypeLabel(type: Transaction["type"]): { label: string; action: string; color: string } {
   switch (type) {
-    case "earned": return { label: "Immediate Pay", action: "Helped", color: "text-green-400" };
-    case "pledge_received": return { label: "Niakofa", action: "Received", color: "text-primary" };
-    case "pledge_sent": return { label: "Contributed", action: "Contributed", color: "text-yellow-400" };
-    case "goodwill": return { label: "Goodwill", action: "Volunteered", color: "text-purple-400" };
-    case "pool_contribution": return { label: "Community Pool", action: "Contributed", color: "text-yellow-400" };
-    case "pledge_repayment": return { label: "Repayment", action: "Repaid", color: "text-primary" };
-    default: return { label: type, action: "Activity", color: "text-muted-foreground" };
+    case "earned": return { label: k("Immediate Pay"), action: k("Helped"), color: "text-green-400" };
+    case "pledge_received": return { label: k("Niakofa"), action: k("Received"), color: "text-primary" };
+    case "pledge_sent": return { label: k("Contributed"), action: k("Contributed"), color: "text-yellow-400" };
+    case "goodwill": return { label: k("Goodwill"), action: k("Volunteered"), color: "text-purple-400" };
+    case "pool_contribution": return { label: k("Community Pool"), action: k("Contributed"), color: "text-yellow-400" };
+    case "pledge_repayment": return { label: k("Repayment"), action: k("Repaid"), color: "text-primary" };
+    default: return { label: type, action: k("Activity"), color: "text-muted-foreground" };
   }
 }
 
@@ -69,10 +70,10 @@ function fmtCents(cents: unknown): string {
 
 function settlementStatusLabel(status: unknown): string {
   switch (status) {
-    case "available": return "Available";
-    case "paid_out": return "Paid out";
-    case "failed": return "Failed";
-    default: return "Pending";
+    case "available": return k("Available");
+    case "paid_out": return k("Paid out");
+    case "failed": return k("Failed");
+    default: return k("Pending");
   }
 }
 
@@ -1006,6 +1007,7 @@ function RecentHelpersSection({
   transactions: Transaction[];
   onNavigate: (path: string) => void;
 }) {
+  const translate = useBasics();
   const [helpers, setHelpers] = useState<CompletedRequest[]>([]);
   const [loading, setLoading] = useState(false);
   const { currentUser } = useAppContext();
@@ -1053,22 +1055,22 @@ function RecentHelpersSection({
   return (
     <div className="bg-card border border-border rounded-2xl p-4">
       <h3 className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-3 flex items-center gap-1.5">
-        <Users className="w-3.5 h-3.5" /> Helpers Who've Helped You
+        <Users className="w-3.5 h-3.5" /> {translate(k("Helpers Who’ve Helped You"))}
       </h3>
 
       {loading && (
         <div className="flex items-center justify-center py-4 gap-2 text-muted-foreground">
           <Loader2 className="w-4 h-4 animate-spin" />
-          <span className="text-xs">Loading…</span>
+          <span className="text-xs">{translate(k("Loading…"))}</span>
         </div>
       )}
 
       {!loading && helpers.length === 0 && (
         <div className="bg-muted/40 border border-border/60 rounded-xl p-4 text-center">
           <Heart className="w-6 h-6 mx-auto mb-2 text-primary" />
-          <div className="font-bold text-sm">No completed requests yet</div>
+          <div className="font-bold text-sm">{translate(k("No completed requests yet"))}</div>
           <div className="text-xs text-muted-foreground mt-1 leading-relaxed">
-            Helpers who complete your requests will appear here.
+            {translate(k("Helpers who complete your requests will appear here."))}
           </div>
         </div>
       )}
@@ -1083,7 +1085,7 @@ function RecentHelpersSection({
             >
               <div className="w-9 h-9 rounded-full bg-muted border border-border flex items-center justify-center shrink-0 overflow-hidden">
                 {r.helper_avatar ? (
-                  <img src={r.helper_avatar} alt={r.helper_name ?? "Helper"} className="w-full h-full object-cover" />
+                    <img src={r.helper_avatar} alt={r.helper_name ?? translate(k("Helper"))} className="w-full h-full object-cover" />
                 ) : (
                   <span className="text-xs font-black text-muted-foreground">
                     {r.helper_name?.[0] ?? "?"}
@@ -1092,10 +1094,10 @@ function RecentHelpersSection({
               </div>
               <div className="flex-1 min-w-0">
                 <div className="font-bold text-sm truncate group-hover:text-primary transition-colors">
-                  {r.helper_name ?? "Anonymous Helper"}
+                  {r.helper_name ?? translate(k("Anonymous Helper"))}
                 </div>
                 <div className="text-[10px] text-muted-foreground truncate capitalize">
-                  {r.category.replace(/_/g, " ")} · {r.completed_at ? fmtDate(r.completed_at) : "Completed"}
+                  {r.category.replace(/_/g, " ")} · {r.completed_at ? fmtDate(r.completed_at, translate) : translate(k("Completed"))}
                 </div>
               </div>
               <ChevronRight className="w-3.5 h-3.5 text-muted-foreground group-hover:text-primary transition-colors shrink-0" />
@@ -1103,7 +1105,9 @@ function RecentHelpersSection({
           ))}
           {helpReceived > 0 && (
             <div className="text-[10px] text-muted-foreground text-center pt-1">
-              You've received help {helpReceived} time{helpReceived !== 1 ? "s" : ""} through Niakofa
+              {helpReceived === 1
+                ? translate(k("You’ve received help once through Niakofa"))
+                : translate(k("You’ve received help {{count}} times through Niakofa"), { count: helpReceived })}
             </div>
           )}
         </div>
@@ -1191,6 +1195,7 @@ function AccountDetailsCard({ user, onSaved }: { user: User; onSaved: (user: Use
 }
 
 export default function ProfileScreen() {
+  const translate = useBasics();
   const [, setLocation] = useLocation();
   const { currentUser, setCurrentUser, helperModeActive, setHelperModeActive, myLocation, logout } = useAppContext();
   const suppressed = useIsAnimationSuppressed();
@@ -1323,7 +1328,7 @@ export default function ProfileScreen() {
     >
       <div className="nia-profile nia-profile--embedded flex flex-col">
       <div className="nia-profile__container flex-1 w-full px-4 py-4 space-y-4">
-        <nav className="nia-profile__tabs flex gap-2" aria-label="Profile sections">
+        <nav className="nia-profile__tabs flex gap-2" aria-label={translate(k("Profile sections"))}>
           {(["overview", "history", "settings"] as ProfileTab[]).map(t => (
             <button
               key={t}
@@ -1336,7 +1341,7 @@ export default function ProfileScreen() {
                   : "bg-muted/80 text-muted-foreground border border-border/60 hover:text-foreground hover:bg-muted"
               }`}
             >
-              {t === "overview" ? "Overview" : t === "history" ? "History" : "Settings"}
+              {translate(t === "overview" ? k("Overview") : t === "history" ? k("History") : k("Settings"))}
             </button>
           ))}
         </nav>
@@ -1346,7 +1351,7 @@ export default function ProfileScreen() {
           <>
             <div className="nia-profile__hero flex items-center gap-4 p-5">
               <div className="relative">
-                <button onClick={handleAvatarClick} className="relative group rounded-full" title="Change profile photo" aria-label="Change profile photo">
+                <button onClick={handleAvatarClick} className="relative group rounded-full" title={translate(k("Change profile photo"))} aria-label={translate(k("Change profile photo"))}>
                   <div className="nia-profile__avatar w-20 h-20 rounded-full border-4 flex items-center justify-center overflow-hidden">
                     {avatarPreview || currentUser.avatar_url
                       ? <img src={avatarPreview ?? currentUser.avatar_url!} alt={currentUser.name} className="w-full h-full object-cover" />
@@ -1374,12 +1379,12 @@ export default function ProfileScreen() {
                 />
               </div>
               <div>
-                <div className="nia-profile__eyebrow mb-1">A member of Niakofa</div>
+                <div className="nia-profile__eyebrow mb-1">{translate(k("A member of Niakofa"))}</div>
                 <h2 className="nia-profile__identity text-2xl font-black tracking-tight" data-testid="text-profile-name">{currentUser.name}</h2>
-                <p className="text-sm font-bold text-primary" data-testid="text-profile-username">{currentUser.username ? `@${currentUser.username}` : "Set your @username"}</p>
+                <p className="text-sm font-bold text-primary" data-testid="text-profile-username">{currentUser.username ? `@${currentUser.username}` : translate(k("Set your @username"))}</p>
                 <p className="text-muted-foreground flex items-center gap-1 text-sm">
                   {(currentUser.neighborhood || currentUser.city) && <MapPin className="w-3.5 h-3.5" />}
-                  {currentUser.neighborhood || currentUser.city || "Community member"}
+                  {currentUser.neighborhood || currentUser.city || translate(k("Community member"))}
                 </p>
                 <div className="flex items-center flex-wrap gap-1.5 mt-1">
                   <TrustTierBadge
@@ -1392,7 +1397,7 @@ export default function ProfileScreen() {
             </div>
 
             {/* Stats */}
-            <div className={`grid gap-3 ${isLaunchFeatureEnabled("rewards") ? "grid-cols-3" : "grid-cols-1"}`} aria-label="Your Community activity">
+            <div className={`grid gap-3 ${isLaunchFeatureEnabled("rewards") ? "grid-cols-3" : "grid-cols-1"}`} aria-label={translate(k("Your Community activity"))}>
               {isLaunchFeatureEnabled("rewards") && <div className="nia-profile__stat p-4 flex flex-col items-center text-center">
                 <Shield className="w-4 h-4 text-blue-500 mb-1.5" />
                 <div className="nia-profile__stat-value text-xl font-black" data-testid="text-profile-trust">{currentUser.trust_score != null ? `${currentUser.trust_score.toFixed(0)}%` : "—"}</div>
@@ -1401,7 +1406,7 @@ export default function ProfileScreen() {
               <div className="nia-profile__stat p-4 flex flex-col items-center text-center">
                 <Heart className="w-4 h-4 text-primary mb-1.5" />
                 <div className="nia-profile__stat-value text-xl font-black" data-testid="text-profile-help-count">{currentUser.help_count}</div>
-                <div className="text-[10px] text-muted-foreground uppercase tracking-wider">Helped</div>
+                <div className="text-[10px] text-muted-foreground uppercase tracking-wider">{translate(k("Helped"))}</div>
               </div>
               {isLaunchFeatureEnabled("rewards") && <div className="nia-profile__stat p-4 flex flex-col items-center text-center">
                 <Star className="w-4 h-4 text-amber-500 mb-1.5" />
@@ -1417,9 +1422,9 @@ export default function ProfileScreen() {
             >
               <h3 id="profile-overview-appearance-heading" className="flex items-center gap-2 text-sm font-black">
                 <Settings className="w-4 h-4 text-muted-foreground" />
-                Appearance
+                {translate(k("Appearance"))}
               </h3>
-              <ColorModeSwitch ariaLabel="Profile color mode" />
+              <ColorModeSwitch ariaLabel={translate(k("Profile color mode"))} />
             </section>
 
             <AccountDetailsCard user={currentUser} onSaved={setCurrentUser} />
@@ -1430,9 +1435,9 @@ export default function ProfileScreen() {
               data-testid="link-profile-billing"
             >
               <div className="text-left">
-                <div className="text-xs font-black uppercase tracking-wider text-muted-foreground">Billing</div>
-                <div className="font-black">Wallet ${wallet.toFixed(2)}</div>
-                <div className="text-xs text-muted-foreground">Payouts and repayment stay on the wallet. Card numbers are not stored here.</div>
+                <div className="text-xs font-black uppercase tracking-wider text-muted-foreground">{translate(k("Billing"))}</div>
+                <div className="font-black">{translate(k("Wallet ${{amount}}"), { amount: wallet.toFixed(2) })}</div>
+                <div className="text-xs text-muted-foreground">{translate(k("Payouts and repayment stay on the wallet. Card numbers are not stored here."))}</div>
               </div>
               <ChevronRight className="w-4 h-4 text-muted-foreground" />
             </button>
@@ -1739,22 +1744,22 @@ export default function ProfileScreen() {
         {tab === "history" && (
           <div className="space-y-3">
             <div className="flex items-center gap-2 text-xs text-muted-foreground font-bold uppercase tracking-widest">
-              <Clock className="w-3.5 h-3.5" /> Your Timeline
+              <Clock className="w-3.5 h-3.5" /> {translate(k("Your Timeline"))}
             </div>
 
             {txLoading && (
               <div className="flex items-center justify-center py-12 text-muted-foreground gap-2">
                 <div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-                <span className="text-sm">Loading history…</span>
+                <span className="text-sm">{translate(k("Loading history…"))}</span>
               </div>
             )}
 
             {txError && (
               <div role="alert" className="nia-profile__panel px-5 py-8 text-center">
                 <AlertCircle className="w-6 h-6 mx-auto mb-2 text-destructive" />
-                <p className="font-semibold text-sm">Your activity could not be loaded.</p>
+                <p className="font-semibold text-sm">{translate(k("Your activity could not be loaded."))}</p>
                 <button onClick={() => void refetchTransactions()} className="mt-3 text-sm font-bold text-primary underline underline-offset-4">
-                  Try again
+                  {translate(k("Try again"))}
                 </button>
               </div>
             )}
@@ -1762,15 +1767,15 @@ export default function ProfileScreen() {
             {!txLoading && !txError && transactions.length === 0 && (
               <div className="text-center py-12 text-muted-foreground">
                 <Heart className="w-8 h-8 mx-auto mb-3 text-primary/30" />
-                <div className="font-bold text-sm">No activity yet</div>
-                <div className="text-xs mt-1">Complete a job or make a pledge to see it here</div>
+                <div className="font-bold text-sm">{translate(k("No activity yet"))}</div>
+                <div className="text-xs mt-1">{translate(k("Complete a job or make a pledge to see it here"))}</div>
               </div>
             )}
 
             {transactions.map(tx => {
               const isPoolRefund = tx.type === "pool_contribution" && tx.metadata?.["kind"] === "pool_contribution_refund";
               const { label, action, color } = isPoolRefund
-                ? { label: "Pool refund", action: "Refunded", color: "text-red-400" }
+                ? { label: k("Pool refund"), action: k("Refunded"), color: "text-red-400" }
                 : txTypeLabel(tx.type);
               return (
                 <div key={tx.id} className="bg-card border border-border rounded-xl p-4 flex items-start gap-3">
@@ -1789,16 +1794,16 @@ export default function ProfileScreen() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-0.5">
-                      <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">{action}</span>
-                      <span className="text-[10px] text-muted-foreground/60">{fmtDate(tx.created_at)}</span>
+                      <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">{translate(action)}</span>
+                      <span className="text-[10px] text-muted-foreground/60">{fmtDate(tx.created_at, translate)}</span>
                     </div>
                     <div className="font-semibold text-sm truncate">{tx.description ?? label}</div>
                     <div className="flex items-center gap-2 mt-1">
                       <span className={`text-[10px] font-bold flex items-center gap-0.5 ${color}`}>
                         {tx.type === "goodwill"
-                          ? <><Gift className="w-2.5 h-2.5" /> Goodwill</>
+                           ? <><Gift className="w-2.5 h-2.5" /> {translate(k("Goodwill"))}</>
                           : tx.type === "pledge_received"
-                          ? <><Heart className="w-2.5 h-2.5" /> Niakofa</>
+                           ? <><Heart className="w-2.5 h-2.5" /> {translate(k("Niakofa"))}</>
                           : <><DollarSign className="w-2.5 h-2.5" />{tx.amount > 0 ? `+$${tx.amount.toFixed(2)}` : `-$${Math.abs(tx.amount).toFixed(2)}`}</>
                         }
                       </span>
@@ -1819,12 +1824,12 @@ export default function ProfileScreen() {
                     {isPoolRefund && tx.metadata && (
                       <div className="mt-2 pt-2 border-t border-border/60 space-y-0.5 text-[11px] text-muted-foreground">
                         <div className="flex justify-between">
-                          <span>Net removed from Pool</span>
+                          <span>{translate(k("Net removed from Pool"))}</span>
                           <span>{fmtCents(tx.metadata["net_reversed_cents"])}</span>
                         </div>
                         <div className="flex justify-between">
-                          <span>Status</span>
-                          <span>{settlementStatusLabel(tx.metadata["settlement_status"])}</span>
+                          <span>{translate(k("Status"))}</span>
+                          <span>{translate(settlementStatusLabel(tx.metadata["settlement_status"]))}</span>
                         </div>
                       </div>
                     )}

@@ -47,7 +47,7 @@ describe("notification bell badge", () => {
     assert.match(messengerMobileHome, /useCommunityNotifications\(\)/);
     assert.match(messengerMobileHome, /notificationBadgeCount\(serverUnreadCount, 0\)/);
     assert.match(messengerMobileHome, /items\.reduce\(\(total, item\) => total \+ item\.unreadCount, 0\)/);
-    assert.match(messengerMobileHome, /Chats, \$\{chatsBadge\} unread/);
+    assert.match(messengerMobileHome, /tx\(k\("Chats, \{\{count\}\} unread"\), \{ count: chatsBadge \}\)/);
     assert.match(messengerMobileHome, /Notifications, \$\{notificationsBadge\} unread/);
   });
 

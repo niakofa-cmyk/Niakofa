@@ -1,4 +1,5 @@
 import { CheckCircle2, ClipboardList, HeartHandshake, MapPin, Navigation2, UserCheck, XCircle } from "lucide-react";
+import { k, useBasics } from "@/lib/basics";
 
 type LifecycleStep = {
   key: string;
@@ -7,12 +8,12 @@ type LifecycleStep = {
 };
 
 const LIFECYCLE_STEPS: LifecycleStep[] = [
-  { key: "open", label: "Requested", icon: ClipboardList },
-  { key: "claimed", label: "Claimed", icon: UserCheck },
-  { key: "en_route", label: "En route", icon: Navigation2 },
-  { key: "arrived", label: "Arrived", icon: MapPin },
-  { key: "helping", label: "Helping", icon: HeartHandshake },
-  { key: "completed", label: "Completed", icon: CheckCircle2 },
+  { key: "open", label: k("Requested"), icon: ClipboardList },
+  { key: "claimed", label: k("Claimed"), icon: UserCheck },
+  { key: "en_route", label: k("En route"), icon: Navigation2 },
+  { key: "arrived", label: k("Arrived"), icon: MapPin },
+  { key: "helping", label: k("Helping"), icon: HeartHandshake },
+  { key: "completed", label: k("Completed"), icon: CheckCircle2 },
 ];
 
 const STATUS_INDEX: Record<string, number> = {
@@ -25,13 +26,13 @@ const STATUS_INDEX: Record<string, number> = {
 };
 
 const STATUS_SUMMARY: Record<string, string> = {
-  open: "Waiting for a helper",
-  claimed: "Helper matched",
-  en_route: "Helper is on the way",
-  helping: "Helping now",
-  arrived: "Helper arrived",
-  completed: "Request completed",
-  cancelled: "Request cancelled",
+  open: k("Waiting for a helper"),
+  claimed: k("Helper Matched"),
+  en_route: k("Helper is on the way"),
+  helping: k("Helping now"),
+  arrived: k("Helper arrived!"),
+  completed: k("Request completed"),
+  cancelled: k("Request cancelled"),
 };
 
 export function requestLifecycleLabel(status: string): string {
@@ -51,9 +52,10 @@ export function RequestLifecycleTimeline({
   compact?: boolean;
   className?: string;
 }) {
+  const tx = useBasics();
   const cancelled = status === "cancelled";
   const activeIndex = lifecycleIndex(status);
-  const summary = requestLifecycleLabel(status);
+  const summary = tx(requestLifecycleLabel(status));
 
   if (cancelled) {
     return (
@@ -67,7 +69,7 @@ export function RequestLifecycleTimeline({
   return (
     <div
       className={`rounded-2xl border border-border/80 bg-background/45 ${compact ? "px-3 py-2.5" : "px-3 py-3"} ${className}`}
-      aria-label={`Request lifecycle: ${summary}`}
+      aria-label={tx(k("Request lifecycle: {{summary}}"), { summary })}
     >
       <div className="relative flex items-start gap-0 overflow-x-auto" aria-hidden={compact ? "true" : undefined}>
         <div className="absolute left-[8%] right-[8%] top-3 h-0.5 bg-border" />
@@ -88,7 +90,7 @@ export function RequestLifecycleTimeline({
               </span>
               {!compact && (
                 <span className={`text-[10px] font-bold leading-tight ${done || active ? "text-primary" : "text-muted-foreground"}`}>
-                  {step.label}
+                  {tx(step.label)}
                 </span>
               )}
             </div>
@@ -99,13 +101,13 @@ export function RequestLifecycleTimeline({
       {compact ? (
         <div className="mt-1 flex items-center justify-between gap-2">
           <span className="text-xs font-black text-primary">{summary}</span>
-          <span className="text-[10px] font-bold text-muted-foreground">Step {activeIndex + 1} of {LIFECYCLE_STEPS.length}</span>
+          <span className="text-[10px] font-bold text-muted-foreground">{tx(k("Step {{step}} of {{count}}"), { step: activeIndex + 1, count: LIFECYCLE_STEPS.length })}</span>
         </div>
       ) : (
         <ol className="sr-only">
           {LIFECYCLE_STEPS.map((step, index) => (
             <li key={step.key} aria-current={index === activeIndex ? "step" : undefined}>
-              {step.label}: {index < activeIndex || status === "completed" ? "complete" : index === activeIndex ? "current" : "up next"}
+              {tx(step.label)}: {index < activeIndex || status === "completed" ? tx(k("complete")) : index === activeIndex ? tx(k("current")) : tx(k("up next"))}
             </li>
           ))}
         </ol>

@@ -43,6 +43,7 @@ import {
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { useWebSocket } from "@/lib/useWebSocket";
+import { k, useBasics } from "@/lib/basics";
 import { wsIsConnected } from "@/lib/wsClient";
 import { useTerrain } from "@/hooks/useTerrain";
 import { useFusedHeading } from "@/hooks/useFusedHeading";
@@ -140,6 +141,7 @@ function pickBestMatch(requests: HelpRequest[]): HelpRequest | null {
 }
 
 export default function MapScreen() {
+  const tx = useBasics();
   const [, setLocation] = useLocation();
   const { currentUser, helperModeActive, setHelperModeActive, myLocation, activeRequestId, mapNavOpen } = useAppContext();
   const skyTier = useSolarTier(myLocation?.lat ?? null, myLocation?.lng ?? null);
@@ -1284,8 +1286,8 @@ export default function MapScreen() {
               value={addressSearch}
               onChange={e => handleAddressSearch(e.target.value)}
               onFocus={() => addressSuggestions.length > 0 && setShowAddressSuggestions(true)}
-              placeholder="Search an address or place…"
-              aria-label="Search an address or place"
+              placeholder={tx(k("Search an address or place…"))}
+              aria-label={tx(k("Search an address or place"))}
               className="flex-1 bg-transparent text-sm placeholder:text-muted-foreground outline-none"
               style={{ fontSize: "16px" }}
             />
@@ -1296,8 +1298,8 @@ export default function MapScreen() {
             {searchCenter && (
               <button
                 type="button"
-                aria-label="Use my location"
-                title="Use my location"
+                aria-label={tx(k("Use my location"))}
+                title={tx(k("Use my location"))}
                 onClick={() => {
                   recenterOnMe();
                   setAddressSearch("");
@@ -1313,7 +1315,7 @@ export default function MapScreen() {
             {addressSearch && (
               <button
                 type="button"
-                aria-label="Clear search"
+                aria-label={tx(k("Clear search"))}
                 onClick={() => { setAddressSearch(""); setAddressSuggestions([]); setShowAddressSuggestions(false); }}
               >
                 <XIcon className="w-4 h-4 text-muted-foreground" />
@@ -1381,7 +1383,7 @@ export default function MapScreen() {
               className="flex items-center gap-1.5 bg-primary text-background rounded-full px-3 py-1.5 shadow-lg active:scale-95 transition-transform"
             >
               <Compass className="w-3 h-3" />
-              <span className="text-[10px] font-black uppercase tracking-widest">Resume Compass</span>
+              <span className="text-[10px] font-black uppercase tracking-widest">{tx(k("Resume Compass"))}</span>
             </button>
           )}
           {/* "Search this area" pill — only shown in community/requester mode.
@@ -1426,7 +1428,7 @@ export default function MapScreen() {
                 className="pointer-events-auto flex items-center gap-2 rounded-xl border border-primary/40 bg-primary/15 px-3 py-2 text-primary shadow-lg backdrop-blur-md transition-transform active:scale-95"
               >
                 <div className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-primary" />
-                <span className="text-left text-[11px] font-bold leading-tight">Active help in progress · tap to return</span>
+                <span className="text-left text-[11px] font-bold leading-tight">{tx(k("Active help in progress · tap to return"))}</span>
               </button>
             )
           )}
@@ -1444,7 +1446,7 @@ export default function MapScreen() {
           {mapStatus.kind === "helper-waiting" && (
             <div className="flex items-center gap-2 bg-card/70 backdrop-blur-sm border border-green-500/30 px-4 py-2 rounded-full shadow-md pointer-events-none">
               <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse shrink-0" />
-              <p className="text-xs font-semibold text-green-400 whitespace-nowrap">Online — waiting for nearby requests</p>
+              <p className="text-xs font-semibold text-green-400 whitespace-nowrap">{tx(k("Online — waiting for nearby requests"))}</p>
             </div>
           )}
         </>
@@ -1484,7 +1486,7 @@ export default function MapScreen() {
           type="button"
           onClick={() => setStatsExpanded(v => !v)}
           aria-expanded={statsExpanded}
-          aria-label="Live stats"
+          aria-label={tx(k("Live stats"))}
           style={{ touchAction: "manipulation" }}
           className={`flex items-center gap-2 backdrop-blur-md border px-3 py-1.5 rounded-full shadow-lg transition-colors active:scale-95 ${
             wsConnected ? "bg-card/90 border-border" : "bg-card/80 border-amber-500/40"
@@ -1622,14 +1624,16 @@ export default function MapScreen() {
           </div>
           {!MAPBOX_TOKEN || mapError.toLowerCase().includes("token") || mapError.toLowerCase().includes("not supplied") ? (
             <>
-              <p className="text-base font-bold text-center">Map token not configured</p>
+              <p className="text-base font-bold text-center">{tx(k("Map token not configured"))}</p>
               <p className="text-sm text-muted-foreground text-center max-w-xs">
-                An admin needs to add <code className="bg-muted px-1 py-0.5 rounded text-xs">VITE_MAPBOX_TOKEN</code> in Replit Secrets → then restart the web workflow. Get a free token at <a href="https://account.mapbox.com" target="_blank" rel="noreferrer" className="text-primary underline">account.mapbox.com</a>.
+                {tx(k("An admin needs to add the map token in Replit Secrets and restart the web workflow. Get a free token at the Mapbox account page."))}
+                {" "}<code className="bg-muted px-1 py-0.5 rounded text-xs">VITE_MAPBOX_TOKEN</code>
+                {" "}<a href="https://account.mapbox.com" target="_blank" rel="noreferrer" className="text-primary underline">account.mapbox.com</a>.
               </p>
             </>
           ) : (
             <>
-              <p className="text-base font-bold text-center">Map needs WebGL</p>
+              <p className="text-base font-bold text-center">{tx(k("Map needs WebGL"))}</p>
               <p className="text-sm text-muted-foreground text-center max-w-xs">
                 Open in Chrome or Firefox for the full live map. {helperModeActive ? "Requests" : "Helpers and civic needs"} listed below.
               </p>
@@ -1663,7 +1667,7 @@ export default function MapScreen() {
                         )}
                         <span>·</span>
                         <span>{r.requester_name}</span>
-                        {claimMutation.isPending && <span className="ml-auto text-[10px] text-muted-foreground">Claiming…</span>}
+                        {claimMutation.isPending && <span className="ml-auto text-[10px] text-muted-foreground">{tx(k("Claiming…"))}</span>}
                       </div>
                     </button>
                   );
@@ -1991,16 +1995,16 @@ export default function MapScreen() {
           only needs actual map layers/markers as children; plain overlay
           chrome works identically either way and reads clearer split out. */}
       {!mapError && viewMode === "map" && (
-        <div aria-label="Map legend and search radius" className="absolute left-3 bottom-28 z-20 bg-card/95 backdrop-blur-xl border border-border rounded-2xl px-3 py-2.5 shadow-lg max-w-[220px]">
-          <p className="text-[11px] font-bold text-foreground mb-1.5">Approximate areas only</p>
+        <div aria-label={tx(k("Map legend and search radius"))} className="absolute left-3 bottom-28 z-20 bg-card/95 backdrop-blur-xl border border-border rounded-2xl px-3 py-2.5 shadow-lg max-w-[220px]">
+          <p className="text-[11px] font-bold text-foreground mb-1.5">{tx(k("Approximate areas only"))}</p>
           <ul className="space-y-1 text-xs text-muted-foreground">
-            <li className="flex items-center gap-2"><span aria-hidden="true" className="w-3 h-3 rounded-full bg-amber-500 shrink-0" />Help request</li>
-            <li className="flex items-center gap-2"><span aria-hidden="true" className="w-3 h-3 rounded-full bg-green-500 shrink-0" />Helper / neighbor</li>
-            <li className="flex items-center gap-2"><span aria-hidden="true" className="w-3 h-3 rounded-full bg-primary shrink-0" />Resource / civic</li>
+            <li className="flex items-center gap-2"><span aria-hidden="true" className="w-3 h-3 rounded-full bg-amber-500 shrink-0" />{tx(k("Help request"))}</li>
+            <li className="flex items-center gap-2"><span aria-hidden="true" className="w-3 h-3 rounded-full bg-green-500 shrink-0" />{tx(k("Helper / neighbor"))}</li>
+            <li className="flex items-center gap-2"><span aria-hidden="true" className="w-3 h-3 rounded-full bg-primary shrink-0" />{tx(k("Resource / civic"))}</li>
           </ul>
-          <div className="flex gap-1 mt-2" role="group" aria-label="Search radius in miles">
+          <div className="flex gap-1 mt-2" role="group" aria-label={tx(k("Search radius in miles"))}>
             {[5, 15, 25, 50].map(mi => (
-              <button key={mi} type="button" aria-pressed={radiusMiles === mi} onClick={() => setRadiusOverride(mi)} className={`min-h-11 min-w-11 px-2 rounded-xl text-xs font-bold ${radiusMiles === mi ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"}`}>{mi} mi</button>
+              <button key={mi} type="button" aria-pressed={radiusMiles === mi} onClick={() => setRadiusOverride(mi)} className={`min-h-11 min-w-11 px-2 rounded-xl text-xs font-bold ${radiusMiles === mi ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"}`}>{tx(k("{{miles}} mi"), { miles: mi })}</button>
             ))}
           </div>
         </div>
@@ -2117,7 +2121,7 @@ export default function MapScreen() {
           onClick={() => setLocation("/request/new")}
           style={{ touchAction: "manipulation", bottom: "calc(5.5rem + env(safe-area-inset-bottom, 0px))", zIndex: Z_CHROME }}
           className="absolute left-1/2 -translate-x-1/2 flex items-center gap-2 bg-primary text-primary-foreground px-5 py-3 rounded-full shadow-[0_4px_20px_rgba(0,212,255,0.35)] active:scale-95 transition-transform font-black text-xs uppercase tracking-wider"
-          aria-label="Request help"
+          aria-label={tx(k("Request help"))}
         >
           <Plus className="w-4 h-4" />
           Request Help

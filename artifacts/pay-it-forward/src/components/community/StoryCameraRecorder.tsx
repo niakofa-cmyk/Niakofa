@@ -34,7 +34,7 @@ function isDocumentHidden() {
   return document.visibilityState === "hidden";
 }
 
-export function StoryCameraRecorder({ onUse, onCancel, onGallery, onText, allowText, singleVideo = false }: {
+export function StoryCameraRecorder({ onUse, onCancel, onGallery, onText, allowText, singleVideo = false, ui = (source: string) => source }: {
   onUse: (files: File[], videoMs: number) => void;
   /** One video clip only, as an Exchange Spark needs. */
   singleVideo?: boolean;
@@ -42,6 +42,7 @@ export function StoryCameraRecorder({ onUse, onCancel, onGallery, onText, allowT
   onGallery: () => void;
   onText: () => void;
   allowText: boolean;
+  ui?: (source: string) => string;
 }) {
   const maxItems = singleVideo ? 1 : MAX_ITEMS;
   const maxRecordingMs = singleVideo ? CLIP_MAX_MS : MAX_RECORDING_MS;
@@ -710,38 +711,38 @@ export function StoryCameraRecorder({ onUse, onCancel, onGallery, onText, allowT
     ? `Preview ${clips.length} of ${maxItems} clip${clips.length === 1 ? "" : "s"} · ${Math.ceil(recordedVideoMs / 1000)} / ${capSeconds} video seconds recorded · ${Math.max(0, Math.ceil((maxRecordingMs - recordedVideoMs) / 1000))} seconds remaining`
     : recordingStatus}`;
 
-  return <div className={`nia-spark-camera fixed inset-0 z-[120] h-[100dvh] w-screen overflow-hidden bg-[#193d3b] text-[#f7f5eb] ${phase === "preview" ? "nia-spark-camera--playback flex flex-col" : ""}`} role="dialog" aria-modal="true" aria-label="Spark camera" data-testid="dialog-spark-camera">
+  return <div className={`nia-spark-camera fixed inset-0 z-[120] h-[100dvh] w-screen overflow-hidden bg-[#193d3b] text-[#f7f5eb] ${phase === "preview" ? "nia-spark-camera--playback flex flex-col" : ""}`} role="dialog" aria-modal="true" aria-label={ui("Spark camera")} data-testid="dialog-spark-camera">
     <div className="relative flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-[#193d3b]">
       <header className="nia-spark-camera__bar absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-2 px-3 pt-[max(12px,env(safe-area-inset-top))]">
-        <button type="button" onClick={cancel} aria-label="Cancel camera" className="nia-spark-camera__glass focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#e5c66b]" data-testid="button-cancel-spark-camera"><X aria-hidden="true" /></button>
-        <div className="nia-spark-camera__brand" aria-label="Spark Studio">
+        <button type="button" onClick={cancel} aria-label={ui("Cancel camera")} className="nia-spark-camera__glass focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#e5c66b]" data-testid="button-cancel-spark-camera"><X aria-hidden="true" /></button>
+        <div className="nia-spark-camera__brand" aria-label={ui("Spark Studio")}>
           <span className="nia-spark-camera__brand-mark" aria-hidden="true">N</span>
-          <span><strong>Spark Studio</strong><small>{phase === "preview" ? "Review your capture" : singleVideo ? "Exchange Spark · up to 60 seconds" : "Moments Spark · up to 180 seconds, in 60-second clips"}</small></span>
+          <span><strong>{ui("Spark Studio")}</strong><small>{ui(phase === "preview" ? "Review your capture" : singleVideo ? "Exchange Spark · up to 60 seconds" : "Moments Spark · up to 180 seconds, in 60-second clips")}</small></span>
         </div>
         <div className="nia-spark-camera__header-actions">
           <div className="nia-spark-camera__duration" aria-label={`${totalSeconds} of ${capSeconds} seconds recorded`}>{totalSeconds}s / {capSeconds}s</div>
           {clips.length > 0 && (
-            <button type="button" onClick={() => onUse(clips, recordedVideoMsRef.current)} className="nia-spark-camera__next" data-testid="button-use-spark-camera">Next <ArrowRight aria-hidden="true" className="h-4 w-4" /></button>
+            <button type="button" onClick={() => onUse(clips, recordedVideoMsRef.current)} className="nia-spark-camera__next" data-testid="button-use-spark-camera">{ui("Next")} <ArrowRight aria-hidden="true" className="h-4 w-4" /></button>
           )}
         </div>
       </header>
 
       <div className="nia-spark-camera__stage absolute inset-0 bg-black">
-        {phase !== "preview" && <video ref={videoRef} muted playsInline autoPlay className="h-full w-full object-cover" aria-label="Live Spark camera preview" />}
+        {phase !== "preview" && <video ref={videoRef} muted playsInline autoPlay className="h-full w-full object-cover" aria-label={ui("Live Spark camera preview")} />}
         {phase === "idle" && !cameraRequesting && !cameraSetupOpen && (
           <div className="nia-spark-camera__off-state" role="status" data-testid="status-spark-camera-off">
             <span className="nia-spark-camera__off-icon"><Camera aria-hidden="true" /></span>
-            <span className="nia-spark-camera__eyebrow">Your choice, always</span>
-            <h1>Your viewfinder is ready.</h1>
-            <p>Your camera stays off until you choose to open it. Tap the shutter when you’re ready.</p>
-            <span className="nia-spark-camera__privacy-note"><ShieldCheck aria-hidden="true" /> Only your selected neighbors can see this Spark.</span>
+            <span className="nia-spark-camera__eyebrow">{ui("Your choice, always")}</span>
+            <h1>{ui("Your viewfinder is ready.")}</h1>
+            <p>{ui("Your camera stays off until you choose to open it. Tap the shutter when you’re ready.")}</p>
+            <span className="nia-spark-camera__privacy-note"><ShieldCheck aria-hidden="true" /> {ui("Only your selected neighbors can see this Spark.")}</span>
           </div>
         )}
         {phase === "idle" && cameraRequesting && (
           <div className="nia-spark-camera__off-state" role="status" aria-live="polite">
             <span className="nia-spark-camera__off-icon"><Camera aria-hidden="true" /></span>
-            <h1>Opening your camera…</h1>
-            <p>Your camera preview will appear here.</p>
+            <h1>{ui("Opening your camera…")}</h1>
+            <p>{ui("Your camera preview will appear here.")}</p>
           </div>
         )}
         {cameraSetupOpen && (
@@ -773,74 +774,74 @@ export function StoryCameraRecorder({ onUse, onCancel, onGallery, onText, allowT
                 }
               }}
             >
-              <button type="button" onClick={closeCameraSetup} className="nia-spark-camera__consent-close" aria-label="Close camera setup"><X aria-hidden="true" /></button>
+              <button type="button" onClick={closeCameraSetup} className="nia-spark-camera__consent-close" aria-label={ui("Close camera setup")}><X aria-hidden="true" /></button>
               <span className="nia-spark-camera__consent-icon"><Camera aria-hidden="true" /></span>
-              <span className="nia-spark-camera__eyebrow">Your choice, always</span>
-              <h2 id="spark-camera-consent-title">Ready to use your camera?</h2>
-              <p id="spark-camera-consent-copy">Continuing requests camera and microphone access. If microphone access is unavailable, you can still take photos or record silent video.</p>
-              <span className="nia-spark-camera__consent-privacy"><LockKeyhole aria-hidden="true" /> You can choose media from your device instead.</span>
-              <button ref={cameraSetupContinueRef} type="button" onClick={confirmCameraSetup} className="nia-spark-camera__consent-primary" data-testid="button-confirm-spark-camera">Continue to camera <ArrowRight aria-hidden="true" /></button>
-              <button type="button" onClick={chooseMediaInstead} className="nia-spark-camera__consent-secondary" data-testid="button-choose-media-instead">Choose media instead <ImagePlus aria-hidden="true" /></button>
+              <span className="nia-spark-camera__eyebrow">{ui("Your choice, always")}</span>
+              <h2 id="spark-camera-consent-title">{ui("Ready to use your camera?")}</h2>
+              <p id="spark-camera-consent-copy">{ui("Continuing requests camera and microphone access. If microphone access is unavailable, you can still take photos or record silent video.")}</p>
+              <span className="nia-spark-camera__consent-privacy"><LockKeyhole aria-hidden="true" /> {ui("You can choose media from your device instead.")}</span>
+              <button ref={cameraSetupContinueRef} type="button" onClick={confirmCameraSetup} className="nia-spark-camera__consent-primary" data-testid="button-confirm-spark-camera">{ui("Continue to camera")} <ArrowRight aria-hidden="true" /></button>
+              <button type="button" onClick={chooseMediaInstead} className="nia-spark-camera__consent-secondary" data-testid="button-choose-media-instead">{ui("Choose media instead")} <ImagePlus aria-hidden="true" /></button>
             </section>
           </div>
         )}
         {phase === "preview" && file && previewUrl && (file.type.startsWith("video/")
           ? <>
-            <video ref={previewVideoRef} key={previewUrl} src={previewUrl} playsInline controls preload="auto" onPlay={() => { setError(""); setPreviewPlaying(true); }} onPause={() => setPreviewPlaying(false)} onEnded={() => setPreviewPlaying(false)} onError={(event) => { const video = event.currentTarget; if (video.error?.code === 1 || !previewUrlRef.current || (video.currentSrc && video.currentSrc !== previewUrlRef.current)) return; setError("The recorded clip preview could not be loaded. Retake it or choose another video."); }} className="h-full w-full bg-black object-contain" aria-label="Recorded Spark video preview" data-testid="video-spark-recorded-preview" />
-            {!previewPlaying && <button type="button" onClick={togglePreviewPlayback} aria-label="Play recording" className="absolute left-1/2 top-1/2 z-10 grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-[#e5c66b] text-[#193c3b]" data-testid="button-play-spark-preview"><Play aria-hidden="true" className="h-7 w-7" /></button>}
+            <video ref={previewVideoRef} key={previewUrl} src={previewUrl} playsInline controls preload="auto" onPlay={() => { setError(""); setPreviewPlaying(true); }} onPause={() => setPreviewPlaying(false)} onEnded={() => setPreviewPlaying(false)} onError={(event) => { const video = event.currentTarget; if (video.error?.code === 1 || !previewUrlRef.current || (video.currentSrc && video.currentSrc !== previewUrlRef.current)) return; setError("The recorded clip preview could not be loaded. Retake it or choose another video."); }} className="h-full w-full bg-black object-contain" aria-label={ui("Recorded Spark video preview")} data-testid="video-spark-recorded-preview" />
+            {!previewPlaying && <button type="button" onClick={togglePreviewPlayback} aria-label={ui("Play recording")} className="absolute left-1/2 top-1/2 z-10 grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-[#e5c66b] text-[#193c3b]" data-testid="button-play-spark-preview"><Play aria-hidden="true" className="h-7 w-7" /></button>}
           </>
           : <img src={previewUrl} alt="Captured Spark photo preview" className="h-full w-full object-contain" />)}
         {(phase === "recording" || phase === "paused") && clipSecondsLeft <= 10 && <span className="pointer-events-none absolute inset-0 z-10 grid place-items-center text-8xl font-bold text-[#e5c66b]" role="timer" aria-label={`${clipSecondsLeft} seconds left`} data-testid="status-spark-clip-countdown">{clipSecondsLeft}</span>}
         {phase === "countdown" && <span className="absolute inset-0 z-10 grid place-items-center text-8xl font-bold text-[#e5c66b]" aria-live="assertive">{countdown}</span>}
       </div>
 
-      {overFamilyStory && <p className="nia-spark-camera__family" data-testid="status-spark-family-story-length">Family Story length — you can archive this</p>}
+      {overFamilyStory && <p className="nia-spark-camera__family" data-testid="status-spark-family-story-length">{ui("Family Story length — you can archive this")}</p>}
 
       {phase !== "preview" && <div className="nia-spark-camera__side">
-        <button type="button" className="nia-spark-camera__glass" aria-label={`Switch to ${facingMode === "environment" ? "front" : "back"} camera`} disabled={cameraSwitching || phase !== "camera"} onClick={() => void flipCamera()} data-testid="button-flip-spark-camera"><SwitchCamera aria-hidden="true" className="h-5 w-5" /></button>
-        {torchSupported && <button type="button" onClick={() => void toggleTorch()} disabled={cameraSwitching} aria-label={torchOn ? "Turn torch off" : "Turn torch on"} aria-pressed={torchOn} className="nia-spark-camera__glass" data-testid="button-toggle-spark-torch"><Flashlight aria-hidden="true" className="h-5 w-5" /></button>}
-        <button type="button" className="nia-spark-camera__glass" aria-label="Countdown" aria-pressed={countdownEnabled} onClick={() => setCountdownEnabled((value) => !value)} data-testid="input-spark-countdown"><Timer aria-hidden="true" className="h-5 w-5" /></button>
-        {allowText && <button type="button" className="nia-spark-camera__glass" onClick={onText} data-testid="button-spark-camera-text" aria-label="Start with text"><Type aria-hidden="true" className="h-5 w-5" /></button>}
+        <button type="button" className="nia-spark-camera__glass" aria-label={ui(`Switch to ${facingMode === "environment" ? "front" : "back"} camera`)} disabled={cameraSwitching || phase !== "camera"} onClick={() => void flipCamera()} data-testid="button-flip-spark-camera"><SwitchCamera aria-hidden="true" className="h-5 w-5" /></button>
+        {torchSupported && <button type="button" onClick={() => void toggleTorch()} disabled={cameraSwitching} aria-label={ui(torchOn ? "Turn torch off" : "Turn torch on")} aria-pressed={torchOn} className="nia-spark-camera__glass" data-testid="button-toggle-spark-torch"><Flashlight aria-hidden="true" className="h-5 w-5" /></button>}
+        <button type="button" className="nia-spark-camera__glass" aria-label={ui("Countdown")} aria-pressed={countdownEnabled} onClick={() => setCountdownEnabled((value) => !value)} data-testid="input-spark-countdown"><Timer aria-hidden="true" className="h-5 w-5" /></button>
+        {allowText && <button type="button" className="nia-spark-camera__glass" onClick={onText} data-testid="button-spark-camera-text" aria-label={ui("Start with text")}><Type aria-hidden="true" className="h-5 w-5" /></button>}
       </div>}
 
       <div className="nia-spark-camera__dock absolute inset-x-0 bottom-0 z-10 px-4 pb-[max(16px,env(safe-area-inset-bottom))]">
         <p className="sr-only" aria-live="polite" data-testid="status-spark-camera">{phase === "recording" ? "Recording · " : phase === "paused" ? "Recording paused · " : ""}{statusText}</p>
-        {phase === "preview" && clips.length > 0 && <ol className="mb-3 flex gap-2 overflow-x-auto" aria-label="Recorded Spark clip sequence">
+        {phase === "preview" && clips.length > 0 && <ol className="mb-3 flex gap-2 overflow-x-auto" aria-label={ui("Recorded Spark clip sequence")}>
           {clips.map((clip, index) => <li key={`${clip.name}-${index}`} className={`shrink-0 rounded-lg border px-3 py-1 text-xs ${clip === file ? "border-[#00cfff] bg-[#00cfff]/15" : "border-white/20"}`} aria-current={clip === file ? "step" : undefined} data-testid={`item-spark-clip-${index}`}>
-            {clip.type.startsWith("video/") ? "Video" : "Photo"} {index + 1}
+            {ui(clip.type.startsWith("video/") ? "Video" : "Photo")} {index + 1}
           </li>)}
         </ol>}
-        {error && <p className="mb-2 text-sm text-rose-300" role="alert" data-testid="error-spark-camera">{error}</p>}
-        {micUnavailable && phase !== "preview" && <p className="mb-2 text-center text-xs text-white/75" role="status" data-testid="status-spark-microphone">Microphone unavailable — video will record without sound.</p>}
+         {error && <p className="mb-2 text-sm text-rose-300" role="alert" data-testid="error-spark-camera">{ui(error)}</p>}
+        {micUnavailable && phase !== "preview" && <p className="mb-2 text-center text-xs text-white/75" role="status" data-testid="status-spark-microphone">{ui("Microphone unavailable — video will record without sound.")}</p>}
         {phase === "idle" && (cameraRequesting
-          ? <p role="status" aria-live="polite" className="mb-3 text-center text-sm text-white/80">Opening camera…</p>
-          : error && <button type="button" onClick={openCameraSetup} className="mb-3 rounded-full px-5 py-3 font-bold" data-testid="button-retry-spark-camera">Try camera again</button>)}
+          ? <p role="status" aria-live="polite" className="mb-3 text-center text-sm text-white/80">{ui("Opening camera…")}</p>
+          : error && <button type="button" onClick={openCameraSetup} className="mb-3 rounded-full px-5 py-3 font-bold" data-testid="button-retry-spark-camera">{ui("Try camera again")}</button>)}
         {!singleVideo && (phase === "camera" || phase === "idle") && (
           <div className="mb-4 flex justify-center gap-6 text-xs font-bold uppercase tracking-[0.16em]">
-            <button type="button" onClick={() => setCaptureMode("video")} aria-pressed={captureMode === "video"} className={`min-h-11 px-3 ${captureMode === "video" ? "text-[#e5c66b]" : "text-white/70"}`}>Video</button>
-            <button type="button" onClick={() => setCaptureMode("photo")} aria-pressed={captureMode === "photo"} className={`min-h-11 px-3 ${captureMode === "photo" ? "text-[#e5c66b]" : "text-white/70"}`}>Photo</button>
+            <button type="button" onClick={() => setCaptureMode("video")} aria-pressed={captureMode === "video"} className={`min-h-11 px-3 ${captureMode === "video" ? "text-[#e5c66b]" : "text-white/70"}`}>{ui("Video")}</button>
+            <button type="button" onClick={() => setCaptureMode("photo")} aria-pressed={captureMode === "photo"} className={`min-h-11 px-3 ${captureMode === "photo" ? "text-[#e5c66b]" : "text-white/70"}`}>{ui("Photo")}</button>
           </div>
         )}
         <div className="grid grid-cols-[1fr_auto_1fr] items-center">
           <div className="flex items-center gap-2">
-            <button type="button" className="nia-spark-camera__gallery-choice" onClick={onGallery} data-testid="button-spark-camera-gallery" aria-label="Choose media from this device"><span><ImagePlus aria-hidden="true" className="h-5 w-5" /></span><span>Choose media<small>From this device</small></span></button>
+            <button type="button" className="nia-spark-camera__gallery-choice" onClick={onGallery} data-testid="button-spark-camera-gallery" aria-label={ui("Choose media from this device")}><span><ImagePlus aria-hidden="true" className="h-5 w-5" /></span><span>{ui("Choose media")}<small>{ui("From this device")}</small></span></button>
           </div>
           <div className="flex flex-col items-center gap-2">
-            {phase === "idle" && <button ref={shutterButtonRef} type="button" onClick={handleShutter} disabled={cameraRequesting} aria-label="Set up Spark camera" className="nia-spark-camera__record nia-spark-camera__record--setup" data-testid="button-setup-spark-camera"><Camera aria-hidden="true" className="h-6 w-6" /></button>}
-            {phase === "camera" && captureMode === "photo" && <button type="button" onClick={handleShutter} disabled={cameraSwitching || clips.length >= maxItems} aria-label="Capture Spark photo" className="nia-spark-camera__record" data-testid="button-capture-spark-photo"><i /></button>}
-            {phase === "camera" && captureMode === "video" && <button type="button" onClick={handleShutter} disabled={cameraSwitching || recordedVideoMs >= maxRecordingMs || clips.length >= maxItems} aria-label="Record Spark video" className="nia-spark-camera__record" data-testid="button-record-spark-video"><i /></button>}
+            {phase === "idle" && <button ref={shutterButtonRef} type="button" onClick={handleShutter} disabled={cameraRequesting} aria-label={ui("Set up Spark camera")} className="nia-spark-camera__record nia-spark-camera__record--setup" data-testid="button-setup-spark-camera"><Camera aria-hidden="true" className="h-6 w-6" /></button>}
+            {phase === "camera" && captureMode === "photo" && <button type="button" onClick={handleShutter} disabled={cameraSwitching || clips.length >= maxItems} aria-label={ui("Capture Spark photo")} className="nia-spark-camera__record" data-testid="button-capture-spark-photo"><i /></button>}
+            {phase === "camera" && captureMode === "video" && <button type="button" onClick={handleShutter} disabled={cameraSwitching || recordedVideoMs >= maxRecordingMs || clips.length >= maxItems} aria-label={ui("Record Spark video")} className="nia-spark-camera__record" data-testid="button-record-spark-video"><i /></button>}
             {(phase === "recording" || phase === "paused") && (
               <div className="flex items-center gap-3">
-                <button type="button" onClick={phase === "recording" ? pause : resume} aria-label={phase === "recording" ? "Pause recording" : "Resume recording"} className="nia-spark-camera__glass" data-testid={phase === "recording" ? "button-pause-spark-camera" : "button-resume-spark-camera"}>{phase === "recording" ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}</button>
-                <button type="button" onClick={finish} aria-label="Finish recording" className="nia-spark-camera__record nia-spark-camera__record--live" data-testid="button-finish-spark-camera"><i /></button>
+                <button type="button" onClick={phase === "recording" ? pause : resume} aria-label={ui(phase === "recording" ? "Pause recording" : "Resume recording")} className="nia-spark-camera__glass" data-testid={phase === "recording" ? "button-pause-spark-camera" : "button-resume-spark-camera"}>{phase === "recording" ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}</button>
+                <button type="button" onClick={finish} aria-label={ui("Finish recording")} className="nia-spark-camera__record nia-spark-camera__record--live" data-testid="button-finish-spark-camera"><i /></button>
               </div>
             )}
-            {phase === "countdown" && <button type="button" onClick={() => { clearCountdown(); setPhase("camera"); }} className="inline-flex min-h-11 items-center rounded-full bg-[#08182b]/80 px-4 py-2 font-bold" data-testid="button-cancel-spark-countdown">Cancel countdown</button>}
+            {phase === "countdown" && <button type="button" onClick={() => { clearCountdown(); setPhase("camera"); }} className="inline-flex min-h-11 items-center rounded-full bg-[#08182b]/80 px-4 py-2 font-bold" data-testid="button-cancel-spark-countdown">{ui("Cancel countdown")}</button>}
             {phase === "preview" && file && (
               <div className="flex flex-wrap justify-center gap-2">
-                {file.type.startsWith("video/") && <button type="button" onClick={togglePreviewPlayback} aria-label={previewPlaying ? "Pause recording" : "Play recording"} className="inline-flex min-h-11 items-center rounded-full bg-[#00cfff] px-4 py-2 text-sm font-extrabold text-[#08182b]" data-testid="button-play-spark-preview-dock">{previewPlaying ? <Pause aria-hidden="true" className="mr-1 inline h-4 w-4" /> : <Play aria-hidden="true" className="mr-1 inline h-4 w-4" />}{previewPlaying ? "Pause" : "Play"}</button>}
-                <button type="button" onClick={retake} aria-label={`Retake Spark ${file.type.startsWith("video/") ? "video" : "photo"}`} className="inline-flex min-h-11 items-center rounded-full border border-white/30 px-4 py-2 text-sm font-bold" data-testid="button-retake-spark-camera"><RotateCcw aria-hidden="true" className="mr-1 inline h-4 w-4" /> Retake</button>
-                {clips.length < maxItems && recordedVideoMs < maxRecordingMs && <button type="button" onClick={recordAnother} className="inline-flex min-h-11 items-center rounded-full border border-[#00cfff] px-4 py-2 text-sm font-bold text-[#00cfff]" data-testid="button-record-another-spark-clip">Add another clip</button>}
+                {file.type.startsWith("video/") && <button type="button" onClick={togglePreviewPlayback} aria-label={ui(previewPlaying ? "Pause recording" : "Play recording")} className="inline-flex min-h-11 items-center rounded-full bg-[#00cfff] px-4 py-2 text-sm font-extrabold text-[#08182b]" data-testid="button-play-spark-preview-dock">{previewPlaying ? <Pause aria-hidden="true" className="mr-1 inline h-4 w-4" /> : <Play aria-hidden="true" className="mr-1 inline h-4 w-4" />}{ui(previewPlaying ? "Pause" : "Play")}</button>}
+                <button type="button" onClick={retake} aria-label={ui(`Retake Spark ${file.type.startsWith("video/") ? "video" : "photo"}`)} className="inline-flex min-h-11 items-center rounded-full border border-white/30 px-4 py-2 text-sm font-bold" data-testid="button-retake-spark-camera"><RotateCcw aria-hidden="true" className="mr-1 inline h-4 w-4" /> {ui("Retake")}</button>
+                {clips.length < maxItems && recordedVideoMs < maxRecordingMs && <button type="button" onClick={recordAnother} className="inline-flex min-h-11 items-center rounded-full border border-[#00cfff] px-4 py-2 text-sm font-bold text-[#00cfff]" data-testid="button-record-another-spark-clip">{ui("Add another clip")}</button>}
               </div>
             )}
           </div>

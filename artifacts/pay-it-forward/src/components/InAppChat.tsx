@@ -25,6 +25,7 @@ import type { WsEvent } from "@/lib/wsClient";
 import { useIsAnimationSuppressed } from "@/hooks/useAnimationPreference";
 import { authHeaders } from "@/lib/auth";
 import { toast } from "@/hooks/use-toast";
+import { k, useBasics, type Translate } from "@/lib/basics";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -52,15 +53,15 @@ interface InAppChatProps {
 
 // ─── Timestamp formatter ──────────────────────────────────────────────────────
 
-function formatTs(iso: string): string {
+function formatTs(iso: string, tx: Translate): string {
   const d = new Date(iso);
   const diffMs = Date.now() - d.getTime();
   const diffMin = Math.floor(diffMs / 60000);
-  if (diffMin < 1) return "just now";
-  if (diffMin < 60) return `${diffMin} min ago`;
+  if (diffMin < 1) return tx(k("just now"));
+  if (diffMin < 60) return tx(k("{{count}} min ago"), { count: diffMin });
   const diffH = Math.floor(diffMin / 60);
-  if (diffH < 6) return `${diffH}h ago`;
-  return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  if (diffH < 6) return tx(k("{{count}}h ago"), { count: diffH });
+  return d.toLocaleTimeString(document.documentElement.lang || "en", { hour: "numeric", minute: "2-digit" });
 }
 
 // ─── Unique ID ────────────────────────────────────────────────────────────────
@@ -80,6 +81,7 @@ function InAppChatCore({
   currentUserName,
   remoteUserName,
 }: InAppChatProps) {
+  const tx = useBasics();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [connected, setConnected] = useState(() => wsIsConnected());
@@ -274,10 +276,10 @@ function InAppChatCore({
         .catch(() => {
           setMessages(prev => prev.map(m => m.id === tmpId ? { ...m, status: "failed" } : m));
           setOfflineQueue(q => [...q, optimistic]);
-          toast({ title: "Offline — message queued", variant: "default" });
+          toast({ title: tx(k("Offline — message queued")), variant: "default" });
         });
     }
-  }, [draft, currentUserId, currentUserName, requestId]);
+  }, [draft, currentUserId, currentUserName, requestId, tx]);
 
   // ─── Typing indicator emit ─────────────────────────────────────────────────
   const handleDraftChange = useCallback(
@@ -320,11 +322,11 @@ function InAppChatCore({
         </div>
         <span className="text-[10px] text-muted-foreground">
           {!connected
-            ? offlineQueue.length > 0
-              ? `${offlineQueue.length} queued`
-              : "Reconnecting…"
+              ? offlineQueue.length > 0
+                ? tx(k("{{count}} queued"), { count: offlineQueue.length })
+                : tx(k("Reconnecting…"))
             : historyLoaded && messages.length === 0
-            ? "Start chatting"
+              ? tx(k("Start chatting"))
             : ""}
         </span>
       </div>
@@ -333,7 +335,7 @@ function InAppChatCore({
       <div
         ref={scrollRef}
         role="log"
-        aria-label="Chat messages"
+        aria-label={tx(k("Chat messages"))}
         aria-live="polite"
         aria-relevant="additions"
         className="flex-1 overflow-y-auto px-4 py-3 space-y-3"
@@ -345,8 +347,8 @@ function InAppChatCore({
         ) : messages.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-center py-8">
             <div className="text-3xl mb-2">💬</div>
-            <div className="text-sm font-semibold">Send a message</div>
-            <div className="text-xs text-muted-foreground mt-1">Connect with {remoteUserName}</div>
+            <div className="text-sm font-semibold">{tx(k("Send a message"))}</div>
+            <div className="text-xs text-muted-foreground mt-1">{tx(k("Connect with {{name}}"), { name: remoteUserName })}</div>
           </div>
         ) : (
           messages.map((msg) => {
@@ -375,7 +377,7 @@ function InAppChatCore({
                     {msg.body}
                   </div>
                   <div className={`flex items-center gap-1 text-[10px] text-muted-foreground ${mine ? "flex-row-reverse" : ""}`}>
-                    <span>{formatTs(msg.created_at)}</span>
+                    <span>{formatTs(msg.created_at, tx)}</span>
                     {mine && msg.status === "sending" && <span>○</span>}
                     {mine && msg.status === "sent" && <span className="text-muted-foreground">✓</span>}
                     {mine && msg.status === "read" && <span className="text-primary">✓✓</span>}
@@ -386,9 +388,9 @@ function InAppChatCore({
                           setDraft(msg.body);
                           setMessages(prev => prev.filter(m => m.id !== msg.id));
                         }}
-                        title="Failed — tap to retry"
+                        title={tx(k("Failed — tap to retry"))}
                       >
-                        ✕ retry
+                        {tx(k("✕ retry"))}
                       </span>
                     )}
                   </div>
@@ -400,7 +402,7 @@ function InAppChatCore({
 
         {/* Remote typing indicator */}
         {remoteTyping && (
-          <div className="flex items-end gap-2" aria-live="polite" aria-label={`${remoteUserName} is typing`}>
+          <div className="flex items-end gap-2" aria-live="polite" aria-label={tx(k("{{name}} is typing"), { name: remoteUserName })}>
             <div className="w-6 h-6 rounded-full bg-muted flex-shrink-0" aria-hidden />
             <div className="bg-muted rounded-2xl rounded-bl-sm px-3 py-2">
               <div className="flex gap-1 items-center h-4">
@@ -425,16 +427,16 @@ function InAppChatCore({
           value={draft}
           onChange={handleDraftChange}
           onKeyDown={handleKeyDown}
-          placeholder="Message…"
+          placeholder={tx(k("Message…"))}
           rows={1}
-          aria-label="Message input"
+          aria-label={tx(k("Message input"))}
           className="flex-1 resize-none bg-muted rounded-xl px-3 py-2 placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 overflow-hidden"
           style={{ minHeight: "44px", maxHeight: "120px", fontSize: "16px" }}
         />
         <button
           onClick={sendMessage}
           disabled={!draft.trim()}
-          aria-label="Send message"
+          aria-label={tx(k("Send message"))}
           className="flex-shrink-0 w-11 h-11 rounded-xl bg-primary text-primary-foreground flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 transition-transform"
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden>

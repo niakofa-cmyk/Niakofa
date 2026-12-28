@@ -8,6 +8,7 @@ import {
 } from "@/lib/community-exchange-client";
 import type { ExchangePickupRequest } from "@/lib/community-exchange-types";
 import { exchangeWaitingConfirmationLabel } from "@/lib/exchange-confirmation";
+import { k, useBasics } from "@/lib/basics";
 
 type Props = {
   listingId: number;
@@ -27,7 +28,7 @@ function formatDisputeTimestamp(value: string | null | undefined): string | null
   if (!value) return null;
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return null;
-  return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(parsed);
+  return new Intl.DateTimeFormat(document.documentElement.lang || undefined, { month: "short", day: "numeric", year: "numeric" }).format(parsed);
 }
 
 function safeOutcomeLabel(value: string | null | undefined): string | null {
@@ -60,6 +61,7 @@ function safeDisputeStatusLabel(value: string | null | undefined): string | null
 }
 
 export function ExchangePickupContextPanel({ listingId, pickupRequestId, currentUserId, peerId }: Props) {
+  const tx = useBasics();
   const [pickupRequest, setPickupRequest] = useState<ExchangePickupRequest | null>(null);
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState(false);
@@ -167,50 +169,51 @@ export function ExchangePickupContextPanel({ listingId, pickupRequestId, current
   const exchangeUrl = `/community?tab=exchange&listingId=${listingId}&pickupRequestId=${pickupRequestId}`;
 
   return (
-    <section className="rounded-2xl border border-primary/25 bg-primary/5 p-4" aria-label="Exchange pickup coordination" data-testid="exchange-pickup-context-panel">
+    <section className="rounded-2xl border border-primary/25 bg-primary/5 p-4" aria-label={tx(k("Exchange pickup coordination"))} data-testid="exchange-pickup-context-panel">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[10px] font-black uppercase tracking-[0.16em] text-primary">Exchange pickup</p>
-          <h3 className="mt-1 text-sm font-black">Coordination #{pickupRequestId}</h3>
+          <p className="text-[10px] font-black uppercase tracking-[0.16em] text-primary">{tx(k("Exchange pickup"))}</p>
+          <h3 className="mt-1 text-sm font-black">{tx(k("Coordination #{{id}}"), { id: pickupRequestId })}</h3>
         </div>
         <a href={exchangeUrl} className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-primary underline-offset-4 hover:underline" data-testid="link-exchange-pickup">
-          Open post <ExternalLink className="h-3.5 w-3.5" />
+          {tx(k("Open post"))} <ExternalLink className="h-3.5 w-3.5" />
         </a>
       </div>
-      {loading ? <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading pickup status…</div> : pickupRequest ? (
+      {loading ? <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> {tx(k("Loading pickup status…"))}</div> : pickupRequest ? (
         <>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-muted px-2.5 py-1 text-[10px] font-black uppercase tracking-wide" data-testid="exchange-pickup-status">{pickupRequest.status.replaceAll("_", " ")}</span>
-            <span className="text-xs text-muted-foreground">{pickupRequest.pickup_location_type?.replaceAll("_", " ") || "Public pickup location"}</span>
+            <span className="rounded-full bg-muted px-2.5 py-1 text-[10px] font-black uppercase tracking-wide" data-testid="exchange-pickup-status">{tx(k(pickupRequest.status.replaceAll("_", " ").replace(/^./, (letter) => letter.toUpperCase())))}</span>
+            <span className="text-xs text-muted-foreground">{tx(k(pickupRequest.pickup_location_type?.replaceAll("_", " ").replace(/^./, (letter) => letter.toUpperCase()) || "Public pickup location"))}</span>
           </div>
           {pickupRequest.status === "accepted" && exchangeWaitingConfirmationLabel(pickupRequest) && (
-            <p className="mt-2 text-xs text-muted-foreground">{exchangeWaitingConfirmationLabel(pickupRequest)}</p>
+            <p className="mt-2 text-xs text-muted-foreground">{tx(exchangeWaitingConfirmationLabel(pickupRequest) ?? "")}</p>
           )}
           {isDisputed && <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs" data-testid="exchange-dispute-status">
-            <p className="font-black text-amber-700 dark:text-amber-300">{disputeStatus || "Dispute open"} · Safety team review</p>
-            {openedAt && <p className="mt-1 text-muted-foreground">Opened {openedAt}</p>}
-            {disputeOutcome && <p className="mt-1 text-muted-foreground">{disputeOutcome}</p>}
-            {resolvedAt && <p className="mt-1 text-muted-foreground">Reviewed {resolvedAt}</p>}
-            {!resolvedAt && <p className="mt-1 text-muted-foreground">The safety team will update the status after review.</p>}
+             <p className="font-black text-amber-700 dark:text-amber-300">{tx(disputeStatus || "Dispute open")} · {tx(k("Safety team review"))}</p>
+             {openedAt && <p className="mt-1 text-muted-foreground">{tx(k("Opened {{date}}"), { date: openedAt })}</p>}
+             {disputeOutcome && <p className="mt-1 text-muted-foreground">{tx(disputeOutcome)}</p>}
+             {resolvedAt && <p className="mt-1 text-muted-foreground">{tx(k("Reviewed {{date}}"), { date: resolvedAt })}</p>}
+             {!resolvedAt && <p className="mt-1 text-muted-foreground">{tx(k("The safety team will update the status after review."))}</p>}
           </div>}
           <div className="mt-3 flex flex-wrap gap-2">
             {pickupRequest.status === "requested" && isSeller && <>
-              <button type="button" disabled={working} onClick={() => void runAction("accept")} className="min-h-11 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground disabled:opacity-50" data-testid="button-exchange-accept">Accept</button>
-              <button type="button" disabled={working} onClick={() => void runAction("decline")} className="min-h-11 rounded-lg border border-border px-3 py-1.5 text-xs font-bold hover:bg-muted disabled:opacity-50" data-testid="button-exchange-decline">Decline</button>
+              <button type="button" disabled={working} onClick={() => void runAction("accept")} className="min-h-11 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground disabled:opacity-50" data-testid="button-exchange-accept">{tx(k("Accept"))}</button>
+              <button type="button" disabled={working} onClick={() => void runAction("decline")} className="min-h-11 rounded-lg border border-border px-3 py-1.5 text-xs font-bold hover:bg-muted disabled:opacity-50" data-testid="button-exchange-decline">{tx(k("Decline"))}</button>
             </>}
-            {(pickupRequest.status === "requested" || pickupRequest.status === "accepted") && <button type="button" disabled={working} onClick={() => void runAction("cancel")} className="min-h-11 rounded-lg border border-border px-3 py-1.5 text-xs font-bold text-muted-foreground hover:bg-muted disabled:opacity-50" data-testid="button-exchange-cancel">Cancel pickup</button>}
-            {pickupRequest.status === "accepted" && <button type="button" disabled={working} onClick={() => void runAction("confirm-complete")} className="min-h-11 rounded-lg border border-primary/40 px-3 py-1.5 text-xs font-bold text-primary hover:bg-primary/10 disabled:opacity-50" data-testid="button-exchange-confirm">{working ? "Updating…" : "Confirm handoff"}</button>}
-            {allowDispute && !disputeOpen && <button type="button" onClick={() => setDisputeOpen(true)} className="min-h-11 rounded-lg border border-amber-500/40 px-3 py-1.5 text-xs font-bold text-amber-700 hover:bg-amber-500/10 dark:text-amber-300" data-testid="button-exchange-open-dispute">Open dispute</button>}
+            {(pickupRequest.status === "requested" || pickupRequest.status === "accepted") && <button type="button" disabled={working} onClick={() => void runAction("cancel")} className="min-h-11 rounded-lg border border-border px-3 py-1.5 text-xs font-bold text-muted-foreground hover:bg-muted disabled:opacity-50" data-testid="button-exchange-cancel">{tx(k("Cancel pickup"))}</button>}
+            {pickupRequest.status === "accepted" && <button type="button" disabled={working} onClick={() => void runAction("confirm-complete")} className="min-h-11 rounded-lg border border-primary/40 px-3 py-1.5 text-xs font-bold text-primary hover:bg-primary/10 disabled:opacity-50" data-testid="button-exchange-confirm">{working ? tx(k("Updating…")) : tx(k("Confirm handoff"))}</button>}
+            {allowDispute && !disputeOpen && <button type="button" onClick={() => setDisputeOpen(true)} className="min-h-11 rounded-lg border border-amber-500/40 px-3 py-1.5 text-xs font-bold text-amber-700 hover:bg-amber-500/10 dark:text-amber-300" data-testid="button-exchange-open-dispute">{tx(k("Open dispute"))}</button>}
           </div>
           {disputeOpen && pickupRequest.status === "accepted" && <form onSubmit={(event) => void submitDispute(event)} className="mt-3 space-y-2 rounded-xl border border-amber-500/30 bg-background/70 p-3">
-            <p className="text-xs text-muted-foreground">Describe what happened for the safety team. Do not include private contact details or exact addresses.</p>
-             <textarea required minLength={10} maxLength={2000} rows={3} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Reason for the dispute" className="w-full resize-y rounded-lg border border-border bg-background p-2 text-xs outline-none focus:border-primary" data-testid="input-exchange-dispute-reason" />
-             <textarea maxLength={4000} rows={2} value={evidence} onChange={(event) => setEvidence(event.target.value)} placeholder="Optional context for the review" className="w-full resize-y rounded-lg border border-border bg-background p-2 text-xs outline-none focus:border-primary" data-testid="input-exchange-dispute-evidence" />
-            <div className="flex justify-end gap-2"><button type="button" disabled={working} onClick={() => setDisputeOpen(false)} className="min-h-11 rounded-lg px-3 py-1 text-xs font-bold text-muted-foreground">Cancel</button><button type="submit" disabled={working || !reason.trim()} className="min-h-11 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground disabled:opacity-50">{working ? "Sending…" : "Send dispute"}</button></div>
+             <p className="text-xs text-muted-foreground">{tx(k("Describe what happened for the safety team. Do not include private contact details or exact addresses."))}</p>
+              <textarea required minLength={10} maxLength={2000} rows={3} value={reason} onChange={(event) => setReason(event.target.value)} placeholder={tx(k("Reason for the dispute"))} className="w-full resize-y rounded-lg border border-border bg-background p-2 text-xs outline-none focus:border-primary" data-testid="input-exchange-dispute-reason" />
+              <textarea maxLength={4000} rows={2} value={evidence} onChange={(event) => setEvidence(event.target.value)} placeholder={tx(k("Optional context for the review"))} className="w-full resize-y rounded-lg border border-border bg-background p-2 text-xs outline-none focus:border-primary" data-testid="input-exchange-dispute-evidence" />
+             <div className="flex justify-end gap-2"><button type="button" disabled={working} onClick={() => setDisputeOpen(false)} className="min-h-11 rounded-lg px-3 py-1 text-xs font-bold text-muted-foreground">{tx(k("Cancel"))}</button><button type="submit" disabled={working || !reason.trim()} className="min-h-11 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground disabled:opacity-50">{working ? tx(k("Sending…")) : tx(k("Send dispute"))}</button></div>
           </form>}
         </>
-      ) : <p className="mt-3 text-xs text-muted-foreground">No authorized pickup coordination is attached to this conversation.</p>}
-      {notice && <p className="mt-3 text-xs font-semibold text-primary" role="status">{notice}</p>}
+       ) : <p className="mt-3 text-xs text-muted-foreground">{tx(k("No authorized pickup coordination is attached to this conversation."))}</p>}
+       {notice && <p className="mt-3 text-xs font-semibold text-primary" role="status">{tx(notice)}</p>}
+       {error && <p className="mt-3 text-xs text-destructive" role="alert">{tx(error)}</p>}
       {error && <p className="mt-3 flex gap-1.5 text-xs text-destructive" role="alert"><ShieldAlert className="h-3.5 w-3.5 shrink-0" />{error}</p>}
     </section>
   );

@@ -3,6 +3,7 @@ import { Link } from "wouter";
 import HubCommunityFeedPanel from "@/components/community/HubCommunityFeedPanel";
 import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { CommunityMomentsExperience } from "@/components/community/CommunityMomentsExperience";
+import { k, useBasics } from "@/lib/basics";
 import "@/components/community/CommunityHomeView.css";
 
 type CommunityHomeViewProps = {
@@ -24,22 +25,24 @@ export function CommunityHomeView({
   onOpenSparkComposer,
   searchQuery,
 }: CommunityHomeViewProps) {
+  const tx = useBasics();
+
   if (!hubResolved) {
     return (
-      <section className="nia-home" aria-label="Loading Community home" role="status">
+      <section className="nia-home" aria-label={tx(k("Loading Community home"))} role="status">
         <div className="nia-home__loading" aria-hidden="true">
           <div className="nia-home__skeleton" />
           <div className="nia-home__skeleton" />
           <div className="nia-home__skeleton" />
         </div>
-        <span className="sr-only">Loading your Community</span>
+        <span className="sr-only">{tx(k("Loading your Community"))}</span>
       </section>
     );
   }
 
   if (hubId === null) {
     return (
-      <section className="nia-home" aria-label="Community home">
+      <section className="nia-home" aria-label={tx(k("Community home"))}>
         <CommunityMomentsExperience
           hubId={null}
           openComposerSignal={sparkComposerSignal}
@@ -61,13 +64,13 @@ export function CommunityHomeView({
             </>
           ) : (
             <>
-              <h2 className="text-lg font-extrabold">Help and be helped nearby</h2>
-              <p>Ask for help, offer what you can, and connect with neighbors in the Exchange.</p>
+              <h2 className="text-lg font-extrabold">{tx(k("Help and be helped nearby"))}</h2>
+              <p>{tx(k("Ask for help, offer what you can, and connect with neighbors in the Exchange."))}</p>
               <Link
                 href="/community?tab=exchange"
                 className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-[#2866a6] px-5 py-2 text-sm font-bold text-white transition hover:bg-[#1f568e]"
               >
-                Open Exchange
+                {tx(k("Open Exchange"))}
               </Link>
             </>
           )}
@@ -77,7 +80,7 @@ export function CommunityHomeView({
   }
 
   return (
-    <section className="nia-home" aria-label="Community home">
+    <section className="nia-home" aria-label={tx(k("Community home"))}>
       <HubCommunityFeedPanel
         hubId={hubId}
         socialHomeMode
