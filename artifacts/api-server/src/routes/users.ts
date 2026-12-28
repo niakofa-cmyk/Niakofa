@@ -474,6 +474,26 @@ router.post(["/users/set-initial-password", "/users/reset-password"], authLimite
     return res.status(RESET_FAIL.status).json(RESET_FAIL.body);
   }
 
+  // Standing check before any mutation or token issuance, mirroring login
+  // and Google sign-in: this endpoint mints a fresh session token, so
+  // without it a suspended/banned (or pending-deletion) account could
+  // bypass the login suspension block — and the token_version revocation
+  // suspension performs — simply by resetting its password. The verified
+  // code is consumed so it cannot be replayed after a later unsuspension;
+  // a reinstated user requests a fresh code. Standing is revealed only
+  // after the code verified, so anonymous callers learn nothing.
+  if (user.is_suspended
+      || (user.trust_score !== null && user.trust_score <= -1)
+      || user.deletion_status !== "active") {
+    await db.update(usersTable)
+      .set({ password_reset_code: null, password_reset_expires_at: null })
+      .where(eq(usersTable.id, user.id));
+    return res.status(403).json({
+      error: "Your account has been suspended. Please contact support@niakofa.com.",
+      error_code: "ACCOUNT_SUSPENDED",
+    });
+  }
+
   const password_hash = await bcrypt.hash(new_password, 12);
   const [updated] = await db.update(usersTable)
     .set({

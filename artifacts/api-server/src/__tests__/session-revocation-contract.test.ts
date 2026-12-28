@@ -80,6 +80,26 @@ describe("session revocation and spendable pool reconciliation contracts", () =>
     expect(suspend.slice(0, 900)).toMatch(/token_version: sql`\$\{usersTable\.token_version\} \+ 1`/);
   });
 
+  it("password reset cannot mint a session for a suspended/banned account", async () => {
+    // Reset completion issues a fresh token (and bumps token_version), so
+    // without a standing check it bypassed both the login suspension block
+    // and the session revocation suspension performs.
+    const users = await fs.readFile(usersPath, "utf8");
+    const reset = users.slice(
+      users.indexOf('router.post(["/users/set-initial-password"'),
+      users.indexOf('router.post("/users/:id/change-password"'),
+    );
+    const standingAt = reset.indexOf("user.is_suspended");
+    const mintAt = reset.indexOf("signTokenById(updated.id");
+    expect(standingAt).toBeGreaterThan(-1);
+    expect(reset).toMatch(/user\.trust_score <= -1/);
+    expect(reset).toMatch(/user\.deletion_status !== "active"/);
+    expect(reset).toMatch(/error_code: "ACCOUNT_SUSPENDED"/);
+    // The check (and code consumption) must precede password update + token.
+    expect(standingAt).toBeLessThan(reset.indexOf("bcrypt.hash(new_password"));
+    expect(standingAt).toBeLessThan(mintAt);
+  });
+
   it("keeps platform balance diagnostics separate from pool transaction reconciliation", async () => {
     const [pool, drift] = await Promise.all([
       fs.readFile(poolPath, "utf8"),
