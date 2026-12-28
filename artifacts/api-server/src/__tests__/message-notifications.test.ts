@@ -1,9 +1,14 @@
+import { promises as fs } from "node:fs";
 import { jest, describe, it, expect, beforeAll } from "@jest/globals";
-import type { messageNotificationPush as MessageNotificationPush } from "../lib/message-notifications.js";
+import type {
+  messageNotificationPush as MessageNotificationPush,
+  messageNotificationRequiresApprovedRecipient as MessageNotificationRequiresApprovedRecipient,
+} from "../lib/message-notifications.js";
 
 jest.unstable_mockModule("@workspace/db", () => ({
   db: {},
   messageNotificationsTable: {},
+  usersTable: {},
 }));
 jest.unstable_mockModule("../lib/ws-hub.js", () => ({ sendToUser: jest.fn() }));
 jest.unstable_mockModule("../lib/logger.js", () => ({
@@ -11,8 +16,12 @@ jest.unstable_mockModule("../lib/logger.js", () => ({
 }));
 
 let messageNotificationPush: typeof MessageNotificationPush;
+let messageNotificationRequiresApprovedRecipient: typeof MessageNotificationRequiresApprovedRecipient;
 beforeAll(async () => {
-  ({ messageNotificationPush } = await import("../lib/message-notifications.js"));
+  ({
+    messageNotificationPush,
+    messageNotificationRequiresApprovedRecipient,
+  } = await import("../lib/message-notifications.js"));
 });
 
 describe("messageNotificationPush", () => {
@@ -57,5 +66,38 @@ describe("messageNotificationPush", () => {
       actionUrl: "//example.com/phish",
     });
     expect(protocolRelative?.url).toBeUndefined();
+  });
+});
+
+// Chat/hub/call bodies are participant-content previews (the message
+// text itself). The notification center HTTP is requireApproved and
+// the realtime message channels are approved-only, so the stored row,
+// live socket frame, and web push must not deliver previews to a
+// pending/denied/suspended recipient.
+describe("messageNotificationRequiresApprovedRecipient", () => {
+  it("gates participant-content previews only", () => {
+    for (const type of ["chat", "hub_message", "call"] as const) {
+      expect(messageNotificationRequiresApprovedRecipient(type)).toBe(true);
+    }
+    // Notices about the recipient's own listings/activity keep their
+    // existing audience (Exchange hold/expiry/safety, story, system).
+    for (const type of ["exchange", "story", "story_reaction", "story_share", "story_mention", "community", "system"] as const) {
+      expect(messageNotificationRequiresApprovedRecipient(type)).toBe(false);
+    }
+  });
+
+  it("checks recipient standing before storing or sending the preview", async () => {
+    const src = await fs.readFile(
+      new URL("../lib/message-notifications.ts", import.meta.url),
+      "utf8",
+    );
+    const gate = src.indexOf("recipientMayReceivePreview(input.userId)");
+    const insert = src.indexOf("db.insert(messageNotificationsTable)");
+    expect(gate).toBeGreaterThan(-1);
+    expect(insert).toBeGreaterThan(gate);
+    // Same standing rule as requireApproved / realtime delivery, and
+    // the lookup fails closed.
+    expect(src).toMatch(/isApprovedWsActor\(recipient\)/);
+    expect(src).toMatch(/standing lookup failed — preview notification skipped/);
   });
 });

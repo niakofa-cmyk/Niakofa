@@ -1,5 +1,7 @@
-import { db, messageNotificationsTable } from "@workspace/db";
+import { eq } from "drizzle-orm";
+import { db, messageNotificationsTable, usersTable } from "@workspace/db";
 import { logger } from "./logger";
+import { isApprovedWsActor } from "./ws-actor-standing";
 import { sendToUser } from "./ws-hub";
 
 export type MessageNotificationType =
@@ -41,6 +43,47 @@ export function messageNotificationPush(input: {
   };
 }
 
+/**
+ * Chat/hub/call notification bodies are participant-content previews
+ * (the DM or Hub message text itself, or an incoming-call alert). The
+ * notification center HTTP routes mount requireApproved, and the
+ * realtime direct_message/hub/call channels are approved-only, so a
+ * pending, denied, or suspended recipient must not receive the preview
+ * through the side doors this module owns: the stored row (readable
+ * later if standing changes), the live message_notification socket
+ * frame (+ replayable unified event), or web push. Other types are
+ * notices about the recipient's own listings/activity (Exchange
+ * hold/expiry/safety, story activity, system) and keep their existing
+ * audience.
+ */
+export function messageNotificationRequiresApprovedRecipient(
+  type: MessageNotificationType,
+): boolean {
+  return type === "chat" || type === "hub_message" || type === "call";
+}
+
+async function recipientMayReceivePreview(userId: number): Promise<boolean> {
+  try {
+    const [recipient] = await db
+      .select({
+        approval_status: usersTable.approval_status,
+        is_suspended: usersTable.is_suspended,
+        trust_score: usersTable.trust_score,
+        deletion_status: usersTable.deletion_status,
+      })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .limit(1);
+    return isApprovedWsActor(recipient);
+  } catch (err) {
+    // Fail closed: a preview must not leak because the standing
+    // lookup failed. The message itself is already stored for the
+    // recipient's inbox; only this notification is skipped.
+    logger.warn({ err, user_id: userId }, "message notification recipient standing lookup failed — preview notification skipped");
+    return false;
+  }
+}
+
 export async function createMessageNotification(input: {
   userId: number;
   actorUserId?: number | null;
@@ -51,6 +94,12 @@ export async function createMessageNotification(input: {
   metadata?: Record<string, unknown>;
 }): Promise<void> {
   if (input.userId === input.actorUserId) return;
+  if (
+    messageNotificationRequiresApprovedRecipient(input.type) &&
+    !(await recipientMayReceivePreview(input.userId))
+  ) {
+    return;
+  }
   const [row] = await db.insert(messageNotificationsTable).values({
     user_id: input.userId,
     actor_user_id: input.actorUserId ?? null,

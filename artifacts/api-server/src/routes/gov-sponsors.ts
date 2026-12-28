@@ -65,21 +65,45 @@ router.post("/gov-sponsors", requireAuth, generalApiLimiter, async (req, res) =>
     contact_email, contact_phone, description, website_url,
   } = parsed.data;
 
-  const [created] = await db
-    .insert(governmentSponsorsTable)
-    .values({
-      entity_name,
-      county,
-      state: state.toUpperCase(),
-      city: city || null,
-      contact_name,
-      contact_email: contact_email.toLowerCase(),
-      contact_phone: contact_phone || null,
-      description: description || null,
-      website_url: website_url || null,
-      submitted_by_user_id: submittedBy,
-    })
-    .returning();
+  // One pending application per account, same admin-queue flooding guard
+  // as POST /businesses: serialize per submitter with an advisory lock so
+  // concurrent submissions cannot race the check. Rejected applications
+  // can be resubmitted.
+  const created = await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(727506, ${submittedBy})`);
+    const [existingPending] = await tx
+      .select({ id: governmentSponsorsTable.id })
+      .from(governmentSponsorsTable)
+      .where(
+        and(
+          eq(governmentSponsorsTable.submitted_by_user_id, submittedBy),
+          eq(governmentSponsorsTable.approval_status, "pending"),
+        ),
+      )
+      .limit(1);
+    if (existingPending) return null;
+
+    const [row] = await tx
+      .insert(governmentSponsorsTable)
+      .values({
+        entity_name,
+        county,
+        state: state.toUpperCase(),
+        city: city || null,
+        contact_name,
+        contact_email: contact_email.toLowerCase(),
+        contact_phone: contact_phone || null,
+        description: description || null,
+        website_url: website_url || null,
+        submitted_by_user_id: submittedBy,
+      })
+      .returning();
+    return row;
+  });
+
+  if (!created) {
+    return res.status(409).json({ error: "You already have a sponsor application awaiting review." });
+  }
 
   logger.info(
     { gov_sponsor_id: created.id, entity: created.entity_name, submitted_by: submittedBy },
