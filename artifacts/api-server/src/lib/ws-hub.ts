@@ -23,7 +23,7 @@ import { db, chatMessagesTable, requestsTable, usersTable, directConversationMem
 import { moderatePostText, moderationStorage } from "./post-moderation";
 import { recordContentModerationEvent } from "./content-moderation-audit";
 import { and, eq, inArray, or } from "drizzle-orm";
-import { ADMIN_ONLY_BROADCAST_WS_EVENT_TYPES, APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES, APPROVED_ONLY_WS_EVENT_TYPES, isApprovedWsActor } from "./ws-actor-standing";
+import { ADMIN_ONLY_BROADCAST_WS_EVENT_TYPES, APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES, APPROVED_ONLY_WS_EVENT_TYPES, isApprovedWsActor, requestBroadcastParticipantIds } from "./ws-actor-standing";
 import { isActiveApprovedAdmin } from "./admin-standing";
 import { buildWsOriginAllowlist, isWsOriginAllowed } from "./ws-origin";
 import { sanitizeRealtimeBroadcastPayload, sanitizeTargetedRealtimePayload } from "./helper-tracking";
@@ -600,6 +600,11 @@ function dispatchBroadcast(
       }
     } else if (APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES.has(event.type)) {
       const approvedIds = await approvedWsActorIds([...userSockets.keys()]);
+      // A request's own participants keep realtime updates for their
+      // request even if their standing changed after joining it.
+      for (const participantId of requestBroadcastParticipantIds(event.type, event.payload)) {
+        approvedIds.add(participantId);
+      }
       audienceSockets = new Set();
       for (const approvedId of approvedIds) {
         userSockets.get(approvedId)?.forEach((sock) => audienceSockets!.add(sock));

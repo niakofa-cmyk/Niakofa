@@ -5,6 +5,7 @@ import {
   APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES,
   APPROVED_ONLY_WS_EVENT_TYPES,
   isApprovedWsActor,
+  requestBroadcastParticipantIds,
 } from "../lib/ws-actor-standing";
 
 const wsHubPath = new URL("../lib/ws-hub.ts", import.meta.url);
@@ -97,11 +98,37 @@ describe("realtime approved-actor standing", () => {
     for (const type of ["presence_update", "helper_online", "helper_offline"]) {
       expect(APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES.has(type)).toBe(true);
     }
-    for (const type of ["pool_updated", "request_updated", "account_approval_decided"]) {
+    for (const type of ["pool_updated", "account_approval_decided"]) {
       expect(APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES.has(type)).toBe(false);
     }
     const src = await fs.readFile(wsHubPath, "utf8");
     expect(src).toMatch(/APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES\.has\(event\.type\)/);
     expect(src).toMatch(/approvedWsActorIds\(\[\.\.\.userSockets\.keys\(\)\]\)/);
+  });
+
+  it("keeps request lifecycle broadcasts off pending/denied non-participants", async () => {
+    // Request broadcasts carry title/description/status/fuzzed coords —
+    // what approved-only GET /requests exposes — so pending/denied
+    // sockets must not enumerate requests live either.
+    for (const type of [
+      "request_updated",
+      "new_request",
+      "REQUEST_CREATED",
+      "REQUEST_ACCEPTED",
+      "REQUEST_CANCELLED",
+      "HELPER_MOVING",
+      "HELPER_ARRIVED",
+      "REQUEST_COMPLETED",
+    ]) {
+      expect(APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES.has(type)).toBe(true);
+    }
+    // Own participants are added back regardless of standing.
+    expect(requestBroadcastParticipantIds("request_updated", { requester_id: 7, helper_id: 9 })).toEqual([7, 9]);
+    expect(requestBroadcastParticipantIds("REQUEST_CREATED", { requester_id: 7, helper_id: null })).toEqual([7]);
+    expect(requestBroadcastParticipantIds("request_updated", { requester_id: "7", helper_id: -1 })).toEqual([]);
+    expect(requestBroadcastParticipantIds("presence_update", { requester_id: 7 })).toEqual([]);
+    expect(requestBroadcastParticipantIds("request_updated", null)).toEqual([]);
+    const src = await fs.readFile(wsHubPath, "utf8");
+    expect(src).toMatch(/requestBroadcastParticipantIds\(event\.type, event\.payload\)/);
   });
 });

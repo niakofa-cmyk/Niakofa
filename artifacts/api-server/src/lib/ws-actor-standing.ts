@@ -65,14 +65,49 @@ export const ADMIN_ONLY_BROADCAST_WS_EVENT_TYPES = new Set([
  * not receive it live either. Helper online/offline deltas are the same
  * activity signal for the approved-only helpers/online map list.
  * Audience-filtered to approved actors at dispatch, fail-closed, like
- * the admin-only set above. General refresh triggers (pool_updated,
- * request_updated) stay broadcast.
+ * the admin-only set above. General refresh triggers (pool_updated)
+ * stay broadcast.
+ *
+ * Request lifecycle broadcasts carry the (sanitized) request row —
+ * title, description, category, status, fuzzed coordinates — which is
+ * exactly what the approved-only GET /requests discovery read exposes
+ * over HTTP, so they are approved-only too. The request's own
+ * participants are added back at dispatch (see
+ * requestBroadcastParticipantIds): HTTP detail reads already let a
+ * participant read their own request regardless of standing.
  */
+export const REQUEST_BROADCAST_WS_EVENT_TYPES = new Set([
+  "request_updated",
+  "new_request",
+  "REQUEST_CREATED",
+  "REQUEST_ACCEPTED",
+  "REQUEST_CANCELLED",
+  "HELPER_MOVING",
+  "HELPER_ARRIVED",
+  "REQUEST_COMPLETED",
+]);
+
 export const APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES = new Set([
   "presence_update",
   "helper_online",
   "helper_offline",
+  ...REQUEST_BROADCAST_WS_EVENT_TYPES,
 ]);
+
+/** Participant ids entitled to a request broadcast even if not approved. */
+export function requestBroadcastParticipantIds(type: string, payload: unknown): number[] {
+  if (!REQUEST_BROADCAST_WS_EVENT_TYPES.has(type)) return [];
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return [];
+  const record = payload as Record<string, unknown>;
+  const ids: number[] = [];
+  for (const key of ["requester_id", "helper_id"]) {
+    const id = record[key];
+    if (Number.isSafeInteger(id) && (id as number) > 0 && !ids.includes(id as number)) {
+      ids.push(id as number);
+    }
+  }
+  return ids;
+}
 
 export const APPROVED_ONLY_WS_EVENT_TYPES = new Set([
   "chat_message",
