@@ -61,6 +61,9 @@ jest.unstable_mockModule("../middlewares/auth", () => ({
     (req as { authenticatedUserId: number }).authenticatedUserId = 42;
     (next as () => void)();
   },
+  requireApproved: (_req: unknown, _res: unknown, next: unknown) => {
+    (next as () => void)();
+  },
 }));
 
 jest.unstable_mockModule("../middlewares/rate-limit", () => ({

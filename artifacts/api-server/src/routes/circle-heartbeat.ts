@@ -14,7 +14,7 @@ import {
   audioCircleSessionsTable,
 } from "@workspace/db";
 import { and, eq, isNull, lt, inArray, sql } from "drizzle-orm";
-import { requireAuth } from "../middlewares/auth";
+import { requireAuth, requireApproved } from "../middlewares/auth";
 import { generalApiLimiter } from "../middlewares/rate-limit";
 import { sendToCircleParticipants, clearCircleSession } from "../lib/ws-hub";
 import {
@@ -61,7 +61,11 @@ async function endSessionFromHeartbeat(sessionId: number, reason: string) {
   logger.info({ session_id: sessionId, reason }, "circle: session ended from heartbeat lifecycle");
 }
 
-router.post("/audio-circle-sessions/:id/heartbeat", requireAuth, generalApiLimiter, async (req, res) => {
+// requireApproved matches the other in-session powers: a participant denied
+// after joining must not keep presence alive, broadcast active-speaker
+// events, or drive the ghost-sweep / session-end lifecycle. Their stale
+// last_seen_at lets the normal sweep remove them.
+router.post("/audio-circle-sessions/:id/heartbeat", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const sessionId = parseInt(String(req.params.id ?? ""), 10);
   if (isNaN(sessionId)) return res.status(400).json({ error: "Invalid id" });
 

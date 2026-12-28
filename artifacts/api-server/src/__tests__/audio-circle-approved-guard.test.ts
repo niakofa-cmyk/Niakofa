@@ -3,6 +3,7 @@ import { describe, expect, it } from "@jest/globals";
 
 const circlesPath = new URL("../routes/audio-circles.ts", import.meta.url);
 const recordingsPath = new URL("../routes/circle-recordings.ts", import.meta.url);
+const heartbeatPath = new URL("../routes/circle-heartbeat.ts", import.meta.url);
 
 // Starting, joining, chatting, media tokens, and recording
 // authorize/start/finalize already required an approved account, but the
@@ -39,6 +40,11 @@ describe("audio circle approved-account guard", () => {
     for (const pattern of guarded) {
       expect(src).toMatch(pattern);
     }
+
+    const heartbeat = await fs.readFile(heartbeatPath, "utf8");
+    expect(heartbeat).toMatch(
+      /router\.post\("\/audio-circle-sessions\/:id\/heartbeat", requireAuth, requireApproved,/,
+    );
 
     const recordings = await fs.readFile(recordingsPath, "utf8");
     expect(recordings).toMatch(
