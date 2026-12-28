@@ -22,7 +22,8 @@ import { verifyToken } from "../middlewares/auth";
 import { db, chatMessagesTable, requestsTable, usersTable, directConversationMembersTable, directConversationsTable, directMessageBlocksTable } from "@workspace/db";
 import { moderatePostText, moderationStorage } from "./post-moderation";
 import { recordContentModerationEvent } from "./content-moderation-audit";
-import { and, eq, or } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
+import { APPROVED_ONLY_WS_EVENT_TYPES, isApprovedWsActor } from "./ws-actor-standing";
 import { buildWsOriginAllowlist, isWsOriginAllowed } from "./ws-origin";
 import { sanitizeRealtimeBroadcastPayload, sanitizeTargetedRealtimePayload } from "./helper-tracking";
 import {
@@ -443,6 +444,38 @@ export function isCircleParticipant(sessionId: number, userId: number): boolean 
 }
 
 /**
+ * Approved-actor check for realtime content/signaling powers. Socket
+ * registration deliberately allows pending accounts (approval-decision
+ * broadcast), so chat/call/circle actions and deliveries re-check
+ * standing against the database — a denial after joining takes effect
+ * immediately, matching the requireApproved HTTP routes. Fails closed.
+ */
+async function approvedWsActorIds(userIds: number[]): Promise<Set<number>> {
+  const ids = [...new Set(userIds.filter((id) => Number.isSafeInteger(id) && id > 0))];
+  if (ids.length === 0) return new Set();
+  try {
+    const rows = await db
+      .select({
+        id: usersTable.id,
+        approval_status: usersTable.approval_status,
+        is_suspended: usersTable.is_suspended,
+        trust_score: usersTable.trust_score,
+        deletion_status: usersTable.deletion_status,
+      })
+      .from(usersTable)
+      .where(inArray(usersTable.id, ids));
+    return new Set(rows.filter((row) => isApprovedWsActor(row)).map((row) => row.id));
+  } catch (err) {
+    logHandledFailure("ws.actor-standing-lookup", err);
+    return new Set();
+  }
+}
+
+async function isApprovedWsActorId(userId: number): Promise<boolean> {
+  return (await approvedWsActorIds([userId])).has(userId);
+}
+
+/**
  * Send an event to all active WebSocket connections for a specific user.
  * No-ops silently if the user has no open sockets.
  */
@@ -455,7 +488,16 @@ export function sendToUser(userId: number, event: WsEvent): Promise<boolean> {
  * Deduplicates — if the same userId appears twice, the event is sent once.
  */
 export async function sendToUsers(userIds: number[], event: WsEvent): Promise<boolean> {
-  const audience = [...new Set(userIds.filter((id) => Number.isSafeInteger(id) && id > 0))];
+  let audience = [...new Set(userIds.filter((id) => Number.isSafeInteger(id) && id > 0))];
+  // Participant content/signaling goes only to approved actors, filtered
+  // before persistence so a denied participant gets neither the live
+  // frame nor a replayable unified event. Other targeted notices
+  // (settlement, safety, approval) keep their existing audience.
+  if (APPROVED_ONLY_WS_EVENT_TYPES.has(event.type)) {
+    const approved = await approvedWsActorIds(audience);
+    audience = audience.filter((id) => approved.has(id));
+    if (audience.length === 0) return false;
+  }
   // Targeting a user is not sufficient authorization for request coordinates:
   // request lifecycle payloads still pass through the emergency serializer.
   // Exact helper_location frames remain separately gated by their route.
@@ -925,6 +967,10 @@ export function initWebSocketServer(server: HttpServer): WebSocketServer {
               const isParticipant =
                 request.requester_id === senderId || request.helper_id === senderId;
               if (!isParticipant) return;
+              // Same approved-account gate as POST /requests/:id/messages:
+              // a participant denied after joining cannot keep chatting
+              // over the socket.
+              if (!(await isApprovedWsActorId(senderId))) return;
               const moderation = moderatePostText(safeBody);
               if (moderation.blocked) {
                 await recordContentModerationEvent({
@@ -1021,6 +1067,9 @@ export function initWebSocketServer(server: HttpServer): WebSocketServer {
           const callId = typeof payload.call_id === "string" ? payload.call_id : "";
           const mode = payload.mode === "video" ? "video" : payload.mode === "voice" ? "voice" : null;
           if (!Number.isSafeInteger(conversationId) || conversationId <= 0 || !Number.isSafeInteger(toUserId) || toUserId <= 0 || !/^[A-Za-z0-9_-]{12,80}$/.test(callId) || !mode || toUserId === registeredUserId) return;
+          // Direct messages and the call-token route require an approved
+          // account; call signaling over the socket must too.
+          if (!(await isApprovedWsActorId(registeredUserId))) return;
 
           const [conversation] = await db.select({ id: directConversationsTable.id })
             .from(directConversationsTable)
@@ -1085,6 +1134,10 @@ export function initWebSocketServer(server: HttpServer): WebSocketServer {
             );
             return;
           }
+          // Joining a session required an approved account; a denial
+          // after joining stops WebRTC signaling (SDP/ICE) both ways.
+          const approvedActors = await approvedWsActorIds([registeredUserId, to_user_id]);
+          if (!approvedActors.has(registeredUserId) || !approvedActors.has(to_user_id)) return;
           sendCircleSignal(to_user_id, { session_id, from_user_id: registeredUserId, signal });
           return;
         }
@@ -1110,6 +1163,7 @@ export function initWebSocketServer(server: HttpServer): WebSocketServer {
               const isParticipant =
                 request.requester_id === senderId || request.helper_id === senderId;
               if (!isParticipant) return;
+              if (!(await isApprovedWsActorId(senderId))) return;
               // Route to the OTHER participant only
               const otherId = senderId === request.requester_id ? request.helper_id : request.requester_id;
               if (otherId) {
