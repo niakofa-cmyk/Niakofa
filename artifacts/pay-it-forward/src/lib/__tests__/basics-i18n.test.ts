@@ -32,7 +32,7 @@ const FILES = [
   "components/messages/ConversationInfoPanel.tsx", "components/messages/ConversationList.tsx",
   "components/messages/ConversationThread.tsx", "components/messages/MessageComposerWithAttachments.tsx",
    "components/messages/MessengerMobileHome.tsx", "components/messages/ExchangePickupContextPanel.tsx",
-  "pages/profile.tsx", "pages/wallet.tsx", "pages/request-new.tsx",
+   "pages/profile.tsx", "pages/wallet.tsx", "pages/request-new.tsx", "pages/business-apply.tsx",
 ];
 /** Excluded areas that stay in English. */
 const ENGLISH_ONLY = new Set(["Niakofa Kids", "AI Assistant (Nia)", "Niakofa"]);
@@ -250,6 +250,25 @@ describe("Spanish basics", () => {
         if (english.includes(name)) expect(spanish).toContain(name);
       }
     }
+  });
+
+  it("localizes business account states and keeps form controls accessible", () => {
+    const source = src("pages/business-apply.tsx");
+    const legalName = "Legal business name";
+    const displayName = "Display name";
+    const preservedTerm = "Submit your application below. An admin reviews it within 1–2 business days. Once approved, your team can post requests on behalf of your organization — Pay It Forward is disabled for business requests.";
+
+    expect(markedStrings(source)).toContain(legalName);
+    expect(markedStrings(source)).toContain(displayName);
+    expect(basicsEs[preservedTerm]).toContain("Pay It Forward");
+    expect(source).toContain('htmlFor="business-legal-name"');
+    expect(source).toContain('id="business-legal-name"');
+    expect(source).toContain('htmlFor="business-display-name"');
+    expect(source).toContain('id="business-display-name"');
+    expect(source).toContain('aria-label={tx("Back to profile")}');
+    expect(source).toContain('aria-pressed={role === r}');
+    expect(source).toContain("flex-1 min-h-11 py-2");
+    expect(source).toContain('role="status" aria-live="polite"');
   });
 
   it("leaves the user-approved onboarding trust-policy paragraph unchanged", () => {
