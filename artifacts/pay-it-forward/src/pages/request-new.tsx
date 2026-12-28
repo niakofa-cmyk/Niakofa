@@ -807,12 +807,13 @@ export default function NewRequestScreen() {
             </div>
           )}
 
-          {urgency === "emergency" && (
+          {(urgency === "emergency" || selectedCategory === "emergency") && (
             <div className="bg-destructive/10 border border-destructive/40 rounded-xl p-3 flex items-center gap-3 text-destructive">
               <AlertTriangle className="w-5 h-5 shrink-0 animate-pulse" />
               <div>
                 <div className="font-bold text-sm">{translate(k("Emergency Request"))}</div>
                 <div className="text-xs opacity-80">{translate(k("This will be dispatched to helpers with highest priority"))}</div>
+                <div className="text-xs font-semibold">{translate(k("Niakofa is not an emergency service — call 911 for emergencies."))}</div>
               </div>
             </div>
           )}

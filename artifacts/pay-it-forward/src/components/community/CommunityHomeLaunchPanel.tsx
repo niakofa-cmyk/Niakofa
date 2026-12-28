@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  AlertTriangle,
   ArrowRight,
   HandHeart,
   HeartHandshake,
@@ -194,6 +195,18 @@ export function CommunityHomeLaunchPanel() {
           <span className="gv-home-action__copy">
             <span className="gv-home-action__title">{tx(k("Offer help"))}</span>
             <span className="gv-home-action__description">{tx(k("Browse open requests and choose what you can offer."))}</span>
+          </span>
+          <ArrowRight className="gv-home-action__arrow" aria-hidden="true" />
+        </Link>
+        <Link
+          className="gv-home-action gv-home-action--emergency"
+          href="/request/new?category=emergency&urgency=emergency"
+          data-testid="home-emergency-action"
+        >
+          <span className="gv-home-action__icon"><AlertTriangle aria-hidden="true" /></span>
+          <span className="gv-home-action__copy">
+            <span className="gv-home-action__title">{tx(k("Emergency help"))}</span>
+            <span className="gv-home-action__description">{tx(k("Urgent need nearby — Niakofa is not an emergency service; call 911 first."))}</span>
           </span>
           <ArrowRight className="gv-home-action__arrow" aria-hidden="true" />
         </Link>

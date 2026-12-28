@@ -66,6 +66,11 @@ describe("Community Social V4 view boundaries", () => {
     assert.match(homeLaunch, /useGetPoolStats\(/);
     assert.match(homeLaunch, /getGetPoolStatsQueryKey\(\)/);
     assert.match(homeLaunch, /href="\/request\/new"/);
+    // Emergency entry must stay visible on hub-resolved Home too, not only
+    // in the no-hub empty state, and must carry the 911 disclaimer.
+    assert.match(homeLaunch, /data-testid="home-emergency-action"/);
+    assert.match(homeLaunch, /href="\/request\/new\?category=emergency&urgency=emergency"/);
+    assert.match(homeLaunch, /not an emergency service; call 911 first/);
     assert.match(homeLaunch, /href="\/requests"/);
     assert.match(homeLaunch, /href="\/community\/pool"/);
     assert.match(homeLaunch, /href=\{`\/request\/\$\{request\.id\}\/view`\}/);

@@ -140,6 +140,16 @@
 .gv-home-action__icon svg,
 .gv-pool-card__icon svg { width: 1.2rem; height: 1.2rem; }
 
+.gv-home-action--emergency {
+  grid-column: 1 / -1;
+  min-height: 64px;
+  border-color: color-mix(in srgb, #d92d20 45%, var(--gv-border));
+  background: color-mix(in srgb, #d92d20 7%, var(--gv-surface));
+}
+.gv-home-action--emergency .gv-home-action__icon {
+  background: color-mix(in srgb, #d92d20 14%, var(--gv-surface));
+  color: #b42318;
+}
 .gv-home-action--offer .gv-home-action__icon {
   background: color-mix(in srgb, var(--gv-warm) 17%, var(--gv-surface));
   color: color-mix(in srgb, var(--gv-warm) 68%, var(--gv-ink));

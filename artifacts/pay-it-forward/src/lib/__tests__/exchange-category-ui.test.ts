@@ -35,6 +35,11 @@ describe("Exchange category and responsive UI contracts", () => {
     assert.match(exchangeView, /requiresHelpFlow\(postForm\.category\)/);
   });
 
+  test("emergency category or urgency shows the 911 disclaimer banner", () => {
+    assert.match(requestNew, /urgency === "emergency" \|\| selectedCategory === "emergency"/);
+    assert.match(requestNew, /Niakofa is not an emergency service — call 911 for emergencies\./);
+  });
+
   test("icon-only Exchange controls meet the 44px touch-size minimum", () => {
     assert.match(exchangeView, /className="[^"]*min-h-11 min-w-11[^"]*" aria-label=\{tx\(k\("Close dialog"\)\)\} data-testid="button-close-dialog"/);
     assert.match(exchangeView, /className="[^"]*min-h-11 min-w-11[^"]*" aria-label=\{tx\(k\("Dismiss notice"\)\)\} data-testid="button-dismiss-notice"/);
