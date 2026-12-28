@@ -14,7 +14,7 @@
  *  - API requests (/api/) : network-only — never cache, let the app handle errors
  */
 
-const CACHE_NAME = "niakofa-v7";
+const CACHE_NAME = "niakofa-v8";
 
 // Assets to pre-cache during install — ensures core app shell works offline
 const PRECACHE_ASSETS = [
@@ -26,6 +26,7 @@ const PRECACHE_ASSETS = [
   "/manifest.json",
   "/icon-192.png",
   "/icon-512.png",
+  "/icon-maskable-512.png",
   "/sankofa-bird.png",
 ];
 

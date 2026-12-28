@@ -19,11 +19,11 @@
   width: 3.4rem;
   height: 3.4rem;
   place-items: center;
-  border: 1px solid color-mix(in srgb, white 32%, transparent);
+  border: 1px solid rgb(159 214 238 / .38);
   border-radius: 50%;
-  background: radial-gradient(circle at 32% 28%, #8bedff 0%, #00cfff 42%, #2b6bf3 74%, #7a4df5 100%);
-  box-shadow: 0 0 1.5rem color-mix(in srgb, #00cfff 45%, transparent), inset 0 0 0 1px color-mix(in srgb, white 16%, transparent);
-  color: white;
+  background: var(--river-deep);
+  box-shadow: 0 9px 18px rgb(11 31 51 / .16), inset 0 0 0 1px rgb(159 214 238 / .2);
+  color: var(--river-cream);
 }
 
 .gv-home-orb svg { width: 1.7rem; height: 1.7rem; }
@@ -143,12 +143,12 @@
 .gv-home-action--emergency {
   grid-column: 1 / -1;
   min-height: 64px;
-  border-color: color-mix(in srgb, #d92d20 45%, var(--gv-border));
-  background: color-mix(in srgb, #d92d20 7%, var(--gv-surface));
+  border-color: var(--river-deep);
+  background: color-mix(in srgb, var(--river-clay) 7%, var(--river-cream));
 }
 .gv-home-action--emergency .gv-home-action__icon {
-  background: color-mix(in srgb, #d92d20 14%, var(--gv-surface));
-  color: #b42318;
+  background: color-mix(in srgb, var(--river-clay) 14%, var(--river-cream));
+  color: var(--river-deep);
 }
 .gv-home-action--offer .gv-home-action__icon {
   background: color-mix(in srgb, var(--gv-warm) 17%, var(--gv-surface));

@@ -17,6 +17,7 @@ import { SPIRALS_PATHS } from "@/lib/spirals";
 import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { isPrimaryTabPathActive } from "@/lib/app-nav-active";
 import { NiakofaRiverMark } from "@/components/community/NiakofaRiverMark";
+import { RiverPatternBand } from "@/components/community/RiverPatternBand";
 import "@/components/community/river-community-slice.css";
 
 type Tab = { path: string; icon: React.ElementType; labelKey: string; center?: boolean };
@@ -207,35 +208,27 @@ export function BottomNav() {
                     Width is fixed so items don't reflow as the panel opens. */}
                 <div
                   className="nk-river-map-panel w-[188px] max-h-[calc(100dvh-11rem)] rounded-[20px] overflow-y-auto overscroll-contain"
-                  style={{
-                    background: "rgba(4,24,25,0.94)",
-                    backdropFilter: "blur(24px)",
-                    WebkitBackdropFilter: "blur(24px)",
-                    border: "1px solid rgba(15,229,212,0.22)",
-                    boxShadow: "0 8px 40px rgba(0,0,0,0.7), 0 0 0 1px rgba(15,229,212,0.08), inset 0 1px 0 rgba(15,229,212,0.08)",
-                  }}
                 >
                   {/* Brand header */}
-                  <div className="px-3 pt-2.5 pb-2" style={{ borderBottom: "1px solid rgba(255,255,255,0.04)" }}>
+                  <div className="nk-river-map-panel-brand px-3 pt-2.5 pb-2">
                     <div className="flex items-center gap-1.5">
                       <span
-                        className={`w-1.5 h-1.5 rounded-full bg-teal-400${suppressed ? "" : " animate-pulse"}`}
-                        style={{ boxShadow: "0 0 6px rgba(0,212,255,0.9)" }}
+                        className={`nk-river-map-live-dot w-1.5 h-1.5 rounded-full${suppressed ? "" : " animate-pulse"}`}
                       />
-                      <span className="text-[9px] font-black uppercase tracking-[0.22em] text-teal-400/75">Niakofa</span>
+                      <span className="nk-river-map-brand-name text-[9px] font-black uppercase tracking-[0.22em]">Niakofa</span>
                     </div>
                   </div>
 
                   {/* Map Settings */}
                   <Link href="/parks" onClick={() => setMapNavOpen(false)} aria-label={tx("Open Park Preview")} data-testid="link-park-preview-map-menu">
                     <div
-                      className="w-full flex items-center gap-2.5 px-3 py-2.5 active:bg-teal-500/10 transition-colors cursor-pointer"
-                      style={{ borderBottom: "1px solid rgba(255,255,255,0.04)", touchAction: "manipulation" }}
+                      className="nk-river-map-panel-row w-full flex items-center gap-2.5 px-3 py-2.5 transition-colors cursor-pointer"
+                      style={{ touchAction: "manipulation" }}
                     >
-                      <span className="w-6 h-6 rounded-lg bg-teal-500/15 flex items-center justify-center shrink-0">
-                        <Trees className="w-3.5 h-3.5 text-teal-400" aria-hidden="true" />
+                      <span className="nk-river-map-item-icon w-6 h-6 rounded-lg flex items-center justify-center shrink-0">
+                        <Trees className="w-3.5 h-3.5" aria-hidden="true" />
                       </span>
-                      <span className="text-xs font-bold text-white/85">{tx("Park Preview")}</span>
+                      <span className="nk-river-map-label text-xs font-bold">{tx("Park Preview")}</span>
                     </div>
                   </Link>
 
@@ -243,13 +236,13 @@ export function BottomNav() {
                   {isLaunchFeatureEnabled("kids") && (
                   <Link href="/kids/" onClick={() => setMapNavOpen(false)} aria-label="Open Niakofa Kids" data-testid="link-niakofa-kids-map-menu">
                     <div
-                      className="w-full flex items-center gap-2.5 px-3 py-2.5 active:bg-teal-500/10 transition-colors cursor-pointer"
-                      style={{ borderBottom: "1px solid rgba(255,255,255,0.04)", touchAction: "manipulation" }}
+                      className="nk-river-map-panel-row w-full flex items-center gap-2.5 px-3 py-2.5 transition-colors cursor-pointer"
+                      style={{ touchAction: "manipulation" }}
                     >
-                      <span className="w-6 h-6 rounded-lg bg-teal-500/15 flex items-center justify-center shrink-0">
-                        <Baby className="w-3.5 h-3.5 text-teal-400" aria-hidden="true" />
+                      <span className="nk-river-map-item-icon w-6 h-6 rounded-lg flex items-center justify-center shrink-0">
+                        <Baby className="w-3.5 h-3.5" aria-hidden="true" />
                       </span>
-                      <span className="text-xs font-bold text-white/85">Niakofa Kids</span>
+                      <span className="nk-river-map-label text-xs font-bold">Niakofa Kids</span>
                     </div>
                   </Link>
                   )}
@@ -258,13 +251,13 @@ export function BottomNav() {
                   <button
                     onClick={() => { setMapSettingsOpen(true); setMapNavOpen(false); }}
                     aria-label={tx("Map settings — filters and layers")}
-                    className="w-full flex items-center gap-2.5 px-3 py-2.5 active:bg-teal-500/10 transition-colors"
-                    style={{ borderBottom: "1px solid rgba(255,255,255,0.04)", touchAction: "manipulation" }}
+                    className="nk-river-map-panel-row w-full flex items-center gap-2.5 px-3 py-2.5 transition-colors"
+                    style={{ touchAction: "manipulation" }}
                   >
-                    <span className="w-6 h-6 rounded-lg bg-teal-500/15 flex items-center justify-center shrink-0">
-                      <SlidersHorizontal className="w-3.5 h-3.5 text-teal-400" aria-hidden="true" />
+                    <span className="nk-river-map-item-icon w-6 h-6 rounded-lg flex items-center justify-center shrink-0">
+                      <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
                     </span>
-                    <span className="text-xs font-bold text-white/85">{tx("Map Settings")}</span>
+                    <span className="nk-river-map-label text-xs font-bold">{tx("Map Settings")}</span>
                   </button>
 
                   {/* Niakofa Mission Settings — deep-links straight into the
@@ -273,13 +266,13 @@ export function BottomNav() {
                       settings above. */}
                   <Link href="/settings?section=mission" onClick={() => setMapNavOpen(false)}>
                     <div
-                      className="w-full flex items-center gap-2.5 px-3 py-2.5 active:bg-teal-500/10 transition-colors cursor-pointer"
-                      style={{ borderBottom: "1px solid rgba(255,255,255,0.04)", touchAction: "manipulation" }}
+                      className="nk-river-map-panel-row w-full flex items-center gap-2.5 px-3 py-2.5 transition-colors cursor-pointer"
+                      style={{ touchAction: "manipulation" }}
                     >
-                      <span className="w-6 h-6 rounded-lg bg-teal-500/15 flex items-center justify-center shrink-0">
-                        <HeartHandshake className="w-3.5 h-3.5 text-teal-400" aria-hidden="true" />
+                      <span className="nk-river-map-item-icon w-6 h-6 rounded-lg flex items-center justify-center shrink-0">
+                        <HeartHandshake className="w-3.5 h-3.5" aria-hidden="true" />
                       </span>
-                      <span className="text-xs font-bold text-white/85">{tx("Niakofa Settings")}</span>
+                      <span className="nk-river-map-label text-xs font-bold">{tx("Niakofa Settings")}</span>
                     </div>
                   </Link>
 
@@ -287,20 +280,20 @@ export function BottomNav() {
                   <button
                     onClick={() => { openNotifications(); setMapNavOpen(false); }}
                     aria-label={`${tx("Notifications")}${unreadCount > 0 ? `, ${tx("{{count}} unread", { count: unreadCount })}` : ""}`}
-                    className="w-full flex items-center gap-2.5 px-3 py-2.5 active:bg-teal-500/10 transition-colors relative"
-                    style={{ borderBottom: "1px solid rgba(255,255,255,0.04)", touchAction: "manipulation" }}
+                    className="nk-river-map-panel-row w-full flex items-center gap-2.5 px-3 py-2.5 transition-colors relative"
+                    style={{ touchAction: "manipulation" }}
                   >
-                    <span className="w-6 h-6 rounded-lg bg-teal-500/15 flex items-center justify-center shrink-0 relative">
-                      <Bell className="w-3.5 h-3.5 text-teal-400" aria-hidden="true" />
+                    <span className="nk-river-map-item-icon w-6 h-6 rounded-lg flex items-center justify-center shrink-0 relative">
+                      <Bell className="w-3.5 h-3.5" aria-hidden="true" />
                       {unreadCount > 0 && (
-                        <span className="absolute -top-1 -right-1 w-3.5 h-3.5 flex items-center justify-center bg-destructive rounded-full text-[7px] font-black text-white">
+                        <span className="nk-river-map-badge absolute -top-1 -right-1 w-3.5 h-3.5 flex items-center justify-center rounded-full text-[7px] font-black">
                           {unreadCount > 9 ? "9+" : unreadCount}
                         </span>
                       )}
                     </span>
-                    <span className="text-xs font-bold text-white/85">{tx("Alerts")}</span>
+                    <span className="nk-river-map-label text-xs font-bold">{tx("Alerts")}</span>
                     {unreadCount > 0 && (
-                      <span className="ml-auto text-[9px] font-black text-destructive/90">{tx("{{count}} new", { count: unreadCount })}</span>
+                      <span className="nk-river-map-alert-count ml-auto text-[9px] font-black">{tx("{{count}} new", { count: unreadCount })}</span>
                     )}
                   </button>
 
@@ -310,13 +303,13 @@ export function BottomNav() {
                   <button
                     onClick={() => { setNavDrawerOpen(true); setMapNavOpen(false); }}
                     aria-label={tx("More — full navigation menu")}
-                    className="w-full flex items-center gap-2.5 px-3 py-2.5 active:bg-teal-500/10 transition-colors"
-                    style={{ borderBottom: "1px solid rgba(255,255,255,0.04)", touchAction: "manipulation" }}
+                    className="nk-river-map-panel-row w-full flex items-center gap-2.5 px-3 py-2.5 transition-colors is-last"
+                    style={{ touchAction: "manipulation" }}
                   >
-                    <span className="w-6 h-6 rounded-lg bg-teal-500/15 flex items-center justify-center shrink-0">
-                      <Menu className="w-3.5 h-3.5 text-teal-400" aria-hidden="true" />
+                    <span className="nk-river-map-item-icon w-6 h-6 rounded-lg flex items-center justify-center shrink-0">
+                      <Menu className="w-3.5 h-3.5" aria-hidden="true" />
                     </span>
-                    <span className="text-xs font-bold text-white/85">{tx("More")}</span>
+                    <span className="nk-river-map-label text-xs font-bold">{tx("More")}</span>
                   </button>
 
                   {/* Nav tabs — reversed so the first tab is closest to the button */}
@@ -336,34 +329,30 @@ export function BottomNav() {
                         aria-current={isActive ? "page" : undefined}
                       >
                         <div
-                          className="flex items-center gap-2.5 px-3 py-2.5 active:bg-teal-500/10 transition-colors"
-                          style={{ borderBottom: isLast ? "none" : "1px solid rgba(255,255,255,0.04)" }}
+                          className={`nk-river-map-panel-row flex items-center gap-2.5 px-3 py-2.5 transition-colors${isLast ? " is-last" : ""}`}
+                          data-active={isActive}
+                          style={{ touchAction: "manipulation" }}
                         >
                           <span
-                            className="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-colors"
-                            style={{ background: isActive ? "rgba(0,212,255,0.18)" : "rgba(255,255,255,0.05)" }}
+                            className="nk-river-map-item-icon w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-colors"
+                            data-active={isActive}
                           >
-                            <tab.icon
-                              className="w-3.5 h-3.5 transition-colors"
-                              style={{ color: isActive ? "rgb(0,212,255)" : "rgba(255,255,255,0.5)" }}
-                              aria-hidden="true"
-                            />
+                            <tab.icon className="w-3.5 h-3.5 transition-colors" aria-hidden="true" />
                           </span>
                           <span
-                            className="text-xs font-bold transition-colors"
-                            style={{ color: isActive ? "rgb(0,212,255)" : "rgba(255,255,255,0.82)" }}
+                            className="nk-river-map-label text-xs font-bold transition-colors"
+                            data-active={isActive}
                           >
                             {t(tab.labelKey)}
                           </span>
                           {/* Live-job pulse indicator */}
                           {tab.path === "__active_job__" && !!activeRequestId && !isActive && (
-                            <span className={`ml-auto w-2 h-2 rounded-full bg-green-400 shrink-0${suppressed ? "" : " animate-pulse"}`} />
+                            <span className={`nk-river-live-job-dot ml-auto w-2 h-2 rounded-full shrink-0${suppressed ? "" : " animate-pulse"}`} />
                           )}
                           {/* Active dot */}
                           {isActive && (
                             <span
-                              className="ml-auto w-1.5 h-1.5 rounded-full shrink-0"
-                              style={{ background: "rgb(0,212,255)", boxShadow: "0 0 6px rgba(0,212,255,0.7)" }}
+                              className="nk-river-map-active-dot ml-auto w-1.5 h-1.5 rounded-full shrink-0"
                             />
                           )}
                         </div>
@@ -382,50 +371,29 @@ export function BottomNav() {
               against the button's dark surface, leaving only the bird. */}
           <button
             onClick={() => setMapNavOpen(!mapNavOpen)}
-            aria-label={mapNavOpen ? "Close navigation" : "Open navigation"}
+            aria-label={mapNavOpen ? tx("Close navigation") : tx("Open navigation menu")}
+            aria-expanded={mapNavOpen}
+            data-open={mapNavOpen}
             className="nk-river-map-toggle"
             style={{
               touchAction: "manipulation",
               width: 56, height: 56,
               borderRadius: 18,
-              background: mapNavOpen ? "rgba(0,212,255,0.15)" : "rgba(4,11,20,0.92)",
-              boxShadow: mapNavOpen
-                ? "0 0 0 2px rgba(0,212,255,0.85), 0 0 28px rgba(0,212,255,0.45)"
-                : "0 0 0 1px rgba(0,212,255,0.22), 0 0 14px rgba(0,212,255,0.10), 0 4px 20px rgba(0,0,0,0.55)",
               display: "flex", alignItems: "center", justifyContent: "center",
               position: "relative", overflow: "hidden",
               transition: "all 0.18s ease",
             }}
           >
-            {/* Subtle top-edge shimmer when open */}
-            {mapNavOpen && (
-              <div
-                className="absolute inset-x-0 top-0 h-px"
-                style={{ background: "linear-gradient(90deg,transparent,rgba(0,212,255,0.5),transparent)" }}
-              />
-            )}
             {mapNavOpen
-              ? <X className="w-5 h-5" style={{ color: "rgb(0,212,255)" }} aria-hidden="true" />
+              ? <X className="w-5 h-5" aria-hidden="true" />
               : (
-                <>
-                  {/* Ambient top-glow layer behind the bird */}
-                  <div
-                    className="absolute inset-0 pointer-events-none"
-                    style={{ background: "radial-gradient(ellipse at 50% 20%, rgba(0,212,255,0.1) 0%, transparent 70%)" }}
-                  />
-                  <NiakofaRiverMark className="relative h-10 w-10" />
-                </>
+                <NiakofaRiverMark className="relative h-10 w-10" />
               )
             }
             {/* Unread badge */}
             {!mapNavOpen && unreadCount > 0 && (
               <span
-                className="nk-river-map-badge absolute -top-1 -right-1 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full text-[9px] font-black text-white"
-                style={{
-                  background: "rgb(239,68,68)",
-                  border: "1.5px solid rgba(4,11,20,0.9)",
-                  boxShadow: "0 0 8px rgba(255,50,50,0.6)",
-                }}
+                className="nk-river-map-badge absolute -top-1 -right-1 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full text-[9px] font-black"
               >
                 {unreadCount > 9 ? "9+" : unreadCount}
               </span>
@@ -457,8 +425,9 @@ export function BottomNav() {
       <nav
         aria-label={tx("Main navigation")}
         style={{ zIndex: Z_NAV }}
-        className="nk-river-nav nk-river-bottom lg:hidden fixed bottom-0 left-0 right-0 bg-card/95 backdrop-blur-xl border-t border-border pb-safe shadow-[0_-4px_30px_rgba(0,0,0,0.4)]"
+        className="nk-river-nav nk-river-bottom lg:hidden fixed bottom-0 left-0 right-0 bg-card/95 backdrop-blur-xl border-t border-border pb-safe"
       >
+        <RiverPatternBand className="nk-river-pattern-band nk-river-pattern-band--mobile-footer" />
         {/* ── Nav tabs ─────────────────────────────────────────────────────── */}
         <div className="flex items-end justify-around px-2 pt-2 pb-2">
           {tabs.map((tab) => {
@@ -476,17 +445,13 @@ export function BottomNav() {
                 >
                   <div className="flex flex-col items-center -mt-5">
                     <div
-                      className={`w-14 h-14 rounded-full flex items-center justify-center shadow-lg transition-all relative ${
-                        isActive
-                          ? "bg-primary shadow-[0_0_20px_rgba(0,212,255,0.5)]"
-                          : "bg-primary/80 hover:bg-primary"
-                      }`}
+                      className="nk-river-bottom-helper w-14 h-14 rounded-full flex items-center justify-center shadow-lg transition-all relative"
                       aria-hidden="true"
                     >
                       <tab.icon className="w-7 h-7 text-primary-foreground" />
                       {/* Pulse when there's a live job to jump back to */}
                       {tab.path === "__active_job__" && !!activeRequestId && !isActive && (
-                        <span className={`absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-green-400 border border-background${suppressed ? "" : " animate-pulse"}`} />
+                        <span className={`nk-river-live-job-dot absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full border border-background${suppressed ? "" : " animate-pulse"}`} />
                       )}
                     </div>
                     <span className="text-[10px] font-bold uppercase tracking-wider mt-1 text-muted-foreground">
@@ -536,7 +501,7 @@ export function BottomNav() {
                 transition={{ type: "spring", stiffness: 400, damping: 20 }}
                 className="nk-river-badge absolute -top-1 -right-1 min-w-[16px] h-4 px-1 flex items-center justify-center bg-destructive rounded-full border border-background"
               >
-                <span className="text-[9px] font-black text-white leading-none">
+                <span className="text-[9px] font-black leading-none">
                   {unreadCount > 9 ? "9+" : unreadCount}
                 </span>
               </motion.span>

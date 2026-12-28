@@ -28,12 +28,34 @@ const riverSliceStyles = fs.readFileSync(path.join(__dirname, "../../components/
 const riverMark = fs.readFileSync(path.join(__dirname, "../../components/community/NiakofaRiverMark.tsx"), "utf8");
 const bottomNav = fs.readFileSync(path.join(__dirname, "../../components/BottomNav.tsx"), "utf8");
 const desktopSidebar = fs.readFileSync(path.join(__dirname, "../../components/DesktopSidebar.tsx"), "utf8");
+const mobileDrawer = fs.readFileSync(path.join(__dirname, "../../components/MobileNavDrawer.tsx"), "utf8");
 const sharedTheme = fs.readFileSync(path.join(__dirname, "../../index.css"), "utf8");
 const communityShellStyles = fs.readFileSync(path.join(__dirname, "../../components/community/community-social-v4.css"), "utf8");
 const profile = fs.readFileSync(path.join(__dirname, "../../pages/profile.tsx"), "utf8");
 const people = fs.readFileSync(path.join(__dirname, "../../components/community/CommunityPeopleView.tsx"), "utf8");
 const localeUtils = fs.readFileSync(path.join(__dirname, "../locale-utils.ts"), "utf8");
 const app = fs.readFileSync(path.join(__dirname, "../../App.tsx"), "utf8");
+
+function luminance(hex: string): number {
+  const channels = hex.slice(1).match(/../g)!.map((channel) => parseInt(channel, 16) / 255)
+    .map((channel) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+  const r = channels[0]!;
+  const g = channels[1]!;
+  const b = channels[2]!;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrastRatio(foreground: string, background: string): number {
+  const [lighter, darker] = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+function blendHex(foreground: string, background: string, opacity: number): string {
+  const front = foreground.slice(1).match(/../g)!.map((channel) => parseInt(channel, 16));
+  const back = background.slice(1).match(/../g)!.map((channel) => parseInt(channel, 16));
+  return `#${front.map((channel, index) => Math.round(channel * opacity + back[index]! * (1 - opacity))
+    .toString(16).padStart(2, "0")).join("").toUpperCase()}`;
+}
 
 describe("Community Social V4 view boundaries", () => {
   test("canonical Community experience contract preserves the migration architecture", () => {
@@ -85,7 +107,7 @@ describe("Community Social V4 view boundaries", () => {
     assert.match(homeLaunch, /role="progressbar"/);
     assert.match(homeLaunch, /aria-pressed=\{categoryFilter === category\}/);
     assert.match(homeLaunch, /exact destinations are limited to the requester, matched helper, and authorized admins/);
-    assert.match(shell, /nk-community-brand-line">\{tx\(k\("The Global Village"\)\)\}/);
+    assert.match(shell, /nk-community-brand-line nk-river-brand-line">\{tx\(k\("The Global Village"\)\)\}/);
     assert.doesNotMatch(homeLaunch, /request\.(?:lat|lng|neighborhood|distance_miles)/);
     assert.doesNotMatch(homeLaunch, /request\.(?:trust|points|reward|badge|rank)/i);
     assert.doesNotMatch(homeLaunch, /1284|1500|Grace House|Renée C\./);
@@ -114,6 +136,18 @@ describe("Community Social V4 view boundaries", () => {
     assert.match(homeLaunchStyles, /@media \(max-width: 360px\)/);
   });
 
+  test("Home puts Ask, Offer, Pool, and Emergency before map and request density", () => {
+    const ask = homeLaunch.indexOf('data-testid="home-ask-action"');
+    const offer = homeLaunch.indexOf('data-testid="home-offer-action"');
+    const pool = homeLaunch.indexOf('data-testid="home-pool-card"');
+    const emergency = homeLaunch.indexOf('data-testid="home-emergency-action"');
+    const map = homeLaunch.indexOf('data-testid="home-open-map"');
+    const requestFeed = homeLaunch.indexOf('className="gv-open-requests"');
+    assert.ok(ask >= 0 && ask < offer && offer < pool && pool < emergency && emergency < map && map < requestFeed);
+    assert.match(riverSliceStyles, /\.gv-home-action--emergency\s*\{\s*grid-column:\s*1 \/ -1;/);
+    assert.match(homeLaunchStyles, /min-height:\s*44px/);
+  });
+
   test("Community shell and Home share semantic theme tokens in light and dark modes", () => {
     for (const token of ["--gv-canvas", "--gv-surface", "--gv-ink", "--gv-muted", "--gv-border", "--gv-accent"]) {
       assert.match(sharedTheme, new RegExp(`${token}:`));
@@ -136,9 +170,68 @@ describe("Community Social V4 view boundaries", () => {
       assert.match(sharedTheme, new RegExp(`${token}:\\s*${value}`));
     }
     assert.doesNotMatch(riverSliceStyles, /#[\da-f]{3,8}\b/i);
-    const greenUses = riverSliceStyles.split("\n").filter((line) => line.includes("var(--river-green)"));
+    const greenUses = [riverSliceStyles, homeLaunchStyles, bottomNav, desktopSidebar, mobileDrawer]
+      .flatMap((source) => source.split("\n"))
+      .filter((line) =>
+        line.includes("var(--river-green)") || line.includes("47 93 74") || line.includes("#2F5D4A") ||
+        line.includes("bg-green-") || line.includes("text-green-"),
+      );
     assert.equal(greenUses.length, 2);
     assert.ok(greenUses.every((line) => line.includes(".gv-home-action--offer")));
+    assert.doesNotMatch(homeLaunchStyles, /#(?:8bedff|00cfff|2b6bf3|7a4df5)\b/i);
+    assert.doesNotMatch(bottomNav, /rgba\(0,212,255|rgba\(239,68,68|bg-green-|text-green-|text-white|bg-black/);
+  });
+
+  test("shell and Home color pairings meet WCAG contrast thresholds", () => {
+    const navy = "#0B1F33";
+    const teal = "#0E7C7B";
+    const cyan = "#1AB6C9";
+    const mist = "#9FD6EE";
+    const cream = "#F7F1E3";
+    const clay = "#C98A4B";
+    const deep = "#0A4A5A";
+    const green = "#2F5D4A";
+
+    for (const [foreground, background] of [
+      [navy, cream],
+      [deep, cream],
+      [navy, mist],
+      [deep, mist],
+      [cream, deep],
+      [mist, deep],
+      [navy, clay],
+      [green, cream],
+      [green, blendHex(green, cream, 0.13)],
+      [deep, blendHex(clay, cream, 0.12)],
+      [deep, blendHex(teal, cream, 0.12)],
+      [deep, blendHex(clay, cream, 0.18)],
+    ]) {
+      assert.ok(contrastRatio(foreground, background) >= 4.5, `${foreground} on ${background}`);
+    }
+
+    assert.ok(contrastRatio(deep, cream) >= 3, "Deep Flow focus indicator on Cream");
+    assert.ok(contrastRatio(mist, deep) >= 3, "Mist focus indicator on Deep Flow");
+    assert.ok(contrastRatio(mist, blendHex(cyan, deep, 0.19)) >= 3, "Mist icon on active dark navigation");
+    assert.ok(contrastRatio(cyan, deep) >= 3, "River Cyan icon/focus on Deep Flow");
+    assert.ok(contrastRatio(clay, deep) < 4.5, "Earth Clay is not small text on Deep Flow");
+    assert.ok(contrastRatio(mist, teal) >= 3, "Mist focus indicator on the open map navigation button");
+    assert.ok(contrastRatio(cream, teal) >= 3, "Cream icon on the open map navigation button");
+    assert.ok(contrastRatio(teal, cream) < 4.5);
+    assert.ok(contrastRatio(mist, cream) < 4.5);
+    assert.ok(contrastRatio(cyan, cream) < 4.5);
+    assert.match(riverSliceStyles, /\.nk-river-home \.gv-home-panel__accent \{ color: var\(--river-deep\); \}/);
+    assert.match(riverSliceStyles, /\.nk-river-home \.gv-home-action \{[\s\S]*?color: var\(--river-navy\);/);
+    assert.match(riverSliceStyles, /\.nk-river-home \.gv-home-action__description,[\s\S]*?color: var\(--river-deep\);/);
+    assert.match(riverSliceStyles, /\.nk-river-home \.gv-pool-card__copy,[\s\S]*?color: var\(--river-deep\);/);
+    assert.match(riverSliceStyles, /\.nk-river-home \.gv-request-card__meta,[\s\S]*?color: var\(--river-deep\);/);
+    assert.match(riverSliceStyles, /\.nk-river-home \.gv-request-card__category \{[^}]*color: var\(--river-deep\);/);
+    assert.match(riverSliceStyles, /\.gv-map-strip__copy \.gv-home-panel__eyebrow \{ color: var\(--river-mist\); \}/);
+    assert.match(riverSliceStyles, /\.nk-river-desktop \.nk-river-nav-item\[data-active="true"\] svg \{ color: var\(--river-mist\); \}/);
+    assert.match(riverSliceStyles, /\.nk-river-mobile-drawer \.nk-river-nav-item\[data-active="true"\] svg \{ color: var\(--river-mist\); \}/);
+    assert.match(bottomNav, /aria-expanded=\{mapNavOpen\}/);
+    assert.match(bottomNav, /data-open=\{mapNavOpen\}/);
+    assert.match(riverSliceStyles, /\.nk-river-map-panel-row \{[\s\S]*?min-height: 44px;/);
+    assert.match(riverSliceStyles, /\.nk-river-map-toggle\[data-open="true"\] \{ background: var\(--river-teal\) !important; \}/);
   });
 
   test("river styling is limited to shared navigation and the active Home canvas", () => {
@@ -148,8 +241,10 @@ describe("Community Social V4 view boundaries", () => {
     assert.match(shell, /nk-river-header/);
     assert.match(bottomNav, /nk-river-bottom/);
     assert.match(desktopSidebar, /nk-river-desktop/);
+    assert.match(mobileDrawer, /nk-river-mobile-drawer/);
     assert.doesNotMatch(shell, /Fort Worth/);
     assert.doesNotMatch(desktopSidebar, /\?\? "you"/);
+    assert.doesNotMatch(mobileDrawer, /\?\? "you"/);
   });
 
   test("shared bird-over-waves mark is decorative and used without sample data", () => {
@@ -159,6 +254,7 @@ describe("Community Social V4 view boundaries", () => {
     assert.match(desktopSidebar, /NiakofaRiverMark/);
     assert.match(bottomNav, /NiakofaRiverMark/);
     assert.match(homeLaunch, /NiakofaRiverMark/);
+    assert.match(mobileDrawer, /NiakofaRiverMark/);
     assert.doesNotMatch(homeLaunch, /1284|1500|Grace House|Renée C\./);
   });
 

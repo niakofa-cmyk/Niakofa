@@ -23,6 +23,7 @@ import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { useAppContext } from "@/lib/AppContext";
 import { k, useBasics } from "@/lib/basics";
 import { NiakofaRiverMark } from "@/components/community/NiakofaRiverMark";
+import { RiverPatternBand } from "@/components/community/RiverPatternBand";
 import "./community-social-v4.css";
 import "./river-community-slice.css";
 
@@ -229,6 +230,7 @@ export function CommunitySocialShell({
             </label>
           </div>
         )}
+        <RiverPatternBand className="nk-river-pattern-band nk-river-pattern-band--shell-header" />
       </header>
 
       <main className="nk-community-main mx-auto w-full max-w-[900px] min-w-0 px-0 sm:px-4 sm:py-5">
@@ -236,6 +238,7 @@ export function CommunitySocialShell({
       </main>
 
       <nav aria-label="Community primary navigation" className="nk-community-dock">
+        <RiverPatternBand className="nk-river-pattern-band nk-river-pattern-band--community-footer" />
         {primaryNav.map((item) => {
           const selected = active === item.key;
           return (

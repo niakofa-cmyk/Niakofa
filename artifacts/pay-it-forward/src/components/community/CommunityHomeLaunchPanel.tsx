@@ -25,6 +25,7 @@ import {
   type HomeRequestCategoryFilter,
 } from "@/lib/community-home-requests";
 import { NiakofaRiverMark } from "@/components/community/NiakofaRiverMark";
+import { RiverPatternBand } from "@/components/community/RiverPatternBand";
 import "./community-home-launch.css";
 import "./river-community-slice.css";
 
@@ -182,6 +183,7 @@ export function CommunityHomeLaunchPanel() {
                   : null}
           </p>
         </div>
+        <RiverPatternBand className="nk-river-pattern-band nk-river-pattern-band--home-header" />
       </header>
 
       <div className="gv-home-actions" role="group" aria-label={tx(k("Choose how to help"))}>
@@ -198,18 +200,6 @@ export function CommunityHomeLaunchPanel() {
           <span className="gv-home-action__copy">
             <span className="gv-home-action__title">{tx(k("Offer help"))}</span>
             <span className="gv-home-action__description">{tx(k("Browse open requests and choose what you can offer."))}</span>
-          </span>
-          <ArrowRight className="gv-home-action__arrow" aria-hidden="true" />
-        </Link>
-        <Link
-          className="gv-home-action gv-home-action--emergency"
-          href="/request/new?category=emergency&urgency=emergency"
-          data-testid="home-emergency-action"
-        >
-          <span className="gv-home-action__icon"><AlertTriangle aria-hidden="true" /></span>
-          <span className="gv-home-action__copy">
-            <span className="gv-home-action__title">{tx(k("Emergency help"))}</span>
-            <span className="gv-home-action__description">{tx(k("Urgent need nearby — Niakofa is not an emergency service; call 911 first."))}</span>
           </span>
           <ArrowRight className="gv-home-action__arrow" aria-hidden="true" />
         </Link>
@@ -288,6 +278,19 @@ export function CommunityHomeLaunchPanel() {
         </div>
       </section>
 
+      <Link
+        className="gv-home-action gv-home-action--emergency"
+        href="/request/new?category=emergency&urgency=emergency"
+        data-testid="home-emergency-action"
+      >
+        <span className="gv-home-action__icon"><AlertTriangle aria-hidden="true" /></span>
+        <span className="gv-home-action__copy">
+          <span className="gv-home-action__title">{tx(k("Emergency help"))}</span>
+          <span className="gv-home-action__description">{tx(k("Urgent need nearby — Niakofa is not an emergency service; call 911 first."))}</span>
+        </span>
+        <ArrowRight className="gv-home-action__arrow" aria-hidden="true" />
+      </Link>
+
       <Link href="/" className="gv-map-strip" data-testid="home-open-map">
         <span className="gv-map-strip__icon" aria-hidden="true"><Map /></span>
         <span className="gv-map-strip__copy">
@@ -360,30 +363,35 @@ export function CommunityHomeLaunchPanel() {
             )}
           </div>
         ) : (
-          <div className="gv-request-state" role="status">
-            <p>
-              {categoryFilter === "all"
-                ? tx(k("No open requests are listed right now."))
-                : tx(k("No open requests match this category."))}
-            </p>
-            {categoryFilter !== "all" ? (
-              <button
-                type="button"
-                className="gv-retry-link"
-                onClick={() => setCategoryFilter("all")}
-                data-testid="home-clear-category"
-              >
-                {tx(k("Show all categories"))}
-              </button>
-            ) : (
-              <Link className="gv-text-link" href="/requests" data-testid="home-browse-empty-requests">
-                {tx(k("Browse all requests"))}
-                <ArrowRight aria-hidden="true" />
-              </Link>
-            )}
+          <div className="gv-request-state nk-river-home-empty" role="status">
+            <RiverPatternBand className="nk-river-pattern-band nk-river-pattern-band--empty" />
+            <div className="nk-river-home-empty__content">
+              <p>
+                {categoryFilter === "all"
+                  ? tx(k("No open requests are listed right now."))
+                  : tx(k("No open requests match this category."))}
+              </p>
+              {categoryFilter !== "all" ? (
+                <button
+                  type="button"
+                  className="gv-retry-link"
+                  onClick={() => setCategoryFilter("all")}
+                  data-testid="home-clear-category"
+                >
+                  {tx(k("Show all categories"))}
+                </button>
+              ) : (
+                <Link className="gv-text-link" href="/requests" data-testid="home-browse-empty-requests">
+                  {tx(k("Browse all requests"))}
+                  <ArrowRight aria-hidden="true" />
+                </Link>
+              )}
+            </div>
+            <RiverPatternBand className="nk-river-pattern-band nk-river-pattern-band--empty" />
           </div>
         )}
       </section>
+      <RiverPatternBand className="nk-river-pattern-band nk-river-pattern-band--home-footer" />
     </section>
   );
 }

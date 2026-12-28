@@ -46,8 +46,41 @@ test("PWA manifest standalone + icons; SW never caches navigation/API", () => {
   const sw = read("../../../public/sw.js");
   assert.match(sw, /pathname\.startsWith\("\/api\/"\)/);
   assert.match(sw, /Navigation HTML is never cached/);
+  assert.match(sw, /"\/icon-maskable-512\.png"/);
   const navBlock = sw.slice(sw.indexOf('request.mode === "navigate"'), sw.indexOf("// Static assets"));
   assert.doesNotMatch(navBlock, /cache\.put/);
+});
+test("small bird mark is wired to favicon, PWA, and raster app icons", () => {
+  const smallMark = read("../../../public/favicon.svg");
+  const html = read("../../../index.html");
+  const manifest = JSON.parse(read("../../../public/manifest.json"));
+  const sw = read("../../../public/sw.js");
+  const detailedMark = read("../../components/community/NiakofaRiverMark.tsx");
+  assert.equal(manifest.background_color, "#F7F1E3");
+  assert.equal(manifest.theme_color, "#0A4A5A");
+  assert.match(smallMark, /viewBox="0 0 512 512"/);
+  assert.equal((smallMark.match(/<path\b/g) ?? []).length, 2);
+  assert.match(smallMark, /fill="#0A4A5A"/);
+  assert.match(smallMark, /fill="#F7F1E3"/);
+  assert.match(smallMark, /stroke="#9FD6EE"/);
+  assert.match(html, /rel="icon" type="image\/svg\+xml" href="\/favicon\.svg"/);
+  assert.match(html, /name="theme-color" content="#0A4A5A"/);
+  assert.ok(manifest.icons.some((icon: { src: string }) => icon.src === "/favicon.svg"));
+  assert.match(sw, /"\/favicon\.svg"/);
+  assert.match(sw, /niakofa-v8/);
+  assert.equal((detailedMark.match(/<path\b/g) ?? []).length, 3);
+  for (const [filename, size] of [
+    ["favicon-16.png", 16],
+    ["favicon-32.png", 32],
+    ["apple-touch-icon.png", 180],
+    ["icon-192.png", 192],
+    ["icon-512.png", 512],
+    ["icon-maskable-512.png", 512],
+  ] as const) {
+    const png = readFileSync(new URL(`../../../public/${filename}`, import.meta.url));
+    assert.equal(png.readUInt32BE(16), size, `${filename} width`);
+    assert.equal(png.readUInt32BE(20), size, `${filename} height`);
+  }
 });
 test("Mapbox reuses map instance across remounts", () => {
   assert.match(read("../../pages/map.tsx"), /reuseMaps/);

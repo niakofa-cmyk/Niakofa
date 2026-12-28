@@ -1199,3 +1199,20 @@ push do not, by themselves, certify production end to end.
   reputation data. The map handoff states the approximate-location boundary;
   existing routes, dock destinations, and deferred-feature gates remain intact.
 - Local typecheck, frontend tests, lint, and production build passed.
+
+---
+
+### Session: December 28, 2026 — River shell and Home visual slice
+
+- Added the approved eight-color River palette and Fraunces/Inter aliases as
+  shared tokens, then applied them only to the shared shell/navigation and Home.
+- Restyled the five-destination shell and Home's Ask, Offer, Community Pool,
+  Emergency help, and map surfaces while keeping existing routes, API hooks,
+  loading/error/empty states, privacy limits, and deferred gates.
+- Kept the detailed bird-over-waves mark in the shell and added a two-path
+  compact bird/wave favicon and matching PWA raster icons.
+- Added contrast, palette, Home-priority, navigation, logo, and Spanish checks.
+  Mist/Cyan are not used as small cream-background text; River Green appears
+  only on Offer.
+- No API, database, migration, payment, storage, secret, or deployment-flag
+  changes were made.

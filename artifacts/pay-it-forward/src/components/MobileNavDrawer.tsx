@@ -19,6 +19,7 @@ import { getAppNavItems } from "@/lib/appNavItems";
 import { useBasics } from "@/lib/basics";
 import { useCommunityNotifications } from "@/components/community/useCommunityNotifications";
 import { notificationBadgeCount } from "@/lib/notification-badge";
+import { NiakofaRiverMark } from "@/components/community/NiakofaRiverMark";
 
 export function MobileNavDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [location] = useLocation();
@@ -34,6 +35,7 @@ export function MobileNavDrawer({ open, onClose }: { open: boolean; onClose: () 
   // Same server unread count as the BottomNav bell, so desktop/drawer
   // users also see waiting notifications without opening the drawer.
   const { unreadCount } = useCommunityNotifications();
+  const username = (currentUser as (typeof currentUser & { username?: string }) | null)?.username?.trim();
   const items = getAppNavItems({
     openNotifications: () => setNotifOpen(true),
     notificationBadge: notificationBadgeCount(unreadCount, 0),
@@ -47,7 +49,7 @@ export function MobileNavDrawer({ open, onClose }: { open: boolean; onClose: () 
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/60 lg:hidden"
+            className="nk-river-drawer-backdrop fixed inset-0 z-50 lg:hidden"
             onClick={onClose}
           >
             <motion.aside
@@ -55,22 +57,20 @@ export function MobileNavDrawer({ open, onClose }: { open: boolean; onClose: () 
               animate={{ x: 0 }}
               exit={{ x: "-100%" }}
               transition={{ type: "spring", damping: 30, stiffness: 320 }}
-              className="absolute left-0 top-0 bottom-0 w-72 max-w-[85vw] bg-card border-r border-border flex flex-col"
+              className="nk-river-nav nk-river-mobile-drawer absolute left-0 top-0 bottom-0 w-72 max-w-[85vw] bg-card border-r border-border flex flex-col"
               onClick={(e) => e.stopPropagation()}
               aria-label={tx("Primary navigation")}
             >
               {/* Brand */}
-              <div className="px-5 py-5 border-b border-border flex items-start justify-between">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-2xl">🌳</span>
-                    <span className="font-black tracking-wide text-primary">NIAKOFA</span>
-                  </div>
-                  <div className="text-[10px] text-muted-foreground mt-1 font-bold">
-                    Help Today, Pay It Forward Tomorrow.
+              <div className="nk-river-sidebar-brand px-5 py-5 border-b border-border flex items-start justify-between">
+                <div className="flex items-center gap-2">
+                  <NiakofaRiverMark className="nk-river-brand-mark" />
+                  <div>
+                    <strong className="nk-river-mobile-brand-name">Niakofa</strong>
+                    <div className="nk-river-sidebar-tagline">{tx("Help Today. Pay It Forward Tomorrow.")}</div>
                   </div>
                 </div>
-                <button onClick={onClose} className="min-h-11 min-w-11 -mr-2 rounded-full hover:bg-muted flex items-center justify-center" aria-label={tx("Close navigation")}>
+                <button onClick={onClose} className="nk-river-close min-h-11 min-w-11 -mr-2 rounded-full hover:bg-muted flex items-center justify-center" aria-label={tx("Close navigation")}>
                   <X className="w-4 h-4" />
                 </button>
               </div>
@@ -78,23 +78,21 @@ export function MobileNavDrawer({ open, onClose }: { open: boolean; onClose: () 
               {/* Account */}
               <button
                 onClick={() => setAccountOpen((v) => !v)}
-                className="flex items-center gap-3 px-5 py-4 border-b border-border hover:bg-muted/40 transition-colors text-left"
+                className="nk-river-account flex items-center gap-3 px-5 py-4 border-b border-border hover:bg-muted/40 transition-colors text-left"
               >
-                <div className="w-9 h-9 rounded-full bg-muted flex items-center justify-center overflow-hidden shrink-0 text-xs font-black">
+                <div className="nk-river-avatar w-9 h-9 rounded-full bg-muted flex items-center justify-center overflow-hidden shrink-0 text-xs font-black">
                   {currentUser?.avatar_url
                     ? <img src={currentUser.avatar_url} className="w-full h-full object-cover" alt="" />
                     : (currentUser?.name?.[0]?.toUpperCase() ?? "?")}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-bold truncate">{currentUser?.name ?? tx("Account")}</div>
-                  <div className="text-[11px] text-muted-foreground truncate">
-                    @{(currentUser as (typeof currentUser & { username?: string }) | null)?.username ?? "you"}
-                  </div>
+                  {username && <div className="text-[11px] text-muted-foreground truncate">@{username}</div>}
                 </div>
                 <ChevronDown className={`w-3.5 h-3.5 text-muted-foreground shrink-0 transition-transform ${accountOpen ? "rotate-180" : ""}`} />
               </button>
               {accountOpen && (
-                <div className="px-5 py-2 border-b border-border space-y-1">
+                <div className="nk-river-account-menu px-5 py-2 border-b border-border space-y-1">
                   <Link href="/profile" onClick={onClose}>
                     <div className="flex min-h-11 items-center text-xs font-bold py-1.5 cursor-pointer hover:text-primary">{tx("View Profile")}</div>
                   </Link>
@@ -115,10 +113,11 @@ export function MobileNavDrawer({ open, onClose }: { open: boolean; onClose: () 
                   const active = item.isActive ? item.isActive(location) : false;
                   const content = (
                     <div
-                      className={`flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-bold transition-colors ${
+                      className={`nk-river-nav-item flex min-h-11 items-center gap-3 px-3 py-3 rounded-xl text-sm font-bold transition-colors ${
                         active ? "bg-primary/15 text-primary" : "text-foreground/80"
                       }`}
                       style={{ touchAction: "manipulation" }}
+                      data-active={active}
                       data-testid={item.testId}
                     >
                       <item.icon className="w-4 h-4 shrink-0" />

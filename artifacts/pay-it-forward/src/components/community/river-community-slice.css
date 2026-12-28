@@ -1,9 +1,9 @@
 /* Niakofa river-community visual system. Deliberately scoped to navigation and Home. */
-.nk-river-shell,
 .nk-river-nav,
 .nk-river-home {
   font-family: var(--river-body);
 }
+.nk-river-header { font-family: var(--river-body); }
 
 html .nk-community-v4.nk-river-shell[data-active-nav="home"] {
   background:
@@ -17,7 +17,8 @@ html .nk-community-v4.nk-river-shell[data-active-nav="home"] {
   outline: 3px solid var(--river-deep);
   outline-offset: 3px;
 }
-.nk-river-desktop :focus-visible { outline-color: var(--river-cyan); }
+.nk-river-desktop :focus-visible { outline-color: var(--river-mist); }
+.nk-river-mobile-drawer :focus-visible { outline-color: var(--river-mist); }
 .nk-river-map-panel :focus-visible { outline-color: var(--river-mist); }
 .nk-river-map-toggle:focus-visible { outline-color: var(--river-mist); }
 .nk-river-header {
@@ -58,6 +59,19 @@ html .nk-community-v4.nk-river-shell[data-active-nav="home"] {
   background: rgb(159 214 238 / .27);
   color: var(--river-deep);
 }
+.nk-river-shell .nk-community-v4-icon-button svg,
+.nk-river-shell .nk-community-dock-camera svg,
+.nk-river-desktop svg:not(.nk-river-brand-mark),
+.nk-river-mobile-drawer svg:not(.nk-river-brand-mark),
+.nk-river-bottom-item svg,
+.nk-river-menu-trigger svg,
+.nk-river-bell svg,
+.nk-river-map-panel svg,
+.nk-river-home .gv-home-action__icon svg,
+.nk-river-home .gv-home-action__arrow,
+.nk-river-home .gv-map-strip__icon svg,
+.nk-river-home .gv-map-strip__arrow,
+.nk-river-home .gv-icon-action svg { stroke-width: 1.6; }
 .nk-river-shell .nk-community-v4-icon-button:hover {
   background: var(--river-mist);
   color: var(--river-navy);
@@ -75,24 +89,35 @@ html .nk-community-v4.nk-river-shell[data-active-nav="home"] {
   border-color: rgb(10 74 90 / .2);
   background: rgb(247 241 227 / .97);
   box-shadow: 0 -8px 28px rgb(11 31 51 / .08);
+  font-family: var(--river-body);
 }
 .nk-river-shell .nk-community-dock .nk-community-v4-social-item { color: rgb(11 31 51 / .72); }
 .nk-river-shell .nk-community-dock .nk-community-v4-social-item[data-active="true"] { color: var(--river-deep); }
+.nk-river-shell .nk-community-dock-camera {
+  border: 1px solid var(--river-mist);
+  background: var(--river-deep);
+  color: var(--river-cream);
+  box-shadow: 0 8px 24px rgb(11 31 51 / .24);
+}
+.nk-river-shell .nk-community-dock-camera:hover { background: var(--river-teal); color: var(--river-cream); }
+.nk-river-shell .nk-community-dock-camera:focus-visible { outline-color: var(--river-mist); }
 .nk-river-shell .nk-community-sheet {
   border-color: rgb(10 74 90 / .22);
   background: var(--river-cream);
   color: var(--river-navy);
+  font-family: var(--river-body);
 }
 .nk-river-shell .nk-community-sheet button:hover { background: rgb(159 214 238 / .35); }
 .nk-river-shell .nk-community-sheet button > span:first-child {
   background: rgb(159 214 238 / .4);
-  color: var(--river-teal);
+  color: var(--river-deep);
 }
 .nk-river-shell .nk-bell-count { background: var(--river-clay); border-color: var(--river-cream); color: var(--river-navy); }
 .nk-river-shell .nk-notification-drawer {
   border-color: rgb(10 74 90 / .28);
   background: var(--river-cream);
   color: var(--river-navy);
+  font-family: var(--river-body);
 }
 .nk-river-shell .nk-notification-drawer-head { border-color: rgb(10 74 90 / .2); }
 .nk-river-shell .nk-notification-title,
@@ -180,6 +205,8 @@ html.dark .nk-river-shell .nk-history-skeleton b { background: rgb(10 74 90 / .1
   border-color: rgb(159 214 238 / .18) !important;
   color: var(--river-cream);
 }
+.nk-river-desktop .nk-river-account .text-muted-foreground,
+.nk-river-desktop .nk-river-account > svg { color: var(--river-mist); }
 .nk-river-desktop .nk-river-account:hover { background: rgb(159 214 238 / .1); }
 .nk-river-desktop .nk-river-avatar { background: rgb(159 214 238 / .24); color: var(--river-cream); }
 .nk-river-desktop .nk-river-nav-item { color: var(--river-cream) !important; }
@@ -190,21 +217,62 @@ html.dark .nk-river-shell .nk-history-skeleton b { background: rgb(10 74 90 / .1
   box-shadow: inset 3px 0 var(--river-clay);
 }
 .nk-river-desktop .nk-river-nav-item svg { color: var(--river-mist); }
-.nk-river-desktop .nk-river-nav-item[data-active="true"] svg { color: var(--river-cyan); }
+.nk-river-desktop .nk-river-nav-item[data-active="true"] svg { color: var(--river-mist); }
 .nk-river-desktop .nk-river-account-menu { border-color: rgb(159 214 238 / .18) !important; }
 .nk-river-desktop .nk-river-account-menu a,
 .nk-river-desktop .nk-river-account-menu button { color: var(--river-cream); }
+.nk-river-desktop .nk-river-account-menu a:hover,
+.nk-river-desktop .nk-river-account-menu button:hover { color: var(--river-mist) !important; }
 .nk-river-desktop .text-destructive { color: var(--river-mist) !important; }
 .nk-river-desktop .bg-destructive {
   border-color: var(--river-deep) !important;
   background: var(--river-deep) !important;
   color: var(--river-cream) !important;
 }
+.nk-river-desktop nav .bg-destructive {
+  background: var(--river-clay) !important;
+  color: var(--river-navy) !important;
+}
 .nk-river-desktop [aria-hidden="true"].bg-destructive {
   border-color: var(--river-deep) !important;
   background: var(--river-deep) !important;
   color: var(--river-cream) !important;
 }
+.nk-river-drawer-backdrop { background: rgb(11 31 51 / .72) !important; }
+.nk-river-mobile-drawer {
+  border-color: rgb(159 214 238 / .24) !important;
+  background: var(--river-deep) !important;
+  color: var(--river-cream);
+  font-family: var(--river-body);
+}
+.nk-river-mobile-drawer .nk-river-sidebar-brand,
+.nk-river-mobile-drawer .nk-river-account,
+.nk-river-mobile-drawer .nk-river-account-menu { border-color: rgb(159 214 238 / .2) !important; }
+.nk-river-mobile-drawer .nk-river-sidebar-brand,
+.nk-river-mobile-drawer .nk-river-account { color: var(--river-cream); }
+.nk-river-mobile-drawer .nk-river-mobile-brand-name { font: 700 1.2rem/1 var(--river-display); }
+.nk-river-mobile-drawer .nk-river-sidebar-tagline { color: var(--river-mist); font-size: .62rem; line-height: 1.4; }
+.nk-river-mobile-drawer .nk-river-close,
+.nk-river-mobile-drawer .nk-river-account .text-muted-foreground,
+.nk-river-mobile-drawer .nk-river-account > svg { color: var(--river-mist); }
+.nk-river-mobile-drawer .nk-river-account-menu a,
+.nk-river-mobile-drawer .nk-river-account-menu button { color: var(--river-cream); }
+.nk-river-mobile-drawer .nk-river-account-menu a:hover,
+.nk-river-mobile-drawer .nk-river-account-menu button:hover { color: var(--river-mist) !important; }
+.nk-river-mobile-drawer .nk-river-close:hover,
+.nk-river-mobile-drawer .nk-river-account:hover { background: rgb(159 214 238 / .12); }
+.nk-river-mobile-drawer .nk-river-avatar { background: rgb(159 214 238 / .22); color: var(--river-cream); }
+.nk-river-mobile-drawer .nk-river-nav-item { color: var(--river-cream) !important; }
+.nk-river-mobile-drawer .nk-river-nav-item:hover { background: rgb(159 214 238 / .12) !important; }
+.nk-river-mobile-drawer .nk-river-nav-item[data-active="true"] {
+  background: rgb(26 182 201 / .19) !important;
+  color: var(--river-cream) !important;
+  box-shadow: inset 3px 0 var(--river-clay);
+}
+.nk-river-mobile-drawer .nk-river-nav-item svg { color: var(--river-mist); }
+.nk-river-mobile-drawer .nk-river-nav-item[data-active="true"] svg { color: var(--river-mist); }
+.nk-river-mobile-drawer .text-destructive { color: var(--river-mist) !important; }
+.nk-river-mobile-drawer .bg-destructive { background: var(--river-clay) !important; color: var(--river-navy) !important; }
 
 /* Mobile dock and the separate map navigator retain their existing structure/handlers. */
 .nk-river-bottom {
@@ -225,8 +293,11 @@ html.dark .nk-river-shell .nk-history-skeleton b { background: rgb(10 74 90 / .1
 .nk-river-home .gv-icon-action svg { stroke-width: 1.6; }
 .nk-river-bottom-item span { color: inherit !important; }
 .nk-river-bottom .text-muted-foreground { color: var(--river-deep) !important; }
-.nk-river-bottom .bg-primary { background: var(--river-cyan) !important; }
-.nk-river-bottom .text-primary-foreground { color: var(--river-navy) !important; }
+.nk-river-bottom .bg-primary { background: var(--river-deep) !important; }
+.nk-river-bottom .text-primary-foreground { color: var(--river-cream) !important; }
+.nk-river-bottom-helper { background: var(--river-deep); color: var(--river-cream); }
+.nk-river-bottom-helper:hover,
+.nk-river-bottom-helper:active { background: var(--river-teal); }
 .nk-river-menu-trigger {
   border-color: rgb(10 74 90 / .2) !important;
   background: var(--river-cream) !important;
@@ -243,34 +314,51 @@ html.dark .nk-river-shell .nk-history-skeleton b { background: rgb(10 74 90 / .1
   background: var(--river-deep) !important;
   box-shadow: 0 14px 40px rgb(11 31 51 / .32) !important;
   color: var(--river-cream);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
 }
+.nk-river-map-panel-brand { border-bottom: 1px solid rgb(159 214 238 / .2); }
+.nk-river-map-live-dot { background: var(--river-cyan); box-shadow: 0 0 6px rgb(26 182 201 / .65); }
+.nk-river-map-brand-name { color: var(--river-mist); }
+.nk-river-map-panel-row {
+  min-height: 44px;
+  border-bottom: 1px solid rgb(159 214 238 / .2);
+  color: var(--river-cream) !important;
+  touch-action: manipulation;
+}
+.nk-river-map-panel-row.is-last { border-bottom: 0; }
 .nk-river-map-panel button,
 .nk-river-map-panel a { color: var(--river-cream) !important; }
 .nk-river-map-panel button:hover,
 .nk-river-map-panel a:hover { background: rgb(159 214 238 / .12) !important; }
+.nk-river-map-panel-row:active { background: rgb(159 214 238 / .12) !important; }
+.nk-river-map-panel-row[data-active="true"] { background: rgb(26 182 201 / .19) !important; }
+.nk-river-map-item-icon {
+  background: rgb(159 214 238 / .12);
+  color: var(--river-cream);
+}
+.nk-river-map-item-icon[data-active="true"] { background: rgb(26 182 201 / .19); }
+.nk-river-map-panel .nk-river-map-label { color: var(--river-cream) !important; }
+.nk-river-map-panel .nk-river-map-label[data-active="true"] { color: var(--river-mist) !important; }
+.nk-river-map-panel .nk-river-map-item-icon[data-active="true"] svg { color: var(--river-mist) !important; }
+.nk-river-map-alert-count { color: var(--river-mist) !important; }
+.nk-river-live-job-dot { border-color: var(--river-cream); background: var(--river-cyan); }
+.nk-river-map-active-dot { background: var(--river-cyan); box-shadow: 0 0 6px rgb(26 182 201 / .65); }
 .nk-river-map-panel a *,
 .nk-river-map-panel button *,
 .nk-river-map-panel svg { color: var(--river-cream) !important; }
 .nk-river-map-panel svg { stroke: currentColor !important; }
-.nk-river-map-panel span[class*="bg-teal"] { background: rgb(159 214 238 / .18) !important; }
 .nk-river-map-panel .text-destructive { color: var(--river-mist) !important; }
 .nk-river-map-panel .bg-destructive { background: var(--river-clay) !important; color: var(--river-navy) !important; }
-.nk-river-map-panel [style*="border-bottom"] { border-color: rgb(159 214 238 / .2) !important; }
-.nk-river-map-panel [style*="box-shadow"] { box-shadow: none !important; }
 .nk-river-map-panel > div:first-child span { color: var(--river-mist) !important; }
-.nk-river-map-panel > div:first-child span::before { background: var(--river-cyan) !important; }
-.nk-river-map-toggle > div { display: none; }
-.nk-river-nav .bg-green-400 { background: var(--river-cyan) !important; }
 .nk-river-map-toggle {
-  border: 1px solid rgb(159 214 238 / .45) !important;
+  border: 1px solid var(--river-mist) !important;
   background: var(--river-deep) !important;
   color: var(--river-cream) !important;
   box-shadow: 0 5px 18px rgb(11 31 51 / .26) !important;
 }
-.nk-river-map-toggle img { display: none; }
+.nk-river-map-toggle[data-open="true"] { background: var(--river-teal) !important; }
 .nk-river-map-badge { border-color: var(--river-deep) !important; background: var(--river-clay) !important; color: var(--river-navy) !important; }
-.nk-river-nav :focus-visible { outline-color: var(--river-cyan); }
-
 /* Home composition: a clear, warm field guide with clay geometry and river lines. */
 .nk-river-home .gv-home-panel {
   gap: 1.15rem;
@@ -336,7 +424,7 @@ html.dark .nk-river-shell .nk-history-skeleton b { background: rgb(10 74 90 / .1
 .nk-river-home .gv-home-action {
   position: relative;
   min-height: 96px;
-  border-color: rgb(10 74 90 / .2);
+  border-color: var(--river-teal);
   border-radius: 1.1rem .72rem 1.1rem .72rem;
   background: var(--river-cream);
   box-shadow: 0 8px 20px rgb(11 31 51 / .07);
@@ -348,7 +436,7 @@ html.dark .nk-river-shell .nk-history-skeleton b { background: rgb(10 74 90 / .1
   border-color: var(--river-teal);
   box-shadow: 0 12px 24px rgb(11 31 51 / .12);
 }
-.nk-river-home .gv-home-action--ask { border-top: 3px solid var(--river-cyan); }
+.nk-river-home .gv-home-action--ask { border-top: 3px solid var(--river-teal); }
 .nk-river-home .gv-home-action__icon {
   background: rgb(159 214 238 / .42);
   color: var(--river-deep);
@@ -356,8 +444,9 @@ html.dark .nk-river-shell .nk-history-skeleton b { background: rgb(10 74 90 / .1
 .nk-river-home .gv-home-action--offer { border-top: 3px solid var(--river-green); }
 .nk-river-home .gv-home-action--offer .gv-home-action__icon { background: rgb(47 93 74 / .13); color: var(--river-green); }
 .nk-river-home .gv-home-action--emergency {
+  grid-column: 1 / -1;
   min-height: 74px;
-  border: 1px solid rgb(201 138 75 / .58);
+  border: 1px solid var(--river-deep);
   border-left: 4px solid var(--river-clay);
   background: rgb(201 138 75 / .12);
 }
@@ -367,7 +456,7 @@ html.dark .nk-river-shell .nk-history-skeleton b { background: rgb(10 74 90 / .1
 .nk-river-home .gv-home-action__arrow { color: var(--river-deep); }
 .nk-river-home .gv-pool-card {
   position: relative;
-  border-color: rgb(14 124 123 / .28);
+  border-color: var(--river-teal);
   border-radius: 1.3rem .8rem 1.3rem .8rem;
   background:
     radial-gradient(ellipse at 100% 100%, rgb(159 214 238 / .36), transparent 48%),
@@ -404,7 +493,7 @@ html.dark .nk-river-shell .nk-history-skeleton b { background: rgb(10 74 90 / .1
 .nk-river-home .gv-pool-card__progress span { background: var(--river-teal); }
 .nk-river-home .gv-pool-card__error { color: var(--river-deep); }
 .nk-river-home .gv-pool-card__paused { color: var(--river-deep); }
-.nk-river-home .gv-pool-card__actions { border-color: rgb(10 74 90 / .17); }
+.nk-river-home .gv-pool-card__actions { border-color: var(--river-teal); }
 .nk-river-home .gv-icon-action { color: var(--river-deep); }
 .nk-river-home .gv-icon-action:hover { background: rgb(159 214 238 / .35); }
 .nk-river-home .gv-pool-card__link,
@@ -429,7 +518,7 @@ html.dark .nk-river-shell .nk-history-skeleton b { background: rgb(10 74 90 / .1
 .nk-river-home .gv-open-requests { padding-top: .35rem; }
 .nk-river-home .gv-open-requests__heading h2 { font-size: 1.7rem; }
 .nk-river-home .gv-home-chip {
-  border-color: rgb(10 74 90 / .2);
+  border-color: var(--river-teal);
   background: var(--river-cream);
   color: var(--river-deep);
   font-family: var(--river-body);
@@ -440,7 +529,7 @@ html.dark .nk-river-shell .nk-history-skeleton b { background: rgb(10 74 90 / .1
   color: var(--river-cream);
 }
 .nk-river-home .gv-request-card {
-  border-color: rgb(10 74 90 / .2);
+  border-color: var(--river-teal);
   border-radius: 1rem .7rem 1rem .7rem;
   background: var(--river-cream);
   color: var(--river-navy);
@@ -449,13 +538,13 @@ html.dark .nk-river-shell .nk-history-skeleton b { background: rgb(10 74 90 / .1
 .nk-river-home .gv-request-card__category { background: rgb(159 214 238 / .46); color: var(--river-deep); }
 .nk-river-home .gv-request-card__badge { background: rgb(201 138 75 / .18); color: var(--river-deep); }
 .nk-river-home .gv-request-card__badge--urgent { background: rgb(201 138 75 / .25); color: var(--river-deep); }
-.nk-river-home .gv-request-card__title { color: var(--river-navy); }
+.nk-river-home .gv-request-card__title { color: var(--river-navy); font-family: var(--river-display); }
 .nk-river-home .gv-request-card__meta,
 .nk-river-home .gv-request-card__arrow,
 .nk-river-home .gv-request-stale,
 .nk-river-home .gv-request-state { color: var(--river-deep); }
 .nk-river-home .gv-request-state { border-color: rgb(10 74 90 / .24); background: rgb(247 241 227 / .75); }
-.nk-river-home .gv-request-state--error { border-color: var(--river-clay); }
+.nk-river-home .gv-request-state--error { border-color: var(--river-deep); }
 .nk-river-home .gv-request-skeleton {
   background: linear-gradient(100deg, rgb(159 214 238 / .35) 25%, rgb(247 241 227 / .95) 50%, rgb(159 214 238 / .35) 75%);
   background-size: 200% 100%;
