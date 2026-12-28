@@ -3,7 +3,8 @@
 /**
  * Verify that production serves the Niakofa platform SPA rather than only
  * returning a successful HTML shell. Follow the built entry script and check
- * the public PWA metadata that the landing experience requires.
+ * the public PWA metadata and raster icon assets that the landing experience
+ * requires.
  *
  * The Legacy RPG is a separate repository and must not be a deployment gate
  * for the family/community platform.
@@ -59,7 +60,7 @@ try {
   );
   assert(entry.body.includes("Niakofa"), "Entry script is missing Niakofa app content");
 
-  for (const path of ["/manifest.json", "/favicon.svg"]) {
+  for (const path of ["/manifest.json", "/favicon.ico", "/favicon-32.png"]) {
     const asset = await get(path);
     assert(
       asset.response.ok,
@@ -83,6 +84,11 @@ try {
       manifestData.start_url &&
       manifestData.display === "standalone",
     "Manifest is missing the Niakofa installable-app contract",
+  );
+  assert(
+    manifestData.icons?.some((icon) => icon.src === "/icon-512.png") &&
+      manifestData.icons?.some((icon) => icon.src === "/icon-maskable-512.png"),
+    "Manifest is missing the Niakofa raster app-icon contract",
   );
 
   process.stdout.write(

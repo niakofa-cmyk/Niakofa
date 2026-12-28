@@ -55,6 +55,7 @@ test("exact Sankofa bird asset drives favicon and PWA raster icons", () => {
   const html = read("../../../index.html");
   const manifest = JSON.parse(read("../../../public/manifest.json"));
   const sw = read("../../../public/sw.js");
+  const deploymentVerifier = read("../../../../../scripts/src/verify-platform-deployment.mjs");
   const birdAsset = readFileSync(new URL("../../../public/sankofa-bird-new.png", import.meta.url));
   const publicDir = new URL("../../../public/", import.meta.url);
   assert.equal(manifest.background_color, "#F7F1E3");
@@ -72,6 +73,9 @@ test("exact Sankofa bird asset drives favicon and PWA raster icons", () => {
   assert.ok(manifest.icons.some((icon: { src: string }) => icon.src === "/icon-512.png"));
   assert.ok(manifest.icons.some((icon: { src: string }) => icon.src === "/icon-maskable-512.png"));
   assert.doesNotMatch(html + JSON.stringify(manifest) + sw, /favicon\.svg/);
+  assert.match(deploymentVerifier, /"\/favicon\.ico", "\/favicon-32\.png"/);
+  assert.match(deploymentVerifier, /"\/icon-512\.png"/);
+  assert.doesNotMatch(deploymentVerifier, /favicon\.svg/);
   assert.match(sw, /"\/sankofa-bird-new\.png"/);
   assert.match(sw, /niakofa-v9/);
   assert.ok(readFileSync(new URL("../../../public/favicon.ico", import.meta.url)).length > 0);
