@@ -166,7 +166,7 @@ router.get("/community/my-hub", requireAuth, async (req, res) => {
   return res.json({ hub_id: effectiveHubId });
 });
 
-router.get("/community/hubs/:hubId/feed", requireAuth, async (req, res) => {
+router.get("/community/hubs/:hubId/feed", requireAuth, requireApproved, async (req, res) => {
   const rawHubId = Array.isArray(req.params.hubId) ? req.params.hubId[0] : req.params.hubId;
   const hubId = parseHubId(rawHubId);
   if (!hubId) {
@@ -623,7 +623,7 @@ router.get("/community/hubs/:hubId/saved-media", requireAuth, requireApproved, g
   });
 });
 
-router.post("/community/hubs/:hubId/posts", requireAuth, communityPostLimiter, async (req, res) => {
+router.post("/community/hubs/:hubId/posts", requireAuth, requireApproved, communityPostLimiter, async (req, res) => {
   const hubId = parseHubId(Array.isArray(req.params.hubId) ? req.params.hubId[0] : req.params.hubId);
   if (!hubId) return res.status(400).json({ error: "hubId must be a positive integer." });
   const parsed = CreateCommunityPostBody.safeParse(req.body);
@@ -682,12 +682,18 @@ router.post("/community/hubs/:hubId/posts", requireAuth, communityPostLimiter, a
     viewer_reacted: false,
   };
   if (post.moderation_status === "approved") {
-    broadcast({ type: "hub_community_post_created", payload: publicPost });
+    // Refresh trigger only: broadcast reaches every authenticated socket
+    // (pending accounts included), so the post body/author must not ride
+    // it. Clients refetch the feed over HTTP, where approval applies.
+    broadcast({
+      type: "hub_community_post_created",
+      payload: { hub_id: hubId, post_id: post.id, change: "created" },
+    });
   }
   return res.status(201).json({ post: publicPost });
 });
 
-router.post("/community/hubs/:hubId/posts/:postId/media", requireAuth, communityPostLimiter, async (req, res) => {
+router.post("/community/hubs/:hubId/posts/:postId/media", requireAuth, requireApproved, communityPostLimiter, async (req, res) => {
   const hubId = parseHubId(Array.isArray(req.params.hubId) ? req.params.hubId[0] : req.params.hubId);
   const postId = parseHubId(Array.isArray(req.params.postId) ? req.params.postId[0] : req.params.postId);
   if (!hubId || !postId) return res.status(400).json({ error: "Invalid Hub or post id." });
@@ -1038,7 +1044,7 @@ router.delete("/community/media/:mediaId/save", requireAuth, requireApproved, co
   return res.json({ media_id: mediaId, saved: false, private: true });
 });
 
-router.post("/community/hubs/:hubId/posts/:postId/comments", requireAuth, communityPostLimiter, async (req, res) => {
+router.post("/community/hubs/:hubId/posts/:postId/comments", requireAuth, requireApproved, communityPostLimiter, async (req, res) => {
   const hubId = parseHubId(Array.isArray(req.params.hubId) ? req.params.hubId[0] : req.params.hubId);
   const postId = parseHubId(Array.isArray(req.params.postId) ? req.params.postId[0] : req.params.postId);
   if (!hubId || !postId) return res.status(400).json({ error: "Invalid Hub or post id." });
@@ -1091,7 +1097,7 @@ router.post("/community/hubs/:hubId/posts/:postId/comments", requireAuth, commun
   return res.status(201).json({ comment });
 });
 
-router.post("/community/hubs/:hubId/posts/:postId/reactions", requireAuth, communityLikeLimiter, async (req, res) => {
+router.post("/community/hubs/:hubId/posts/:postId/reactions", requireAuth, requireApproved, communityLikeLimiter, async (req, res) => {
   const hubId = parseHubId(Array.isArray(req.params.hubId) ? req.params.hubId[0] : req.params.hubId);
   const postId = parseHubId(Array.isArray(req.params.postId) ? req.params.postId[0] : req.params.postId);
   if (!hubId || !postId) return res.status(400).json({ error: "Invalid Hub or post id." });
