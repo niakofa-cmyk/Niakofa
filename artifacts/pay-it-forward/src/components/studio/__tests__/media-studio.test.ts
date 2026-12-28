@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+const studioSource = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../MediaStudio.tsx"), "utf8");
 import { initialStudioState, studioReducer, type StudioState } from "../studio-machine";
 import {
   CAMERA_CLIP_MAX_MS, STUDIO_MAX_ITEMS, destinationAvailability, momentCutdownIds,
@@ -92,4 +96,9 @@ test("a failed publish returns to the sheet with items and caption intact", () =
 test("adding past the cap from capture is refused with a message, not a crash", () => {
   const full = run(initialStudioState(), { type: "add", items: Array.from({ length: STUDIO_MAX_ITEMS }, () => item("photo")) });
   assert.match(run(full, { type: "mode", mode: "capture" }).error, /Up to 6/);
+});
+
+test("trim is behind mediaTrim flag and publishing says keep open", () => {
+  assert.match(studioSource, /isLaunchFeatureEnabled\("mediaTrim"\)/);
+  assert.match(studioSource, /Keep this screen open until publishing finishes/);
 });

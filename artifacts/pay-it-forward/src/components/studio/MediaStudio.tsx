@@ -18,6 +18,7 @@ import { useCaptureSession } from "./use-capture-session";
 import type { ExchangeListing } from "@/lib/community-exchange-types";
 import { newStudioPublishId, studioFileFingerprint } from "../community/story-studio-draft";
 import { storiesClient } from "../family/stories-client";
+import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import "./media-studio.css";
 
 export type MediaStudioResult =
@@ -393,7 +394,7 @@ export function MediaStudio(props: MediaStudioProps) {
               <button type="button" className="nk-studio__icon" onClick={back} aria-label="Back to camera"><ArrowLeft className="h-5 w-5" /></button>
               <span className="nk-studio__hint">{state.items.length ? `${formatClock(usedMs)} of ${formatClock(MOMENT_TOTAL_MAX_MS)}` : "Text Moment"}</span>
               {active ? <div className="nk-studio__row">
-                {active.kind === "video" && active.durationMs && state.mode === "review" && <button type="button" className="nk-studio__icon" onClick={() => { setDescribing(false); setTrimming((open) => !open); }} aria-pressed={trimming} aria-label="Trim video"><Scissors className="h-5 w-5" /></button>}
+                {isLaunchFeatureEnabled("mediaTrim") && active.kind === "video" && active.durationMs && state.mode === "review" && <button type="button" className="nk-studio__icon" onClick={() => { setDescribing(false); setTrimming((open) => !open); }} aria-pressed={trimming} aria-label="Trim video"><Scissors className="h-5 w-5" /></button>}
                 {state.mode === "review" && <button type="button" className={`nk-studio__icon${altRequired && missingAlt.has(active.id) ? " has-flag" : ""}`} onClick={() => { setTrimming(false); setDescribing((open) => !open); }} aria-pressed={describing} aria-label={altRequired && missingAlt.has(active.id) ? "Add description (required)" : "Description and cover"}><Captions className="h-5 w-5" /></button>}
                 <button type="button" className="nk-studio__icon" onClick={() => dispatch({ type: "remove", id: active.id })} aria-label="Delete this item"><Trash2 className="h-5 w-5" /></button>
               </div> : <span className="w-11" />}
@@ -411,7 +412,7 @@ export function MediaStudio(props: MediaStudioProps) {
                   onCover={(timeMs) => { dispatch({ type: "cover", id: active.id, timeMs }); const v = stageVideoRef.current; if (v) { v.pause(); v.currentTime = timeMs / 1000; } }}
                   onClose={() => setDescribing(false)}
                 />
-              ) : trimming && active && active.kind === "video" ? (
+              ) : isLaunchFeatureEnabled("mediaTrim") && trimming && active && active.kind === "video" ? (
                 <TrimPanel
                   key={active.id}
                   item={active}
@@ -457,6 +458,7 @@ export function MediaStudio(props: MediaStudioProps) {
             {state.mode === "publishing" ? (
               <div className="nk-studio__publishing" role="status" aria-live="polite">
                 <p>{state.progress.label || "Working…"}</p>
+                <p>Keep this screen open until publishing finishes.</p>
                 <div className="nk-studio__bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={state.progress.percent}><span style={{ width: `${state.progress.percent}%` }} /></div>
                 <button type="button" className="nk-studio__pill" onClick={back}>Cancel</button>
               </div>

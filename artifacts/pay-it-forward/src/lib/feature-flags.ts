@@ -21,6 +21,8 @@ export const LAUNCH_FEATURES = {
   rewards: false,
   /** nk-v5 navigation shell primitives; screens opt in one at a time. */
   nkV5Shell: false,
+  /** Media Studio trim editor; deferred at launch (Claude review). */
+  mediaTrim: false,
 } as const;
 
 export type LaunchFeature = keyof typeof LAUNCH_FEATURES;

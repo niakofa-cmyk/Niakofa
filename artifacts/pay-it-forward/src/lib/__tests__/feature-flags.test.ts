@@ -18,6 +18,7 @@ describe("launch deferral flags", () => {
       nia: false,
       rewards: false,
       nkV5Shell: false,
+      mediaTrim: false,
     });
     assert.strictEqual(isLaunchFeatureEnabled("kids"), false);
     assert.strictEqual(isLaunchFeatureEnabled("diaspora"), false);
