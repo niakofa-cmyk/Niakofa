@@ -10,7 +10,7 @@ import {
   requestsTable,
 } from "@workspace/db";
 import { desc, eq, sql } from "drizzle-orm";
-import { requireAuth } from "../middlewares/auth";
+import { requireAuth, requireApproved } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/authz";
 import { paymentLimiter, generalApiLimiter, adminLimiter } from "../middlewares/rate-limit";
 import { logger } from "../lib/logger";
@@ -226,8 +226,11 @@ router.get("/pool/ledger", generalApiLimiter, async (req, res) => {
  *
  * The public /pool/stats endpoint remains a platform-wide transparency view;
  * this endpoint keeps a member's Pool tab scoped to their assigned community.
+ * Approved-only like other member financial reads: a pending/denied account
+ * must not read its assigned community's balance, spendable reserve, fees,
+ * or ledger activity. Contributing stays open (public donate exists).
  */
-router.get("/pool/my-stats", requireAuth, async (req, res) => {
+router.get("/pool/my-stats", requireAuth, requireApproved, async (req, res) => {
   try {
     const userId = req.authenticatedUserId!;
     const [member] = await db
@@ -327,7 +330,7 @@ router.get("/pool/my-stats", requireAuth, async (req, res) => {
 });
 
 /** Recent activity for the authenticated member's Community Pool only. */
-router.get("/pool/my-ledger", requireAuth, async (req, res) => {
+router.get("/pool/my-ledger", requireAuth, requireApproved, async (req, res) => {
   try {
     const userId = req.authenticatedUserId!;
     const [member] = await db

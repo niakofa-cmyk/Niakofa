@@ -59,6 +59,8 @@ jest.unstable_mockModule("drizzle-orm", () => ({
 
 jest.unstable_mockModule("../src/middlewares/auth.js", () => ({
   requireAuth: jest.fn(),
+  // Member pool reads require an approved account; the mocked caller is one.
+  requireApproved: (_req: unknown, _res: unknown, next: () => void) => next(),
 }));
 
 jest.unstable_mockModule("../src/middlewares/authz.js", () => ({
