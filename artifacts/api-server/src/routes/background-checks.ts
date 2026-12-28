@@ -10,7 +10,7 @@
 import { Router, type Request, type Response } from "express";
 import { db, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
-import { requireAuth } from "../middlewares/auth";
+import { requireAuth, requireApproved } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/authz";
 import { authLimiter, adminLimiter } from "../middlewares/rate-limit";
 import { logger } from "../lib/logger";
@@ -48,7 +48,11 @@ router.get("/background-checks/status", requireAuth, async (req: Request, res: R
 });
 
 // ── POST /background-checks/initiate — start a check ─────────────────────────
-router.post("/background-checks/initiate", authLimiter, requireAuth, async (req: Request, res: Response) => {
+// requireApproved: initiating creates a billable Checkr candidate/invitation,
+// and the only callers are the post-approval helper onboarding/profile flows
+// (helper application itself requires an approved account). A pending/denied
+// account must not be able to repeatedly start paid checks.
+router.post("/background-checks/initiate", authLimiter, requireAuth, requireApproved, async (req: Request, res: Response) => {
   const userId = req.authenticatedUserId!;
 
   const [user] = await db

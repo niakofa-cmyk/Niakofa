@@ -1,6 +1,6 @@
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
-import { requireAuth } from "../middlewares/auth";
+import { requireAuth, requireApproved } from "../middlewares/auth";
 import { requireOwnership } from "../middlewares/authz";
 import { db, usersTable, reportsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
@@ -27,7 +27,11 @@ const APP_URL = process.env["APP_URL"] ?? "https://www.niakofa.com";
 // caller controls — letting them complete verification with their own
 // document/selfie while it gets attributed to the victim's account via the
 // webhook above.
-router.post("/verification/identity/start", requireAuth, requireOwnership("user_id"), async (req, res) => {
+// requireApproved as well: each call creates a billable Stripe Identity
+// session, and identity verification is optional sensitive-category
+// clearance for approved helpers — a pending/denied account must not be
+// able to mint paid sessions (this route also has no rate limiter).
+router.post("/verification/identity/start", requireAuth, requireApproved, requireOwnership("user_id"), async (req, res) => {
   const { user_id } = req.body as { user_id: number };
   if (!user_id) return res.status(400).json({ error: "user_id required" });
   if (!stripe) return res.status(503).json({ error: "Stripe not configured" });
