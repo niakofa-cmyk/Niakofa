@@ -11,8 +11,10 @@ const heartbeatPath = new URL("../routes/circle-heartbeat.ts", import.meta.url);
 // whose account was denied after joining kept end/mute/kick/promote/co-host,
 // session settings, legacy recording upload/metadata, the participant list,
 // and archived-recording playback. Leaving, unfollowing, blocking, and
-// reporting stay open (exit/safety), as do discovery reads and recording
-// consent acknowledgment.
+// reporting stay open (exit/safety), as does recording consent
+// acknowledgment. Discovery reads (list/recommended/trending/nearby) also
+// require approved: they carry live-session title, host name, topic, and
+// description to any authenticated account.
 describe("audio circle approved-account guard", () => {
   it("requires an approved account for in-session powers and playback", async () => {
     const src = await fs.readFile(circlesPath, "utf8");
@@ -36,6 +38,10 @@ describe("audio circle approved-account guard", () => {
       /router\.get\("\/audio-circles\/:id\/recordings", requireAuth, requireApproved,/,
       /router\.patch\("\/audio-circle-sessions\/:id\/settings", requireAuth, requireApproved,/,
       /router\.post\("\/audio-circles\/:id\/follow", requireAuth, requireApproved,/,
+      /router\.get\("\/audio-circles", requireAuth, requireApproved, generalApiLimiter,/,
+      /router\.get\("\/audio-circles\/recommended", requireAuth, requireApproved, generalApiLimiter,/,
+      /router\.get\("\/audio-circles\/trending", requireAuth, requireApproved, generalApiLimiter,/,
+      /router\.get\("\/audio-circles\/nearby", requireAuth, requireApproved, generalApiLimiter,/,
     ];
     for (const pattern of guarded) {
       expect(src).toMatch(pattern);
@@ -55,10 +61,10 @@ describe("audio circle approved-account guard", () => {
     );
   });
 
-  it("keeps exit, safety, discovery, and consent routes open", async () => {
+  it("keeps exit, safety, own-follows, and consent routes open", async () => {
     const src = await fs.readFile(circlesPath, "utf8");
     const open = [
-      /router\.get\("\/audio-circles", requireAuth, generalApiLimiter,/,
+      /router\.get\("\/audio-circles\/followed", requireAuth, generalApiLimiter,/,
       /router\.post\("\/audio-circle-sessions\/:id\/leave", requireAuth, generalApiLimiter,/,
       /router\.post\("\/audio-circles\/:id\/unfollow", requireAuth, generalApiLimiter,/,
       /router\.post\("\/audio-circle-sessions\/:id\/block", requireAuth, generalApiLimiter,/,

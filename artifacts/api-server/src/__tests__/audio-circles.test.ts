@@ -184,9 +184,15 @@ function mockApprovedUser() {
 
 describe("Audio Circles — auth gates", () => {
   it("serves the Spirals browse alias through the Circle handler", async () => {
-    // Both requests pass through requireAuth concurrently, so each needs its
-    // own current-user row before the route handlers run.
+    // Both requests pass through requireAuth + requireApproved concurrently
+    // (discovery reads require an approved account), so each needs its own
+    // current-user row and approved-account row before the handlers run.
+    // Lookup order is auth, approved, auth, approved (the first request
+    // reaches requireApproved before the second reaches requireAuth);
+    // beforeEach already queued the first auth row.
+    mockApprovedUser();
     (db.limit as jest.Mock).mockResolvedValueOnce([{ token_version: 0 }]);
+    mockApprovedUser();
     const [circleResponse, spiralResponse] = await Promise.all([
       request(app).get("/api/audio-circles").set("Authorization", bearerToken(42)),
       request(app).get("/api/audio-spirals").set("Authorization", bearerToken(42)),

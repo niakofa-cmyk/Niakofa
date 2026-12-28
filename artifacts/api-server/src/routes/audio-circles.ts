@@ -361,10 +361,14 @@ function scheduleCityProvisioning(cityRaw: string, cityKey: string): void {
   });
 }
 
+// requireApproved on discovery reads: they carry live-session title, host
+// name, topic, and description, matching detail/join/chat which already
+// require an approved account. Own followed list, leave/unfollow/block/
+// report stay requireAuth (exit/safety paths).
 // GET /audio-circles?city=Fort+Worth — curated neighborhood Spirals (max 9)
 // plus the city-wide Spiral. GPS / geometry_verified are NOT required.
 // Generated hints never enter discovery. Live sessions sort first.
-router.get("/audio-circles", requireAuth, generalApiLimiter, async (req, res) => {
+router.get("/audio-circles", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const cityRaw = (req.query.city as string | undefined)?.trim();
   if (!cityRaw) return res.status(400).json({ error: "city query param is required" });
   const cityKey = normalizeCityKey(cityRaw);
@@ -1854,7 +1858,7 @@ router.post("/audio-circle-sessions/:id/report", requireAuth, generalApiLimiter,
 
 // GET /audio-circles/recommended — recommended circles for the current user.
 // Uses followed circles' cities + follower counts as a simple recommendation signal.
-router.get("/audio-circles/recommended", requireAuth, generalApiLimiter, async (req, res) => {
+router.get("/audio-circles/recommended", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const userId = req.authenticatedUserId!;
 
   try {
@@ -1937,7 +1941,7 @@ router.get("/audio-circles/recommended", requireAuth, generalApiLimiter, async (
 });
 
 // GET /audio-circles/trending — circles with the most active live sessions across all cities.
-router.get("/audio-circles/trending", requireAuth, generalApiLimiter, async (_req, res) => {
+router.get("/audio-circles/trending", requireAuth, requireApproved, generalApiLimiter, async (_req, res) => {
   try {
     // Get all live sessions
     const liveSessions = await db
@@ -2006,7 +2010,7 @@ router.get("/audio-circles/trending", requireAuth, generalApiLimiter, async (_re
 });
 
 // GET /audio-circles/nearby — circles in nearby cities (same state/region approximation).
-router.get("/audio-circles/nearby", requireAuth, generalApiLimiter, async (req, res) => {
+router.get("/audio-circles/nearby", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const cityRaw = (req.query.city as string | undefined)?.trim();
   if (!cityRaw) return res.json({ nearby: [] });
   const cityKey = normalizeCityKey(cityRaw);
