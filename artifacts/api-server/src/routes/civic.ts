@@ -13,6 +13,7 @@ import { getMapboxToken } from "../lib/mapbox-config.js";
 import { GetCivicResourcesNearbyQueryParams, GetCivicNeedsNearbyQueryParams } from "@workspace/api-zod";
 import { isCivicFinalCostWithinEstimate, isNonNegativeExactCentAmount } from "../lib/money-amounts";
 import { parseCivicPortalRequestBody } from "../lib/civic-portal-request";
+import { roundCoordinate, serializeCivicNeedLocation } from "../lib/civic-need-location";
 
 // Matches the per-receipt cap in civic-funding: a civic need's estimated /
 // final cost becomes a NET30 invoice to the sponsor, so it is bounded like
@@ -1154,8 +1155,8 @@ router.get("/civic/needs/nearby", requireAuth, requireApproved, generalApiLimite
       status: n.status,
       estimated_cost: n.estimated_cost,
       due_date: n.due_date,
-      lat: n.lat!,
-      lng: n.lng!,
+      lat: roundCoordinate(n.lat)!,
+      lng: roundCoordinate(n.lng)!,
       sponsor_entity_name: n.sponsor_entity_name,
       distance_miles: distanceMiles(lat, lng, n.lat!, n.lng!),
     }))
@@ -1470,6 +1471,7 @@ router.get("/civic/needs/:id", requireAuth, requireApproved, generalApiLimiter, 
       lng: civicNeedsTable.lng,
       address: civicNeedsTable.address,
       claimed_by_user_id: civicNeedsTable.claimed_by_user_id,
+      posted_by_user_id: civicNeedsTable.posted_by_user_id,
       claimed_at: civicNeedsTable.claimed_at,
       completed_at: civicNeedsTable.completed_at,
       created_at: civicNeedsTable.created_at,
@@ -1481,7 +1483,7 @@ router.get("/civic/needs/:id", requireAuth, requireApproved, generalApiLimiter, 
     .limit(1);
 
   if (!need) return res.status(404).json({ error: "Civic need not found" });
-  return res.json(need);
+  return res.json(serializeCivicNeedLocation(need, req.authenticatedUserId!));
 });
 
 // GET /civic/needs/:id/invoices — sponsor or claimant views invoices for a need
