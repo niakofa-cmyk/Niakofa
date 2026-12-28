@@ -600,7 +600,7 @@ router.get("/admin/civic-suggestions", requireAuth, requireAdmin(), adminLimiter
 //
 // Both routes require auth + an approved gov-sponsor record.
 
-router.post("/civic/portal/requests", requireAuth, generalApiLimiter, async (req, res) => {
+router.post("/civic/portal/requests", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const userId = req.authenticatedUserId!;
 
   // 1. Verify the caller has an approved gov-sponsor record
@@ -660,7 +660,7 @@ router.post("/civic/portal/requests", requireAuth, generalApiLimiter, async (req
   return res.status(201).json(created);
 });
 
-router.get("/civic/portal/requests", requireAuth, async (req, res) => {
+router.get("/civic/portal/requests", requireAuth, requireApproved, async (req, res) => {
   const userId = req.authenticatedUserId!;
 
   // Verify approved sponsor
@@ -800,7 +800,7 @@ router.patch("/admin/civic-suggestions/:id", requireAuth, requireAdmin(), adminL
 //   Returns: open requests enriched with category + urgency, NOT including PII
 //   (no requester name/contact beyond what the public listing would show).
 
-router.get("/civic/portal/open-requests", requireAuth, generalApiLimiter, async (req, res) => {
+router.get("/civic/portal/open-requests", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const userId = req.authenticatedUserId!;
 
   // Verify approved sponsor
@@ -947,7 +947,7 @@ router.get("/civic/portal/open-requests", requireAuth, generalApiLimiter, async 
 // sponsor to pay. Lifecycle: open → claimed → completed (+ invoice) | cancelled.
 
 // POST /civic/needs — gov-sponsor posts a community need
-router.post("/civic/needs", requireAuth, generalApiLimiter, async (req, res) => {
+router.post("/civic/needs", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const userId = req.authenticatedUserId!;
   const sponsor = await getApprovedSponsor(userId);
   if (!sponsor) {
@@ -1004,7 +1004,7 @@ router.post("/civic/needs", requireAuth, generalApiLimiter, async (req, res) => 
 // GET /civic/needs — browse civic needs for the caller's current county.
 // Use the authenticated user's most recent persisted GPS fix. Arbitrary query
 // coordinates must not turn this jurisdiction feed into a cross-county index.
-router.get("/civic/needs", requireAuth, generalApiLimiter, async (req, res) => {
+router.get("/civic/needs", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const statusParam = (req.query.status as string | undefined) ?? "open";
   const VALID_STATUSES = ["open", "claimed", "completed", "cancelled"];
   if (!VALID_STATUSES.includes(statusParam)) {
@@ -1059,7 +1059,7 @@ router.get("/civic/needs", requireAuth, generalApiLimiter, async (req, res) => {
 // on read and persisted, so it appears on subsequent calls without
 // re-geocoding. requireAuth like the other /civic/needs routes — this is a
 // dispatch surface for helpers/businesses looking to claim, not a public page.
-router.get("/civic/needs/nearby", requireAuth, generalApiLimiter, async (req, res) => {
+router.get("/civic/needs/nearby", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const parsed = GetCivicNeedsNearbyQueryParams.safeParse({
     lat: req.query.lat !== undefined ? parseFloat(req.query.lat as string) : undefined,
     lng: req.query.lng !== undefined ? parseFloat(req.query.lng as string) : undefined,
@@ -1387,7 +1387,7 @@ async function notifySponsorOfCompletion(
 }
 
 // PATCH /civic/needs/:id/cancel — poster (sponsor) or admin cancels an open/claimed need
-router.patch("/civic/needs/:id/cancel", requireAuth, generalApiLimiter, async (req, res) => {
+router.patch("/civic/needs/:id/cancel", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const userId = req.authenticatedUserId!;
   const id = parseInt(req.params.id as string, 10);
   if (isNaN(id)) return res.status(400).json({ error: "Invalid id" });
@@ -1410,7 +1410,7 @@ router.patch("/civic/needs/:id/cancel", requireAuth, generalApiLimiter, async (r
 });
 
 // GET /civic/needs/mine — sponsor's own posted needs (any status)
-router.get("/civic/needs/mine", requireAuth, generalApiLimiter, async (req, res) => {
+router.get("/civic/needs/mine", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const userId = req.authenticatedUserId!;
   const sponsor = await getApprovedSponsor(userId);
   if (!sponsor) {
@@ -1429,7 +1429,7 @@ router.get("/civic/needs/mine", requireAuth, generalApiLimiter, async (req, res)
 
 // GET /civic/needs/:id — fetch a single civic need by ID (for navigation page)
 // Must be placed AFTER /nearby and /mine to avoid shadowing those routes.
-router.get("/civic/needs/:id", requireAuth, generalApiLimiter, async (req, res) => {
+router.get("/civic/needs/:id", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const id = parseInt(req.params.id as string, 10);
   if (isNaN(id)) return res.status(400).json({ error: "Invalid id" });
 
@@ -1461,7 +1461,7 @@ router.get("/civic/needs/:id", requireAuth, generalApiLimiter, async (req, res) 
 });
 
 // GET /civic/needs/:id/invoices — sponsor or claimant views invoices for a need
-router.get("/civic/needs/:id/invoices", requireAuth, generalApiLimiter, async (req, res) => {
+router.get("/civic/needs/:id/invoices", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const userId = req.authenticatedUserId!;
   const id = parseInt(req.params.id as string, 10);
   if (isNaN(id)) return res.status(400).json({ error: "Invalid id" });

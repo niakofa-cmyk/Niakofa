@@ -16,7 +16,7 @@ import {
   usersTable,
   communitiesTable,
 } from "@workspace/db";
-import { requireAuth } from "../middlewares/auth";
+import { requireAuth, requireApproved } from "../middlewares/auth";
 import { generalApiLimiter, paymentLimiter } from "../middlewares/rate-limit";
 import { logger } from "../lib/logger";
 import { getStripeSecretKey } from "../lib/stripe-config";
@@ -203,7 +203,7 @@ async function refreshPendingReceipts(
   return { updated, remaining };
 }
 
-router.post("/civic/funding/receipts/refresh", requireAuth, paymentLimiter, async (req, res) => {
+router.post("/civic/funding/receipts/refresh", requireAuth, requireApproved, paymentLimiter, async (req, res) => {
   const sponsor = await approvedSponsorForUser(req.authenticatedUserId!);
   if (!sponsor) return res.status(403).json({ error: "An approved government sponsor account is required." });
   const stripe = makeStripeClient();
@@ -212,7 +212,7 @@ router.post("/civic/funding/receipts/refresh", requireAuth, paymentLimiter, asyn
   return res.json(result);
 });
 
-router.post("/civic/funding/budgets/:id/payment-intent", requireAuth, paymentLimiter, async (req, res) => {
+router.post("/civic/funding/budgets/:id/payment-intent", requireAuth, requireApproved, paymentLimiter, async (req, res) => {
   const userId = req.authenticatedUserId!;
   const sponsor = await approvedSponsorForUser(userId);
   if (!sponsor) return res.status(403).json({ error: "An approved government sponsor account is required." });
@@ -392,7 +392,7 @@ router.post("/civic/funding/budgets/:id/payment-intent", requireAuth, paymentLim
   }
 });
 
-router.post("/civic/funding/receipts/:id/cancel", requireAuth, paymentLimiter, async (req, res) => {
+router.post("/civic/funding/receipts/:id/cancel", requireAuth, requireApproved, paymentLimiter, async (req, res) => {
   const sponsor = await approvedSponsorForUser(req.authenticatedUserId!);
   if (!sponsor) return res.status(403).json({ error: "An approved government sponsor account is required." });
   const receiptId = requirePositiveId(req.params.id);
@@ -439,7 +439,7 @@ router.post("/civic/funding/receipts/:id/cancel", requireAuth, paymentLimiter, a
   return res.json({ status: "canceled" });
 });
 
-router.get("/civic/funding/budgets", requireAuth, generalApiLimiter, async (req, res) => {
+router.get("/civic/funding/budgets", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const sponsor = await approvedSponsorForUser(req.authenticatedUserId!);
   if (!sponsor) return res.status(403).json({ error: "An approved government sponsor account is required." });
 
@@ -524,7 +524,7 @@ router.get("/civic/funding/budgets", requireAuth, generalApiLimiter, async (req,
   }));
 });
 
-router.get("/civic/funding/report", requireAuth, generalApiLimiter, async (req, res) => {
+router.get("/civic/funding/report", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const sponsor = await approvedSponsorForUser(req.authenticatedUserId!);
   if (!sponsor) return res.status(403).json({ error: "An approved government sponsor account is required." });
 
@@ -745,7 +745,7 @@ router.get("/civic/funding/report", requireAuth, generalApiLimiter, async (req, 
   });
 });
 
-router.post("/civic/funding/budgets", requireAuth, generalApiLimiter, async (req, res) => {
+router.post("/civic/funding/budgets", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const userId = req.authenticatedUserId!;
   const sponsor = await approvedSponsorForUser(userId);
   if (!sponsor) return res.status(403).json({ error: "An approved government sponsor account is required." });
@@ -799,7 +799,7 @@ router.post("/civic/funding/budgets", requireAuth, generalApiLimiter, async (req
   }
 });
 
-router.patch("/civic/funding/budgets/:id/close", requireAuth, generalApiLimiter, async (req, res) => {
+router.patch("/civic/funding/budgets/:id/close", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const sponsor = await approvedSponsorForUser(req.authenticatedUserId!);
   if (!sponsor) return res.status(403).json({ error: "An approved government sponsor account is required." });
   const budgetId = requirePositiveId(req.params.id);
@@ -818,7 +818,7 @@ router.patch("/civic/funding/budgets/:id/close", requireAuth, generalApiLimiter,
   return res.json(closed);
 });
 
-router.post("/civic/funding/allocations", requireAuth, generalApiLimiter, async (req, res) => {
+router.post("/civic/funding/allocations", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const userId = req.authenticatedUserId!;
   const sponsor = await approvedSponsorForUser(userId);
   if (!sponsor) return res.status(403).json({ error: "An approved government sponsor account is required." });
