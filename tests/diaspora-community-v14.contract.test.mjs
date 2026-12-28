@@ -48,7 +48,10 @@ assert.match(communityContract, /exchange: "\/community\/exchange"/);
 assert.match(communityExchange, /Niakofa Exchange/);
 assert.match(communityExchange, /Set your local area/);
 assert.match(communityExchange, /Search listings/);
-assert.match(communityExchange, /Step \$\{postStep\} of 3/);
+assert.match(
+  communityExchange,
+  /tx\(k\("Step \{\{step\}\} of \{\{count\}\}"\), \{ step: postStep, count: 3 \}\)/,
+);
 assert.match(communityExchange, /Report a safety concern/);
 assert.match(community, /normalizedSection === "exchange" && <CommunityExchangeView \/>/);
 assert.match(communityStoryRail, /const query = hubId \? `\?hubId=\$\{encodeURIComponent\(String\(hubId\)\)\}` : ""/);
