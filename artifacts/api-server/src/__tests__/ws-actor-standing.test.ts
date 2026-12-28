@@ -73,6 +73,7 @@ describe("realtime approved-actor standing", () => {
       "safety_ping",
       "new_report",
       "report_reviewed",
+      "pool_low_balance",
     ]) {
       expect(ADMIN_ONLY_BROADCAST_WS_EVENT_TYPES.has(type)).toBe(true);
     }

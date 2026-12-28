@@ -10,7 +10,7 @@ const state = {
   balance: 0,
   threshold: 25,
   lastAlertAt: null as string | null,
-  admins: [7, 9],
+  admins: [7, 9] as Array<number | Record<string, unknown>>,
 };
 let currentTime = NOW;
 let transactionQueue: Promise<unknown> = Promise.resolve();
@@ -21,7 +21,14 @@ const systemSettingsTable = {
   updated_at: "system_settings.updated_at",
 };
 const communityPoolLedgerTable = { amount: "community_pool_ledger.amount" };
-const usersTable = { id: "users.id", is_admin: "users.is_admin" };
+const usersTable = {
+  id: "users.id",
+  is_admin: "users.is_admin",
+  approval_status: "users.approval_status",
+  is_suspended: "users.is_suspended",
+  trust_score: "users.trust_score",
+  deletion_status: "users.deletion_status",
+};
 
 function queryRows(table: unknown, condition?: { value?: unknown }): Array<Record<string, unknown>> {
   if (table === communityPoolLedgerTable) return [{ balance: state.balance }];
@@ -35,7 +42,18 @@ function queryRows(table: unknown, condition?: { value?: unknown }): Array<Recor
     return [];
   }
   if (table === usersTable && condition?.value === true) {
-    return state.admins.map((id) => ({ id }));
+    return state.admins.map((admin) =>
+      typeof admin === "number"
+        ? {
+            id: admin,
+            is_admin: true,
+            approval_status: "approved",
+            is_suspended: false,
+            trust_score: 50,
+            deletion_status: "active",
+          }
+        : admin,
+    );
   }
   return [];
 }
@@ -171,6 +189,27 @@ describe("Community Pool low-balance alert", () => {
       7,
       expect.objectContaining({ title: "⚠️ Community Pool low balance", notifType: "admin_alerts" }),
     );
+  });
+
+  it("does not push the exact balance to admins without active approved standing", async () => {
+    const standing = {
+      is_admin: true,
+      approval_status: "approved",
+      is_suspended: false,
+      trust_score: 50,
+      deletion_status: "active",
+    };
+    state.admins = [
+      { ...standing, id: 7 },
+      { ...standing, id: 8, approval_status: "pending" },
+      { ...standing, id: 9, approval_status: "denied" },
+      { ...standing, id: 10, is_suspended: true },
+      { ...standing, id: 11, deletion_status: "pending_deletion" },
+    ];
+    await maybeAlertLowBalance();
+
+    expect(sendPushToUserMock).toHaveBeenCalledTimes(1);
+    expect(sendPushToUserMock).toHaveBeenCalledWith(7, expect.anything());
   });
 
   it("does not alert when the balance equals the threshold", async () => {

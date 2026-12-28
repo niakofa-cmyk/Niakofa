@@ -16,6 +16,7 @@ import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { logger } from "./logger";
 import { logHandledFailure } from "./handled-failure";
 import { broadcast } from "./ws-hub";
+import { isActiveApprovedAdmin } from "./admin-standing";
 import { getEffectiveTier, getTierWageMultiplier } from "@workspace/trust-tiers";
 import { tierHistoryWithoutLeaderBonus } from "./leader-tier";
 import { isPoolSettlementAccountingInvariant } from "./pool-financial-integrity";
@@ -1212,7 +1213,10 @@ async function claimLowBalanceAlertWindow(now: number): Promise<boolean> {
 
 /**
  * If the pool balance is below the alert threshold, warn admins: warn-level
- * log, `pool_low_balance` WS broadcast, and a push to every is_admin user.
+ * log, `pool_low_balance` WS broadcast (admin-only audience at dispatch),
+ * and a push to every active approved admin. A bare is_admin row may be
+ * pending/denied/suspended, so standing is checked before the exact pool
+ * balance is pushed to it.
  * The six-hour cooldown is stored in system_settings and claimed under a
  * PostgreSQL advisory lock, so it is shared across workers and restarts.
  */
@@ -1226,10 +1230,18 @@ export async function maybeAlertLowBalance(): Promise<void> {
     broadcast({ type: "pool_low_balance", payload: { balance, threshold } });
 
     const adminsResult = await db
-      .select({ id: usersTable.id })
+      .select({
+        id: usersTable.id,
+        is_admin: usersTable.is_admin,
+        approval_status: usersTable.approval_status,
+        is_suspended: usersTable.is_suspended,
+        trust_score: usersTable.trust_score,
+        deletion_status: usersTable.deletion_status,
+      })
       .from(usersTable)
       .where(eq(usersTable.is_admin, true));
-    const admins = Array.isArray(adminsResult) ? adminsResult : [];
+    const admins = (Array.isArray(adminsResult) ? adminsResult : [])
+      .filter((admin) => isActiveApprovedAdmin(admin));
     // Lazy import avoids a circular dependency (routes/push imports lib modules)
     const { sendPushToUser } = await import("../routes/push");
     for (const admin of admins) {

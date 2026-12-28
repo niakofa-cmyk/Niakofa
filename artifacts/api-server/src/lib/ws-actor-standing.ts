@@ -41,7 +41,9 @@ export function isApprovedWsActor(user: WsActorStanding | null | undefined): boo
  * may register to hear their approval decision — so admin notices
  * (new-account/helper applications carrying name + email, SOS alerts,
  * report queue updates) must be audience-filtered to active approved
- * admins at dispatch, fail-closed. Targeted sends (sendToUser) are a
+ * admins at dispatch, fail-closed. pool_low_balance is an admin
+ * operational alert (exact balance + threshold), unlike the public
+ * pool_updated refresh trigger. Targeted sends (sendToUser) are a
  * separate path: the SOS notice to the other participant is unaffected.
  */
 export const ADMIN_ONLY_BROADCAST_WS_EVENT_TYPES = new Set([
@@ -52,6 +54,7 @@ export const ADMIN_ONLY_BROADCAST_WS_EVENT_TYPES = new Set([
   "safety_ping",
   "new_report",
   "report_reviewed",
+  "pool_low_balance",
 ]);
 
 export const APPROVED_ONLY_WS_EVENT_TYPES = new Set([
