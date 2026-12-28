@@ -65,6 +65,12 @@ describe("audio circle approved-account guard", () => {
     );
 
     const recordings = await fs.readFile(recordingsPath, "utf8");
+    // Current-recording state (id/status/missing-consent count) is session
+    // visibility like the participant list; a denied-after-joining account
+    // loses it, while consent acknowledgment below stays open.
+    expect(recordings).toMatch(
+      /"\/audio-circle-sessions\/:id\/recording\/current",\s+requireAuth,\s+requireApproved,/,
+    );
     expect(recordings).toMatch(
       /"\/audio-circle-sessions\/:sessionId\/recording\/:recordingId\/playback-url",\s+requireAuth,\s+requireApproved,/,
     );

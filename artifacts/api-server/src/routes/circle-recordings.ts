@@ -120,6 +120,7 @@ router.post(
 router.get(
   "/audio-circle-sessions/:id/recording/current",
   requireAuth,
+  requireApproved,
   generalApiLimiter,
   async (req, res) => {
     const sessionId = id(req.params.id);
