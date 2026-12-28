@@ -70,6 +70,7 @@ jest.unstable_mockModule("@workspace/db", () => {
     requestCancellationSettlementsTable: { id: "id" },
     requestsTable: { id: "id", status: "status", helper_id: "helper_id", requester_id: "requester_id", lat: "lat", lng: "lng", urgency: "urgency", title: "title", description: "description", category: "category", payment_type: "payment_type", pay_it_forward_amount: "pay_it_forward_amount", pledge_amount: "pledge_amount", completed_at: "completed_at", claimed_at: "claimed_at", en_route_at: "en_route_at", arrived_at: "arrived_at" },
     reportsTable: { id: "id", type: "type", reported_request_id: "reported_request_id", reporter_id: "reporter_id", status: "status", created_at: "created_at" },
+    directMessageBlocksTable: { blocker_id: "blocker_id", blocked_id: "blocked_id" },
     hubCommunityLeadersTable: { id: "id", user_id: "user_id", hub_id: "hub_id", approved: "approved", approved_at: "approved_at" },
     griotStoriesTable: { id: "id", user_id: "user_id", status: "status", is_crisis: "is_crisis" },
     griotTranscriptionJobsTable: { id: "id", story_id: "story_id", status: "status" },
@@ -293,6 +294,7 @@ describe("Full Request Lifecycle", () => {
       .mockResolvedValueOnce([{ token_version: 0 }])
       .mockResolvedValueOnce([{ is_suspended: false, trust_score: 50, approval_status: "approved", token_version: 0 }])
       .mockResolvedValueOnce([{ requester_id: requesterId, urgency: "medium", lat: 32.7767, lng: -96.7970, category: "groceries", hub_id: 1 }])
+      .mockResolvedValueOnce([]) // no block between helper and requester
       .mockResolvedValueOnce([{ value: "false" }]) // disable pool scope lookup for this fixture
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([{ id: helperId, lat: 32.78, lng: -96.80 }])

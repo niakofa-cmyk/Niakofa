@@ -91,6 +91,7 @@ jest.unstable_mockModule("@workspace/db", () => {
     walletCashoutsTable: { id: "id", user_id: "user_id" },
     transactionsTable: { id: "id", user_id: "user_id" },
     reportsTable: { id: "id", type: "type", reported_request_id: "reported_request_id", reporter_id: "reporter_id", status: "status", created_at: "created_at" },
+    directMessageBlocksTable: { blocker_id: "blocker_id", blocked_id: "blocked_id" },
   };
 });
 
@@ -237,6 +238,21 @@ describe("POST /api/requests/:id/claim", () => {
     expect(res.body.error).toMatch(/own request/i);
   });
 
+  it("returns 403 when a block exists between helper and requester", async () => {
+    // Call order: existingFull -> block lookup (row = blocked either way).
+    // Matching would grant participant contact + matched location access,
+    // so the claim is refused before pool/sensitive/travel checks.
+    (db.limit as jest.Mock)
+      .mockResolvedValueOnce([{ requester_id: 10, urgency: "normal", lat: 32.7767, lng: -96.797, category: "errands", status: "open", helper_id: null }])
+      .mockResolvedValueOnce([{ blocker_id: 10 }]);
+    const res = await request(app)
+      .post("/api/requests/1/claim")
+      .set("Authorization", bearerToken(20))
+      .send({});
+    expect(res.status).toBe(403);
+    expect(res.body.error).toMatch(/not available/i);
+  });
+
   it("returns 200 when a different user claims an open request", async () => {
     // Call order: existingFull -> pool_enabled setting -> userSettings ->
     // helperUser -> [update+returning] -> final helper-name lookup.
@@ -244,6 +260,7 @@ describe("POST /api/requests/:id/claim", () => {
     const claimedReq = { id: 1, status: "claimed", helper_id: 20, requester_id: 10 };
     (db.limit as jest.Mock)
       .mockResolvedValueOnce([existingFull])
+      .mockResolvedValueOnce([]) // no block between helper and requester
       .mockResolvedValueOnce([{ value: "false" }]) // disable pool scope lookup for this fixture
       .mockResolvedValueOnce([]) // no userSettings row
       .mockResolvedValueOnce([{ id: 20, lat: 32.78, lng: -96.8 }])

@@ -61,6 +61,7 @@ jest.unstable_mockModule("@workspace/db", () => {
     requestCancellationSettlementsTable: { id: "id" },
     requestsTable: { id: "id", status: "status", helper_id: "helper_id", requester_id: "requester_id", lat: "lat", lng: "lng", urgency: "urgency", category: "category" },
     reportsTable: { id: "id", type: "type", reported_request_id: "reported_request_id", reporter_id: "reporter_id", status: "status", created_at: "created_at" },
+    directMessageBlocksTable: { blocker_id: "blocker_id", blocked_id: "blocked_id" },
     hubCommunityLeadersTable: { id: "id", user_id: "user_id", hub_id: "hub_id", approved: "approved", approved_at: "approved_at" },
     usersTable: { id: "id", name: "name", email: "email", help_count: "help_count", trust_score: "trust_score", goodwill_score: "goodwill_score", benevolence_wallet: "benevolence_wallet", helper_mode_active: "helper_mode_active", lat: "lat", lng: "lng", community_id: "community_id", token_version: "token_version" },
     userSettingsTable: { id: "id", user_id: "user_id", max_travel_miles: "max_travel_miles" },
@@ -229,6 +230,7 @@ describe("BUG-15b: POST /api/requests/:id/claim — max_travel_miles enforcement
 
     (db.limit as jest.Mock)
       .mockResolvedValueOnce([mockRequest])                   // existingFull
+      .mockResolvedValueOnce([])                              // no block between helper and requester
       .mockResolvedValueOnce([helperSettings])                // userSettings
       .mockResolvedValueOnce([helper]);                       // helper location
 
@@ -252,6 +254,7 @@ describe("BUG-15b: POST /api/requests/:id/claim — max_travel_miles enforcement
 
     (db.limit as jest.Mock)
       .mockResolvedValueOnce([mockRequest])                   // existingFull (emergency)
+      .mockResolvedValueOnce([])                              // no block between helper and requester
       .mockResolvedValueOnce([{ name: "Helper" }]);           // final helper-name lookup
 
     (db.returning as jest.Mock).mockResolvedValueOnce([claimedReq]);
@@ -274,6 +277,7 @@ describe("BUG-15b: POST /api/requests/:id/claim — max_travel_miles enforcement
 
     (db.limit as jest.Mock)
       .mockResolvedValueOnce([mockRequest])                   // existingFull
+      .mockResolvedValueOnce([])                              // no block between helper and requester
       .mockResolvedValueOnce([])                              // no userSettings row
       .mockResolvedValueOnce([helper])                        // helper location
       .mockResolvedValueOnce([{ name: "Helper" }]);           // final helper-name lookup
@@ -299,6 +303,7 @@ describe("BUG-15b: POST /api/requests/:id/claim — max_travel_miles enforcement
 
     (db.limit as jest.Mock)
       .mockResolvedValueOnce([mockRequest])                   // existingFull
+      .mockResolvedValueOnce([])                              // no block between helper and requester
       .mockResolvedValueOnce([helperSettings])                // userSettings
       .mockResolvedValueOnce([helper])                        // helper location
       .mockResolvedValueOnce([{ name: "Helper" }]);           // final helper-name lookup
@@ -321,6 +326,7 @@ describe("BUG-15b: POST /api/requests/:id/claim — max_travel_miles enforcement
 
     (db.limit as jest.Mock)
       .mockResolvedValueOnce([mockRequest])
+      .mockResolvedValueOnce([])                              // no block between helper and requester
       .mockResolvedValueOnce([helperSettings])
       .mockResolvedValueOnce([helperWithoutLocation]);
 
@@ -341,6 +347,7 @@ describe("BUG-15b: POST /api/requests/:id/claim — max_travel_miles enforcement
 
     (db.limit as jest.Mock)
       .mockResolvedValueOnce([mockRequest])
+      .mockResolvedValueOnce([])                              // no block between helper and requester
       .mockResolvedValueOnce([helperSettings])
       .mockResolvedValueOnce([helper]);
 

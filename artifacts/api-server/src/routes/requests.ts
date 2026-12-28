@@ -54,6 +54,7 @@ import { CURRENT_TOS_VERSION } from "../lib/tos-waiver";
 import { sendReceipt } from "../lib/mailer";
 import { moderatePostText, moderateRequestText, moderationStorage, isHeldRequestModeration } from "../lib/post-moderation";
 import { recordContentModerationEvent } from "../lib/content-moderation-audit";
+import { isBlockedBetween } from "../lib/user-blocks";
 import { validateRequestCreateFields } from "../lib/request-create-validation";
 import Stripe from "stripe";
 import type { repaymentPlansTable as RepaymentPlansTable } from "@workspace/db";
@@ -1258,6 +1259,14 @@ router.post("/requests/:id/claim", requireAuth, requireApproved, requestClaimLim
   if (existingFull?.status === "claimed" && existingFull.helper_id === helperId) {
     const [claimed] = await db.select().from(requestsTable).where(eq(requestsTable.id, pParsed.data.id)).limit(1);
     return res.json({ ...toParticipantRequest({ ...claimed }, "helper"), requester_name: null, requester_avatar: null, helper_name: null, distance_miles: null, estimated_duration_min: null });
+  }
+
+  // A block between requester and helper (either direction) bars matching:
+  // claiming grants participant contact and matched location access, which
+  // is exactly what blocking is meant to prevent. Generic error so the
+  // response does not confirm who blocked whom.
+  if (existingFull && await isBlockedBetween(helperId, existingFull.requester_id)) {
+    return res.status(403).json({ error: "This request is not available." });
   }
 
   // Community Pool payouts are scoped by community_id or hub_id at
@@ -2711,6 +2720,11 @@ router.post("/requests/:id/helpers/join", requireAuth, requireApproved, async (r
   if (isHeldRequestModeration(request)) return res.status(409).json({ error: "This request is not available." });
   if (request.requester_id === helperId) return res.status(409).json({ error: "Requester cannot join the help chain" });
   if (request.helper_id === helperId) return res.status(409).json({ error: "Primary helper is already on this request" });
+  // Same block bar as claiming: joining the chain grants participant
+  // contact and matched location access alongside the primary helper.
+  if (await isBlockedBetween(helperId, request.requester_id)) {
+    return res.status(403).json({ error: "This request is not available." });
+  }
 
   // Sensitive categories: joining the help chain puts this helper on the
   // request alongside the primary — same vulnerable-person exposure as

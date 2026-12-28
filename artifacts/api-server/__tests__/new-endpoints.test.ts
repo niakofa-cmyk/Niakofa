@@ -58,6 +58,7 @@ jest.unstable_mockModule("@workspace/db", () => ({
   exchangePickupRequestsTable: actualExchangePickupRequestsTable,
   requestCancellationSettlementsTable: { id: "id" },
   requestsTable:           { id: "id", status: "status", helper_id: "helper_id", requester_id: "requester_id" },
+  directMessageBlocksTable: { blocker_id: "blocker_id", blocked_id: "blocked_id" },
   usersTable:              { id: "id", name: "name", email: "email", is_admin: "is_admin", benevolence_wallet: "benevolence_wallet", active: "active" },
   transactionsTable:       { id: "id", user_id: "user_id", amount: "amount", type: "type", description: "description", created_at: "created_at" },
   griotStoriesTable:       { id: "id", author_id: "author_id", hub_id: "hub_id", status: "status" },
