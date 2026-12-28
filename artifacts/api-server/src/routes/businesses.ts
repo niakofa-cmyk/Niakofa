@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { requireAuth } from "../middlewares/auth";
+import { requireAuth, requireApproved } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/authz";
 import { isActiveApprovedAdmin } from "../lib/admin-standing";
 import { db, businessesTable, businessMembersTable, usersTable, requestsTable, systemSettingsTable } from "@workspace/db";
@@ -55,6 +55,14 @@ async function requireBusinessMember(
   }
   return { ok: true, role: membership.role };
 }
+
+// Account standing: submitting a business application (POST /businesses) and
+// polling its status (GET /businesses/mine) stay open to pending accounts, like
+// /users/me. Every route that exercises membership/owner powers — reading
+// member emails, inviting/removing members, setting spending caps, approving
+// staff requests live to helpers — requires an approved account, so a
+// pending/denied owner or staff member cannot act through an approved
+// business while their own account is unapproved.
 
 // ── POST /businesses — create a business application (starts pending) ─────────
 // The creating user is automatically made the owner. Business goes live only
@@ -140,7 +148,7 @@ router.get("/businesses/mine", requireAuth, generalApiLimiter, async (req, res) 
 
 // ── GET /businesses/:id — get a single business (members only OR admin) ───────
 // Admins always bypass the membership guard (needed for admin approval UI).
-router.get("/businesses/:id", requireAuth, generalApiLimiter, async (req, res) => {
+router.get("/businesses/:id", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const userId = req.authenticatedUserId!;
   const businessId = parseInt(req.params.id as string, 10);
   if (isNaN(businessId)) return res.status(400).json({ error: "Invalid id" });
@@ -169,7 +177,7 @@ router.get("/businesses/:id", requireAuth, generalApiLimiter, async (req, res) =
 });
 
 // ── PATCH /businesses/:id — update business details (owner only) ──────────────
-router.patch("/businesses/:id", requireAuth, generalApiLimiter, async (req, res) => {
+router.patch("/businesses/:id", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const userId = req.authenticatedUserId!;
   const businessId = parseInt(req.params.id as string, 10);
   if (isNaN(businessId)) return res.status(400).json({ error: "Invalid id" });
@@ -194,7 +202,7 @@ router.patch("/businesses/:id", requireAuth, generalApiLimiter, async (req, res)
 });
 
 // ── GET /businesses/:id/members — list all members (members only) ─────────────
-router.get("/businesses/:id/members", requireAuth, generalApiLimiter, async (req, res) => {
+router.get("/businesses/:id/members", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const userId = req.authenticatedUserId!;
   const businessId = parseInt(req.params.id as string, 10);
   if (isNaN(businessId)) return res.status(400).json({ error: "Invalid id" });
@@ -227,7 +235,7 @@ router.get("/businesses/:id/members", requireAuth, generalApiLimiter, async (req
 // ── POST /businesses/:id/members — invite a user by email (owner only) ────────
 // Creates a pending business_members row. The invitee accepts on next login.
 // Requires the business to be approved first — no inviting staff to a pending entity.
-router.post("/businesses/:id/members", requireAuth, generalApiLimiter, async (req, res) => {
+router.post("/businesses/:id/members", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const userId = req.authenticatedUserId!;
   const businessId = parseInt(req.params.id as string, 10);
   if (isNaN(businessId)) return res.status(400).json({ error: "Invalid id" });
@@ -285,7 +293,7 @@ router.post("/businesses/:id/members", requireAuth, generalApiLimiter, async (re
 });
 
 // ── DELETE /businesses/:id/members/:userId — remove a member (owner only) ─────
-router.delete("/businesses/:id/members/:memberId", requireAuth, generalApiLimiter, async (req, res) => {
+router.delete("/businesses/:id/members/:memberId", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const callerId = req.authenticatedUserId!;
   const businessId = parseInt(req.params.id as string, 10);
   const targetUserId = parseInt(req.params.memberId as string, 10);
@@ -312,7 +320,7 @@ router.delete("/businesses/:id/members/:memberId", requireAuth, generalApiLimite
 });
 
 // ── POST /businesses/:id/members/:memberId/accept — accept an invite ──────────
-router.post("/businesses/:id/members/:memberId/accept", requireAuth, generalApiLimiter, async (req, res) => {
+router.post("/businesses/:id/members/:memberId/accept", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const userId = req.authenticatedUserId!;
   const businessId = parseInt(req.params.id as string, 10);
   const targetUserId = parseInt(req.params.memberId as string, 10);
@@ -339,7 +347,7 @@ router.post("/businesses/:id/members/:memberId/accept", requireAuth, generalApiL
 });
 
 // ── GET /businesses/:id/requests — owner dashboard of all business requests ─────
-router.get("/businesses/:id/requests", requireAuth, generalApiLimiter, async (req, res) => {
+router.get("/businesses/:id/requests", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const callerId = req.authenticatedUserId!;
   const businessId = parseInt(req.params.id as string, 10);
   if (isNaN(businessId)) return res.status(400).json({ error: "Invalid id" });
@@ -367,7 +375,7 @@ router.get("/businesses/:id/requests", requireAuth, generalApiLimiter, async (re
 });
 
 // ── GET /businesses/:id/pending-requests — staff posts awaiting owner approval ──
-router.get("/businesses/:id/pending-requests", requireAuth, generalApiLimiter, async (req, res) => {
+router.get("/businesses/:id/pending-requests", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const callerId = req.authenticatedUserId!;
   const businessId = parseInt(req.params.id as string, 10);
   if (isNaN(businessId)) return res.status(400).json({ error: "Invalid id" });
@@ -400,7 +408,7 @@ router.get("/businesses/:id/pending-requests", requireAuth, generalApiLimiter, a
 });
 
 // ── PATCH /businesses/:id/requests/:requestId/approve — owner approve/reject ─────
-router.patch("/businesses/:id/requests/:requestId/approve", requireAuth, generalApiLimiter, async (req, res) => {
+router.patch("/businesses/:id/requests/:requestId/approve", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const callerId = req.authenticatedUserId!;
   const businessId = parseInt(req.params.id as string, 10);
   const requestId = parseInt(req.params.requestId as string, 10);
@@ -478,7 +486,7 @@ router.patch("/businesses/:id/requests/:requestId/approve", requireAuth, general
 });
 
 // ── PATCH /businesses/:id/members/:memberId/cap — set staff spending cap ──────
-router.patch("/businesses/:id/members/:memberId/cap", requireAuth, generalApiLimiter, async (req, res) => {
+router.patch("/businesses/:id/members/:memberId/cap", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const callerId = req.authenticatedUserId!;
   const businessId = parseInt(req.params.id as string, 10);
   const targetUserId = parseInt(req.params.memberId as string, 10);
