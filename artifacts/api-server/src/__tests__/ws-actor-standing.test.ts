@@ -42,6 +42,8 @@ describe("realtime approved-actor standing", () => {
     for (const type of [
       "chat_message",
       "direct_message",
+      "hub_message",
+      "circle_chat_message",
       "typing",
       "direct_call_invite",
       "direct_call_accept",

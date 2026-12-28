@@ -112,6 +112,12 @@ export function requestBroadcastParticipantIds(type: string, payload: unknown): 
 export const APPROVED_ONLY_WS_EVENT_TYPES = new Set([
   "chat_message",
   "direct_message",
+  // Hub and circle chat carry message bodies to a participant list built
+  // at send time; a member denied/suspended after joining must stop
+  // receiving them (and stop landing in the persisted replay audience),
+  // exactly like request/DM chat above.
+  "hub_message",
+  "circle_chat_message",
   "typing",
   "direct_call_invite",
   "direct_call_accept",
