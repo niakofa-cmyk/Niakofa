@@ -1,4 +1,4 @@
-import { useLocation, Link } from "wouter";
+import { useLocation, useSearch, Link } from "wouter";
 import { Map, Trees, Users, DollarSign, Radio, Navigation2, Bell, X, SlidersHorizontal, HeartHandshake, Menu, Baby, Globe2, House, Clapperboard, ShoppingBag, UserRound } from "lucide-react";
 import { useIsAnimationSuppressed } from "@/hooks/useAnimationPreference";
 import { useState, useRef } from "react";
@@ -15,6 +15,7 @@ import { useBasics } from "@/lib/basics";
 import { Z_NAV } from "@/lib/zLayers";
 import { SPIRALS_PATHS } from "@/lib/spirals";
 import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
+import { isPrimaryTabPathActive } from "@/lib/app-nav-active";
 
 type Tab = { path: string; icon: React.ElementType; labelKey: string; center?: boolean };
 
@@ -58,6 +59,7 @@ export function BottomNav() {
   const { t } = useTranslation();
   const tx = useBasics();
   const [location] = useLocation();
+  const search = useSearch();
   const { helperModeActive, activeRequestId, mapNavOpen, setMapNavOpen,
     setMapSettingsOpen } = useAppContext();
   const suppressed = useIsAnimationSuppressed();
@@ -320,9 +322,7 @@ export function BottomNav() {
                     const href = tab.path === "__active_job__" ? activeJobHref : tab.path;
                     const isActive = tab.path === "__active_job__"
                       ? !!activeRequestId && location.startsWith(`/request/${activeRequestId}`)
-                      : tab.path === "/" || tab.path === "/community"
-                        ? location === tab.path
-                        : location.startsWith(tab.path);
+                      : isPrimaryTabPathActive(tab.path, location, search) || (tab.path === "/" && location === "/");
                     const isLast = i === arr.length - 1;
 
                     return (
@@ -471,9 +471,7 @@ export function BottomNav() {
             const href = tab.path === "__active_job__" ? activeJobHref : tab.path;
             const isActive = tab.path === "__active_job__"
               ? !!activeRequestId && location.startsWith(`/request/${activeRequestId}`)
-              : tab.path === "/" || tab.path === "/community"
-                ? location === tab.path
-                : location.startsWith(tab.path);
+              : isPrimaryTabPathActive(tab.path, location, search) || (tab.path === "/" && location === "/");
 
             if (tab.center) {
               return (
