@@ -81,3 +81,13 @@
 @media (prefers-reduced-motion: reduce) {
   .nk-v5 *, .nk-v5 *::before, .nk-v5 *::after { animation: none !important; transition: none !important; }
 }
+
+.nk-v5 .nk5-header { padding-top: env(safe-area-inset-top, 0px); display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; }
+.nk-v5 .nk5-tabs { display: flex; gap: 4px; padding-bottom: env(safe-area-inset-bottom, 0px); }
+.nk-v5 .nk5-tab { min-height: 44px; min-width: 44px; flex: 1; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--nk5-muted); text-decoration: none; font-size: 12px; }
+.nk-v5 .nk5-tab[aria-current="page"] { color: var(--nk5-cyan); }
+.nk-v5 .nk5-rail { display: none; }
+@media (min-width: 1024px) {
+  .nk-v5 .nk5-rail { display: flex; flex-direction: column; gap: 4px; width: 220px; padding: 16px; }
+  .nk-v5 .nk5-tabs { display: none; }
+}

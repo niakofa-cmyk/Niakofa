@@ -42,3 +42,11 @@ test("nk-v5 shell gaps fixed: padding, spin, input, focus, light, states", () =>
   for (const kind of ["permission", "success"]) assert.ok(shell.includes(kind));
   assert.ok(shell.includes("NkV5Confirm"));
 });
+
+test("nk-v5 navigation shell primitives behind flag", () => {
+  for (const name of ["NkV5Header", "NkV5Tabs", "NkV5Rail"]) assert.ok(shell.includes(name), name);
+  assert.ok(css.includes("safe-area-inset-top") && css.includes("safe-area-inset-bottom"));
+  assert.ok(css.includes("nk5-rail") && css.includes('aria-current="page"'));
+  const flags = readFileSync(join(here, "../feature-flags.ts"), "utf8");
+  assert.ok(flags.includes("nkV5Shell: false"));
+});

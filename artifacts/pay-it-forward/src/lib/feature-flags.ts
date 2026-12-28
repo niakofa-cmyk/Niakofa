@@ -19,6 +19,8 @@ export const LAUNCH_FEATURES = {
   nia: false,
   /** Leaderboards, scores, points, streaks and badges. No rewards pilot. */
   rewards: false,
+  /** nk-v5 navigation shell primitives; screens opt in one at a time. */
+  nkV5Shell: false,
 } as const;
 
 export type LaunchFeature = keyof typeof LAUNCH_FEATURES;

@@ -79,3 +79,29 @@ export function NkV5Confirm({
     </div>
   );
 }
+
+export interface NkV5NavItem { key: string; label: string; href: string; active?: boolean; }
+
+/** Navigation shell primitives (header / mobile tabs / desktop rail).
+ *  Presentational only; caller supplies the shared five launch items. */
+export function NkV5Header({ title, children }: { title: string; children?: ReactNode }) {
+  return <header className="nk5-header"><p className="nk5-subheading">{title}</p>{children}</header>;
+}
+export function NkV5Tabs({ items }: { items: NkV5NavItem[] }) {
+  return (
+    <nav className="nk5-tabs" aria-label="Primary">
+      {items.map((i) => (
+        <a key={i.key} className="nk5-tab" href={i.href} aria-current={i.active ? "page" : undefined}>{i.label}</a>
+      ))}
+    </nav>
+  );
+}
+export function NkV5Rail({ items }: { items: NkV5NavItem[] }) {
+  return (
+    <nav className="nk5-rail" aria-label="Primary">
+      {items.map((i) => (
+        <a key={i.key} className="nk5-tab" href={i.href} aria-current={i.active ? "page" : undefined}>{i.label}</a>
+      ))}
+    </nav>
+  );
+}
