@@ -31,6 +31,33 @@ describe("session revocation and spendable pool reconciliation contracts", () =>
     expect(wsHub).toMatch(/tokenVersion !== undefined && tokenVersion === currentUser\.token_version/);
   });
 
+  it("never mounts requireAdmin without requireAuth (revoked admin tokens must fail)", async () => {
+    // parseAuth only verifies signature/expiry; token_version revocation
+    // lives in requireAuth. A requireAdmin-only route (the pool Stripe
+    // reconciliation routes were exactly this) accepted revoked admin
+    // tokens, including on the money-recording repair POST.
+    const routesDir = new URL("../routes/", import.meta.url);
+    const files = (await fs.readdir(routesDir)).filter((f) => f.endsWith(".ts"));
+    const offenders: string[] = [];
+    for (const file of files) {
+      const source = await fs.readFile(new URL(file, routesDir), "utf8");
+      for (const match of source.matchAll(/router\.(?:get|post|patch|put|delete)\(/g)) {
+        const head = source.slice(match.index, match.index + 400).split("async")[0] ?? "";
+        if (head.includes("requireAdmin") && !head.includes("requireAuth")) {
+          offenders.push(`${file}: ${head.slice(0, 120).replace(/\s+/g, " ")}`);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+
+    // Defense in depth: requireAdmin itself re-checks token_version.
+    const authz = await fs.readFile(new URL("../middlewares/authz.ts", import.meta.url), "utf8");
+    const requireAdmin = authz.slice(authz.indexOf("export function requireAdmin"));
+    expect(requireAdmin).toMatch(/token_version: usersTable\.token_version/);
+    expect(requireAdmin).toMatch(/req\.authenticatedTokenVersion !== user\.token_version/);
+    expect(requireAdmin).toMatch(/error_code: "TOKEN_REVOKED"/);
+  });
+
   it("keeps platform balance diagnostics separate from pool transaction reconciliation", async () => {
     const [pool, drift] = await Promise.all([
       fs.readFile(poolPath, "utf8"),

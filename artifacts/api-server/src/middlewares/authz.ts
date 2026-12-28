@@ -73,12 +73,21 @@ export function requireAdmin() {
     }
 
     const [user] = await db
-      .select({ is_admin: usersTable.is_admin })
+      .select({ is_admin: usersTable.is_admin, token_version: usersTable.token_version })
       .from(usersTable)
       .where(eq(usersTable.id, authenticatedUserId))
       .limit(1);
 
-    if (!user?.is_admin) {
+    // Defense in depth: parseAuth only verifies signature/expiry, so a
+    // route that mounts requireAdmin without requireAuth would otherwise
+    // accept a revoked admin token (logout / password change). Enforce
+    // the same token_version revocation requireAuth performs.
+    if (!user || req.authenticatedTokenVersion === undefined ||
+        req.authenticatedTokenVersion !== user.token_version) {
+      return res.status(401).json({ error: "Session expired — please log in again", error_code: "TOKEN_REVOKED" });
+    }
+
+    if (!user.is_admin) {
       return res.status(403).json({ error: "Forbidden: Admin access required" });
     }
 
