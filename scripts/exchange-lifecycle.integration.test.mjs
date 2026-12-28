@@ -218,7 +218,11 @@ try {
 
   // All mission-supported types use the real validation/discovery pipeline.
   // Search-scoped pagination isolates this run from unrelated local fixtures.
-  const discoveryKey = `Review ${fixtureKey.slice(0, 8)}`;
+  // Letter-only encoding of the fixture key: a raw hex slice is sometimes
+  // mostly digits, which the listing contact guard correctly rejects as a
+  // phone-number-like sequence, flaking this integration test.
+  const discoveryKey = `Review ${fixtureKey.replace(/-/g, "").slice(0, 12)
+    .replace(/[0-9a-f]/g, (c) => String.fromCharCode(97 + Number.parseInt(c, 16)))}`;
   const discoveryIds = [];
   const discoveryOwners = [];
   const discoveryCases = [["offer", "goods"], ["need", "goods"], ["offer", "services"], ["need", "services"]];
