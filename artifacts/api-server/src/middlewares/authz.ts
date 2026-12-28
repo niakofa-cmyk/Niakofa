@@ -75,6 +75,7 @@ export function requireAdmin() {
     const [user] = await db
       .select({
         is_admin: usersTable.is_admin,
+        approval_status: usersTable.approval_status,
         token_version: usersTable.token_version,
         is_suspended: usersTable.is_suspended,
         trust_score: usersTable.trust_score,
@@ -94,6 +95,14 @@ export function requireAdmin() {
     }
 
     if (!user.is_admin) {
+      return res.status(403).json({ error: "Forbidden: Admin access required" });
+    }
+
+    // A pending/denied account must not keep admin powers either: approval
+    // denial flips approval_status without clearing is_admin, and
+    // toggle-admin can grant is_admin before account approval. Admin is
+    // not a bypass around the approval queue.
+    if (user.approval_status !== "approved") {
       return res.status(403).json({ error: "Forbidden: Admin access required" });
     }
 

@@ -25,6 +25,7 @@ import { exactLocationTargets, TRACKING_ACTIVE_STATUSES } from "../lib/helper-tr
 import { authLimiter, gpsLimiter, adminLimiter } from "../middlewares/rate-limit";
 import { requireAuth, requireApproved } from "../middlewares/auth";
 import { requireOwnership, requireAdmin, resolveMeParam } from "../middlewares/authz";
+import { isActiveApprovedAdmin } from "../lib/admin-standing";
 import { signTokenById } from "../middlewares/auth";
 import { logger } from "../lib/logger";
 import { isIanaTimeZone } from "../lib/timezone";
@@ -1740,8 +1741,8 @@ router.patch("/users/:id/helper-application", requireAuth, async (req, res) => {
 
   // Admin status review path
   if (status !== undefined) {
-    const [admin] = await db.select({ is_admin: usersTable.is_admin }).from(usersTable).where(eq(usersTable.id, authenticatedUserId)).limit(1);
-    if (!admin?.is_admin) return res.status(403).json({ error: "Forbidden: Admin access required" });
+    const [admin] = await db.select({ is_admin: usersTable.is_admin, approval_status: usersTable.approval_status, is_suspended: usersTable.is_suspended, trust_score: usersTable.trust_score, deletion_status: usersTable.deletion_status }).from(usersTable).where(eq(usersTable.id, authenticatedUserId)).limit(1);
+    if (!isActiveApprovedAdmin(admin)) return res.status(403).json({ error: "Forbidden: Admin access required" });
 
     const normalizedStatus = status === "rejected" ? "denied" : status;
     if (!["pending", "approved", "denied"].includes(normalizedStatus)) {

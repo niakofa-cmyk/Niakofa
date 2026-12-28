@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { requireAuth } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/authz";
+import { isActiveApprovedAdmin } from "../lib/admin-standing";
 import { db, businessesTable, businessMembersTable, usersTable, requestsTable, systemSettingsTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 import { logger } from "../lib/logger";
@@ -153,12 +154,12 @@ router.get("/businesses/:id", requireAuth, generalApiLimiter, async (req, res) =
 
   // Check if caller is an admin — admins can view any business without membership.
   const [caller] = await db
-    .select({ is_admin: usersTable.is_admin })
+    .select({ is_admin: usersTable.is_admin, approval_status: usersTable.approval_status, is_suspended: usersTable.is_suspended, trust_score: usersTable.trust_score, deletion_status: usersTable.deletion_status })
     .from(usersTable)
     .where(eq(usersTable.id, userId))
     .limit(1);
 
-  if (!caller?.is_admin) {
+  if (!isActiveApprovedAdmin(caller)) {
     const guard = await requireBusinessMember(businessId, userId);
     if (!guard.ok) return res.status(guard.status).json({ error: guard.error });
     return res.json(toPublicBusiness(business));

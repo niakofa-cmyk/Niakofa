@@ -23,6 +23,7 @@ import {
   usersTable,
 } from "@workspace/db";
 import { requireApproved, requireAuth } from "../middlewares/auth";
+import { isActiveApprovedAdmin } from "../lib/admin-standing";
 import { communityLikeLimiter, communityPostLimiter, generalApiLimiter } from "../middlewares/rate-limit";
 import { moderatePostText } from "../lib/post-moderation";
 import { moderationStorage } from "../lib/post-moderation";
@@ -984,10 +985,10 @@ router.get("/community/media/:mediaId", requireAuth, requireApproved, generalApi
     .leftJoin(mediaAssetsTable, eq(mediaAssetsTable.id, hubCommunityPostMediaTable.media_asset_id))
     .where(eq(hubCommunityPostMediaTable.id, mediaId))
     .limit(1);
-  const [viewer] = await db.select({ is_admin: usersTable.is_admin })
+  const [viewer] = await db.select({ is_admin: usersTable.is_admin, approval_status: usersTable.approval_status, is_suspended: usersTable.is_suspended, trust_score: usersTable.trust_score, deletion_status: usersTable.deletion_status })
     .from(usersTable).where(eq(usersTable.id, req.authenticatedUserId!)).limit(1);
   const isAuthor = media?.author_id === req.authenticatedUserId;
-  const isAdmin = viewer?.is_admin === true;
+  const isAdmin = isActiveApprovedAdmin(viewer);
   if (!media || !(await canonicalHubExists(media.hub_id))) return res.status(404).json({ error: "Media not found." });
   if (media.moderation_status === "approved") {
     if (!isAdmin && !(await isApprovedHubMember(req.authenticatedUserId!, media.hub_id))) {

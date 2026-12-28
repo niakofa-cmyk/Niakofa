@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { db, usersTable } from "@workspace/db";
 import { requireAuth } from "./auth";
 import { isFeatureEnabled, type ServerFeature } from "../lib/launch-flags";
+import { isActiveApprovedAdmin } from "../lib/admin-standing";
 
 interface DeferredRule {
   feature: ServerFeature;
@@ -49,11 +50,11 @@ function deny(res: Response): void {
 
 async function lookupIsAdmin(userId: number): Promise<boolean> {
   const [user] = await db
-    .select({ is_admin: usersTable.is_admin })
+    .select({ is_admin: usersTable.is_admin, approval_status: usersTable.approval_status, is_suspended: usersTable.is_suspended, trust_score: usersTable.trust_score, deletion_status: usersTable.deletion_status })
     .from(usersTable)
     .where(eq(usersTable.id, userId))
     .limit(1);
-  return user?.is_admin === true;
+  return isActiveApprovedAdmin(user);
 }
 
 /**

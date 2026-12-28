@@ -80,6 +80,31 @@ describe("session revocation and spendable pool reconciliation contracts", () =>
     expect(suspend.slice(0, 900)).toMatch(/token_version: sql`\$\{usersTable\.token_version\} \+ 1`/);
   });
 
+  it("pending/denied admins keep no admin powers anywhere", async () => {
+    // Approval denial flips approval_status without clearing is_admin, and
+    // toggle-admin can grant is_admin before account approval. requireAdmin
+    // checked suspension/standing but not approval_status, and manual
+    // is_admin checks in core routes (exact request coordinates, other
+    // people's messages/attachments, helper approvals, business record,
+    // hub media, deferred-area admin reads) checked nothing at all — a
+    // pending/denied admin bypassed the approval queue entirely.
+    const [authz, requests, businesses, users, hubFeed, launchGate] = await Promise.all([
+      fs.readFile(new URL("../middlewares/authz.ts", import.meta.url), "utf8"),
+      fs.readFile(new URL("../routes/requests.ts", import.meta.url), "utf8"),
+      fs.readFile(new URL("../routes/businesses.ts", import.meta.url), "utf8"),
+      fs.readFile(usersPath, "utf8"),
+      fs.readFile(new URL("../routes/community-hub-feed.ts", import.meta.url), "utf8"),
+      fs.readFile(new URL("../middlewares/launch-gate.ts", import.meta.url), "utf8"),
+    ]);
+    const requireAdmin = authz.slice(authz.indexOf("export function requireAdmin"));
+    expect(requireAdmin).toMatch(/approval_status: usersTable\.approval_status/);
+    expect(requireAdmin).toMatch(/user\.approval_status !== "approved"/);
+    for (const source of [requests, businesses, users, hubFeed, launchGate]) {
+      expect(source).toMatch(/isActiveApprovedAdmin\(/);
+      expect(source).not.toMatch(/\?\.is_admin( === true)?[) ]/);
+    }
+  });
+
   it("password reset cannot mint a session for a suspended/banned account", async () => {
     // Reset completion issues a fresh token (and bumps token_version), so
     // without a standing check it bypassed both the login suspension block

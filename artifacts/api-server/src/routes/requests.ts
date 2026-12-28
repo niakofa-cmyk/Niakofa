@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { requireAuth, requireApproved } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/authz";
+import { isActiveApprovedAdmin } from "../lib/admin-standing";
 import { logHandledFailure } from "../lib/handled-failure";
 import { db, requestsTable, usersTable, transactionsTable, stripeAccountsTable, paymentTransactionsTable, requestHelpersTable, userSettingsTable, businessesTable, businessMembersTable, systemSettingsTable, communityPoolLedgerTable, ratingsTable, hubCommunityLeadersTable, chatMessagesTable, reportsTable } from "@workspace/db";
 import { scheduledPaymentsTable, mediaAssetsTable, requestMessageAttachmentsTable } from "@workspace/db/schema";
@@ -398,7 +399,7 @@ router.get("/requests", requireAuth, async (req, res) => {
     .from(usersTable)
     .where(eq(usersTable.id, callerId))
     .limit(1);
-  const callerIsAdmin = callerRow?.is_admin === true;
+  const callerIsAdmin = isActiveApprovedAdmin(callerRow);
 
   const params = GetRequestsQueryParams.safeParse({
     status: req.query.status,
@@ -1085,13 +1086,13 @@ router.get("/requests/:id", requireAuth, async (req, res) => {
   const [requester, authUser] = await Promise.all([
     db.select({ id: usersTable.id, name: usersTable.name, avatar_url: usersTable.avatar_url })
       .from(usersTable).where(eq(usersTable.id, request.requester_id)).limit(1).then(r => r[0] ?? null),
-    db.select({ is_admin: usersTable.is_admin })
+    db.select({ is_admin: usersTable.is_admin, approval_status: usersTable.approval_status, is_suspended: usersTable.is_suspended, trust_score: usersTable.trust_score, deletion_status: usersTable.deletion_status })
       .from(usersTable).where(eq(usersTable.id, authenticatedUserId)).limit(1).then(r => r[0] ?? null),
   ]);
 
   const isRequester      = request.requester_id === authenticatedUserId;
   const isAssignedHelper = request.helper_id === authenticatedUserId;
-  const isAdmin          = authUser?.is_admin === true;
+  const isAdmin          = isActiveApprovedAdmin(authUser);
   const hasFullAccess    = isRequester || isAssignedHelper || isAdmin;
   if (isHeldRequestModeration(request) && !hasFullAccess) {
     return res.status(404).json({ error: "Not found" });
@@ -3513,8 +3514,8 @@ router.get("/requests/:id/helpers", requireAuth, async (req, res) => {
   if (!request) return res.status(404).json({ error: "Request not found" });
 
   const isParticipant = request.requester_id === callerId || request.helper_id === callerId;
-  const [caller] = await db.select({ is_admin: usersTable.is_admin }).from(usersTable).where(eq(usersTable.id, callerId)).limit(1);
-  if (!isParticipant && !caller?.is_admin) {
+  const [caller] = await db.select({ is_admin: usersTable.is_admin, approval_status: usersTable.approval_status, is_suspended: usersTable.is_suspended, trust_score: usersTable.trust_score, deletion_status: usersTable.deletion_status }).from(usersTable).where(eq(usersTable.id, callerId)).limit(1);
+  if (!isParticipant && !isActiveApprovedAdmin(caller)) {
     return res.status(403).json({ error: "Only participants or admins may view helpers on this request" });
   }
 
@@ -3559,8 +3560,8 @@ router.get("/requests/:id/messages", requireAuth, async (req, res) => {
     request.requester_id === callerId ||
     request.helper_id === callerId;
 
-  const [caller] = await db.select({ is_admin: usersTable.is_admin }).from(usersTable).where(eq(usersTable.id, callerId)).limit(1);
-  if (!isParticipant && !caller?.is_admin) {
+  const [caller] = await db.select({ is_admin: usersTable.is_admin, approval_status: usersTable.approval_status, is_suspended: usersTable.is_suspended, trust_score: usersTable.trust_score, deletion_status: usersTable.deletion_status }).from(usersTable).where(eq(usersTable.id, callerId)).limit(1);
+  if (!isParticipant && !isActiveApprovedAdmin(caller)) {
     return res.status(403).json({ error: "Not a participant of this request" });
   }
 
@@ -3580,7 +3581,7 @@ router.get("/requests/:id/messages", requireAuth, async (req, res) => {
     })
     .from(chatMessagesTable)
     .leftJoin(usersTable, eq(usersTable.id, chatMessagesTable.sender_id))
-    .where(caller?.is_admin
+    .where(isActiveApprovedAdmin(caller)
       ? eq(chatMessagesTable.request_id, requestId)
       : and(
           eq(chatMessagesTable.request_id, requestId),
@@ -3664,12 +3665,12 @@ router.post("/requests/:id/messages/attachments", requireAuth, async (req, res) 
   if (!request) return res.status(404).json({ error: "Request not found" });
 
   const [caller] = await db
-    .select({ is_admin: usersTable.is_admin })
+    .select({ is_admin: usersTable.is_admin, approval_status: usersTable.approval_status, is_suspended: usersTable.is_suspended, trust_score: usersTable.trust_score, deletion_status: usersTable.deletion_status })
     .from(usersTable)
     .where(eq(usersTable.id, callerId))
     .limit(1);
   const isParticipant = request.requester_id === callerId || request.helper_id === callerId;
-  if (!isParticipant && !caller?.is_admin) {
+  if (!isParticipant && !isActiveApprovedAdmin(caller)) {
     return res.status(403).json({ error: "Not a participant of this request" });
   }
 
@@ -3836,14 +3837,14 @@ router.get("/requests/:id/messages/attachments/:attachmentId", requireAuth, asyn
     .limit(1);
   if (!row) return res.status(404).json({ error: "Attachment not found." });
   const [caller] = await db
-    .select({ is_admin: usersTable.is_admin })
+    .select({ is_admin: usersTable.is_admin, approval_status: usersTable.approval_status, is_suspended: usersTable.is_suspended, trust_score: usersTable.trust_score, deletion_status: usersTable.deletion_status })
     .from(usersTable)
     .where(eq(usersTable.id, callerId))
     .limit(1);
-  if (row.requester_id !== callerId && row.helper_id !== callerId && !caller?.is_admin) {
+  if (row.requester_id !== callerId && row.helper_id !== callerId && !isActiveApprovedAdmin(caller)) {
     return res.status(404).json({ error: "Attachment not found." });
   }
-  if (row.moderation_status !== "approved" && row.sender_id !== callerId && !caller?.is_admin) {
+  if (row.moderation_status !== "approved" && row.sender_id !== callerId && !isActiveApprovedAdmin(caller)) {
     return res.status(404).json({ error: "Attachment not found." });
   }
   if (row.media_asset_id !== null && row.media_type !== "audio" && !row.variant_key) return res.status(404).json({ error: "Attachment not found." });
