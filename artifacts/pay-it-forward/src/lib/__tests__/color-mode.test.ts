@@ -80,18 +80,18 @@ test("mode changes update the root backdrop, inherited color, theme bar, and sav
     applyColorMode("light");
     assert.equal(dark.value, false);
     assert.equal(styles.colorScheme, "light");
-    assert.equal(styles.background, "#f8fafc");
-    assert.equal(styles.color, "#08182b");
-    assert.equal(meta.content, "#f8fafc");
+    assert.equal(styles.background, "#F7F1E3");
+    assert.equal(styles.color, "#0B1F33");
+    assert.equal(meta.content, "#F7F1E3");
     assert.equal(stored.get(COLOR_MODE_KEY), "light");
     assert.equal(readColorMode(), "light");
 
     applyColorMode("dark");
     assert.equal(dark.value, true);
     assert.equal(styles.colorScheme, "dark");
-    assert.equal(styles.background, "#08182b");
-    assert.equal(styles.color, "#ffffff");
-    assert.equal(meta.content, "#08182b");
+    assert.equal(styles.background, "#0B1F33");
+    assert.equal(styles.color, "#F7F1E3");
+    assert.equal(meta.content, "#0B1F33");
     assert.equal(stored.get(COLOR_MODE_KEY), "dark");
     assert.equal(readColorMode(), "dark");
   });
@@ -110,13 +110,18 @@ test("Profile text and filled accent controls meet readable contrast in both app
   assert.ok(contrastRatio("#ff7b80", "#0f243b") >= 4.5, "dark destructive text needs readable contrast");
   assert.ok(contrastRatio("#08182b", "#00cfff") >= 4.5, "navy text must remain readable on cyan actions");
   assert.ok(contrastRatio("#08182b", "#ff5a5f") >= 4.5, "navy text must remain readable on coral actions");
+  assert.ok(contrastRatio("#B3392F", "#F7F1E3") >= 4.5, "Error on Warm Cream meets WCAG AA");
+  assert.ok(contrastRatio("#F7F1E3", "#B3392F") >= 4.5, "Warm Cream on Error meets WCAG AA");
 
   assert.match(profileStyles, /--profile-link:\s*#006b7f/);
   assert.match(profileStyles, /\.dark \.nia-profile\s*\{[^}]*--profile-link:\s*#00cfff/s);
   assert.match(profileStyles, /html:not\(\.dark\) \.nia-profile \.text-destructive \{\s*color:\s*#b4232f;/);
   assert.match(profileStyles, /\.dark \.nia-profile \.text-destructive \{\s*color:\s*#ff7b80;/);
-  assert.equal((themeStyles.match(/--accent-foreground:\s*213 69% 10%;/g) ?? []).length, 2);
-  assert.equal((themeStyles.match(/--destructive-foreground:\s*213 69% 10%;/g) ?? []).length, 2);
+  assert.match(themeStyles, /--primary:\s*192 80% 19\.6%;/);
+  assert.match(themeStyles, /\.dark\s*\{[\s\S]*--primary:\s*186\.5 77\.1% 44\.5%;/);
+  assert.equal((themeStyles.match(/--destructive:\s*4\.5 58\.4% 44\.3%;/g) ?? []).length, 2);
+  assert.equal((themeStyles.match(/--destructive-foreground:\s*42 55\.6% 92\.9%;/g) ?? []).length, 2);
+  assert.doesNotMatch(themeStyles, /--chart-[1-5]:\s*4\.5 58\.4% 44\.3%/);
   assert.match(profilePage, /data-testid="profile-appearance"/);
   assert.match(profilePage, /<ColorModeSwitch ariaLabel="Profile color mode" \/>/);
   assert.match(profilePage, /className="nia-profile__account-details space-y-3 p-4"/);

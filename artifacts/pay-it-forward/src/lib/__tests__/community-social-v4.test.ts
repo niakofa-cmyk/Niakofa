@@ -33,6 +33,9 @@ const basicsLocales = fs.readFileSync(path.join(__dirname, "../../locales/basics
 const i18nCatalog = fs.readFileSync(path.join(__dirname, "../../i18n.ts"), "utf8");
 const sharedTheme = fs.readFileSync(path.join(__dirname, "../../index.css"), "utf8");
 const communityShellStyles = fs.readFileSync(path.join(__dirname, "../../components/community/community-social-v4.css"), "utf8");
+const uiPrimitives = ["button", "input", "textarea", "alert", "badge", "toast", "sonner", "form", "field", "input-group"]
+  .map((name) => fs.readFileSync(path.join(__dirname, `../../components/ui/${name}.tsx`), "utf8"));
+const communityPoolView = fs.readFileSync(path.join(__dirname, "../../components/community/CommunityPoolView.tsx"), "utf8");
 const profile = fs.readFileSync(path.join(__dirname, "../../pages/profile.tsx"), "utf8");
 const people = fs.readFileSync(path.join(__dirname, "../../components/community/CommunityPeopleView.tsx"), "utf8");
 const localeUtils = fs.readFileSync(path.join(__dirname, "../locale-utils.ts"), "utf8");
@@ -159,7 +162,7 @@ describe("Community Social V4 view boundaries", () => {
     }
   });
 
-  test("river design tokens match the approved palette and River Green stays on Offer", () => {
+  test("shared design tokens contain only the approved nine-color palette", () => {
     const tokens = [
       ["--river-navy", "#0B1F33"],
       ["--river-teal", "#0E7C7B"],
@@ -169,24 +172,62 @@ describe("Community Social V4 view boundaries", () => {
       ["--river-clay", "#C98A4B"],
       ["--river-deep", "#0A4A5A"],
       ["--river-green", "#2F5D4A"],
+      ["--river-error", "#B3392F"],
     ];
     for (const [token, value] of tokens) {
       assert.match(sharedTheme, new RegExp(`${token}:\\s*${value}`));
     }
-    assert.doesNotMatch(riverSliceStyles, /#[\da-f]{3,8}\b/i);
-    const greenUses = [riverSliceStyles, homeLaunchStyles, bottomNav, desktopSidebar, mobileDrawer]
-      .flatMap((source) => source.split("\n"))
-      .filter((line) =>
-        line.includes("var(--river-green)") || line.includes("47 93 74") || line.includes("#2F5D4A") ||
-        line.includes("bg-green-") || line.includes("text-green-"),
-      );
-    assert.equal(greenUses.length, 2);
-    assert.ok(greenUses.every((line) => line.includes(".gv-home-action--offer")));
-    assert.doesNotMatch(homeLaunchStyles, /#(?:8bedff|00cfff|2b6bf3|7a4df5)\b/i);
-    assert.doesNotMatch(bottomNav, /rgba\(0,212,255|rgba\(239,68,68|bg-green-|text-green-|text-white|bg-black/);
+    const rootStart = sharedTheme.indexOf(":root {");
+    const rootEnd = sharedTheme.indexOf(".nk-river-logo-image", rootStart);
+    const rootBlock = sharedTheme.slice(rootStart, rootEnd);
+    assert.deepStrictEqual(
+      [...rootBlock.matchAll(/#[\da-f]{6}\b/gi)].map(([hex]) => hex.toUpperCase()),
+      tokens.map(([, value]) => value),
+      "only the nine approved base colors are declared as literal palette values",
+    );
+    assert.match(sharedTheme, /--error:\s*var\(--river-error\)/);
+    assert.match(sharedTheme, /--success:\s*var\(--river-green\)/);
+    assert.match(sharedTheme, /--warning:\s*var\(--river-clay\)/);
+    assert.match(sharedTheme, /--info:\s*var\(--river-deep\)/);
+    assert.doesNotMatch(riverSliceStyles, /#[\da-f]{3,8}\b|rgba?\(/i);
+    assert.doesNotMatch(homeLaunchStyles, /#[\da-f]{3,8}\b|rgba?\(/i);
+    const greenRules = `${riverSliceStyles}\n${homeLaunchStyles}`
+      .matchAll(/([^{}]+)\{([^{}]*var\(--river-green\)[^{}]*)\}/g);
+    const greenSelectors = [...greenRules].map(([, selector]) => selector ?? "");
+    assert.ok(greenSelectors.length >= 4);
+    assert.ok(greenSelectors.every((selector) => /offer|pledge/.test(selector)), greenSelectors.join("\n"));
+    assert.match(communityPoolView, /bg-success[^"]*text-success-foreground/);
+    assert.match(communityPoolView, /entry\.amount >= 0 \? "[^"]*bg-success[^"]*text-success-foreground"/);
+    assert.doesNotMatch(communityPoolView, /bg-green-|text-green-/);
+    assert.match(sharedTheme, /--river-coral|--nk-coral:\s*var\(--river-clay\)/);
+    assert.doesNotMatch(sharedTheme, /#(?:08182b|0f243b|1a334e|00cfff|ff5a5f|ffb703|f8fafc|e2e8f0|0a6b4e)\b/i);
+    assert.match(riverSliceStyles, /--river-green/);
+    assert.match(sharedTheme, /--river-error:\s*#B3392F/);
+    for (const navSource of [bottomNav, desktopSidebar, mobileDrawer]) {
+      assert.doesNotMatch(navSource, /bg-destructive|text-destructive/);
+      assert.doesNotMatch(navSource, /bg-green-|text-green-/);
+    }
+    assert.doesNotMatch(homeLaunchStyles, /gv-home-action--emergency[^}]*river-error/);
   });
 
-  test("shell and Home color pairings meet WCAG contrast thresholds", () => {
+  test("shared UI primitives consume semantic tokens and retain accessible targets", () => {
+    const [button, input, textarea, alert, badge, toast, sonner] = uiPrimitives;
+    assert.match(button ?? "", /focus-visible:ring-2 focus-visible:ring-ring/);
+    assert.match(button ?? "", /bg-destructive text-destructive-foreground/);
+    assert.match(input ?? "", /h-11[\s\S]*focus-visible:ring-2[\s\S]*aria-invalid:border-destructive/);
+    assert.match(textarea ?? "", /focus-visible:ring-2[\s\S]*aria-invalid:border-destructive/);
+    assert.match(alert ?? "", /border-destructive bg-destructive\/10 text-destructive/);
+    assert.match(badge ?? "", /focus:ring-2 focus:ring-ring/);
+    assert.match(toast ?? "", /min-h-11/);
+    assert.match(toast ?? "", /min-w-11/);
+    assert.doesNotMatch(uiPrimitives.join("\n"), /text-red-\d+|bg-red-\d+|text-green-\d+|bg-green-\d+/);
+    assert.match(sonner ?? "", /error:[\s\S]*bg-destructive[\s\S]*text-destructive-foreground/);
+    assert.match(sonner ?? "", /success:[\s\S]*var\(--river-green\)/);
+    assert.match(sharedTheme, /--color-error: var\(--error\)/);
+    assert.match(sharedTheme, /--color-success: var\(--success\)/);
+  });
+
+  test("shell, Home, and error pairings meet WCAG contrast thresholds", () => {
     const navy = "#0B1F33";
     const teal = "#0E7C7B";
     const cyan = "#1AB6C9";
@@ -195,6 +236,7 @@ describe("Community Social V4 view boundaries", () => {
     const clay = "#C98A4B";
     const deep = "#0A4A5A";
     const green = "#2F5D4A";
+    const error = "#B3392F";
 
     for (const [foreground, background] of [
       [navy, cream],
@@ -212,6 +254,23 @@ describe("Community Social V4 view boundaries", () => {
     ]) {
       assert.ok(contrastRatio(foreground, background) >= 4.5, `${foreground} on ${background}`);
     }
+
+    const errorTint = blendHex(error, cream, 0.1);
+    assert.ok(contrastRatio(error, cream) >= 4.5, "Error text/border/focus on Warm Cream");
+    assert.ok(contrastRatio(cream, error) >= 4.5, "Warm Cream text/focus on Error");
+    assert.ok(contrastRatio(error, errorTint) >= 4.5, "Error text on its 10% Error/Warm Cream alert surface");
+    assert.ok(contrastRatio(error, cream) >= 3, "Error border and focus against Warm Cream");
+    assert.ok(contrastRatio(cream, error) >= 3, "Warm Cream focus ring against Error");
+    assert.ok(contrastRatio(error, navy) < 3, "Do not place Error text directly on dark Navy");
+    assert.match(sharedTheme, /\.dark :is\(input, textarea, select\)\[aria-invalid="true"\][\s\S]*?background-color: var\(--river-cream\)/);
+    assert.match(riverSliceStyles, /\.gv-request-state--error\s*\{[^}]*border-color: var\(--river-error\); color: var\(--river-error\);/);
+    assert.match(riverSliceStyles, /\.gv-pool-card__error \{ color: var\(--river-error\); \}/);
+    assert.match(communityPoolView, /border-destructive bg-destructive[^"]*text-destructive-foreground/);
+    assert.match(uiPrimitives.join("\n"), /bg-destructive text-destructive-foreground/);
+    const emergencyRule = riverSliceStyles.match(/\.nk-river-home \.gv-home-action--emergency\s*\{([^}]*)\}/)?.[1] ?? "";
+    const urgentRule = riverSliceStyles.match(/\.nk-river-home \.gv-request-card__badge--urgent\s*\{([^}]*)\}/)?.[1] ?? "";
+    assert.doesNotMatch(emergencyRule + urgentRule, /river-error|destructive/);
+    assert.match(riverSliceStyles, /\.gv-home-action--emergency[\s\S]*?var\(--river-clay\)/);
 
     assert.ok(contrastRatio(deep, cream) >= 3, "Deep Flow focus indicator on Cream");
     assert.ok(contrastRatio(navy, blendHex(mist, cream, 0.28)) >= 4.5, "Active Job text on its Mist/Cream surface");

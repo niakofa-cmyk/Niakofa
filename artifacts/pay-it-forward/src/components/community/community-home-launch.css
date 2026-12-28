@@ -19,10 +19,10 @@
   width: 3.4rem;
   height: 3.4rem;
   place-items: center;
-  border: 1px solid rgb(159 214 238 / .38);
+  border: 1px solid color-mix(in srgb, var(--river-mist) 38%, transparent);
   border-radius: 50%;
   background: var(--river-deep);
-  box-shadow: 0 9px 18px rgb(11 31 51 / .16), inset 0 0 0 1px rgb(159 214 238 / .2);
+  box-shadow: 0 9px 18px color-mix(in srgb, var(--river-navy) 16%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--river-mist) 20%, transparent);
   color: var(--river-cream);
 }
 
@@ -167,8 +167,8 @@
 .gv-home-active-job svg:first-child { width: 1.15rem; height: 1.15rem; flex: 0 0 auto; }
 .gv-home-active-job svg:last-child { width: 1rem; height: 1rem; margin-left: auto; flex: 0 0 auto; }
 .gv-home-action--offer .gv-home-action__icon {
-  background: color-mix(in srgb, var(--gv-warm) 17%, var(--gv-surface));
-  color: color-mix(in srgb, var(--gv-warm) 68%, var(--gv-ink));
+  background: color-mix(in srgb, var(--river-green) 13%, var(--gv-surface));
+  color: var(--river-green);
 }
 
 .gv-home-action__copy {
@@ -519,8 +519,8 @@
 }
 
 .gv-request-card__badge--urgent {
-  background: color-mix(in srgb, var(--destructive) 15%, var(--gv-surface));
-  color: hsl(var(--destructive));
+  background: color-mix(in srgb, var(--river-clay) 25%, var(--gv-surface));
+  color: var(--river-deep);
 }
 
 .gv-request-card__title {
@@ -557,7 +557,8 @@
 
 .gv-request-state--error {
   border-style: solid;
-  border-color: color-mix(in srgb, var(--destructive) 35%, var(--gv-border));
+  border-color: var(--river-error);
+  color: var(--river-error);
 }
 
 .gv-request-state p { margin: 0; }

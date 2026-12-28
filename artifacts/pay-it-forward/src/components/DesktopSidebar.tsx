@@ -80,7 +80,7 @@ export function DesktopSidebar() {
             {typeof logout === "function" && (
               <button
                 onClick={() => logout()}
-                className="flex min-h-11 w-full items-center gap-1.5 text-xs font-bold py-1.5 text-destructive"
+                className="flex min-h-11 w-full items-center gap-1.5 text-xs font-bold py-1.5 text-muted-foreground hover:text-primary"
               >
                 <LogOut className="w-3.5 h-3.5" /> {tx("Log Out")}
               </button>
@@ -104,7 +104,7 @@ export function DesktopSidebar() {
                 <span className="truncate">{tx(item.label)}</span>
                 {item.badge != null && item.badge > 0 && (
                   <span
-                    className="ml-auto min-w-5 h-5 px-1 rounded-full bg-destructive text-destructive-foreground text-[10px] font-black flex items-center justify-center shrink-0"
+                    className="ml-auto min-w-5 h-5 px-1 rounded-full bg-[var(--river-clay)] text-[var(--river-navy)] text-[10px] font-black flex items-center justify-center shrink-0"
                     aria-hidden="true"
                   >
                     {item.badge}

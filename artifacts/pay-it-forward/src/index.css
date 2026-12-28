@@ -52,6 +52,14 @@
   --color-destructive: hsl(var(--destructive));
   --color-destructive-foreground: hsl(var(--destructive-foreground));
   --color-destructive-border: var(--destructive-border);
+  --color-error: var(--error);
+  --color-error-foreground: var(--error-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
 
   --color-chart-1: hsl(var(--chart-1));
   --color-chart-2: hsl(var(--chart-2));
@@ -107,12 +115,8 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-/* Niakofa color system.
-   Anchors: Deep Navy #08182B, Electric Cyan #00CFFF.
-   Warm accents: Coral Sunset #FF5A5F, Electric Amber #FFB703.
-   :root is light mode. html.dark uses the dark map. Cyan button text is navy. */
+/* Niakofa's functional palette. Alpha blends below are derived from these nine colors. */
 :root {
-  /* Community river slice — consumed only by the Community shell and Home. */
   --river-navy: #0B1F33;
   --river-teal: #0E7C7B;
   --river-cyan: #1AB6C9;
@@ -121,24 +125,34 @@
   --river-clay: #C98A4B;
   --river-deep: #0A4A5A;
   --river-green: #2F5D4A;
+  --river-error: #B3392F;
+  --error: var(--river-error);
+  --error-foreground: var(--river-cream);
+  --success: var(--river-green);
+  --success-foreground: var(--river-cream);
+  --warning: var(--river-clay);
+  --warning-foreground: var(--river-navy);
+  --info: var(--river-deep);
+  --info-foreground: var(--river-cream);
   --river-body: "Inter", ui-sans-serif, system-ui, sans-serif;
   --river-display: "Fraunces", ui-serif, Georgia, serif;
-  --nk-navy: #08182b;
-  --nk-navy-2: #0f243b;
-  --nk-navy-3: #1a334e;
-  --nk-cyan: #00cfff;
-  --nk-cyan-bright: #66e4ff;
-  --nk-ice: #e0f7fc;
-  --nk-mist: #e0f7fc;
-  --nk-slate: #4a627a;
-  --nk-offwhite: #f8fafc;
-  --nk-line: #e2e8f0;
-  --nk-teal: var(--nk-cyan);
-  --nk-coral: #ff5a5f;
-  --nk-gold: #ffb703;
-  --nk-ink: #08182b;
-  --nk-paper: #f8fafc;
-  --nk-muted: #4a627a;
+  /* Legacy names remain aliases so older screens resolve to this same palette. */
+  --nk-navy: var(--river-navy);
+  --nk-navy-2: var(--river-deep);
+  --nk-navy-3: var(--river-teal);
+  --nk-cyan: var(--river-cyan);
+  --nk-cyan-bright: var(--river-mist);
+  --nk-ice: var(--river-mist);
+  --nk-mist: var(--river-mist);
+  --nk-slate: var(--river-deep);
+  --nk-offwhite: var(--river-cream);
+  --nk-line: color-mix(in srgb, var(--river-deep) 18%, transparent);
+  --nk-teal: var(--river-teal);
+  --nk-coral: var(--river-clay);
+  --nk-gold: var(--river-clay);
+  --nk-ink: var(--river-navy);
+  --nk-paper: var(--river-cream);
+  --nk-muted: var(--river-deep);
 
   /* Global Village Home and shared Community shell semantic aliases. */
   --gv-canvas: hsl(var(--background));
@@ -148,60 +162,60 @@
   --gv-border: hsl(var(--border));
   --gv-accent: hsl(var(--primary));
   --gv-accent-foreground: hsl(var(--primary-foreground));
-  --gv-warm: var(--nk-gold);
+  --gv-warm: var(--river-clay);
 
-  --button-outline: rgba(255,255,255, .10);
-  --badge-outline: rgba(255,255,255, .05);
+  --button-outline: color-mix(in srgb, var(--river-cream) 10%, transparent);
+  --badge-outline: color-mix(in srgb, var(--river-cream) 5%, transparent);
 
   --opaque-button-border-intensity: -8;
 
-  --elevate-1: rgba(255,255,255, .03);
-  --elevate-2: rgba(255,255,255, .08);
+  --elevate-1: color-mix(in srgb, var(--river-cream) 3%, transparent);
+  --elevate-2: color-mix(in srgb, var(--river-cream) 8%, transparent);
 
-  --background: 210 40% 98%;
-  --foreground: 213 69% 10%;
+  --background: 42 55.6% 92.9%;
+  --foreground: 210 64.5% 12.2%;
 
-  --border: 214 32% 91%;
-  --input: 214 32% 91%;
-  --ring: 191 100% 50%;
+  --border: 192 80% 19.6% / 0.2;
+  --input: 192 80% 19.6%;
+  --ring: 192 80% 19.6%;
 
-  --card: 0 0% 100%;
-  --card-foreground: 213 69% 10%;
-  --card-border: 214 32% 91%;
+  --card: 42 55.6% 92.9%;
+  --card-foreground: 210 64.5% 12.2%;
+  --card-border: 192 80% 19.6% / 0.2;
 
-  --sidebar: 210 40% 98%;
-  --sidebar-foreground: 213 69% 10%;
-  --sidebar-border: 214 32% 91%;
-  --sidebar-primary: 191 100% 50%;
-  --sidebar-primary-foreground: 213 69% 10%;
-  --sidebar-accent: 187 86% 93%;
-  --sidebar-accent-foreground: 213 69% 10%;
-  --sidebar-ring: 191 100% 50%;
+  --sidebar: 42 55.6% 92.9%;
+  --sidebar-foreground: 210 64.5% 12.2%;
+  --sidebar-border: 192 80% 19.6% / 0.2;
+  --sidebar-primary: 192 80% 19.6%;
+  --sidebar-primary-foreground: 42 55.6% 92.9%;
+  --sidebar-accent: 198.2 69.9% 77.8%;
+  --sidebar-accent-foreground: 192 80% 19.6%;
+  --sidebar-ring: 192 80% 19.6%;
 
-  --popover: 0 0% 100%;
-  --popover-foreground: 213 69% 10%;
-  --popover-border: 214 32% 91%;
+  --popover: 42 55.6% 92.9%;
+  --popover-foreground: 210 64.5% 12.2%;
+  --popover-border: 192 80% 19.6% / 0.2;
 
-  --primary: 191 100% 50%;
-  --primary-foreground: 213 69% 10%;
+  --primary: 192 80% 19.6%;
+  --primary-foreground: 42 55.6% 92.9%;
 
-  --secondary: 187 86% 93%;
-  --secondary-foreground: 213 69% 10%;
+  --secondary: 198.2 69.9% 77.8%;
+  --secondary-foreground: 192 80% 19.6%;
 
-  --muted: 210 40% 96%;
-  --muted-foreground: 210 25% 38%;
+  --muted: 198.2 69.9% 77.8%;
+  --muted-foreground: 192 80% 19.6%;
 
-  --accent: 358 100% 67%;
-  --accent-foreground: 213 69% 10%;
+  --accent: 198.2 69.9% 77.8%;
+  --accent-foreground: 192 80% 19.6%;
 
-  --destructive: 358 100% 67%;
-  --destructive-foreground: 213 69% 10%;
+  --destructive: 4.5 58.4% 44.3%;
+  --destructive-foreground: 42 55.6% 92.9%;
 
-  --chart-1: 191 100% 50%;
-  --chart-2: 358 100% 67%;
-  --chart-3: 43 100% 51%;
-  --chart-4: 210 25% 38%;
-  --chart-5: 213 69% 10%;
+  --chart-1: 179.5 79.7% 27.1%;
+  --chart-2: 186.5 77.1% 44.5%;
+  --chart-3: 30 53.8% 54.1%;
+  --chart-4: 198.2 69.9% 77.8%;
+  --chart-5: 210 64.5% 12.2%;
 
   --app-font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
   --app-font-serif: "Fraunces", ui-serif, Georgia, serif;
@@ -233,7 +247,6 @@
   --accent-border: hsl(var(--accent));
   --accent-border: hsl(from hsl(var(--accent)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
   --destructive-border: hsl(var(--destructive));
-  --destructive-border: hsl(from hsl(var(--destructive)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
 }
 
 .nk-river-logo-image {
@@ -244,71 +257,76 @@
 
 .dark {
   color-scheme: dark;
-  --nk-ink: hsl(var(--foreground));
-  --nk-paper: hsl(var(--background));
-  --nk-muted: hsl(var(--muted-foreground));
-  --nk-teal: hsl(var(--primary));
+  --nk-ink: var(--river-cream);
+  --nk-paper: var(--river-navy);
+  --nk-muted: var(--river-mist);
+  --nk-teal: var(--river-cyan);
 
-  --button-outline: rgba(255,255,255, .10);
-  --badge-outline: rgba(255,255,255, .05);
+  --button-outline: color-mix(in srgb, var(--river-cream) 18%, transparent);
+  --badge-outline: color-mix(in srgb, var(--river-cream) 10%, transparent);
 
   --opaque-button-border-intensity: 9; 
 
-  --elevate-1: rgba(255,255,255, .04);
-  --elevate-2: rgba(255,255,255, .09);
+  --elevate-1: color-mix(in srgb, var(--river-cream) 4%, transparent);
+  --elevate-2: color-mix(in srgb, var(--river-cream) 9%, transparent);
 
-  --nk-teal: var(--nk-cyan);
-  --nk-coral: #ff5a5f;
-  --nk-gold: #ffb703;
-  --nk-ink: #ffffff;
-  --nk-paper: var(--nk-navy);
-  --nk-muted: #8ea6c0;
-  --nk-line: #1a334e;
+  --nk-line: color-mix(in srgb, var(--river-mist) 22%, transparent);
 
-  --background: 213 69% 10%;
-  --foreground: 0 0% 100%;
+  --background: 210 64.5% 12.2%;
+  --foreground: 42 55.6% 92.9%;
 
-  --border: 211 35% 20%;
-  --input: 211 59% 15%;
-  --ring: 191 100% 50%;
+  --border: 198.2 69.9% 77.8% / 0.24;
+  --input: 198.2 69.9% 77.8%;
+  --ring: 198.2 69.9% 77.8%;
 
-  --card: 211 59% 15%;
-  --card-foreground: 0 0% 100%;
-  --card-border: 211 35% 20%;
+  --card: 192 80% 19.6%;
+  --card-foreground: 42 55.6% 92.9%;
+  --card-border: 198.2 69.9% 77.8% / 0.24;
 
-  --sidebar: 213 69% 10%;
-  --sidebar-foreground: 0 0% 100%;
-  --sidebar-border: 211 35% 20%;
-  --sidebar-primary: 191 100% 50%;
-  --sidebar-primary-foreground: 213 69% 10%;
-  --sidebar-accent: 211 59% 15%;
-  --sidebar-accent-foreground: 0 0% 100%;
-  --sidebar-ring: 191 100% 50%;
+  --sidebar: 210 64.5% 12.2%;
+  --sidebar-foreground: 42 55.6% 92.9%;
+  --sidebar-border: 198.2 69.9% 77.8% / 0.24;
+  --sidebar-primary: 186.5 77.1% 44.5%;
+  --sidebar-primary-foreground: 210 64.5% 12.2%;
+  --sidebar-accent: 192 80% 19.6%;
+  --sidebar-accent-foreground: 42 55.6% 92.9%;
+  --sidebar-ring: 198.2 69.9% 77.8%;
 
-  --popover: 211 59% 15%;
-  --popover-foreground: 0 0% 100%;
-  --popover-border: 211 35% 20%;
+  --popover: 192 80% 19.6%;
+  --popover-foreground: 42 55.6% 92.9%;
+  --popover-border: 198.2 69.9% 77.8% / 0.24;
 
-  --primary: 191 100% 50%;
-  --primary-foreground: 213 69% 10%;
+  --primary: 186.5 77.1% 44.5%;
+  --primary-foreground: 210 64.5% 12.2%;
 
-  --secondary: 211 59% 15%;
-  --secondary-foreground: 0 0% 100%;
+  --secondary: 192 80% 19.6%;
+  --secondary-foreground: 42 55.6% 92.9%;
 
-  --muted: 211 59% 15%;
-  --muted-foreground: 211 28% 65%;
+  --muted: 192 80% 19.6%;
+  --muted-foreground: 198.2 69.9% 77.8%;
 
-  --accent: 358 100% 67%;
-  --accent-foreground: 213 69% 10%;
+  --accent: 198.2 69.9% 77.8%;
+  --accent-foreground: 210 64.5% 12.2%;
 
-  --destructive: 358 100% 67%;
-  --destructive-foreground: 213 69% 10%;
+  --destructive: 4.5 58.4% 44.3%;
+  --destructive-foreground: 42 55.6% 92.9%;
 
-  --chart-1: 191 100% 50%;
-  --chart-2: 358 100% 67%;
-  --chart-3: 43 100% 51%;
-  --chart-4: 211 28% 65%;
-  --chart-5: 0 0% 100%;
+  --chart-1: 186.5 77.1% 44.5%;
+  --chart-2: 179.5 79.7% 27.1%;
+  --chart-3: 30 53.8% 54.1%;
+  --chart-4: 198.2 69.9% 77.8%;
+  --chart-5: 42 55.6% 92.9%;
+}
+
+.dark :is(input, textarea, select)[aria-invalid="true"] {
+  border-color: var(--river-error) !important;
+  background-color: var(--river-cream) !important;
+  color: var(--river-navy) !important;
+}
+.dark [data-slot="input-group"]:has([aria-invalid="true"]) {
+  border-color: var(--river-error) !important;
+  background-color: var(--river-cream) !important;
+  color: var(--river-navy) !important;
 }
 
 @layer base {
@@ -333,8 +351,11 @@
   }
 
   :focus-visible {
-    outline: 3px solid var(--nk-cyan);
+    outline: 3px solid var(--river-deep);
     outline-offset: 3px;
+  }
+  .dark :focus-visible {
+    outline-color: var(--river-mist);
   }
 }
 
@@ -471,9 +492,9 @@
 }
 .nia-quick-prompt:hover,
 .nia-quick-prompt:active {
-  background: rgba(29, 158, 117, 0.1);
-  border-color: rgba(29, 158, 117, 0.4);
-  color: #0A6B4E;
+  background: color-mix(in srgb, var(--river-teal) 10%, transparent);
+  border-color: color-mix(in srgb, var(--river-teal) 40%, transparent);
+  color: var(--river-deep);
 }
 
 /* Diaspora Globe map — hide the Mapbox wordmark watermark control.

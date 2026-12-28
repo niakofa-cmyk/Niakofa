@@ -475,7 +475,7 @@ export function BottomNav() {
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0, opacity: 0 }}
                 transition={{ type: "spring", stiffness: 400, damping: 20 }}
-                className="nk-river-badge absolute -top-1 -right-1 min-w-[16px] h-4 px-1 flex items-center justify-center bg-destructive rounded-full border border-background"
+                className="nk-river-badge absolute -top-1 -right-1 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full border border-background"
               >
                 <span className="text-[9px] font-black leading-none">
                   {unreadCount > 9 ? "9+" : unreadCount}

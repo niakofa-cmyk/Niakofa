@@ -3,8 +3,8 @@ export const COLOR_MODE_KEY = "niakofa-color-mode";
 export type ColorMode = "dark" | "light";
 
 const COLOR_MODE_COLORS: Record<ColorMode, { background: string; foreground: string }> = {
-  dark: { background: "#08182b", foreground: "#ffffff" },
-  light: { background: "#f8fafc", foreground: "#08182b" },
+  dark: { background: "#0B1F33", foreground: "#F7F1E3" },
+  light: { background: "#F7F1E3", foreground: "#0B1F33" },
 };
 
 export function readColorMode(): ColorMode {

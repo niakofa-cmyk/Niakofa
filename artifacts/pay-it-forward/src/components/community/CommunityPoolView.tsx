@@ -216,12 +216,12 @@ export function CommunityPoolView() {
       </section>
 
       {success && (
-        <p className="rounded-2xl border border-green-500/30 bg-green-500/10 p-3 text-sm font-medium" role="status">
+        <p className="rounded-2xl border border-success bg-success p-3 text-sm font-medium text-success-foreground" role="status">
           {success}
         </p>
       )}
       {contributeError && (
-        <p className="rounded-2xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive" role="alert">
+        <p className="rounded-2xl border border-destructive bg-destructive p-3 text-sm text-destructive-foreground" role="alert">
           {contributeError}
         </p>
       )}
@@ -254,7 +254,7 @@ export function CommunityPoolView() {
                     })}
                   </div>
                 </div>
-                <span className={`shrink-0 font-black ${entry.amount >= 0 ? "text-green-400" : ""}`}>
+                <span className={`shrink-0 font-black ${entry.amount >= 0 ? "inline-flex rounded-full bg-success px-2 py-0.5 text-success-foreground" : ""}`}>
                   {entry.amount >= 0 ? "+" : "−"}{money(Math.abs(entry.amount))}
                 </span>
               </li>
