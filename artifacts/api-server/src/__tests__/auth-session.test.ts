@@ -17,6 +17,7 @@ jest.unstable_mockModule("@workspace/db", () => ({
     is_suspended: "is_suspended",
     trust_score: "trust_score",
     approval_status: "approval_status",
+    deletion_status: "deletion_status",
   },
 }));
 
@@ -103,6 +104,37 @@ describe("session authentication runtime contract", () => {
     expect(res.status).toHaveBeenCalledWith(401);
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error_code: "TOKEN_REVOKED" }));
     expect(next).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["suspended", { is_suspended: true, trust_score: 50, deletion_status: "active" }],
+    ["banned", { is_suspended: false, trust_score: -1, deletion_status: "active" }],
+    ["pending deletion", { is_suspended: false, trust_score: 50, deletion_status: "pending_purge" }],
+  ])("rejects a %s account on requireAuth even with a current token version", async (_label, account) => {
+    db.limit.mockResolvedValueOnce([{ ...account, token_version: 0 }]);
+    const req = { authenticatedUserId: 42, authenticatedTokenVersion: 0 } as never;
+    const res = responseMock();
+    const next = jest.fn();
+
+    await requireAuth(req, res, next);
+
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error_code: "ACCOUNT_SUSPENDED" }));
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it("allows a pending-approval account through requireAuth (status polling)", async () => {
+    db.limit.mockResolvedValueOnce([{
+      token_version: 0, is_suspended: false, trust_score: 50, deletion_status: "active",
+    }]);
+    const req = { authenticatedUserId: 42, authenticatedTokenVersion: 0 } as never;
+    const res = responseMock();
+    const next = jest.fn();
+
+    await requireAuth(req, res, next);
+
+    expect(next).toHaveBeenCalled();
+    expect(res.status).not.toHaveBeenCalled();
   });
 
   it.each([

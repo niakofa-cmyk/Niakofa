@@ -108,7 +108,15 @@ export function parseAuth(req: Request, _res: Response, next: NextFunction): voi
   next();
 }
 
-/** Express middleware — rejects with 401 if no valid Bearer token or revoked session. */
+/** Express middleware — rejects with 401 if no valid Bearer token or revoked
+ *  session, and with 403 if the account is suspended, banned, or pending
+ *  deletion. The standing check belongs here, not only in requireApproved /
+ *  requireAdmin: suspension now bumps token_version, but tokens issued
+ *  before that revocation existed (30-day TTL) — or by any future path that
+ *  flips standing without bumping — would otherwise keep every
+ *  requireAuth-only route (profile, settings, request messages, password
+ *  change) until expiry. Pending-approval accounts are NOT blocked here:
+ *  they legitimately poll /users/me while awaiting review. */
 export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
   if (!req.authenticatedUserId) {
     res.status(401).json({ error: "Unauthorized — valid Bearer token required" });
@@ -116,13 +124,27 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   }
   try {
     const [user] = await db
-      .select({ token_version: usersTable.token_version })
+      .select({
+        token_version: usersTable.token_version,
+        is_suspended: usersTable.is_suspended,
+        trust_score: usersTable.trust_score,
+        deletion_status: usersTable.deletion_status,
+      })
       .from(usersTable)
       .where(eq(usersTable.id, req.authenticatedUserId))
       .limit(1);
     if (!user || req.authenticatedTokenVersion === undefined ||
         req.authenticatedTokenVersion !== user.token_version) {
       res.status(401).json({ error: "Session expired — please log in again", error_code: "TOKEN_REVOKED" });
+      return;
+    }
+    if (user.is_suspended
+        || (user.trust_score !== null && user.trust_score !== undefined && user.trust_score <= -1)
+        || (user.deletion_status && user.deletion_status !== "active")) {
+      res.status(403).json({
+        error: "Your account has been suspended. Please contact support@niakofa.com.",
+        error_code: "ACCOUNT_SUSPENDED",
+      });
       return;
     }
     next();

@@ -839,12 +839,25 @@ export function initWebSocketServer(server: HttpServer): WebSocketServer {
           if (userId && token) {
             const { userId: verifiedId, valid, tokenVersion } = verifyToken(token);
             const [currentUser] = valid && verifiedId === userId
-              ? await db.select({ token_version: usersTable.token_version })
+              ? await db.select({
+                  token_version: usersTable.token_version,
+                  is_suspended: usersTable.is_suspended,
+                  trust_score: usersTable.trust_score,
+                  deletion_status: usersTable.deletion_status,
+                })
                 .from(usersTable)
                 .where(eq(usersTable.id, userId))
                 .limit(1)
               : [];
-            if (valid && verifiedId === userId && currentUser
+            // Standing mirrors requireAuth: a suspended/banned or
+            // pending-deletion account must not register for targeted
+            // realtime events (chat, payments) on a pre-revocation token.
+            const inGoodStanding = currentUser
+              && !currentUser.is_suspended
+              && !(currentUser.trust_score !== null && currentUser.trust_score !== undefined
+                && currentUser.trust_score <= -1)
+              && (!currentUser.deletion_status || currentUser.deletion_status === "active");
+            if (valid && verifiedId === userId && currentUser && inGoodStanding
               && tokenVersion !== undefined && tokenVersion === currentUser.token_version) {
               registeredUserId = userId;
               // Mark socket as authenticated so broadcast() includes it and the

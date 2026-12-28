@@ -100,6 +100,29 @@ describe("session revocation and spendable pool reconciliation contracts", () =>
     expect(standingAt).toBeLessThan(mintAt);
   });
 
+  it("requireAuth and WS registration reject suspended/banned accounts outright", async () => {
+    // Suspension bumps token_version now, but tokens issued before that
+    // revocation existed keep a matching version for up to 30 days.
+    // requireAuth (every authenticated HTTP route) and WS registration
+    // (targeted realtime events) must check standing directly, mirroring
+    // requireAdmin — not rely on the bump alone.
+    const [auth, wsHub] = await Promise.all([
+      fs.readFile(authPath, "utf8"),
+      fs.readFile(wsHubPath, "utf8"),
+    ]);
+    const requireAuth = auth.slice(
+      auth.indexOf("export async function requireAuth"),
+      auth.indexOf("/**", auth.indexOf("export async function requireAuth") + 10),
+    );
+    expect(requireAuth).toMatch(/is_suspended: usersTable\.is_suspended/);
+    expect(requireAuth).toMatch(/deletion_status: usersTable\.deletion_status/);
+    expect(requireAuth).toMatch(/user\.is_suspended/);
+    expect(requireAuth).toMatch(/user\.trust_score <= -1/);
+    expect(requireAuth).toMatch(/error_code: "ACCOUNT_SUSPENDED"/);
+    expect(wsHub).toMatch(/is_suspended: usersTable\.is_suspended/);
+    expect(wsHub).toMatch(/inGoodStanding/);
+  });
+
   it("keeps platform balance diagnostics separate from pool transaction reconciliation", async () => {
     const [pool, drift] = await Promise.all([
       fs.readFile(poolPath, "utf8"),
