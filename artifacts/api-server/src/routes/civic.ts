@@ -539,27 +539,57 @@ router.get("/civic/resources/nearby", generalApiLimiter, async (req, res) => {
 // (with a comment anticipating this exact admin review route) but was never
 // wired up. Now actually persists, and the admin routes below make the
 // review queue real.
-// Security: requireAuth prevents anonymous actors from spamming the review queue.
-router.post("/civic/suggestions", requireAuth, generalApiLimiter, async (req, res) => {
-  const { name, category, description, phone, website } = req.body as {
-    name?: string; category?: string; description?: string; phone?: string; website?: string;
+// Security: requireApproved keeps pending/denied accounts from spamming the
+// admin review queue (the only frontend caller is the approved gov-sponsor
+// settings-change form), and every field is type-checked and length-bounded
+// so a suggestion cannot store unbounded text in the queue.
+const CIVIC_SUGGESTION_LIMITS = {
+  name: 200,
+  category: 100,
+  description: 2000,
+  phone: 50,
+  website: 500,
+} as const;
+
+router.post("/civic/suggestions", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const fields: Record<keyof typeof CIVIC_SUGGESTION_LIMITS, string | null> = {
+    name: null,
+    category: null,
+    description: null,
+    phone: null,
+    website: null,
   };
-  if (!name?.trim()) return res.status(400).json({ error: "name is required" });
+  for (const [field, limit] of Object.entries(CIVIC_SUGGESTION_LIMITS) as Array<
+    [keyof typeof CIVIC_SUGGESTION_LIMITS, number]
+  >) {
+    const value = body[field];
+    if (value == null) continue;
+    if (typeof value !== "string") {
+      return res.status(400).json({ error: `${field} must be a string` });
+    }
+    const trimmed = value.trim();
+    if (trimmed.length > limit) {
+      return res.status(400).json({ error: `${field} must be ${limit} characters or fewer` });
+    }
+    fields[field] = trimmed || null;
+  }
+  if (!fields.name) return res.status(400).json({ error: "name is required" });
 
   try {
     const [row] = await db.insert(civicSuggestionsTable).values({
-      name: name.trim(),
-      category: category?.trim() || null,
-      description: description?.trim() || null,
-      phone: phone?.trim() || null,
-      website: website?.trim() || null,
+      name: fields.name,
+      category: fields.category,
+      description: fields.description,
+      phone: fields.phone,
+      website: fields.website,
       status: "pending",
     }).returning();
 
-    logger.info({ id: row?.id, name, category }, "civic resource suggestion saved");
+    logger.info({ id: row?.id, name: fields.name, category: fields.category }, "civic resource suggestion saved");
     return res.json({ ok: true, message: "Thank you — your suggestion will be reviewed by the Niakofa team." });
   } catch (err) {
-    logger.error({ err, name, category }, "civic: failed to save suggestion");
+    logger.error({ err, name: fields.name, category: fields.category }, "civic: failed to save suggestion");
     return res.status(500).json({ error: "Failed to save suggestion" });
   }
 });
