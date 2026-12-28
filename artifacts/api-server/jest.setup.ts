@@ -11,12 +11,15 @@ const contentModerationMigrationRuntime = process.env.CONTENT_MODERATION_MIGRATI
 const contentModerationRuntime = process.env.CONTENT_MODERATION_RUNTIME_TEST === "1";
 const communityMediaRuntime = process.env.COMMUNITY_MEDIA_API_RUNTIME_TEST === "1";
 const claimRaceRuntime = process.env.REQUEST_CLAIM_RACE_RUNTIME_TEST === "1";
+const cancellationRematchRuntime = process.env.REQUEST_CANCELLATION_REMATCH_RUNTIME_TEST === "1";
 const strictLocalRuntime = helperTrackingPrivacyRuntime || gratitudePrivacyRuntime
   || authorizationMatrixRuntime || contentModerationMigrationRuntime || contentModerationRuntime;
-if (strictLocalRuntime || communityMediaRuntime || claimRaceRuntime) {
+if (strictLocalRuntime || communityMediaRuntime || claimRaceRuntime || cancellationRematchRuntime) {
   const localDatabaseUrl = claimRaceRuntime
     ? process.env.CLAIM_RACE_RUNTIME_TEST_DATABASE_URL
-    : process.env.DATABASE_URL;
+    : cancellationRematchRuntime
+      ? process.env.CANCELLATION_REMATCH_RUNTIME_TEST_DATABASE_URL
+      : process.env.DATABASE_URL;
   const databaseUrl = localDatabaseUrl ? new URL(localDatabaseUrl) : null;
   // The community-media CI regression runs against a disposable loopback
   // database with a random port and a niakofa_moments_test_<pid> name, so it
@@ -34,6 +37,11 @@ if (strictLocalRuntime || communityMediaRuntime || claimRaceRuntime) {
         && /^niakofa_claim_race_test_[A-Za-z0-9_]+$/.test(databaseName)
         && Number(databaseUrl.port) > 1024
         && Number(databaseUrl.port) <= 65535
+    : cancellationRematchRuntime
+      ? databaseUrl?.hostname === "127.0.0.1"
+        && /^niakofa_cancellation_rematch_test_[A-Za-z0-9_]+$/.test(databaseName)
+        && Number(databaseUrl.port) > 1024
+        && Number(databaseUrl.port) <= 65535
     : !!databaseUrl
       && loopbackHosts.has(databaseUrl.hostname)
       && /(^|[-_])(dev|test)([-_]|$)/i.test(databaseName);
@@ -44,6 +52,8 @@ if (strictLocalRuntime || communityMediaRuntime || claimRaceRuntime) {
       ? "The API privacy runtime suites are restricted to local niakofa_dev on 127.0.0.1:55432."
       : claimRaceRuntime
         ? "The claim race runtime suite requires its isolated loopback niakofa_claim_race_test_* database."
+      : cancellationRematchRuntime
+        ? "The cancellation/rematch runtime suite requires its isolated loopback niakofa_cancellation_rematch_test_* database."
       : "The community media runtime suite requires its disposable loopback test database.");
   }
   process.env.DATABASE_URL = localDatabaseUrl;

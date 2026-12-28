@@ -1677,12 +1677,28 @@ router.post("/requests/:id/cancel", requireAuth, async (req, res) => {
       travel_authorization_max_cents: requestsTable.travel_authorization_max_cents,
       travel_authorization_expires_at: requestsTable.travel_authorization_expires_at,
       helper_cancelled_at: requestsTable.helper_cancelled_at,
+      last_cancelled_by_helper_id: requestsTable.last_cancelled_by_helper_id,
+      rematch_deadline: requestsTable.rematch_deadline,
     })
     .from(requestsTable)
     .where(eq(requestsTable.id, requestId))
     .limit(1);
 
   if (!existing) return res.status(404).json({ error: "Request not found" });
+  const alreadyReleasedByCaller = existing.last_cancelled_by_helper_id === callerId
+    && existing.helper_cancelled_at !== null
+    && (
+      existing.status === "helper_cancelled_pending_choice"
+      || (existing.status === "open" && existing.rematch_deadline !== null)
+      || existing.status === "cancelled"
+    );
+  if (alreadyReleasedByCaller) {
+    return res.json({
+      id: requestId,
+      idempotent: true,
+      message: "This helper release was already recorded.",
+    });
+  }
   if (existing.status === "completed") {
     return res.status(409).json({ error: "Cannot cancel a completed request." });
   }

@@ -3,7 +3,7 @@
 **Status: local synthetic/code evidence only. This is not a production certification.**
 
 Evidence date: 2026-12-27. Application source reviewed at
-`8e982e42ece7bbb5d5d517391f4bc4b2883eb21a` before this test/documentation
+`15cfea3d0931d62bc811a56e9f29237fb424906f` before this test/documentation
 update. No production data, real payments, or real arrival evidence was used.
 
 ## Current matrix
@@ -16,8 +16,8 @@ update. No production data, real payments, or real arrival evidence was used.
 | Blocked pairs and helper mode | The claim route has no reciprocal blocked-pair check and does not require `helper_mode_active`; the UI toggle is not server authorization. | Unresolved policy gaps. No behavior was changed. |
 | Identity and business accounts | `sensitive-helper-gate.test.ts` covers the Verified-tier plus identity/background-clearance gate. It applies to childcare, senior care, and medical categories; other categories do not use this gate. | Sensitive-category tests pass. No separate business-account claim rule was found. Broader identity rules remain a policy decision. |
 | Payment authorization | Personal immediate-pay requests with an amount due remain `pending_payment` until the payment and any required travel authorization are confirmed; claim requires `open`. Emergency requests follow the existing no-checkout-delay path. `stripe-money-moving.test.ts` exercises mocked webhook ordering, replay, and held-request release. | Source and mocked/test-only payment checks reviewed. No real Stripe charge, authorization, or payout was attempted; no direct claim-versus-pending-payment integration test was found. |
-| Cancellation and rematch | Helper release clears the assignment/progress fields and reopens the request; requester withdrawal closes it. The route sends nearby-helper rematch notices and a requester notice. `cancellation-policy.test.ts` covers settlement rules; `cancellation-lifecycle.test.ts` covers timeout/refund transitions. | Source, policy, and worker tests pass. No focused API test currently exercises helper release, rematch delivery, and reassignment end to end. |
-| Dispatch socket updates | `REQUEST_ACCEPTED`/`request_updated` remain authenticated dispatch broadcasts so map/list clients can refresh. The broadcast serializer removes exact request coordinates and private fields before live delivery or replay. | Kept as the approved dispatch behavior for this matrix. These sanitized status frames are not participant-private notifications. |
+| Cancellation and rematch | `POST /requests/:id/cancel` records a 5-minute requester-choice window and sends the requester a private notice. A repeat release by the same helper receives a minimal idempotent acknowledgement without resending the notice or incrementing the no-show count. Rematch clears the former helper and arrival fix, reopens for 15 minutes, excludes the former helper from nearby push, and lets a replacement helper claim. | The disposable API runtime suite covers before-arrival and synthetic after-arrival/pre-work release, rematch/reassignment, requester-only exact destination, unchanged travel authorization, full service refund settlement, 5-minute timeout, 15-minute expiry, retry idempotence, and forged/signed-out actor denials. All payment-provider calls are test doubles. |
+| Dispatch socket updates | `REQUEST_ACCEPTED`/`request_updated` remain authenticated dispatch broadcasts so map/list clients can refresh. The broadcast serializer removes exact request coordinates and private fields before live delivery or replay; persisted replay audiences contain the requester and newly assigned helper, not the former helper or unrelated actor. | The cancellation/rematch runtime test verifies sanitized payloads and replay audience IDs. These status frames remain approved dispatch updates, not participant-private notifications. |
 | Exact helper tracking | `helper_location` is sent only to requesters of active matched requests. `helper-tracking-privacy.test.ts` checks target eligibility, forged/ambiguous matches, sanitization, and replay boundaries. `helper-tracking-privacy.integration.test.ts` runs synthetic local accounts and verifies exact fixes reach only the matched requester, stop after cancellation/completion, and are not replayed. | Focused unit and local runtime tests pass. The synthetic suspended account is expected to be rejected at WebSocket registration. |
 | Emergency destination and arrival GPS | HTTP serialization allows exact emergency destination coordinates only to the requester, active admin, or eligible matched helper; unrelated viewers receive fuzzed coordinates. Request broadcasts fuzz coordinates and strip arrival GPS. | Unit and local runtime privacy tests pass. This does not certify real arrival evidence. |
 
@@ -54,7 +54,27 @@ synthetic claim route, then removed the temporary cluster. The new
 - Cancelled, completed, and expired requests plus malformed/unknown IDs: rejected without side effects.
 - Forged body IDs: ignored; authenticated helper and URL request remain authoritative.
 
-The full gates after the claim-race test and matrix update passed:
+`bash scripts/run-request-cancellation-rematch-runtime.sh` created a separate
+disposable loopback PostgreSQL database, applied the existing migrations there,
+ran the synthetic cancellation/rematch routes and lifecycle worker, then
+removed the temporary cluster. `request-cancellation-rematch-runtime.integration.test.ts`
+passed **6 tests**:
+
+- Pre-arrival helper release retry preserves state and does not duplicate the requester notice or no-show increment.
+- Synthetic arrival followed by pre-work release/rematch lets a new helper claim; only the requester and current helper get exact coordinates.
+- Realtime replay strips exact/arrival coordinates and excludes the former helper and unrelated actor from the replay audience.
+- Requester cancellation settles the full service refund once across duplicate choice requests; the refund uses an idempotency key and the helper receives no payout/travel reimbursement.
+- Controlled 5-minute choice timeout and 15-minute rematch expiry each cancel/refund once, even when the lifecycle worker runs again.
+- Replacement-helper claims after requester cancellation or either completed timeout fail with 409.
+- Signed-out and unrelated forged release/choice attempts fail without changing the request or initiating a refund.
+
+The focused API run
+`cancellation-policy.test.ts cancellation-lifecycle.test.ts stripe-money-moving.test.ts`
+passed **3 suites / 48 tests**. The Stripe suite includes
+“applies a redelivered partial cancellation refund only once”; every provider
+call in the runtime suite is a local fake, not a real payment.
+
+The prior full gates after the claim-race test and matrix update passed:
 
 - API: 161 suites passed, 8 skipped; 1,077 tests passed, 26 skipped.
 - API new-endpoint checks: 19 tests passed.
@@ -62,13 +82,21 @@ The full gates after the claim-race test and matrix update passed:
 - Frontend: 757 tests passed.
 - Typecheck, lint, and build passed. Lint's contract checks passed 13 tests.
 
+The full gates for this cancellation/rematch evidence update also passed:
+
+- API: 162 suites passed, 9 skipped; 1,078 tests passed, 32 skipped.
+- API new-endpoint checks: 19 tests passed.
+- API utility/build-metadata checks: 20 tests passed.
+- Frontend: 757 tests passed.
+- Lint passed, including all 13 lint-contract tests.
+- Root build passed; its first step completed the workspace typecheck before building the application packages.
+
 ## Still not certified
 
 - Production run on the served commit; no production accounts or data were used.
 - Real card payment, travel authorization, payout, or refund; Stripe checks above are mocked.
 - Real arrival/GPS evidence or physical-device notification/live-update acceptance.
-- Dedicated route tests for pending/suspended claim actors, claim rate limiting,
-  and helper cancellation/rematch.
+- Dedicated route tests for pending/suspended claim actors and claim rate limiting.
 - Community Pool region blocking beyond the focused decision-unit tests.
 
 ## Policy gaps retained without implementation
