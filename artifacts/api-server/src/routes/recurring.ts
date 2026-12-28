@@ -473,7 +473,7 @@ router.get("/recurring/matched-helpers", requireAuth, requireApproved, async (re
       name: h.name,
       avatar_url: h.avatar_url,
       trust_score: isFeatureEnabled("REWARDS") ? h.trust_score : null,
-      help_count: h.help_count,
+      help_count: isFeatureEnabled("REWARDS") ? h.help_count : undefined,
       helper_bio: h.helper_bio,
       helper_skills: h.helper_skills,
       identity_verified: h.identity_verified,

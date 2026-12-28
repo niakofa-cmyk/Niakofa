@@ -102,7 +102,7 @@ router.get("/helpers/online", requireAuth, requireApproved, async (req, res) => 
         lng: fLng,
         heading: h.heading,
         trust_score: isFeatureEnabled("REWARDS") ? h.trust_score : null,
-        help_count: h.help_count,
+        help_count: isFeatureEnabled("REWARDS") ? h.help_count : undefined,
         is_online: true,
         active_request_id: null,
         distance_miles: dist === null ? null : Math.round(dist * 10) / 10,
@@ -160,14 +160,15 @@ router.get("/helpers/:id", requireAuth, async (req, res) => {
     return res.status(404).json({ error: "Helper not found" });
   }
 
+  const showRewardMetrics = isFeatureEnabled("REWARDS") || req.authenticatedUserId === helper.id;
   return res.json({
     id: helper.id,
     name: helper.name,
     avatar_url: helper.avatar_url,
     helper_bio: helper.helper_bio ?? null,
     helper_skills: helper.helper_skills ?? [],
-    trust_score: isFeatureEnabled("REWARDS") || req.authenticatedUserId === helper.id ? helper.trust_score ?? 0 : null,
-    help_count: helper.help_count ?? 0,
+    trust_score: showRewardMetrics ? helper.trust_score ?? 0 : null,
+    help_count: showRewardMetrics ? (helper.help_count ?? 0) : undefined,
     is_online: helper.helper_mode_active,
   });
 });

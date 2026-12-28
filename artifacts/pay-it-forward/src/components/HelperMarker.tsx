@@ -182,7 +182,7 @@ function HelperMarkerImpl({ helper }: HelperMarkerProps) {
           `}</style>
           <div className="bg-card/95 backdrop-blur-md border border-border rounded-xl px-3 py-2 shadow-2xl">
             <div className="text-xs font-bold truncate">{helper.name}</div>
-            {(isLaunchFeatureEnabled("rewards") && helper.trust_score != null) || helper.help_count != null ? (
+            {isLaunchFeatureEnabled("rewards") && (helper.trust_score != null || helper.help_count != null) ? (
               <div className="text-[10px] text-muted-foreground">
                 {isLaunchFeatureEnabled("rewards") && helper.trust_score != null ? `${helper.trust_score}% trust · ` : ""}
                 {helper.help_count ?? 0} helps

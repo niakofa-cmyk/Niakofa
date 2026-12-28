@@ -112,6 +112,16 @@ jest.unstable_mockModule("drizzle-orm", () => ({
   isNotNull: jest.fn(),
 }));
 
+jest.unstable_mockModule("../lib/launch-flags.js", () => ({
+  isFeatureEnabled: jest.fn().mockReturnValue(false),
+}));
+jest.unstable_mockModule("../lib/profile-visibility.js", () => ({
+  isProfileLookupHidden: jest.fn().mockResolvedValue(false),
+}));
+jest.unstable_mockModule("../lib/leader-tier.js", () => ({
+  tierHistoryWithoutLeaderBonus: jest.fn((_userId: number, tier: string | null) => tier),
+}));
+
 jest.unstable_mockModule("../lib/ws-hub.js", () => ({
   broadcast: jest.fn(),
   broadcastRequestEvent: jest.fn(),
@@ -336,6 +346,41 @@ describe("user profile responses", () => {
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ id: 42, name: "Profile Fixture", community_id: 10 });
     expectPrivateFieldsOmitted(res.body);
+  });
+
+  it("omits public reward counters for another member but keeps the owner's private history", async () => {
+    const rewardProfile = {
+      id: 42,
+      name: "Profile Fixture",
+      trust_score: 88,
+      help_count: 17,
+      no_show_count: 2,
+      highest_tier_reached: "trusted",
+      identity_verified: false,
+      background_check_status: "not_started",
+    };
+
+    mockDb.limit.mockResolvedValueOnce([{ ...rewardProfile, id: 99 }]);
+    const publicProfile = await request(app)
+      .get("/api/users/99/public")
+      .set("Authorization", "Bearer test");
+    expect(publicProfile.status).toBe(200);
+    expect(publicProfile.body.trust_score).toBeNull();
+    expect(publicProfile.body.highest_tier_reached).toBeNull();
+    expect(publicProfile.body).not.toHaveProperty("help_count");
+    expect(publicProfile.body).not.toHaveProperty("no_show_count");
+
+    mockDb.limit.mockResolvedValueOnce([rewardProfile]);
+    const ownerProfile = await request(app)
+      .get("/api/users/42/public")
+      .set("Authorization", "Bearer test");
+    expect(ownerProfile.status).toBe(200);
+    expect(ownerProfile.body).toMatchObject({
+      trust_score: 88,
+      help_count: 17,
+      no_show_count: 2,
+      highest_tier_reached: "trusted",
+    });
   });
 
   it("omits credential and internal fields from PATCH /api/users/:id", async () => {

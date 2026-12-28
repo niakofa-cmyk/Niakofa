@@ -133,51 +133,53 @@ export default function HelperProfileScreen() {
           )}
         </motion.div>
 
-        {/* Trust stays behind the existing rewards gate. */}
-        <div className={`grid gap-3 ${isLaunchFeatureEnabled("rewards") ? "grid-cols-2" : "grid-cols-1"}`}>
-          {[
-            { label: "Helps", value: helper.help_count ?? 0, color: "text-primary", icon: Heart },
-            { label: "Trust", value: `${(helper.trust_score ?? 0).toFixed(0)}%`, color: "text-green-400", icon: Star },
-          ].filter(({ label }) => label === "Helps" || isLaunchFeatureEnabled("rewards")).map(({ label, value, color, icon: Icon }) => (
-            <div key={label} className="bg-card border border-border rounded-2xl p-3 text-center">
-              <Icon className={`w-4 h-4 ${color} mx-auto mb-1`} />
-              <div className={`text-xl font-black ${color}`}>{value}</div>
-              <div className="text-[10px] text-muted-foreground uppercase tracking-wider">{label}</div>
-            </div>
-          ))}
-        </div>
+        {isLaunchFeatureEnabled("rewards") && (
+          <div className="grid gap-3 grid-cols-2">
+            {[
+              { label: "Helps", value: helper.help_count ?? 0, color: "text-primary", icon: Heart },
+              { label: "Trust", value: `${(helper.trust_score ?? 0).toFixed(0)}%`, color: "text-green-400", icon: Star },
+            ].map(({ label, value, color, icon: Icon }) => (
+              <div key={label} className="bg-card border border-border rounded-2xl p-3 text-center">
+                <Icon className={`w-4 h-4 ${color} mx-auto mb-1`} />
+                <div className={`text-xl font-black ${color}`}>{value}</div>
+                <div className="text-[10px] text-muted-foreground uppercase tracking-wider">{label}</div>
+              </div>
+            ))}
+          </div>
+        )}
 
-        {/* Reliability / No-show history */}
-        <div className={`rounded-2xl p-4 border ${noShowCount === 0 ? "bg-green-500/5 border-green-500/20" : noShowCount <= 2 ? "bg-yellow-500/5 border-yellow-500/20" : "bg-red-500/5 border-red-500/20"}`}>
-          <div className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-3 flex items-center gap-1.5">
-            <Award className="w-3.5 h-3.5" /> Reliability
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="text-center">
-              <div className={`text-2xl font-black ${noShowCount === 0 ? "text-green-400" : noShowCount <= 2 ? "text-yellow-400" : "text-red-400"}`}>
-                {noShowCount}
+        {isLaunchFeatureEnabled("rewards") && (
+          <div className={`rounded-2xl p-4 border ${noShowCount === 0 ? "bg-green-500/5 border-green-500/20" : noShowCount <= 2 ? "bg-yellow-500/5 border-yellow-500/20" : "bg-red-500/5 border-red-500/20"}`}>
+            <div className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-3 flex items-center gap-1.5">
+              <Award className="w-3.5 h-3.5" /> Reliability
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="text-center">
+                <div className={`text-2xl font-black ${noShowCount === 0 ? "text-green-400" : noShowCount <= 2 ? "text-yellow-400" : "text-red-400"}`}>
+                  {noShowCount}
+                </div>
+                <div className="text-[10px] text-muted-foreground mt-0.5 flex items-center justify-center gap-1">
+                  {noShowCount > 0 && <AlertTriangle className="w-3 h-3 text-yellow-400 shrink-0" />}
+                  No-shows
+                </div>
               </div>
-              <div className="text-[10px] text-muted-foreground mt-0.5 flex items-center justify-center gap-1">
-                {noShowCount > 0 && <AlertTriangle className="w-3 h-3 text-yellow-400 shrink-0" />}
-                No-shows
+              <div className="text-center">
+                <div className={`text-2xl font-black ${completionRate === null ? "text-muted-foreground" : completionRate >= 90 ? "text-green-400" : completionRate >= 70 ? "text-yellow-400" : "text-red-400"}`}>
+                  {completionRate !== null ? `${completionRate}%` : "—"}
+                </div>
+                <div className="text-[10px] text-muted-foreground mt-0.5">Completion rate</div>
               </div>
             </div>
-            <div className="text-center">
-              <div className={`text-2xl font-black ${completionRate === null ? "text-muted-foreground" : completionRate >= 90 ? "text-green-400" : completionRate >= 70 ? "text-yellow-400" : "text-red-400"}`}>
-                {completionRate !== null ? `${completionRate}%` : "—"}
-              </div>
-              <div className="text-[10px] text-muted-foreground mt-0.5">Completion rate</div>
-            </div>
+            {noShowCount === 0 && (
+              <div className="mt-2 text-xs text-green-500 font-bold text-center">✓ Never abandoned a request</div>
+            )}
+            {noShowCount > 0 && (
+              <p className="mt-2 text-[10px] text-muted-foreground leading-relaxed">
+                A no-show is recorded when a helper claims a request then cancels before completing it. Life happens — context matters.
+              </p>
+            )}
           </div>
-          {noShowCount === 0 && (
-            <div className="mt-2 text-xs text-green-500 font-bold text-center">✓ Never abandoned a request</div>
-          )}
-          {noShowCount > 0 && (
-            <p className="mt-2 text-[10px] text-muted-foreground leading-relaxed">
-              A no-show is recorded when a helper claims a request then cancels before completing it. Life happens — context matters.
-            </p>
-          )}
-        </div>
+        )}
 
         {/* Languages */}
         {helper.helper_languages && helper.helper_languages.length > 0 && (

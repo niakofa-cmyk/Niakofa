@@ -577,7 +577,7 @@ router.get("/users/:id/public", requireAuth, resolveMeParam, async (req, res) =>
   }
   // Return only public-safe fields — never email, password, lat/lng, tokens,
   // or any admin/moderation field.
-  // With rewards off, scores and tiers are private to their owner.
+  // With rewards off, scores, counts, and tiers are private to their owner.
   const showScores = isFeatureEnabled("REWARDS") || callerId === id;
   return res.json({
     id: user.id,
@@ -587,9 +587,8 @@ router.get("/users/:id/public", requireAuth, resolveMeParam, async (req, res) =>
     neighborhood: user.neighborhood,
     city: user.city,
     trust_score: showScores ? user.trust_score : null,
-    help_count: user.help_count,
-    // Reliability signals — exposed so requesters can make informed choices
-    no_show_count: user.no_show_count ?? 0,
+    help_count: showScores ? user.help_count : undefined,
+    no_show_count: showScores ? (user.no_show_count ?? 0) : undefined,
     // Tier + verification
     highest_tier_reached: showScores ? await tierHistoryWithoutLeaderBonus(user.id, user.highest_tier_reached) : null,
     identity_verified: user.identity_verified,

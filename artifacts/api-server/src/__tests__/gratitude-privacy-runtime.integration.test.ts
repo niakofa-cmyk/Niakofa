@@ -33,7 +33,12 @@ function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function openSocket(url: string, userId?: number, token?: string): Promise<SyntheticSocket> {
+function openSocket(
+  url: string,
+  userId?: number,
+  token?: string,
+  registration: "accepted" | "rejected" = "accepted",
+): Promise<SyntheticSocket> {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(url);
     const events: CapturedEvent[] = [];
@@ -52,9 +57,11 @@ function openSocket(url: string, userId?: number, token?: string): Promise<Synth
       void waitUntil(() => events.some((event) => event.type === "connected"))
         .then(() => userId === undefined
           ? undefined
-          : waitUntil(() => events.some((event) =>
-            event.type === "presence_update" && event.payload?.user_id === userId
-          )))
+          : registration === "rejected"
+            ? waitUntil(() => events.some((event) => event.type === "error"))
+            : waitUntil(() => events.some((event) =>
+              event.type === "presence_update" && event.payload?.user_id === userId
+            )))
         .then(() => resolve({ socket, events }))
         .catch(reject);
     });
@@ -119,8 +126,8 @@ suite("synthetic private gratitude runtime privacy", () => {
     return rows[0].id;
   }
 
-  async function connect(key: string): Promise<SyntheticSocket> {
-    const client = await openSocket(socketUrl, users[key], tokens[key]);
+  async function connect(key: string, registration: "accepted" | "rejected" = "accepted"): Promise<SyntheticSocket> {
+    const client = await openSocket(socketUrl, users[key], tokens[key], registration);
     sockets.push(client);
     return client;
   }
@@ -248,7 +255,7 @@ suite("synthetic private gratitude runtime privacy", () => {
     await wait(2100);
     const unrelatedSocket = await connect("unrelated");
     await wait(2100);
-    const suspendedHelperSocket = await connect("suspendedHelper");
+    const suspendedHelperSocket = await connect("suspendedHelper", "rejected");
 
     const uniqueMessage = `Synthetic private thanks ${Date.now()}`;
     const created = await request(app)

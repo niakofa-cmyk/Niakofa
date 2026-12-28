@@ -1,4 +1,5 @@
 import { reportClientSideEffectFailure } from "@/lib/client-error-reporting";
+import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useRoute, useLocation } from "wouter";
@@ -640,7 +641,9 @@ export default function ActiveRequestScreen() {
       }
       const earned = request.payment_type === "immediate" && request.pay_it_forward_amount
         ? `+$${request.pay_it_forward_amount.toFixed(2)} added to your wallet`
-        : request.payment_type === "goodwill" ? "+1 goodwill point earned" : "Thank you for helping!";
+        : request.payment_type === "goodwill" && isLaunchFeatureEnabled("rewards")
+          ? "+1 goodwill point earned"
+          : "Thank you for helping!";
       toast({ title: "🎉 Request Completed!", description: earned });
       queryClient.invalidateQueries({ queryKey: getGetRequestQueryKey(requestId) });
       queryClient.invalidateQueries({ queryKey: getGetRequestsQueryKey() });
@@ -1453,7 +1456,7 @@ export default function ActiveRequestScreen() {
         )}
         {request.payment_type === "goodwill" && (
           <p className="text-center text-xs text-purple-400 mt-2">
-            ✨ Goodwill mission — +1 community goodwill point
+            ✨ Goodwill mission{isLaunchFeatureEnabled("rewards") ? " — +1 community goodwill point" : ""}
           </p>
         )}
 

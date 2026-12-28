@@ -164,3 +164,48 @@ describe("deferred Griot Hubs and Diaspora", () => {
     expect(flags.activeHubLeadershipBonus(longAgo, true)).toBeGreaterThan(0);
   });
 });
+
+describe("deferred leaderboards and rewards", () => {
+  const rewardPaths = [
+    "/leaderboard",
+    "/leaderboard/cities",
+    "/audio-circles/community-stats",
+  ];
+
+  it.each([
+    ["signed-out", undefined],
+    ["unapproved", "11"],
+    ["suspended", "12"],
+    ["approved unrelated", "13"],
+    ["approved member", "15"],
+  ])("blocks %s actors from reward APIs", async (_actor, userId) => {
+    isAdmin = false;
+    for (const path of rewardPaths) {
+      let pending = request(app).get(path);
+      if (userId) pending = pending.set("x-user", userId);
+      const res = await pending;
+      expect(res.status).toBe(403);
+      expect(res.body).toEqual({
+        error: "This part of Niakofa is coming later.",
+        error_code: "FEATURE_DEFERRED",
+      });
+      expect(handler).not.toHaveBeenCalled();
+    }
+  });
+
+  it("preserves admin audit reads but blocks leaderboard recalculation writes", async () => {
+    isAdmin = true;
+    for (const path of rewardPaths) {
+      expect((await request(app).get(path).set("x-user", "1")).status).toBe(200);
+    }
+    expect(handler).toHaveBeenCalledTimes(rewardPaths.length);
+    handler.mockClear();
+
+    const write = await request(app)
+      .post("/leaderboard/recalculate")
+      .set("x-user", "1");
+    expect(write.status).toBe(403);
+    expect(write.body.error_code).toBe("FEATURE_DEFERRED");
+    expect(handler).not.toHaveBeenCalled();
+  });
+});

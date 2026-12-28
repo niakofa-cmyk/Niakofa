@@ -28,4 +28,36 @@ describe("rewards components self-gate while rewards are deferred", () => {
     const ring = source("../../components/KindnessImpactRing.tsx");
     assert.match(ring, /if \(!isLaunchFeatureEnabled\("rewards"\)\) return null;/);
   });
+
+  test("request completion hides goodwill points when rewards are deferred", () => {
+    const activeRequest = source("../../pages/request-active.tsx");
+    assert.match(
+      activeRequest,
+      /request\.payment_type === "goodwill" && isLaunchFeatureEnabled\("rewards"\)\s*\?\s*"\+1 goodwill point earned"/,
+    );
+    assert.match(
+      activeRequest,
+      /isLaunchFeatureEnabled\("rewards"\)\s*\?\s*" — \+1 community goodwill point" : ""/,
+    );
+  });
+
+  test("public helper metrics hide completion counts while rewards are deferred", () => {
+    const profile = source("../../pages/helper-profile.tsx");
+    assert.match(
+      profile,
+      /\{isLaunchFeatureEnabled\("rewards"\) && \(\s*<div className="grid gap-3/,
+    );
+
+    const marker = source("../../components/HelperMarker.tsx");
+    assert.match(
+      marker,
+      /isLaunchFeatureEnabled\("rewards"\) && \(helper\.trust_score != null \|\| helper\.help_count != null\)/,
+    );
+
+    const admin = source("../../pages/admin.tsx");
+    assert.match(
+      admin,
+      /\{isLaunchFeatureEnabled\("rewards"\) && <LeaderboardRecalculateCard \/>}/,
+    );
+  });
 });

@@ -24,6 +24,7 @@ import { detectUnits } from "@/lib/locale-utils";
 import { AdminLiveBanner } from "@/components/AdminLiveBanner";
 import { AdminCancellationSettlements } from "@/components/AdminCancellationSettlements";
 import { wsSubscribe, type WsEventType } from "@/lib/wsClient";
+import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 
 const BASE = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
 
@@ -344,7 +345,7 @@ function AnalyticsTab() {
       )}
 
       {/* Leaderboard recalculate */}
-      <LeaderboardRecalculateCard />
+      {isLaunchFeatureEnabled("rewards") && <LeaderboardRecalculateCard />}
     </div>
   );
 }

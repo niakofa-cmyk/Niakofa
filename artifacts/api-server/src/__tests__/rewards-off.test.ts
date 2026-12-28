@@ -37,6 +37,30 @@ describe("no leaderboard or rewards", () => {
     expect(source("../routes/helpers.ts")).toContain('trust_score: isFeatureEnabled("REWARDS") ? h.trust_score : null');
   });
 
+  it("omits public helper and profile counters while preserving private owner history", () => {
+    const users = source("../routes/users.ts");
+    expect(users).toContain('const showScores = isFeatureEnabled("REWARDS") || callerId === id;');
+    expect(users).toMatch(/help_count:\s*showScores\s*\?\s*user\.help_count\s*:\s*undefined/);
+    expect(users).toMatch(/no_show_count:\s*showScores\s*\?\s*\(user\.no_show_count \?\? 0\)\s*:\s*undefined/);
+
+    const helpers = source("../routes/helpers.ts");
+    expect(helpers).toMatch(/help_count:\s*isFeatureEnabled\("REWARDS"\)\s*\?\s*h\.help_count\s*:\s*undefined/);
+    expect(helpers).toMatch(/help_count:\s*showRewardMetrics\s*\?\s*\(helper\.help_count \?\? 0\)\s*:\s*undefined/);
+
+    const recurring = source("../routes/recurring.ts");
+    expect(recurring).toMatch(/help_count:\s*isFeatureEnabled\("REWARDS"\)\s*\?\s*h\.help_count\s*:\s*undefined/);
+
+    const serializedProfile = (callerId: number, targetId: number) => {
+      const showScores = false || callerId === targetId;
+      return JSON.parse(JSON.stringify({
+        help_count: showScores ? 17 : undefined,
+        no_show_count: showScores ? 2 : undefined,
+      })) as Record<string, number>;
+    };
+    expect(serializedProfile(21, 22)).toEqual({});
+    expect(serializedProfile(21, 21)).toEqual({ help_count: 17, no_show_count: 2 });
+  });
+
   it("never deletes or rewrites tier history", () => {
     for (const path of ["../lib/leader-tier.ts", "../middlewares/launch-gate.ts"]) {
       expect(source(path)).not.toMatch(/\.(delete|update|insert)\(/);
