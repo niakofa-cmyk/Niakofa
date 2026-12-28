@@ -212,6 +212,46 @@ export async function filterApprovedHelperIds(userIds: number[]): Promise<Set<nu
   }
 }
 
+/**
+ * Discovery push classes carry other members' activity (Exchange listing
+ * titles + neighborhoods in the activity alert and weekly digest,
+ * community activity, nearby request titles). Their HTTP surfaces mount
+ * requireApproved, so a pending/denied/suspended account that opted in
+ * before the decision must not keep receiving them by push or email
+ * fallback. Own-account notices (task coordination, wallet, pledge
+ * reminders, messages, admin alerts, emergency, Nia check-in) keep their
+ * existing audience. Enforced centrally in sendPushToUser so every
+ * selector (activity candidates, digest recipients) is covered;
+ * helper-broadcast paths already filter approved helpers.
+ */
+export function pushTypeRequiresApprovedRecipient(notifType: NotificationType): boolean {
+  return notifType === "exchange"
+    || notifType === "exchange_digest"
+    || notifType === "community"
+    || notifType === "nearby_requests";
+}
+
+async function recipientMayReceiveDiscoveryPush(userId: number): Promise<boolean> {
+  try {
+    const [recipient] = await db
+      .select({
+        approval_status: usersTable.approval_status,
+        is_suspended: usersTable.is_suspended,
+        trust_score: usersTable.trust_score,
+        deletion_status: usersTable.deletion_status,
+      })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .limit(1);
+    return isApprovedWsActor(recipient);
+  } catch (err) {
+    // Fail closed: discovery content must not leak because the standing
+    // lookup failed.
+    logger.warn({ err, user_id: userId }, "push: recipient standing lookup failed — discovery push skipped");
+    return false;
+  }
+}
+
 async function getSubsForUser(userId: number): Promise<webpush.PushSubscription[]> {
   const rows = await db
     .select({ subscription: pushSubscriptionsTable.subscription })
@@ -359,6 +399,23 @@ export async function sendPushToUser(
   payload: PushPayload,
   options?: { fallbackEmail?: string; fallbackEmailSubject?: string }
 ): Promise<PushDeliveryResult> {
+  // Discovery classes are approved-only (see
+  // pushTypeRequiresApprovedRecipient); check standing before
+  // preferences so a non-approved recipient gets neither push nor the
+  // email fallback below.
+  if (
+    payload.notifType
+    && pushTypeRequiresApprovedRecipient(payload.notifType)
+    && !(await recipientMayReceiveDiscoveryPush(userId))
+  ) {
+    logger.debug({ userId, notifType: payload.notifType }, "push: skipped — discovery push requires approved recipient");
+    return {
+      status: "skipped",
+      attemptedSubscriptions: 0,
+      deliveredSubscriptions: 0,
+      fallbackEmailSent: false,
+    };
+  }
   // Check user's notification preference first
   if (!(await userAllowsNotif(userId, payload))) {
     logger.debug({ userId, notifType: payload.notifType }, "push: skipped — user opted out");

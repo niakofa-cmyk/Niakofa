@@ -6,6 +6,7 @@ import type {
   sendPushToUser as SendPushToUser,
   withinServiceRadius as WithinServiceRadius,
   nearbyRequestAlert as NearbyRequestAlert,
+  pushTypeRequiresApprovedRecipient as PushTypeRequiresApprovedRecipient,
 } from "../routes/push.js";
 
 process.env.VAPID_PUBLIC_KEY = "test-public-key";
@@ -72,9 +73,10 @@ let sendPushToUser: typeof SendPushToUser;
 let sendPushToAllHelpers: typeof SendPushToAllHelpers;
 let withinServiceRadius: typeof WithinServiceRadius;
 let nearbyRequestAlert: typeof NearbyRequestAlert;
+let pushTypeRequiresApprovedRecipient: typeof PushTypeRequiresApprovedRecipient;
 
 beforeAll(async () => {
-  ({ deliverToSubs, sendPushToUser, sendPushToAllHelpers, withinServiceRadius, nearbyRequestAlert } = await import("../routes/push.js"));
+  ({ deliverToSubs, sendPushToUser, sendPushToAllHelpers, withinServiceRadius, nearbyRequestAlert, pushTypeRequiresApprovedRecipient } = await import("../routes/push.js"));
 });
 
 beforeEach(() => {
@@ -215,6 +217,9 @@ describe("web-push subscription cleanup", () => {
       if (table === pushSubscriptionsTable) {
         return { where: jest.fn(() => Promise.resolve([{ subscription: { endpoint } }])) };
       }
+      if (table === usersTable) {
+        return { where: jest.fn(() => ({ limit: jest.fn().mockResolvedValue([approvedHelperRow(37)]) })) };
+      }
       return { where: jest.fn(() => ({ limit: jest.fn().mockResolvedValue([]) })) };
     });
 
@@ -311,6 +316,40 @@ describe("web-push subscription cleanup", () => {
       expect(selectFrom).toHaveBeenCalledTimes(1);
     },
   );
+
+  it("keeps discovery push off pending/denied recipients, own notices unaffected", async () => {
+    for (const notifType of ["exchange", "exchange_digest", "community", "nearby_requests"] as const) {
+      expect(pushTypeRequiresApprovedRecipient(notifType)).toBe(true);
+    }
+    for (const notifType of ["task_accepted", "wallet", "pledge_reminders", "messages", "admin_alerts", "emergency", "nia_checkin"] as const) {
+      expect(pushTypeRequiresApprovedRecipient(notifType)).toBe(false);
+    }
+    const endpoint = "https://push.example/discovery";
+    selectFrom.mockImplementation((table: unknown) => {
+      if (table === pushSubscriptionsTable) {
+        return { where: jest.fn(() => Promise.resolve([{ subscription: { endpoint } }])) };
+      }
+      if (table === usersTable) {
+        return { where: jest.fn(() => ({ limit: jest.fn().mockResolvedValue([
+          { ...approvedHelperRow(37), approval_status: "denied" },
+        ]) })) };
+      }
+      return { where: jest.fn(() => ({ limit: jest.fn().mockResolvedValue([
+        { notif_exchange_activity: true, notif_exchange_digest: true },
+      ]) })) };
+    });
+    sendNotification.mockResolvedValue(undefined);
+    for (const notifType of ["exchange", "exchange_digest"] as const) {
+      const result = await sendPushToUser(37, {
+        title: "New Exchange offer near you",
+        body: "A listing title (Neighborhood)",
+        notifType,
+      }, { fallbackEmail: "denied@example.com" });
+      expect(result.status).toBe("skipped");
+      expect(result.fallbackEmailSent).toBe(false);
+    }
+    expect(sendNotification).not.toHaveBeenCalled();
+  });
 
   it("honors the helper service radius for non-emergency nearby alerts", () => {
     expect(withinServiceRadius(0.5, 1, false)).toBe(true);
