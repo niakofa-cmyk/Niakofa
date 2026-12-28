@@ -5,22 +5,16 @@ import type * as LaunchFlags from "../lib/launch-flags";
 
 let isAdmin = false;
 const handler = jest.fn();
-jest.unstable_mockModule("@workspace/db", () => ({
-  db: { select: () => ({ from: () => ({ where: () => ({ limit: async () => [{ is_admin: isAdmin }] }) }) }) },
-  usersTable: {},
-}));
-jest.unstable_mockModule("drizzle-orm", () => ({ eq: jest.fn() }));
-const mockAuthModule = () => ({
-  requireAuth: async (_req: unknown, _res: unknown, next: () => void) => next(),
-});
-jest.unstable_mockModule("../middlewares/auth", mockAuthModule);
-jest.unstable_mockModule("../middlewares/auth.js", mockAuthModule);
 
 let app: express.Express;
 let flags: typeof LaunchFlags;
 beforeAll(async () => {
-  const { launchGate } = await import("../middlewares/launch-gate");
+  const { createLaunchGate } = await import("../middlewares/launch-gate");
   flags = await import("../lib/launch-flags");
+  const launchGate = createLaunchGate({
+    authenticate: async (_req, _res, next) => next(),
+    isAdmin: async () => isAdmin,
+  });
   app = express();
   app.use((req, _res, next) => {
     const id = req.headers["x-user"];

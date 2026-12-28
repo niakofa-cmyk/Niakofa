@@ -28,7 +28,7 @@ test("V12 direct routes require approved accounts and membership-scoped reads", 
   assert.match(route, /DIRECT_MESSAGING_BLOCKED/);
   assert.match(route, /router\.post\("\/messages\/direct\/users\/:id\/block"/);
   assert.match(route, /router\.post\("\/messages\/direct\/conversations\/:conversationId\/report"/);
-  assert.match(route, /sendToUsers\(\[senderId, recipientId\]/);
+  assert.match(route, /sendToUsers\(moderation\.decision === "held" \? \[senderId\] : \[senderId, recipientId\]/);
   assert.match(wsHub, /\| "direct_message"/);
   assert.match(wsClient, /\| "direct_message"/);
   assert.match(page, /event\.type !== "direct_message"/);
@@ -38,17 +38,16 @@ test("V12 direct routes require approved accounts and membership-scoped reads", 
 test("V12 canonical Messages surface preserves request and Hub entry points", async () => {
   const app = await source("artifacts/pay-it-forward/src/App.tsx");
   const page = await source("artifacts/pay-it-forward/src/pages/messages.tsx");
-  const community = await source("artifacts/pay-it-forward/src/pages/community.tsx");
+  const hubPanel = await source("artifacts/pay-it-forward/src/components/messages/HubMessagesPanel.tsx");
   const context = await source("artifacts/pay-it-forward/src/lib/diaspora/DiasporaHubContext.ts");
   assert.match(app, /Route path="\/messages" component=\{MessagesPage\}/);
   assert.match(app, /const DiasporaHubMessagesPage = MessagesPage/);
   assert.match(page, /\/api\/messages\/direct\/conversations/);
   assert.match(page, /\/api\/requests\?requester_id=/);
   assert.doesNotMatch(page, /navigate\(`\/diaspora\/messages/);
-  assert.match(page, /messagesPath\("direct", \{ conversation: conversation\.id \}\)/);
+  assert.match(page, /directConversationPath\(item\.sourceId\)/);
   assert.match(page, /HubMessagesPanel/);
-  assert.match(community, /CommunityMessageEntry/);
-  assert.match(community, /Hub context/);
+  assert.match(hubPanel, /Hub context/);
   assert.match(context, /`\/messages\?mode=hub&\$\{query\}`/);
 });
 
