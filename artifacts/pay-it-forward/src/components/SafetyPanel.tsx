@@ -106,24 +106,24 @@ export function SafetyPanel({
     <div
       className={`rounded-2xl border p-3 space-y-2.5 transition-colors ${
         isRed
-          ? "bg-red-500/15 border-red-500/40"
+          ? "bg-warning text-warning-foreground border-warning-foreground"
           : isAmber
-          ? "bg-yellow-500/10 border-yellow-500/30"
+          ? "bg-warning text-warning-foreground border-warning-foreground"
           : "bg-card border-border"
       }`}
     >
       {/* Header */}
       <div className="flex items-center gap-2">
         {isRed ? (
-          <ShieldAlert className="w-4 h-4 text-red-400 shrink-0" />
+          <ShieldAlert className="w-4 h-4 shrink-0" />
         ) : isAmber ? (
-          <ShieldAlert className="w-4 h-4 text-yellow-400 shrink-0" />
+          <ShieldAlert className="w-4 h-4 shrink-0" />
         ) : (
           <Shield className="w-4 h-4 text-primary shrink-0" />
         )}
         <div className="flex-1 min-w-0">
           <p className={`text-[11px] font-black uppercase tracking-wider ${
-            isRed ? "text-red-400" : isAmber ? "text-yellow-400" : "text-primary"
+            isRed || isAmber ? "text-warning-foreground" : "text-primary"
           }`}>
             {isRed ? "⚠ Safety Check Required" : isAmber ? "Safety Monitoring Active" : "Live Safety Tracing"}
           </p>
@@ -134,14 +134,14 @@ export function SafetyPanel({
           )}
         </div>
         {pingStatus === "ok" && !isAmber && (
-          <ShieldCheck className="w-3.5 h-3.5 text-green-400 shrink-0" />
+          <ShieldCheck className="w-3.5 h-3.5 text-success shrink-0" />
         )}
       </div>
 
       {/* Live tracing status */}
       <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
         <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-          isCompleted ? "bg-muted" : "bg-green-400 animate-pulse"
+          isCompleted ? "bg-muted" : "bg-success animate-pulse"
         }`} />
         <span>
           {isArrived
@@ -157,9 +157,9 @@ export function SafetyPanel({
           onClick={() => sendPing(true)}
           disabled={safetyCheckedIn}
           style={{ touchAction: "manipulation" }}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-[11px] font-bold transition-all active:scale-95 ${
+          className={`flex-1 min-h-11 flex items-center justify-center gap-1.5 py-2 rounded-xl text-[11px] font-bold transition-all active:scale-95 ${
             safetyCheckedIn
-              ? "bg-green-500/20 border border-green-500/30 text-green-400"
+              ? "bg-success text-success-foreground"
               : isAmber || isRed
               ? "bg-primary text-primary-foreground"
               : "bg-muted/60 border border-border text-foreground hover:bg-muted"
@@ -174,7 +174,7 @@ export function SafetyPanel({
           onClick={handleSOS}
           disabled={sosLoading}
           style={{ touchAction: "manipulation" }}
-          className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-[11px] font-black bg-red-500/90 text-white hover:bg-red-500 active:scale-95 transition-all shadow-[0_0_8px_rgba(239,68,68,0.3)]"
+          className="flex-1 min-h-11 flex items-center justify-center gap-1.5 py-2 rounded-xl text-[11px] font-black bg-warning text-warning-foreground hover:bg-warning/90 active:scale-95 transition-all shadow-[0_0_8px_color-mix(in_srgb,var(--river-clay)_30%,transparent)]"
         >
           <Phone className="w-3 h-3" />
           SOS / 911
@@ -183,7 +183,7 @@ export function SafetyPanel({
 
       {/* Amber / red advisory text */}
       {isRed && (
-        <div className="flex items-start gap-1.5 text-[10px] text-red-300 bg-red-500/10 rounded-xl p-2.5">
+        <div className="flex items-start gap-1.5 text-[10px] text-warning-foreground bg-warning rounded-xl p-2.5">
           <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />
           <span>
             {role === "helper"
@@ -193,7 +193,7 @@ export function SafetyPanel({
         </div>
       )}
       {isAmber && !isRed && (
-        <p className="text-[10px] text-yellow-300/70 text-center">
+        <p className="text-[10px] text-warning-foreground bg-warning rounded-xl p-2.5 text-center">
           Tap "I'm safe" to confirm the session is ongoing.
         </p>
       )}

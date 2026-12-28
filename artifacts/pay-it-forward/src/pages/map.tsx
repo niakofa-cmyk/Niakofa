@@ -71,6 +71,22 @@ import { useLocationMarkerState } from "@/hooks/useLocationMarkerState";
 // the error is caught before MapScreen mounts and before Mapbox fires any
 // async failures, preventing spurious billing noise on misconfigured deploys.
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN as string | undefined;
+// Mapbox paint expressions cannot resolve CSS custom properties, so these
+// exact token values mirror index.css and are guarded by the palette tests.
+const RIVER_MAP_COLORS = {
+  navy: "#0B1F33",
+  teal: "#0E7C7B",
+  cyan: "#1AB6C9",
+  mist: "#9FD6EE",
+  cream: "#F7F1E3",
+  clay: "#C98A4B",
+  deep: "#0A4A5A",
+} as const;
+function mapColorWithAlpha(hex: string, opacity: number): string {
+  const rgb = hex.slice(1).match(/../g)?.map((channel) => Number.parseInt(channel, 16));
+  if (!rgb || rgb.length !== 3) throw new Error(`Invalid River map color token: ${hex}`);
+  return `rgba(${rgb.join(",")},${opacity})`;
+}
 
 // Read once at module scope — deviceMemory can't change mid-session, so
 // there's no reason to recompute this on every render the way a useState/
@@ -1433,20 +1449,20 @@ export default function MapScreen() {
             )
           )}
           {mapStatus.kind === "coverage-outside" && (
-            <div className="flex items-center gap-2 bg-amber-500/15 backdrop-blur-md border border-amber-500/40 px-3 py-2 rounded-xl shadow-lg">
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <div className="flex items-center gap-2 bg-warning text-warning-foreground backdrop-blur-md border border-warning-foreground px-3 py-2 rounded-xl shadow-lg">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
               {/* line-clamp-2 + shortened copy: the old sentence ran to 3
                   lines on an iPhone SE-width screen, sitting directly above
                   the map. Capped rather than left to wrap indefinitely. */}
-              <span className="text-[11px] font-semibold text-amber-400 leading-tight line-clamp-2">
+              <span className="text-[11px] font-semibold leading-tight line-clamp-2">
                 No Community Pool here yet — you can still post and connect with neighbors directly.
               </span>
             </div>
           )}
           {mapStatus.kind === "helper-waiting" && (
-            <div className="flex items-center gap-2 bg-card/70 backdrop-blur-sm border border-green-500/30 px-4 py-2 rounded-full shadow-md pointer-events-none">
-              <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse shrink-0" />
-              <p className="text-xs font-semibold text-green-400 whitespace-nowrap">{tx(k("Online — waiting for nearby requests"))}</p>
+            <div className="flex items-center gap-2 bg-success text-success-foreground border border-success px-4 py-2 rounded-full shadow-md pointer-events-none">
+              <div className="w-2 h-2 rounded-full bg-success-foreground animate-pulse shrink-0" />
+              <p className="text-xs font-semibold whitespace-nowrap">{tx(k("Online — waiting for nearby requests"))}</p>
             </div>
           )}
         </>
@@ -1489,23 +1505,23 @@ export default function MapScreen() {
           aria-label={tx(k("Live stats"))}
           style={{ touchAction: "manipulation" }}
           className={`flex items-center gap-2 backdrop-blur-md border px-3 py-1.5 rounded-full shadow-lg transition-colors active:scale-95 ${
-            wsConnected ? "bg-card/90 border-border" : "bg-card/80 border-amber-500/40"
+            wsConnected ? "bg-card/90 border-border" : "bg-warning text-warning-foreground border-warning-foreground"
           }`}
         >
           {wsConnected
-            ? <Wifi className="w-3 h-3 text-green-400 shrink-0" />
-            : <WifiOff className="w-3 h-3 text-amber-400 shrink-0" />}
+            ? <Wifi className="w-3 h-3 text-success shrink-0" />
+            : <WifiOff className="w-3 h-3 shrink-0" />}
           {helperModeActive ? (
             <>
-              <StatCompact icon={<Activity className="w-3 h-3" />} value={openRequests.length} colorClass="text-yellow-400" label="Open requests nearby" />
+              <StatCompact icon={<Activity className="w-3 h-3" />} value={openRequests.length} colorClass="text-primary" label="Open requests nearby" />
               <StatCompact icon={<Users className="w-3 h-3" />} value={displayHelpers.length} colorClass="text-primary" label="Helpers online" />
               {emergencyRequests.length > 0 && (
-                <StatCompact icon={<AlertTriangle className="w-3 h-3" />} value={emergencyRequests.length} colorClass="text-destructive" pulse label="Emergency requests" />
+                <StatCompact icon={<AlertTriangle className="w-3 h-3" />} value={emergencyRequests.length} colorClass="rounded bg-warning px-1 text-warning-foreground" pulse label="Emergency requests" />
               )}
             </>
           ) : (
             <>
-              <StatCompact icon={<Users className="w-3 h-3" />} value={displayHelpers.length} colorClass="text-emerald-400" label="Helpers online" />
+              <StatCompact icon={<Users className="w-3 h-3" />} value={displayHelpers.length} colorClass="rounded bg-success px-1 text-success-foreground" label="Helpers online" />
               <StatCompact icon={<Building2 className="w-3 h-3" />} value={communityNeeds.length} colorClass="text-primary" label="Civic needs nearby" />
             </>
           )}
@@ -1514,9 +1530,9 @@ export default function MapScreen() {
         {statsExpanded && (
           <div className="flex flex-col gap-1 items-end">
             <div className={`flex items-center gap-1.5 backdrop-blur-md border px-2.5 py-1.5 rounded-full shadow-lg ${
-              wsConnected ? "bg-green-500/10 border-green-500/30" : "bg-card/80 border-border"
+              wsConnected ? "bg-success text-success-foreground border-success" : "bg-destructive text-destructive-foreground border-destructive"
             }`}>
-              <span className={`text-[10px] font-bold uppercase tracking-wider ${wsConnected ? "text-green-400" : "text-muted-foreground"}`}>
+              <span className="text-[10px] font-bold uppercase tracking-wider">
                 {wsConnected ? "Live" : "Reconnecting"}
               </span>
             </div>
@@ -1528,15 +1544,15 @@ export default function MapScreen() {
             {helperModeActive ? (
               <>
                 <StatRow
-                  icon={<Activity className="w-3 h-3 text-yellow-400" />}
+                  icon={<Activity className="w-3 h-3 text-primary" />}
                   label={`${openRequests.length} open request${openRequests.length !== 1 ? "s" : ""}`}
-                  colorClass="text-yellow-400" bgClass="bg-card/90 border-border"
+                  colorClass="text-primary" bgClass="bg-card/90 border-border"
                 />
                 {emergencyRequests.length > 0 && (
                   <StatRow
-                    icon={<AlertTriangle className="w-3 h-3 text-destructive" />}
+                    icon={<AlertTriangle className="w-3 h-3 text-warning-foreground" />}
                     label={`${emergencyRequests.length} emergency`}
-                    colorClass="text-destructive" bgClass="bg-destructive/20 border-destructive/50" pulse
+                    colorClass="text-warning-foreground" bgClass="bg-warning border-warning-foreground" pulse
                   />
                 )}
               </>
@@ -1550,7 +1566,7 @@ export default function MapScreen() {
                 <StatRow
                   icon={<Landmark className="w-3 h-3 text-emerald-400" />}
                   label={`${communityResources.length} resource${communityResources.length !== 1 ? "s" : ""}`}
-                  colorClass="text-emerald-400" bgClass="bg-card/90 border-border"
+                  colorClass="text-success-foreground" bgClass="bg-success border-success"
                 />
               </>
             )}
@@ -1787,11 +1803,11 @@ export default function MapScreen() {
               paint={{
                 "line-color": [
                   "match", ["get", "congestion"],
-                  "low",      "#4ade80",
-                  "moderate", "#facc15",
-                  "heavy",    "#f97316",
-                  "severe",   "#ef4444",
-                  "#94a3b8",
+                  "low",      RIVER_MAP_COLORS.teal,
+                  "moderate", RIVER_MAP_COLORS.clay,
+                  "heavy",    RIVER_MAP_COLORS.deep,
+                  "severe",   RIVER_MAP_COLORS.clay,
+                  RIVER_MAP_COLORS.navy,
                 ],
                 "line-width": 2.5,
                 "line-opacity": 0.55,
@@ -1821,11 +1837,11 @@ export default function MapScreen() {
                 "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 0, 1, 12, 2.5],
                 "heatmap-color": [
                   "interpolate", ["linear"], ["heatmap-density"],
-                  0,   "rgba(0,212,255,0)",
-                  0.2, "rgba(0,212,255,0.25)",
-                  0.5, "rgba(100,200,255,0.5)",
-                  0.8, "rgba(255,220,0,0.7)",
-                  1,   "rgba(255,80,0,0.85)",
+                  0,   mapColorWithAlpha(RIVER_MAP_COLORS.cyan, 0),
+                  0.2, mapColorWithAlpha(RIVER_MAP_COLORS.cyan, 0.25),
+                  0.5, mapColorWithAlpha(RIVER_MAP_COLORS.mist, 0.5),
+                  0.8, mapColorWithAlpha(RIVER_MAP_COLORS.clay, 0.7),
+                  1,   mapColorWithAlpha(RIVER_MAP_COLORS.clay, 0.85),
                 ],
                 "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 0, 20, 14, 50],
                 "heatmap-opacity": 0.75,
@@ -1850,21 +1866,14 @@ export default function MapScreen() {
               has_emergency: ["+", ["case", ["get", "is_emergency"], 1, 0]],
             }}
           >
-            {/* Cluster bubble — color steps from green → yellow → red.
-                Emergency-containing clusters get a bright red stroke ring
-                regardless of point_count, so a lone emergency is never
-                buried in a green "quiet area" bubble. */}
+            {/* Clay cluster bubbles keep their count labels readable; size shows
+                density, and an Emergency retains a Clay stroke ring. */}
             <Layer
               id="request-clusters"
               type="circle"
               filter={["has", "point_count"]}
               paint={{
-                "circle-color": [
-                  "step", ["get", "point_count"],
-                  "#4ade80",   /* 1–4   → green  */
-                  5,  "#facc15", /* 5–14  → yellow */
-                  15, "#ef4444", /* 15+   → red    */
-                ],
+                "circle-color": RIVER_MAP_COLORS.clay,
                 "circle-radius": [
                   "step", ["get", "point_count"],
                   22,   /* 1–4   → 22 px */
@@ -1875,7 +1884,7 @@ export default function MapScreen() {
                   "case", [">", ["get", "has_emergency"], 0], 4, 2.5,
                 ],
                 "circle-stroke-color": [
-                  "case", [">", ["get", "has_emergency"], 0], "#ef4444", "rgba(0,0,0,0.5)",
+                  "case", [">", ["get", "has_emergency"], 0], RIVER_MAP_COLORS.clay, mapColorWithAlpha(RIVER_MAP_COLORS.navy, 0.5),
                 ],
                 "circle-opacity": 0.88,
               }}
@@ -1890,7 +1899,7 @@ export default function MapScreen() {
                 "text-size": 13,
                 "text-font": ["DIN Pro Bold", "Arial Unicode MS Bold"],
               }}
-              paint={{ "text-color": "#000" }}
+              paint={{ "text-color": RIVER_MAP_COLORS.navy }}
             />
             {/* Unclustered single points — rendered when a request has no
                 neighbor within the cluster radius (typically isolated open
@@ -1904,14 +1913,14 @@ export default function MapScreen() {
               paint={{
                 "circle-color": [
                   "case",
-                  ["==", ["get", "urgency"], "emergency"], "#ef4444",
-                  ["==", ["get", "urgency"], "high"],      "#f97316",
-                  ["==", ["get", "urgency"], "medium"],    "#eab308",
-                  "#22d3ee",
+                  ["==", ["get", "urgency"], "emergency"], RIVER_MAP_COLORS.clay,
+                  ["==", ["get", "urgency"], "high"],      RIVER_MAP_COLORS.clay,
+                  ["==", ["get", "urgency"], "medium"],    RIVER_MAP_COLORS.teal,
+                  RIVER_MAP_COLORS.cyan,
                 ],
                 "circle-radius": 10,
                 "circle-stroke-width": 2.5,
-                "circle-stroke-color": "#fff",
+                "circle-stroke-color": RIVER_MAP_COLORS.cream,
                 "circle-opacity": 0.92,
               }}
             />
@@ -1975,13 +1984,13 @@ export default function MapScreen() {
             <Layer
               id="helper-route-casing"
               type="line"
-              paint={{ "line-color": "#000", "line-width": 8, "line-opacity": 0.3 }}
+              paint={{ "line-color": RIVER_MAP_COLORS.navy, "line-width": 8, "line-opacity": 0.3 }}
               layout={{ "line-cap": "round", "line-join": "round" }}
             />
             <Layer
               id="helper-route-line"
               type="line"
-              paint={{ "line-color": "hsl(190, 100%, 55%)", "line-width": 4, "line-opacity": 0.75, "line-dasharray": [2, 1] }}
+              paint={{ "line-color": RIVER_MAP_COLORS.cyan, "line-width": 4, "line-opacity": 0.75, "line-dasharray": [2, 1] }}
               layout={{ "line-cap": "round", "line-join": "round" }}
             />
           </Source>
@@ -2000,7 +2009,7 @@ export default function MapScreen() {
           <p className="text-[11px] font-bold text-foreground mb-1.5">{tx(k("Approximate areas only"))}</p>
           <ul className="space-y-1 text-xs text-muted-foreground">
             <li className="flex items-center gap-2"><span aria-hidden="true" className="w-3 h-3 rounded-full bg-amber-500 shrink-0" />{tx(k("Help request"))}</li>
-            <li className="flex items-center gap-2"><span aria-hidden="true" className="w-3 h-3 rounded-full bg-green-500 shrink-0" />{tx(k("Helper / neighbor"))}</li>
+            <li className="flex items-center gap-2"><span aria-hidden="true" className="w-3 h-3 rounded-full bg-[var(--river-teal)] shrink-0" />{tx(k("Helper / neighbor"))}</li>
             <li className="flex items-center gap-2"><span aria-hidden="true" className="w-3 h-3 rounded-full bg-primary shrink-0" />{tx(k("Resource / civic"))}</li>
           </ul>
           <div className="flex gap-1 mt-2" role="group" aria-label={tx(k("Search radius in miles"))}>
@@ -2121,7 +2130,7 @@ export default function MapScreen() {
         <button
           onClick={() => setLocation("/request/new")}
           style={{ touchAction: "manipulation", bottom: "calc(5.5rem + env(safe-area-inset-bottom, 0px))", zIndex: Z_CHROME }}
-          className="absolute left-1/2 -translate-x-1/2 flex items-center gap-2 bg-primary text-primary-foreground px-5 py-3 rounded-full shadow-[0_4px_20px_rgba(0,212,255,0.35)] active:scale-95 transition-transform font-black text-xs uppercase tracking-wider"
+          className="absolute left-1/2 -translate-x-1/2 flex items-center gap-2 bg-primary text-primary-foreground px-5 py-3 rounded-full shadow-[0_4px_20px_color-mix(in_srgb,var(--river-cyan)_35%,transparent)] active:scale-95 transition-transform font-black text-xs uppercase tracking-wider"
           aria-label={tx(k("Request help"))}
         >
           <Plus className="w-4 h-4" />

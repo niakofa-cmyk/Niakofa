@@ -36,6 +36,20 @@ const communityShellStyles = fs.readFileSync(path.join(__dirname, "../../compone
 const uiPrimitives = ["button", "input", "textarea", "alert", "badge", "toast", "sonner", "form", "field", "input-group"]
   .map((name) => fs.readFileSync(path.join(__dirname, `../../components/ui/${name}.tsx`), "utf8"));
 const communityPoolView = fs.readFileSync(path.join(__dirname, "../../components/community/CommunityPoolView.tsx"), "utf8");
+const emergencyStyleSources = [
+  "pages/request-new.tsx",
+  "pages/requests-browse.tsx",
+  "pages/request-detail.tsx",
+  "pages/helper-dashboard.tsx",
+  "pages/admin.tsx",
+  "pages/map.tsx",
+  "components/CommunityRequestDetailSheet.tsx",
+  "components/RequestCard.tsx",
+  "components/RequestMarker.tsx",
+  "components/BestMatchCard.tsx",
+  "components/AdminLiveBanner.tsx",
+  "components/SafetyPanel.tsx",
+].map((file) => fs.readFileSync(path.join(__dirname, `../../${file}`), "utf8"));
 const profile = fs.readFileSync(path.join(__dirname, "../../pages/profile.tsx"), "utf8");
 const people = fs.readFileSync(path.join(__dirname, "../../components/community/CommunityPeopleView.tsx"), "utf8");
 const localeUtils = fs.readFileSync(path.join(__dirname, "../locale-utils.ts"), "utf8");
@@ -225,6 +239,22 @@ describe("Community Social V4 view boundaries", () => {
     assert.match(sonner ?? "", /success:[\s\S]*var\(--river-green\)/);
     assert.match(sharedTheme, /--color-error: var\(--error\)/);
     assert.match(sharedTheme, /--color-success: var\(--success\)/);
+  });
+
+  test("emergency and urgency presentation uses Clay rather than Error or legacy warning colors", () => {
+    const misuse = emergencyStyleSources.flatMap((source) => source.split("\n"))
+      .filter((line) =>
+        /emergency/i.test(line) &&
+        /(destructive|(?:bg|text|border|fill|shadow)-red-|orange-\d|yellow-\d|rgba?\()/i.test(line),
+      );
+    assert.deepStrictEqual(misuse, []);
+    assert.match(emergencyStyleSources[0] ?? "", /bg-warning text-warning-foreground border border-warning-foreground/);
+    assert.match(emergencyStyleSources[1] ?? "", /emergency: \{ badge: "bg-warning text-warning-foreground border-warning-foreground"/);
+    assert.match(emergencyStyleSources[8] ?? "", /case 'emergency': return \{ fill: 'fill-warning', pulse: 'bg-warning'/);
+    assert.match(emergencyStyleSources[10] ?? "", /bg-warning text-warning-foreground/);
+    assert.match(emergencyStyleSources[5] ?? "", /RIVER_MAP_COLORS = \{[\s\S]*teal: "#0E7C7B"[\s\S]*clay: "#C98A4B"/);
+    assert.match(emergencyStyleSources[5] ?? "", /has_emergency[\s\S]*RIVER_MAP_COLORS\.clay/);
+    assert.match(emergencyStyleSources[11] ?? "", /bg-warning text-warning-foreground/);
   });
 
   test("shell, Home, and error pairings meet WCAG contrast thresholds", () => {

@@ -164,15 +164,15 @@ export function AdminLiveBanner({ onNavigate }: { onNavigate?: (tab: string) => 
     <div>
       <AnimatePresence>
         {sosAlerts.map(alert => (
-          <motion.div key={alert.request_id} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="w-full bg-red-600 text-white">
+          <motion.div key={alert.request_id} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="w-full bg-warning text-warning-foreground">
             <div className="px-4 py-2.5 flex items-center gap-3">
               <Siren className={`w-5 h-5 shrink-0${suppressed ? "" : " animate-pulse"}`} />
               <div className="flex-1 min-w-0">
                 <div className="font-bold text-sm">SOS — {alert.triggered_by_name ?? "A participant"}{alert.role ? ` (${alert.role})` : ""} on request #{alert.request_id}{alert.request_title ? ` "${alert.request_title}"` : ""}</div>
-                <div className="text-[11px] text-red-100">Triggered {new Date(alert.triggered_at).toLocaleTimeString()} — contact the participant or emergency services now.</div>
+                <div className="text-[11px]">Triggered {new Date(alert.triggered_at).toLocaleTimeString()} — contact the participant or emergency services now.</div>
               </div>
-              <button onClick={() => onNavigate?.("reports")} className="shrink-0 min-h-11 px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-bold">View</button>
-              <button onClick={() => dismissSos(alert.request_id)} className="shrink-0 w-11 h-11 flex items-center justify-center rounded hover:bg-white/15" title="Dismiss" aria-label="Dismiss SOS alert"><X className="w-4 h-4" /></button>
+              <button onClick={() => onNavigate?.("reports")} className="shrink-0 min-h-11 px-2.5 py-1 rounded-lg bg-[var(--river-deep)] hover:bg-[var(--river-navy)] text-[var(--river-cream)] text-xs font-bold">View</button>
+              <button onClick={() => dismissSos(alert.request_id)} className="shrink-0 w-11 h-11 flex items-center justify-center rounded hover:bg-[color-mix(in_srgb,var(--river-deep)_15%,var(--river-clay))]" title="Dismiss" aria-label="Dismiss SOS alert"><X className="w-4 h-4" /></button>
             </div>
           </motion.div>
         ))}

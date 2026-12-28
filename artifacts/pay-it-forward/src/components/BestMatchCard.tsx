@@ -29,10 +29,10 @@ interface BestMatchCardProps {
 }
 
 const URGENCY_LABEL: Record<string, string> = {
-  emergency: "🚨 EMERGENCY",
-  high: "🔴 High",
-  medium: "🟡 Medium",
-  low: "🟢 Low",
+  emergency: "EMERGENCY",
+  high: "High",
+  medium: "Medium",
+  low: "Low",
 };
 
 const CATEGORY_EMOJI: Record<string, string> = {
@@ -108,12 +108,12 @@ export function BestMatchCard({
           style={{ touchAction: "manipulation" }}
           className={`flex items-center gap-2 pl-3 pr-2.5 py-2 rounded-full border shadow-lg backdrop-blur-md active:scale-95 transition-all max-w-full ${
             bestMatch.urgency === "emergency"
-              ? "bg-destructive/15 border-destructive/50"
+              ? "bg-warning border-warning-foreground"
               : "bg-card/95 border-primary/40"
           }`}
         >
-          <Zap className={`w-3.5 h-3.5 shrink-0 ${bestMatch.urgency === "emergency" ? "text-destructive" : "text-primary"}`} />
-          <span className={`text-[11px] font-black uppercase tracking-wider truncate ${bestMatch.urgency === "emergency" ? "text-destructive" : "text-primary"}`}>
+          <Zap className={`w-3.5 h-3.5 shrink-0 ${bestMatch.urgency === "emergency" ? "text-warning-foreground" : "text-primary"}`} />
+          <span className={`text-[11px] font-black uppercase tracking-wider truncate ${bestMatch.urgency === "emergency" ? "text-warning-foreground" : "text-primary"}`}>
             Best Match
           </span>
           <span className="text-[11px] text-muted-foreground truncate max-w-[9rem]">{bestMatch.title}</span>
@@ -171,10 +171,8 @@ export function BestMatchCard({
               <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 mt-0.5">
                 <span
                   className={`text-[10px] font-bold ${
-                    bestMatch.urgency === "emergency"
-                      ? "text-destructive"
-                      : bestMatch.urgency === "high"
-                      ? "text-orange-400"
+                    bestMatch.urgency === "emergency" || bestMatch.urgency === "high"
+                      ? "bg-warning text-warning-foreground rounded px-1"
                       : "text-muted-foreground"
                   }`}
                 >

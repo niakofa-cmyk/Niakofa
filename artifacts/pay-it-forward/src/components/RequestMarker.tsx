@@ -33,17 +33,17 @@ interface RequestMarkerProps {
 
 function getColors(urgency: string | undefined) {
   switch (urgency) {
-    case 'emergency': return { fill: 'fill-destructive', pulse: 'bg-destructive', glow: 'shadow-[0_0_20px_rgba(255,50,50,0.8)]' };
-    case 'high': return { fill: 'fill-orange-500', pulse: 'bg-orange-500', glow: 'shadow-[0_0_15px_rgba(255,165,0,0.6)]' };
-    case 'medium': return { fill: 'fill-yellow-500', pulse: 'bg-yellow-500', glow: '' };
+    case 'emergency': return { fill: 'fill-warning', pulse: 'bg-warning', glow: 'shadow-[0_0_20px_color-mix(in_srgb,var(--river-clay)_80%,transparent)]' };
+    case 'high': return { fill: 'fill-warning', pulse: 'bg-warning', glow: 'shadow-[0_0_15px_color-mix(in_srgb,var(--river-clay)_60%,transparent)]' };
+    case 'medium': return { fill: 'fill-warning', pulse: 'bg-warning', glow: '' };
     default: return { fill: 'fill-primary', pulse: 'bg-primary', glow: '' };
   }
 }
 
 function getPaymentIcon(paymentType: string) {
   switch (paymentType) {
-    case 'immediate': return <DollarSign className="w-2.5 h-2.5 text-green-400" />;
-    case 'goodwill': return <Gift className="w-2.5 h-2.5 text-purple-400" />;
+    case 'immediate': return <DollarSign className="w-2.5 h-2.5 text-success" />;
+    case 'goodwill': return <Gift className="w-2.5 h-2.5 text-info" />;
     default: return <Heart className="w-2.5 h-2.5 text-primary" />;
   }
 }
@@ -51,7 +51,7 @@ function getPaymentIcon(paymentType: string) {
 /**
  * Colorblind-safe urgency badge — a small shape in the bottom-right corner
  * of the pin that duplicates the urgency signal via SHAPE, not just color,
- * so red/green or red/yellow confusion doesn't erase the distinction
+ * so color confusion doesn't erase the distinction
  * between "high" and "medium"/"low". Emergency already gets its own
  * triangle-in-pin glyph up top, so this badge only needs to cover the
  * other three tiers.
@@ -60,15 +60,15 @@ function UrgencyShapeBadge({ urgency }: { urgency: string | undefined }) {
   if (urgency === 'emergency') return null;
   if (urgency === 'high') {
     return (
-      <div className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-background border border-orange-500 flex items-center justify-center" aria-hidden="true">
-        <TriangleAlert className="w-2 h-2 text-orange-500" />
+      <div className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-background border border-warning-foreground flex items-center justify-center" aria-hidden="true">
+        <TriangleAlert className="w-2 h-2 text-warning-foreground" />
       </div>
     );
   }
   if (urgency === 'medium') {
     return (
-      <div className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-background border border-yellow-500 flex items-center justify-center" aria-hidden="true">
-        <Circle className="w-1.5 h-1.5 fill-yellow-500 text-yellow-500" />
+      <div className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-background border border-warning-foreground flex items-center justify-center" aria-hidden="true">
+        <Circle className="w-1.5 h-1.5 fill-warning text-warning-foreground" />
       </div>
     );
   }
@@ -143,7 +143,7 @@ function RequestMarkerImpl({ request, outsideServiceArea, skillMatch: _skillMatc
         </svg>
 
         {isEmergency ? (
-          <div className="absolute top-[6px] left-1/2 -translate-x-1/2 text-background">
+          <div className="absolute top-[6px] left-1/2 -translate-x-1/2 text-warning-foreground">
             <AlertTriangle className="w-3.5 h-3.5" />
           </div>
         ) : (

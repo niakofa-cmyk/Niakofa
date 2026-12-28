@@ -222,7 +222,7 @@ function FieldError({
       role="alert"
       data-slot="field-error"
       className={cn(
-        "inline-block rounded-sm bg-destructive px-1 text-sm font-normal text-destructive-foreground",
+        "inline-block rounded-sm border border-destructive bg-[color-mix(in_srgb,var(--river-error)_10%,var(--river-cream))] px-1 text-sm font-normal text-[var(--river-error)]",
         className,
       )}
       {...props}

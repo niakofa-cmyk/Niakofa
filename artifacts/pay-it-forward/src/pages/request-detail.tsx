@@ -18,9 +18,9 @@ import { useTranslation } from "react-i18next";
 import { k, useBasics } from "@/lib/basics";
 
 const URGENCY_CONFIG = {
-  emergency: { label: k("Emergency"), color: "text-destructive", bg: "bg-destructive/10", border: "border-destructive/30", icon: AlertTriangle },
-  high: { label: k("High"), color: "text-orange-400", bg: "bg-orange-500/10", border: "border-orange-500/30", icon: AlertTriangle },
-  medium: { label: k("Medium"), color: "text-yellow-400", bg: "bg-yellow-500/10", border: "border-yellow-500/30", icon: Clock },
+  emergency: { label: k("Emergency"), color: "text-warning-foreground", bg: "bg-warning", border: "border-warning-foreground", icon: AlertTriangle },
+  high: { label: k("High"), color: "text-warning-foreground", bg: "bg-warning", border: "border-warning-foreground", icon: AlertTriangle },
+  medium: { label: k("Medium"), color: "text-warning-foreground", bg: "bg-warning", border: "border-warning-foreground", icon: Clock },
   low: { label: k("Low"), color: "text-primary", bg: "bg-primary/10", border: "border-primary/30", icon: Clock },
 };
 

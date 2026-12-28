@@ -23,17 +23,17 @@ const CATEGORY_LABELS: Record<string, string> = {
 };
 
 const URGENCY_STYLES: Record<string, { badge: string; border: string }> = {
-  emergency: { badge: "bg-red-500/20 text-red-400 border-red-500/30", border: "border-l-red-500" },
-  high:      { badge: "bg-orange-500/20 text-orange-400 border-orange-500/30", border: "border-l-orange-500" },
-  medium:    { badge: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30", border: "border-l-yellow-400" },
+  emergency: { badge: "bg-warning text-warning-foreground border-warning-foreground", border: "border-l-warning-foreground" },
+  high:      { badge: "bg-warning text-warning-foreground border-warning-foreground", border: "border-l-warning-foreground" },
+  medium:    { badge: "bg-warning text-warning-foreground border-warning-foreground", border: "border-l-warning-foreground" },
   low:       { badge: "bg-muted text-muted-foreground border-border", border: "border-l-border" },
 };
 
 const PAYMENT_LABELS: Record<string, { label: string; color: string }> = {
-  immediate:      { label: "Paid", color: "text-green-400 bg-green-400/10 border-green-400/20" },
-  pay_it_forward: { label: "Pool pays", color: "text-primary bg-primary/10 border-primary/20" },
-  goodwill:       { label: "Goodwill", color: "text-purple-400 bg-purple-400/10 border-purple-400/20" },
-  in_kind:        { label: "In-Kind", color: "text-yellow-400 bg-yellow-400/10 border-yellow-400/20" },
+  immediate:      { label: "Paid", color: "text-success-foreground bg-success border-success" },
+  pay_it_forward: { label: "Pool pays", color: "text-info-foreground bg-info border-info" },
+  goodwill:       { label: "Goodwill", color: "text-info-foreground bg-info border-info" },
+  in_kind:        { label: "In-Kind", color: "text-warning-foreground bg-warning border-warning-foreground" },
 };
 
 function timeAgo(iso: string) {
@@ -150,7 +150,7 @@ export default function RequestsBrowsePage() {
                 onClick={() => setFiltersOpen(p => !p)}
                 className={`flex min-h-11 items-center gap-1.5 px-3 py-2 rounded-full text-xs font-bold transition-all active:scale-95 ${
                   hasActiveFilters
-                    ? "bg-primary text-primary-foreground shadow-[0_0_10px_rgba(0,212,255,0.3)]"
+                    ? "bg-primary text-primary-foreground shadow-[0_0_10px_color-mix(in_srgb,var(--river-cyan)_30%,transparent)]"
                     : "bg-muted text-muted-foreground"
                 }`}
               >
@@ -270,7 +270,7 @@ export default function RequestsBrowsePage() {
               onClick={() => setCategoryFilter(cat)}
               className={`shrink-0 inline-flex min-h-11 items-center px-3 py-1.5 rounded-full text-[11px] font-bold transition-all active:scale-95 whitespace-nowrap ${
                 categoryFilter === cat
-                  ? "bg-primary text-primary-foreground shadow-[0_0_8px_rgba(0,212,255,0.25)]"
+                  ? "bg-primary text-primary-foreground shadow-[0_0_8px_color-mix(in_srgb,var(--river-cyan)_25%,transparent)]"
                   : "bg-muted text-muted-foreground border border-border"
               }`}
             >
@@ -363,11 +363,11 @@ export default function RequestsBrowsePage() {
                   onClick={() => setLocation(`/request/${req.id}`)}
                   aria-label={`${req.title} — ${req.urgency} urgency, ${catLabel}`}
                   className={`w-full text-left bg-card border border-border border-l-4 ${urgStyle.border} rounded-2xl p-4 transition-all active:scale-[0.98] active:bg-muted/60 ${
-                    isEmergency ? "shadow-[0_0_12px_rgba(239,68,68,0.15)]" : ""
+                    isEmergency ? "shadow-[0_0_12px_color-mix(in_srgb,var(--river-clay)_15%,transparent)]" : ""
                   }`}
                 >
                   {isEmergency && (
-                    <div className="flex items-center gap-1.5 text-red-400 text-[11px] font-black mb-2 animate-pulse">
+                    <div className="flex items-center gap-1.5 bg-warning text-warning-foreground rounded px-2 py-1 text-[11px] font-black mb-2 animate-pulse">
                       <AlertTriangle className="w-3.5 h-3.5" />
                       EMERGENCY — Needs immediate help
                     </div>
@@ -420,13 +420,13 @@ export default function RequestsBrowsePage() {
 
                     <div className="shrink-0 flex flex-col items-end gap-1.5">
                       {payment.pay_it_forward_amount && payment.payment_type === "immediate" && (
-                        <div className="flex items-center gap-0.5 text-green-400 bg-green-400/10 border border-green-400/20 px-2 py-1 rounded-full">
+                        <div className="flex items-center gap-0.5 text-success-foreground bg-success border border-success px-2 py-1 rounded-full">
                           <DollarSign className="w-3 h-3" />
                           <span className="text-[11px] font-black">{Number(payment.pay_it_forward_amount).toFixed(0)}</span>
                         </div>
                       )}
                       {req.urgency === "high" || req.urgency === "emergency" ? (
-                        <Heart className="w-4 h-4 text-red-400/60" />
+                        <Heart className="w-4 h-4 text-warning-foreground" />
                       ) : null}
                     </div>
                   </div>

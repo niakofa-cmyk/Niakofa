@@ -808,7 +808,7 @@ export default function NewRequestScreen() {
           )}
 
           {(urgency === "emergency" || selectedCategory === "emergency") && (
-            <div className="bg-destructive/10 border border-destructive/40 rounded-xl p-3 flex items-center gap-3 text-destructive">
+            <div className="bg-warning text-warning-foreground border border-warning-foreground rounded-xl p-3 flex items-center gap-3">
               <AlertTriangle className="w-5 h-5 shrink-0 animate-pulse" />
               <div>
                 <div className="font-bold text-sm">{translate(k("Emergency Request"))}</div>
@@ -873,15 +873,15 @@ export default function NewRequestScreen() {
                       <FormLabel className="uppercase tracking-wider text-xs text-muted-foreground">{translate(k("Urgency"))}</FormLabel>
                       <Select onValueChange={field.onChange} defaultValue={field.value}>
                         <FormControl>
-                          <SelectTrigger className={`bg-card border-border h-11 ${field.value === 'emergency' ? 'text-destructive font-bold' : ''}`}>
+                          <SelectTrigger className={`bg-card border-border h-11 ${field.value === 'emergency' ? 'bg-warning text-warning-foreground border-warning-foreground font-bold' : ''}`}>
                             <SelectValue placeholder={translate(k("Select..."))} />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
                           <SelectItem value="low">{translate(k("Low"))}</SelectItem>
                           <SelectItem value="medium">{translate(k("Medium"))}</SelectItem>
-                          <SelectItem value="high" className="text-orange-500">{translate(k("High"))}</SelectItem>
-                          <SelectItem value="emergency" className="text-destructive font-bold">🚨 {translate(k("Emergency"))}</SelectItem>
+                          <SelectItem value="high" className="bg-warning text-warning-foreground">{translate(k("High"))}</SelectItem>
+                          <SelectItem value="emergency" className="bg-warning text-warning-foreground font-bold">🚨 {translate(k("Emergency"))}</SelectItem>
                         </SelectContent>
                       </Select>
                       <FormMessage />
@@ -1265,10 +1265,10 @@ export default function NewRequestScreen() {
                         // No pin yet — overlay a prompt so the user knows to tap
                         <div
                           className="absolute inset-0 flex items-center justify-center pointer-events-none"
-                          style={{ background: "rgba(0,0,0,0.35)" }}
+                          style={{ background: "color-mix(in srgb, var(--river-navy) 35%, transparent)" }}
                         >
                           <span className="text-white text-xs font-semibold px-3 py-1.5 rounded-full"
-                            style={{ background: "rgba(0,0,0,0.55)", backdropFilter: "blur(4px)" }}>
+                            style={{ background: "color-mix(in srgb, var(--river-navy) 55%, transparent)", backdropFilter: "blur(4px)" }}>
                              📍 {translate(k("Tap map to place your location"))}
                           </span>
                         </div>

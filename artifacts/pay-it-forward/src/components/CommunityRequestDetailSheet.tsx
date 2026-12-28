@@ -17,9 +17,9 @@ const URGENCY_LABEL: Record<string, string> = {
 };
 
 const URGENCY_COLOR: Record<string, string> = {
-  emergency: "text-destructive bg-destructive/10 border-destructive/30",
-  high: "text-orange-400 bg-orange-500/10 border-orange-500/30",
-  medium: "text-yellow-400 bg-yellow-500/10 border-yellow-500/30",
+  emergency: "text-warning-foreground bg-warning border-warning-foreground",
+  high: "text-warning-foreground bg-warning border-warning-foreground",
+  medium: "text-warning-foreground bg-warning border-warning-foreground",
   low: "text-primary bg-primary/10 border-primary/30",
 };
 

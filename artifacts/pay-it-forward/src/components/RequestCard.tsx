@@ -22,9 +22,9 @@ function getCategoryIcon(category: string) {
 
 function getUrgencyColor(urgency: string | undefined) {
   switch (urgency) {
-    case 'emergency': return 'text-destructive bg-destructive/10 border-destructive/20';
-    case 'high': return 'text-orange-500 bg-orange-500/10 border-orange-500/20';
-    case 'medium': return 'text-yellow-500 bg-yellow-500/10 border-yellow-500/20';
+    case 'emergency': return 'text-warning-foreground bg-warning border-warning-foreground';
+    case 'high': return 'text-warning-foreground bg-warning border-warning-foreground';
+    case 'medium': return 'text-warning-foreground bg-warning border-warning-foreground';
     default: return 'text-primary bg-primary/10 border-primary/20';
   }
 }
@@ -33,13 +33,13 @@ export function PaymentBadge({ type }: { type: string }) {
   switch (type) {
     case 'immediate':
       return (
-        <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-green-400 bg-green-400/10 border border-green-400/20 px-2 py-0.5 rounded-full">
+        <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-success-foreground bg-success border border-success px-2 py-0.5 rounded-full">
           <DollarSign className="w-3 h-3" /> Paid
         </span>
       );
     case 'goodwill':
       return (
-        <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-purple-400 bg-purple-400/10 border border-purple-400/20 px-2 py-0.5 rounded-full">
+        <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-info-foreground bg-info border border-info px-2 py-0.5 rounded-full">
           <Gift className="w-3 h-3" /> Goodwill
         </span>
       );
@@ -75,14 +75,14 @@ export function RequestCard({
       ref={cardRef}
       className={`p-4 rounded-2xl border bg-background/50 backdrop-blur-sm transition-colors ${
         request.urgency === 'emergency'
-          ? 'border-destructive shadow-[0_0_20px_rgba(255,50,50,0.15)]'
+          ? 'border-warning-foreground shadow-[0_0_20px_color-mix(in_srgb,var(--river-clay)_15%,transparent)]'
           : isHighlighted
-          ? 'border-primary shadow-[0_0_20px_rgba(0,212,255,0.25)]'
+          ? 'border-primary shadow-[0_0_20px_color-mix(in_srgb,var(--river-cyan)_25%,transparent)]'
           : 'border-border hover:border-primary/40'
       }`}
     >
       {request.urgency === 'emergency' && (
-        <div className="flex items-center gap-2 text-destructive text-xs font-bold uppercase tracking-wider mb-3 bg-destructive/10 rounded-lg px-3 py-1.5">
+        <div className="flex items-center gap-2 text-warning-foreground text-xs font-bold uppercase tracking-wider mb-3 bg-warning rounded-lg px-3 py-1.5">
           <AlertTriangle className={`w-4 h-4${suppressed ? "" : " animate-pulse"}`} />
           Emergency — Immediate Help Needed
         </div>
@@ -132,7 +132,7 @@ export function RequestCard({
           <h5 className="font-semibold text-sm">{request.title}</h5>
         </div>
         {isSensitiveCategory(request.category) && (
-          <div className="flex items-center gap-1.5 mt-1.5 mb-1.5 text-[10px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/25 px-2.5 py-1 rounded-lg">
+          <div className="flex items-center gap-1.5 mt-1.5 mb-1.5 text-[10px] font-bold text-warning-foreground bg-warning border border-warning-foreground px-2.5 py-1 rounded-lg">
             <ShieldCheck className="w-3 h-3 shrink-0" />
             Verified Helper + ID or background check required to claim
           </div>
@@ -146,7 +146,7 @@ export function RequestCard({
         <PaymentBadge type={request.payment_type} />
         <div className="flex flex-col items-end gap-0.5">
           {request.payment_type === 'immediate' && request.pay_it_forward_amount != null && (
-            <span className="text-sm font-bold text-green-400">${request.pay_it_forward_amount.toFixed(2)}</span>
+            <span className="text-sm font-bold text-success-foreground bg-success px-1 rounded">${request.pay_it_forward_amount.toFixed(2)}</span>
           )}
           {request.payment_type === 'pay_it_forward' && request.pledge_amount != null && (
             <span className="text-xs text-muted-foreground">Pledges ${request.pledge_amount.toFixed(2)}</span>
@@ -183,8 +183,8 @@ export function RequestCard({
           Details
         </Button>
         <Button
-          className={`flex-1 font-bold uppercase tracking-wider h-12 ${request.urgency === 'emergency' ? 'bg-destructive hover:bg-destructive/90 text-white' : ''}`}
-          variant={request.urgency === 'emergency' ? 'destructive' : 'default'}
+          className={`flex-1 font-bold uppercase tracking-wider h-12 ${request.urgency === 'emergency' ? 'bg-warning hover:bg-warning/90 text-warning-foreground focus-visible:ring-[var(--river-deep)]' : ''}`}
+          variant="default"
           onClick={() => onClaim(request)}
           disabled={isClaiming}
           title={!helperModeActive ? "Accepting turns Helper Mode on for approved helpers" : undefined}

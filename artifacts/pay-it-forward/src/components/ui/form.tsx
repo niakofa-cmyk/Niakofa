@@ -94,7 +94,7 @@ const FormLabel = React.forwardRef<
     <Label
       ref={ref}
       className={cn(
-        error && "rounded-sm bg-destructive px-1 text-destructive-foreground",
+        error && "rounded-sm border border-destructive bg-[color-mix(in_srgb,var(--river-error)_10%,var(--river-cream))] px-1 text-[var(--river-error)]",
         className,
       )}
       htmlFor={formItemId}
@@ -159,7 +159,7 @@ const FormMessage = React.forwardRef<
       ref={ref}
       id={formMessageId}
       className={cn(
-        "inline-block rounded-sm bg-destructive px-1 text-[0.8rem] font-medium text-destructive-foreground",
+        "inline-block rounded-sm border border-destructive bg-[color-mix(in_srgb,var(--river-error)_10%,var(--river-cream))] px-1 text-[0.8rem] font-medium text-[var(--river-error)]",
         className,
       )}
       {...props}

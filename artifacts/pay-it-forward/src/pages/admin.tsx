@@ -4842,9 +4842,9 @@ const CIVIC_STATUS_COLORS: Record<string, string> = {
 };
 
 const URGENCY_COLORS: Record<string, string> = {
-  emergency: "text-destructive",
-  high:      "text-orange-400",
-  medium:    "text-yellow-400",
+  emergency: "bg-warning text-warning-foreground",
+  high:      "bg-warning text-warning-foreground",
+  medium:    "bg-warning text-warning-foreground",
   low:       "text-muted-foreground",
 };
 

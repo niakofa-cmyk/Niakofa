@@ -37,9 +37,9 @@ const CATEGORY_LABELS: Record<string, string> = {
 };
 
 const URGENCY_COLORS: Record<string, string> = {
-  emergency: "text-destructive border-destructive/40 bg-destructive/10",
-  high:      "text-orange-400 border-orange-400/40 bg-orange-400/10",
-  medium:    "text-yellow-400 border-yellow-400/40 bg-yellow-400/10",
+  emergency: "text-warning-foreground border-warning-foreground bg-warning",
+  high:      "text-warning-foreground border-warning-foreground bg-warning",
+  medium:    "text-warning-foreground border-warning-foreground bg-warning",
   low:       "text-green-400 border-green-400/40 bg-green-400/10",
 };
 
@@ -622,7 +622,7 @@ export default function HelperDashboardScreen() {
                 style={{ touchAction: "manipulation", minHeight: "44px" }}
                 className={`shrink-0 flex items-center justify-center text-xs font-bold px-4 py-2.5 rounded-2xl border transition-all active:scale-95 whitespace-nowrap ${
                   filter === f.key
-                    ? "bg-primary text-primary-foreground border-primary shadow-[0_0_10px_rgba(0,212,255,0.25)]"
+                    ? "bg-primary text-primary-foreground border-primary shadow-[0_0_10px_color-mix(in_srgb,var(--river-cyan)_25%,transparent)]"
                     : "bg-muted/80 border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted"
                 }`}
               >
@@ -732,7 +732,7 @@ export default function HelperDashboardScreen() {
                           onClick={() => handleClaim(req)}
                           disabled={claimMutation.isPending}
                           style={{ touchAction: "manipulation", minHeight: "44px" }}
-                          className="shrink-0 bg-primary text-primary-foreground text-xs font-black px-3 py-2 rounded-xl disabled:opacity-50 active:scale-95 transition-all shadow-[0_0_8px_rgba(0,212,255,0.2)]"
+                          className="shrink-0 bg-primary text-primary-foreground text-xs font-black px-3 py-2 rounded-xl disabled:opacity-50 active:scale-95 transition-all shadow-[0_0_8px_color-mix(in_srgb,var(--river-cyan)_20%,transparent)]"
                         >
                           {claimMutation.isPending ? "…" : "Claim"}
                         </button>
