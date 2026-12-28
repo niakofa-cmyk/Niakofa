@@ -13,21 +13,24 @@ interface DeferredRule {
   writesOnly?: boolean;
 }
 
+interface LaunchGateDependencies {
+  authenticate: typeof requireAuth;
+  isAdmin: (userId: number) => Promise<boolean>;
+}
+
 // Express routing is case-insensitive, so these must be too.
 const RULES: DeferredRule[] = [
   { feature: "REWARDS", paths: /^\/(leaderboard|audio-circles\/community-stats)(\/|$)/i },
   {
     feature: "DIASPORA",
-    paths: /^\/(griot|diaspora|admin\/griot)(\/|$)/i,
+    paths: /^\/(griot|diaspora|admin\/griot|admin\/accounts\/[^/]+\/diaspora-home-hub)(\/|$)/i,
     ownerDeletes: /^\/diaspora\/dna\/connections\/[^/]+\/?$/i,
   },
   {
     // Community home/media read the hub feed for existing members, so reads
-    // stay open while Hubs are deferred; posting, commenting, reacting and
-    // media uploads wait. Deleting your own post stays available.
+    // stay open while Hubs are deferred; shared feed writes wait.
     feature: "DIASPORA",
     paths: /^\/community\/hubs(\/|$)/i,
-    ownerDeletes: /^\/community\/hubs\/[^/]+\/posts\/[^/]+\/?$/i,
     writesOnly: true,
   },
   { feature: "FAMILY_LEGACY", paths: /^\/family(\/|$)/i },
@@ -44,25 +47,38 @@ function deny(res: Response): void {
   res.status(403).json({ error: "This part of Niakofa is coming later.", error_code: "FEATURE_DEFERRED" });
 }
 
+async function lookupIsAdmin(userId: number): Promise<boolean> {
+  const [user] = await db
+    .select({ is_admin: usersTable.is_admin })
+    .from(usersTable)
+    .where(eq(usersTable.id, userId))
+    .limit(1);
+  return user?.is_admin === true;
+}
+
 /**
  * Rejects deferred areas before any route runs, so no record or balance is
  * touched. Administrators keep read access for audit. Stripe webhooks are not
  * gated: money already authorized must still be recorded.
  */
-export async function launchGate(req: Request, res: Response, next: NextFunction): Promise<void> {
-  const rule = RULES.find((r) => r.paths.test(req.path) && !isFeatureEnabled(r.feature));
-  if (!rule) return next();
-  if (req.method === "OPTIONS") return next();
-  if (rule.writesOnly && (req.method === "GET" || req.method === "HEAD")) return next();
-  if (req.method === "DELETE" && rule.ownerDeletes?.test(req.path)) return next();
-  if ((req.method !== "GET" && req.method !== "HEAD") || !req.authenticatedUserId) return deny(res);
+export function createLaunchGate(dependencies: Partial<LaunchGateDependencies> = {}) {
+  const authenticate = dependencies.authenticate ?? requireAuth;
+  const isAdmin = dependencies.isAdmin ?? lookupIsAdmin;
 
-  await requireAuth(req, res, () => {
-    void db.select({ is_admin: usersTable.is_admin })
-      .from(usersTable)
-      .where(eq(usersTable.id, req.authenticatedUserId!))
-      .limit(1)
-      .then(([user]) => (user?.is_admin ? next() : deny(res)))
-      .catch(() => deny(res));
-  });
+  return async function launchGate(req: Request, res: Response, next: NextFunction): Promise<void> {
+    const rule = RULES.find((r) => r.paths.test(req.path) && !isFeatureEnabled(r.feature));
+    if (!rule) return next();
+    if (req.method === "OPTIONS") return next();
+    if (rule.writesOnly && (req.method === "GET" || req.method === "HEAD")) return next();
+    if (req.method === "DELETE" && rule.ownerDeletes?.test(req.path)) return next();
+    if ((req.method !== "GET" && req.method !== "HEAD") || !req.authenticatedUserId) return deny(res);
+
+    await authenticate(req, res, () => {
+      void isAdmin(req.authenticatedUserId!)
+        .then((admin) => (admin ? next() : deny(res)))
+        .catch(() => deny(res));
+    });
+  };
 }
+
+export const launchGate = createLaunchGate();

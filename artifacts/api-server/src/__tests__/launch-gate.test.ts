@@ -10,9 +10,11 @@ jest.unstable_mockModule("@workspace/db", () => ({
   usersTable: {},
 }));
 jest.unstable_mockModule("drizzle-orm", () => ({ eq: jest.fn() }));
-jest.unstable_mockModule("../middlewares/auth", () => ({
+const mockAuthModule = () => ({
   requireAuth: async (_req: unknown, _res: unknown, next: () => void) => next(),
-}));
+});
+jest.unstable_mockModule("../middlewares/auth", mockAuthModule);
+jest.unstable_mockModule("../middlewares/auth.js", mockAuthModule);
 
 let app: express.Express;
 let flags: typeof LaunchFlags;
@@ -38,7 +40,10 @@ describe("deferred Griot Hubs and Diaspora", () => {
     ["patch", "/griot/hubs/3/leaders/4/approve"],
     ["get", "/griot/hubs/3/summary"],
     ["post", "/diaspora/hub-memberships"],
+    ["patch", "/diaspora/hub-memberships/999999"],
+    ["delete", "/diaspora/hub-memberships/999999"],
     ["post", "/admin/griot/hubs/3/review"],
+    ["patch", "/admin/accounts/42/diaspora-home-hub"],
   ] as const)("blocks a normal user: %s %s", async (method, path) => {
     const res = await request(app)[method](path).set("x-user", "5");
     expect(res.status).toBe(403);
@@ -64,21 +69,56 @@ describe("deferred Griot Hubs and Diaspora", () => {
     ["post", "/community/hubs/3/posts/9/media"],
     ["post", "/community/hubs/3/posts/9/comments"],
     ["post", "/Community/Hubs/3/posts/9/reactions"],
+    ["delete", "/community/hubs/999999/posts/888888"],
   ] as const)("blocks hub-feed writes while Hubs are deferred: %s %s", async (method, path) => {
     const res = await request(app)[method](path).set("x-user", "5");
     expect(res.status).toBe(403);
     expect(res.body.error_code).toBe("FEATURE_DEFERRED");
+    expect(res.body).not.toHaveProperty("membership");
+    expect(res.body).not.toHaveProperty("post");
     expect(handler).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["signed-out", undefined],
+    ["unapproved", "11"],
+    ["suspended", "12"],
+    ["approved unrelated", "13"],
+    ["former member", "14"],
+    ["approved member", "15"],
+  ])("rejects deferred Hub feed writes for %s actors", async (_actor, userId) => {
+    const pendingRequests = [
+      request(app).post("/diaspora/hub-memberships").send({ hub_id: 999999 }),
+      request(app).patch("/diaspora/hub-memberships/999999").send({ status: "approved" }),
+      request(app).delete("/diaspora/hub-memberships/999999"),
+      request(app).post("/community/hubs/999999/posts").send({ body: "synthetic post" }),
+      request(app).post("/community/hubs/999999/posts/888888/comments").send({ body: "synthetic comment" }),
+      request(app).post("/community/hubs/999999/posts/888888/reactions").send({ reaction: "heart" }),
+      request(app).delete("/community/hubs/999999/posts/888888"),
+    ];
+    for (const pending of pendingRequests) {
+      const res = await (userId ? pending.set("x-user", userId) : pending);
+      expect(res.status).toBe(403);
+      expect(res.body).toEqual({
+        error: "This part of Niakofa is coming later.",
+        error_code: "FEATURE_DEFERRED",
+      });
+      expect(handler).not.toHaveBeenCalled();
+    }
   });
 
   it("keeps hub-feed reads open for the core Community home and media", async () => {
     for (const path of ["/community/hubs/3/feed", "/community/hubs/3/media", "/community/hubs/3/saved-media", "/community/my-hub"]) {
       expect((await request(app).get(path).set("x-user", "5")).status).toBe(200);
     }
-    // Deleting your own hub post is a privacy removal, not new hub activity.
-    expect((await request(app).delete("/community/hubs/3/posts/9").set("x-user", "5")).status).toBe(200);
+    handler.mockClear();
+    const deletion = await request(app).delete("/community/hubs/3/posts/9").set("x-user", "5");
+    expect(deletion.status).toBe(403);
+    expect(deletion.body.error_code).toBe("FEATURE_DEFERRED");
+    expect(handler).not.toHaveBeenCalled();
     process.env["FEATURE_DIASPORA"] = "true";
     expect((await request(app).post("/community/hubs/3/posts").set("x-user", "5")).status).toBe(200);
+    expect((await request(app).delete("/community/hubs/3/posts/9").set("x-user", "5")).status).toBe(200);
   });
 
   it("keeps privacy erasure available", async () => {
@@ -114,6 +154,7 @@ describe("deferred Griot Hubs and Diaspora", () => {
     isAdmin = true;
     expect((await request(app).get("/griot/hubs/3/pledges").set("x-user", "1")).status).toBe(200);
     expect((await request(app).post("/griot/hubs").set("x-user", "1")).status).toBe(403);
+    expect((await request(app).patch("/admin/accounts/42/diaspora-home-hub").set("x-user", "1")).status).toBe(403);
   });
 
   it("leaves core help, Exchange, civic and notifications alone", async () => {
