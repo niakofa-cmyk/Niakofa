@@ -1,5 +1,7 @@
 import { db, userSettingsTable, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
+import { isActiveApprovedAdmin } from "./admin-standing";
+import { isApprovedWsActor, type WsActorStanding } from "./ws-actor-standing";
 
 // ── Profile visibility ───────────────────────────────────────────────────────
 // The "Profile discoverable" privacy toggle (privacy_profile_visible)
@@ -76,8 +78,15 @@ export function shouldHideProfileLookup(args: {
   callerId: number | undefined;
   callerIsAdmin: boolean;
   profileVisible: boolean | null | undefined;
+  /** Caller standing; undefined = not checked (legacy pure calls). */
+  callerStanding?: WsActorStanding | null;
 }): boolean {
   if (args.target.id === args.callerId) return false;
+  // Discovery is approved-only like helpers/online, hub feed, and Spiral
+  // discovery: a pending/denied/suspended caller must not enumerate other
+  // members' names, cities, bios, or background-check status by id/handle.
+  // Self-lookup above stays open (profile-save handle check).
+  if (args.callerStanding !== undefined && !isApprovedWsActor(args.callerStanding)) return true;
   if (
     args.target.approval_status !== "approved" ||
     args.target.is_suspended === true ||
@@ -99,22 +108,30 @@ export async function isProfileLookupHidden(args: {
   if (shouldHideProfileLookup({ ...args, callerIsAdmin: true, profileVisible: true })) {
     return true;
   }
+  const [caller] = args.callerId
+    ? await db
+        .select({
+          is_admin: usersTable.is_admin,
+          approval_status: usersTable.approval_status,
+          is_suspended: usersTable.is_suspended,
+          trust_score: usersTable.trust_score,
+          deletion_status: usersTable.deletion_status,
+        })
+        .from(usersTable)
+        .where(eq(usersTable.id, args.callerId))
+        .limit(1)
+    : [undefined];
+  const callerStanding = caller ?? null;
+  if (!isApprovedWsActor(callerStanding)) return true;
   const [settings] = await db
     .select({ privacy_profile_visible: userSettingsTable.privacy_profile_visible })
     .from(userSettingsTable)
     .where(eq(userSettingsTable.user_id, args.target.id))
     .limit(1);
-  if (settings?.privacy_profile_visible !== false) return false;
-  const [caller] = args.callerId
-    ? await db
-        .select({ is_admin: usersTable.is_admin })
-        .from(usersTable)
-        .where(eq(usersTable.id, args.callerId))
-        .limit(1)
-    : [undefined];
   return shouldHideProfileLookup({
     ...args,
-    callerIsAdmin: caller?.is_admin === true,
-    profileVisible: settings.privacy_profile_visible,
+    callerIsAdmin: isActiveApprovedAdmin(caller),
+    profileVisible: settings?.privacy_profile_visible,
+    callerStanding,
   });
 }

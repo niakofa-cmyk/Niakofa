@@ -64,6 +64,22 @@ describe("shouldHideProfileLookup", () => {
     }
   });
 
+  it("hides other members from pending/denied/suspended/banned callers, self still resolves", () => {
+    const approvedCaller = { approval_status: "approved", is_suspended: false, trust_score: 50, deletion_status: "active" };
+    expect(shouldHideProfileLookup({ ...lookup, callerStanding: approvedCaller })).toBe(false);
+    for (const callerStanding of [
+      { ...approvedCaller, approval_status: "pending" },
+      { ...approvedCaller, approval_status: "denied" },
+      { ...approvedCaller, is_suspended: true },
+      { ...approvedCaller, trust_score: -1 },
+      { ...approvedCaller, deletion_status: "pending_purge" },
+      null,
+    ]) {
+      expect(shouldHideProfileLookup({ ...lookup, callerStanding })).toBe(true);
+      expect(shouldHideProfileLookup({ ...lookup, callerId: 42, callerStanding })).toBe(false);
+    }
+  });
+
   it("admins bypass only the discoverability toggle", () => {
     expect(shouldHideProfileLookup({ ...lookup, profileVisible: false })).toBe(true);
     expect(shouldHideProfileLookup({ ...lookup, profileVisible: false, callerIsAdmin: true })).toBe(false);
