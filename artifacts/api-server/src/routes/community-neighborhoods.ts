@@ -2,9 +2,9 @@ import { Router } from "express";
 import { z } from "zod";
 import { db, cityNeighborhoodsTable, neighborhoodBoundaryImportsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
-import { requireAuth } from "../middlewares/auth";
+import { requireAuth, requireApproved } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/authz";
-import { adminLimiter } from "../middlewares/rate-limit";
+import { adminLimiter, generalApiLimiter } from "../middlewares/rate-limit";
 import { logger } from "../lib/logger";
 import { requestNia } from "../lib/nia-client";
 import {
@@ -141,7 +141,12 @@ export async function ensureNeighborhoodsForCity(cityRaw: string, cityKey: strin
   }
 }
 
-router.get("/community/neighborhoods", requireAuth, async (req, res) => {
+// Approved accounts only, rate-limited: this read is not read-only — a
+// cache miss for an arbitrary city triggers a paid Nia generation call and
+// inserts generated neighborhood rows, so a pending/denied account must not
+// be able to drive generation cost or pollute the catalog with unbounded
+// distinct city keys. It feeds Spiral discovery, which is approved-only.
+router.get("/community/neighborhoods", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const cityRaw = (req.query.city as string | undefined)?.trim();
   if (!cityRaw) return res.json({ neighborhoods: [], city: null });
   if (cityRaw.length > MAX_CITY_LEN) return res.status(400).json({ error: "city name too long" });
