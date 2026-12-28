@@ -62,12 +62,16 @@ export const ADMIN_ONLY_BROADCAST_WS_EVENT_TYPES = new Set([
  * busy / in-request, identity-verified) is exactly what the approved-only
  * People directory and helper lists expose over HTTP, so a pending or
  * denied socket — registered only to hear its approval decision — must
- * not receive it live either. Audience-filtered to approved actors at
- * dispatch, fail-closed, like the admin-only set above. General refresh
- * triggers (pool_updated, request_updated) stay broadcast.
+ * not receive it live either. Helper online/offline deltas are the same
+ * activity signal for the approved-only helpers/online map list.
+ * Audience-filtered to approved actors at dispatch, fail-closed, like
+ * the admin-only set above. General refresh triggers (pool_updated,
+ * request_updated) stay broadcast.
  */
 export const APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES = new Set([
   "presence_update",
+  "helper_online",
+  "helper_offline",
 ]);
 
 export const APPROVED_ONLY_WS_EVENT_TYPES = new Set([

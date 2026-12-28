@@ -92,7 +92,11 @@ describe("realtime approved-actor standing", () => {
   it("keeps member presence broadcasts off pending/denied sockets", async () => {
     // Presence is what the approved-only People directory exposes over
     // HTTP; a pending/denied socket must not track members live either.
-    expect(APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES.has("presence_update")).toBe(true);
+    // Helper online/offline deltas are the same signal for the
+    // approved-only helpers/online map list.
+    for (const type of ["presence_update", "helper_online", "helper_offline"]) {
+      expect(APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES.has(type)).toBe(true);
+    }
     for (const type of ["pool_updated", "request_updated", "account_approval_decided"]) {
       expect(APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES.has(type)).toBe(false);
     }
