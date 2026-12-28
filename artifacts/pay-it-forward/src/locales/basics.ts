@@ -37,6 +37,7 @@ const existingBasicsEs: Record<string, string> = {
   "Main navigation": "Navegación principal",
   "Open navigation menu": "Abrir menú de navegación",
   "Active job": "Trabajo activo",
+  "Return to active job": "Volver al trabajo activo",
   "current page": "página actual",
   "Map Settings": "Ajustes del mapa",
   "Niakofa Settings": "Ajustes de Niakofa",

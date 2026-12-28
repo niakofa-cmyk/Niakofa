@@ -1,5 +1,5 @@
 import { useLocation, useSearch, Link } from "wouter";
-import { Map, Trees, Users, DollarSign, Radio, Navigation2, Bell, X, SlidersHorizontal, HeartHandshake, Menu, Baby, Globe2, House, Clapperboard, ShoppingBag, UserRound } from "lucide-react";
+import { Map, Trees, Users, DollarSign, Radio, Bell, X, SlidersHorizontal, HeartHandshake, Menu, Baby, Globe2, House, Clapperboard, ShoppingBag, UserRound } from "lucide-react";
 import { useIsAnimationSuppressed } from "@/hooks/useAnimationPreference";
 import { useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -16,7 +16,6 @@ import { Z_NAV } from "@/lib/zLayers";
 import { SPIRALS_PATHS } from "@/lib/spirals";
 import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { isPrimaryTabPathActive } from "@/lib/app-nav-active";
-import { NiakofaRiverMark } from "@/components/community/NiakofaRiverMark";
 import { RiverPatternBand } from "@/components/community/RiverPatternBand";
 import "@/components/community/river-community-slice.css";
 
@@ -46,15 +45,12 @@ const BASE_TABS: Tab[] = [
     : []),
 ];
 
-// Helper Mode ON — helper-facing nav: Active Job (center, most important
-// action — jumps straight to the in-progress job, or to Nearby Requests if
-// there isn't one yet), Nearby Requests (map, already filters to claimable
-// requests when helperModeActive is true), Earnings (helper-dashboard is the
-// full earnings + payout home), Spirals.
+// Helper Mode ON — the center button is the Home return control. A helper's
+// active request remains available from the Home surface and the map banner.
 const HELPER_TABS: Tab[] = [
   { path: "/helper-dashboard", icon: DollarSign,   labelKey: "nav.earnings" },
   { path: "/",                 icon: Map,           labelKey: "nav.nearby"  },
-  { path: "__active_job__",    icon: Navigation2,   labelKey: "nav.active_job", center: true },
+  { path: "/community",        icon: House,         labelKey: "nav.home", center: true },
   { path: SPIRALS_PATHS.discovery, icon: Radio,      labelKey: "nav.circles" },
 ];
 
@@ -63,18 +59,13 @@ export function BottomNav() {
   const tx = useBasics();
   const [location] = useLocation();
   const search = useSearch();
-  const { helperModeActive, activeRequestId, mapNavOpen, setMapNavOpen,
+  const { helperModeActive, mapNavOpen, setMapNavOpen,
     setMapSettingsOpen } = useAppContext();
   const suppressed = useIsAnimationSuppressed();
   const tabs = helperModeActive ? HELPER_TABS : BASE_TABS;
 
   const isMapRoute = location === "/";
 
-  // "Active Job" is a placeholder path — resolved here so a helper who
-  // hasn't been dispatched yet lands on Nearby Requests (map) instead of a
-  // dead link, while a helper mid-job jumps straight to that job's tracking
-  // screen.
-  const activeJobHref = activeRequestId ? `/request/${activeRequestId}` : "/";
   const [notifOpen, setNotifOpen] = useState(false);
   const [navDrawerOpen, setNavDrawerOpen] = useState(false);
   // Persisted unread count from the server (same source as the Community
@@ -314,10 +305,8 @@ export function BottomNav() {
 
                   {/* Nav tabs — reversed so the first tab is closest to the button */}
                   {[...tabs].reverse().map((tab, i, arr) => {
-                    const href = tab.path === "__active_job__" ? activeJobHref : tab.path;
-                    const isActive = tab.path === "__active_job__"
-                      ? !!activeRequestId && location.startsWith(`/request/${activeRequestId}`)
-                      : isPrimaryTabPathActive(tab.path, location, search) || (tab.path === "/" && location === "/");
+                    const href = tab.path;
+                    const isActive = isPrimaryTabPathActive(tab.path, location, search) || (tab.path === "/" && location === "/");
                     const isLast = i === arr.length - 1;
 
                     return (
@@ -345,10 +334,6 @@ export function BottomNav() {
                           >
                             {t(tab.labelKey)}
                           </span>
-                          {/* Live-job pulse indicator */}
-                          {tab.path === "__active_job__" && !!activeRequestId && !isActive && (
-                            <span className={`nk-river-live-job-dot ml-auto w-2 h-2 rounded-full shrink-0${suppressed ? "" : " animate-pulse"}`} />
-                          )}
                           {/* Active dot */}
                           {isActive && (
                             <span
@@ -364,11 +349,7 @@ export function BottomNav() {
             )}
           </AnimatePresence>
 
-          {/* ── Sankofa Bird toggle button ───────────────────────────────────
-              The bird IS the nav affordance — tapping it opens/closes the
-              panel above. Uses the new photorealistic teal bird PNG with
-              mix-blend-mode: screen so the dark image background disappears
-              against the button's dark surface, leaving only the bird. */}
+          {/* The exact Sankofa bird image remains the map-menu toggle. */}
           <button
             onClick={() => setMapNavOpen(!mapNavOpen)}
             aria-label={mapNavOpen ? tx("Close navigation") : tx("Open navigation menu")}
@@ -387,7 +368,7 @@ export function BottomNav() {
             {mapNavOpen
               ? <X className="w-5 h-5" aria-hidden="true" />
               : (
-                <NiakofaRiverMark className="relative h-10 w-10" />
+                <img src="/sankofa-bird-new.png" alt="" aria-hidden="true" className="relative h-10 w-10 object-contain" />
               )
             }
             {/* Unread badge */}
@@ -431,10 +412,8 @@ export function BottomNav() {
         {/* ── Nav tabs ─────────────────────────────────────────────────────── */}
         <div className="flex items-end justify-around px-2 pt-2 pb-2">
           {tabs.map((tab) => {
-            const href = tab.path === "__active_job__" ? activeJobHref : tab.path;
-            const isActive = tab.path === "__active_job__"
-              ? !!activeRequestId && location.startsWith(`/request/${activeRequestId}`)
-              : isPrimaryTabPathActive(tab.path, location, search) || (tab.path === "/" && location === "/");
+            const href = tab.path;
+            const isActive = isPrimaryTabPathActive(tab.path, location, search) || (tab.path === "/" && location === "/");
 
             if (tab.center) {
               return (
@@ -442,17 +421,14 @@ export function BottomNav() {
                   key={tab.path}
                   href={href}
                   aria-label={t(tab.labelKey)}
+                  aria-current={isActive ? "page" : undefined}
                 >
                   <div className="flex flex-col items-center -mt-5">
                     <div
                       className="nk-river-bottom-helper w-14 h-14 rounded-full flex items-center justify-center shadow-lg transition-all relative"
                       aria-hidden="true"
                     >
-                      <tab.icon className="w-7 h-7 text-primary-foreground" />
-                      {/* Pulse when there's a live job to jump back to */}
-                      {tab.path === "__active_job__" && !!activeRequestId && !isActive && (
-                        <span className={`nk-river-live-job-dot absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full border border-background${suppressed ? "" : " animate-pulse"}`} />
-                      )}
+                      <img src="/sankofa-bird-new.png" alt="" className="h-10 w-10 object-contain" />
                     </div>
                     <span className="text-[10px] font-bold uppercase tracking-wider mt-1 text-muted-foreground">
                       {t(tab.labelKey)}

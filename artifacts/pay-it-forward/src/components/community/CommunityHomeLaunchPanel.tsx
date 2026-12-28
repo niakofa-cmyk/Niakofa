@@ -6,6 +6,7 @@ import {
   HeartHandshake,
   LoaderCircle,
   Map,
+  Navigation2,
   RefreshCw,
 } from "lucide-react";
 import {
@@ -24,7 +25,6 @@ import {
   filterHomeRequests,
   type HomeRequestCategoryFilter,
 } from "@/lib/community-home-requests";
-import { NiakofaRiverMark } from "@/components/community/NiakofaRiverMark";
 import { RiverPatternBand } from "@/components/community/RiverPatternBand";
 import "./community-home-launch.css";
 import "./river-community-slice.css";
@@ -118,7 +118,7 @@ function RequestCard({
 export function CommunityHomeLaunchPanel() {
   const tx = useBasics();
   const { i18n } = useTranslation();
-  const { currentUser } = useAppContext();
+  const { currentUser, helperModeActive, activeRequestId } = useAppContext();
   const [categoryFilter, setCategoryFilter] = useState<HomeRequestCategoryFilter>("all");
   const {
     data: requestData,
@@ -157,7 +157,7 @@ export function CommunityHomeLaunchPanel() {
     <section className="gv-home-panel nk-river-home" aria-label={tx(k("Community help at a glance"))}>
       <header className="gv-home-panel__intro">
         <span className="gv-home-orb" aria-hidden="true">
-          <NiakofaRiverMark className="nk-river-home-mark" />
+          <img src="/sankofa-bird-new.png" alt="" aria-hidden="true" className="nk-river-home-mark" />
         </span>
         <div className="gv-home-panel__hero-copy">
           <p className="gv-home-panel__eyebrow">
@@ -290,6 +290,19 @@ export function CommunityHomeLaunchPanel() {
         </span>
         <ArrowRight className="gv-home-action__arrow" aria-hidden="true" />
       </Link>
+
+      {helperModeActive && activeRequestId != null && (
+        <Link
+          href={`/request/${activeRequestId}`}
+          className="gv-home-active-job"
+          data-testid="home-active-job"
+          aria-label={tx(k("Return to active job"))}
+        >
+          <Navigation2 aria-hidden="true" />
+          <span>{tx(k("Return to active job"))}</span>
+          <ArrowRight aria-hidden="true" />
+        </Link>
+      )}
 
       <Link href="/" className="gv-map-strip" data-testid="home-open-map">
         <span className="gv-map-strip__icon" aria-hidden="true"><Map /></span>

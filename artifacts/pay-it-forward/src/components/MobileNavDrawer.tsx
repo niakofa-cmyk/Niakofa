@@ -19,7 +19,6 @@ import { getAppNavItems } from "@/lib/appNavItems";
 import { useBasics } from "@/lib/basics";
 import { useCommunityNotifications } from "@/components/community/useCommunityNotifications";
 import { notificationBadgeCount } from "@/lib/notification-badge";
-import { NiakofaRiverMark } from "@/components/community/NiakofaRiverMark";
 
 export function MobileNavDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [location] = useLocation();
@@ -64,7 +63,7 @@ export function MobileNavDrawer({ open, onClose }: { open: boolean; onClose: () 
               {/* Brand */}
               <div className="nk-river-sidebar-brand px-5 py-5 border-b border-border flex items-start justify-between">
                 <div className="flex items-center gap-2">
-                  <NiakofaRiverMark className="nk-river-brand-mark" />
+                  <img src="/sankofa-bird-new.png" alt="" aria-hidden="true" className="nk-river-brand-mark" />
                   <div>
                     <strong className="nk-river-mobile-brand-name">Niakofa</strong>
                     <div className="nk-river-sidebar-tagline">{tx("Help Today. Pay It Forward Tomorrow.")}</div>

@@ -22,7 +22,6 @@ import { useCommunityNotifications } from "@/components/community/useCommunityNo
 import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { useAppContext } from "@/lib/AppContext";
 import { k, useBasics } from "@/lib/basics";
-import { NiakofaRiverMark } from "@/components/community/NiakofaRiverMark";
 import { RiverPatternBand } from "@/components/community/RiverPatternBand";
 import "./community-social-v4.css";
 import "./river-community-slice.css";
@@ -159,10 +158,10 @@ export function CommunitySocialShell({
           <button
             type="button"
             onClick={() => navigate("home")}
-            aria-label="Go to Community home"
+            aria-label={tx(k("Home"))}
             className="nk-community-v4-wordmark nk-river-brand text-left"
           >
-            <NiakofaRiverMark className="nk-river-brand-mark" />
+            <img src="/sankofa-bird-new.png" alt="" aria-hidden="true" className="nk-river-brand-mark" />
             <span>
               <span className="nk-community-brand-name nk-river-brand-name">Niakofa</span>
               <span className="nk-community-brand-line nk-river-brand-line">{tx(k("The Global Village"))}</span>
