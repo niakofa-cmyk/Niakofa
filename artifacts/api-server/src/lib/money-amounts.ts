@@ -128,3 +128,21 @@ export function isValidPoolMinimumHourlyRate(amount: unknown): amount is number 
 export function isValidPoolGuaranteedMinimum(amount: unknown): amount is number {
   return isNonNegativeExactCentAmount(amount, POOL_GUARANTEED_MINIMUM_MAX);
 }
+
+// Civic need completion (PATCH /civic/needs/:id/complete). final_cost becomes
+// the NET30 invoice to the sponsor, but it was bounded only by the $100,000
+// absolute cap — a claimant could invoice far above the estimated_cost the
+// sponsor authorized when posting. When the sponsor set an estimate, the
+// invoice may not exceed it (whole-cent comparison). With no estimate there
+// is no authorized bound to enforce; the sponsor still reviews the pending
+// invoice before it is paid.
+export function isCivicFinalCostWithinEstimate(
+  finalCost: unknown,
+  estimatedCost: string | number | null | undefined,
+): boolean {
+  if (estimatedCost == null) return true;
+  const estimate = typeof estimatedCost === "string" ? Number(estimatedCost) : estimatedCost;
+  if (!Number.isFinite(estimate) || estimate < 0) return false;
+  if (!isExactCentAmount(finalCost) || finalCost < 0) return false;
+  return Math.round(finalCost * 100) <= Math.round(estimate * 100);
+}

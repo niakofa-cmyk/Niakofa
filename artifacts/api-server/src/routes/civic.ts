@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db, civicResourcesTable, civicSuggestionsTable, governmentSponsorsTable, requestsTable, communitiesTable, civicNeedsTable, civicInvoicesTable, usersTable } from "@workspace/db";
 import { eq, and, desc, sql, isNotNull } from "drizzle-orm";
-import { requireAuth } from "../middlewares/auth";
+import { requireAuth, requireApproved } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/authz";
 import { adminLimiter, generalApiLimiter } from "../middlewares/rate-limit";
 import { logger } from "../lib/logger";
@@ -11,7 +11,7 @@ import { distanceMiles } from "../lib/geo.js";
 import { normalizeMapboxStateCode } from "../lib/civic-geo.js";
 import { getMapboxToken } from "../lib/mapbox-config.js";
 import { GetCivicResourcesNearbyQueryParams, GetCivicNeedsNearbyQueryParams } from "@workspace/api-zod";
-import { isNonNegativeExactCentAmount } from "../lib/money-amounts";
+import { isCivicFinalCostWithinEstimate, isNonNegativeExactCentAmount } from "../lib/money-amounts";
 
 // Matches the per-receipt cap in civic-funding: a civic need's estimated /
 // final cost becomes a NET30 invoice to the sponsor, so it is bounded like
@@ -1143,7 +1143,7 @@ router.get("/civic/needs/nearby", requireAuth, generalApiLimiter, async (req, re
 });
 
 // PATCH /civic/needs/:id/claim — any authenticated user/business claims an open need
-router.patch("/civic/needs/:id/claim", requireAuth, generalApiLimiter, async (req, res) => {
+router.patch("/civic/needs/:id/claim", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const userId = req.authenticatedUserId!;
   const id = parseInt(req.params.id as string, 10);
   if (isNaN(id)) return res.status(400).json({ error: "Invalid id" });
@@ -1154,12 +1154,18 @@ router.patch("/civic/needs/:id/claim", requireAuth, generalApiLimiter, async (re
     .select({
       county: governmentSponsorsTable.county,
       state: governmentSponsorsTable.state,
+      posted_by_user_id: civicNeedsTable.posted_by_user_id,
     })
     .from(civicNeedsTable)
     .innerJoin(governmentSponsorsTable, eq(civicNeedsTable.government_sponsor_id, governmentSponsorsTable.id))
     .where(eq(civicNeedsTable.id, id))
     .limit(1);
   if (!target) return res.status(404).json({ error: "Civic need not found." });
+  // The sponsor who posted a need must not claim (and then invoice) their
+  // own need — same requester/helper separation as help requests.
+  if (target.posted_by_user_id === userId) {
+    return res.status(403).json({ error: "You cannot claim a civic need you posted." });
+  }
   const jurisdiction = await getVerifiedCallerJurisdiction(userId);
   if (
     !jurisdiction ||
@@ -1233,7 +1239,7 @@ async function notifySponsorOfClaim(
 }
 
 // PATCH /civic/needs/:id/complete — claimant marks the need fulfilled; generates a NET30 invoice
-router.patch("/civic/needs/:id/complete", requireAuth, generalApiLimiter, async (req, res) => {
+router.patch("/civic/needs/:id/complete", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const userId = req.authenticatedUserId!;
   const id = parseInt(req.params.id as string, 10);
   if (isNaN(id)) return res.status(400).json({ error: "Invalid id" });
@@ -1244,6 +1250,23 @@ router.patch("/civic/needs/:id/complete", requireAuth, generalApiLimiter, async 
   }
 
   const result = await db.transaction(async (tx) => {
+    // The invoice may not exceed the estimate the sponsor authorized.
+    // Checked on the still-claimed row before any mutation; a replayed
+    // completion (already completed) skips this and returns its invoice.
+    if (final_cost !== undefined) {
+      const [claimedNeed] = await tx
+        .select({ estimated_cost: civicNeedsTable.estimated_cost })
+        .from(civicNeedsTable)
+        .where(and(
+          eq(civicNeedsTable.id, id),
+          eq(civicNeedsTable.status, "claimed"),
+          eq(civicNeedsTable.claimed_by_user_id, userId),
+        ))
+        .limit(1);
+      if (claimedNeed && !isCivicFinalCostWithinEstimate(final_cost, claimedNeed.estimated_cost)) {
+        return { overEstimate: true as const, estimated_cost: claimedNeed.estimated_cost };
+      }
+    }
     // Only the claimant can mark it complete; guard is atomic on status+claimant.
     // If the client lost the response after commit, return the same completion
     // and invoice instead of turning a successful retry into a 409.
@@ -1304,6 +1327,11 @@ router.patch("/civic/needs/:id/complete", requireAuth, generalApiLimiter, async 
 
   if (!result) {
     return res.status(409).json({ error: "This need is not claimed by you (or is already completed/cancelled)." });
+  }
+  if ("overEstimate" in result) {
+    return res.status(409).json({
+      error: `Final cost exceeds the sponsor's estimated cost of $${Number(result.estimated_cost).toFixed(2)}. Invoice at or below the estimate, or ask the sponsor to repost with a higher estimate.`,
+    });
   }
 
   logger.info(

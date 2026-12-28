@@ -1,4 +1,4 @@
-import { HubPledgeBody, RecurringPayAmount, TipWalletBody, isExactCentAmount, isNonNegativeExactCentAmount, isValidCommunityHourlyRate, isValidCommunityTargetReserve, isValidPledgePaymentAmount, isValidPoolGuaranteedMinimum, isValidPoolMinimumHourlyRate, resolvePledgeSubsidy } from "../lib/money-amounts";
+import { HubPledgeBody, RecurringPayAmount, TipWalletBody, isExactCentAmount, isNonNegativeExactCentAmount, isValidCommunityHourlyRate, isValidCommunityTargetReserve, isValidPledgePaymentAmount, isValidPoolGuaranteedMinimum, isValidPoolMinimumHourlyRate, resolvePledgeSubsidy, isCivicFinalCostWithinEstimate } from "../lib/money-amounts";
 
 describe("TipWalletBody", () => {
   it("accepts whole cents in range", () => {
@@ -179,5 +179,30 @@ describe("resolvePledgeSubsidy", () => {
     expect(resolvePledgeSubsidy(10, 50, 60)).toBeNull();
     expect(resolvePledgeSubsidy(undefined, null, 0)).toBeNull();
     expect(resolvePledgeSubsidy(undefined, 0, 0)).toBeNull();
+  });
+});
+
+describe("isCivicFinalCostWithinEstimate", () => {
+  it("allows final cost at or below the sponsor estimate", () => {
+    expect(isCivicFinalCostWithinEstimate(50, "50.00")).toBe(true);
+    expect(isCivicFinalCostWithinEstimate(19.99, 50)).toBe(true);
+    expect(isCivicFinalCostWithinEstimate(0, 0)).toBe(true);
+  });
+
+  it("rejects invoicing above the authorized estimate", () => {
+    expect(isCivicFinalCostWithinEstimate(50.01, "50.00")).toBe(false);
+    expect(isCivicFinalCostWithinEstimate(100_000, 25)).toBe(false);
+    expect(isCivicFinalCostWithinEstimate(1, 0)).toBe(false);
+  });
+
+  it("imposes no bound when the sponsor set no estimate", () => {
+    expect(isCivicFinalCostWithinEstimate(500, null)).toBe(true);
+    expect(isCivicFinalCostWithinEstimate(500, undefined)).toBe(true);
+  });
+
+  it("rejects sub-cent finals and malformed estimates", () => {
+    expect(isCivicFinalCostWithinEstimate(10.005, 50)).toBe(false);
+    expect(isCivicFinalCostWithinEstimate(10, "not-a-number")).toBe(false);
+    expect(isCivicFinalCostWithinEstimate(-1, 50)).toBe(false);
   });
 });
