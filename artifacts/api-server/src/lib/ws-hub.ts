@@ -23,7 +23,7 @@ import { db, chatMessagesTable, requestsTable, usersTable, directConversationMem
 import { moderatePostText, moderationStorage } from "./post-moderation";
 import { recordContentModerationEvent } from "./content-moderation-audit";
 import { and, eq, inArray, or } from "drizzle-orm";
-import { ADMIN_ONLY_BROADCAST_WS_EVENT_TYPES, APPROVED_ONLY_WS_EVENT_TYPES, isApprovedWsActor } from "./ws-actor-standing";
+import { ADMIN_ONLY_BROADCAST_WS_EVENT_TYPES, APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES, APPROVED_ONLY_WS_EVENT_TYPES, isApprovedWsActor } from "./ws-actor-standing";
 import { isActiveApprovedAdmin } from "./admin-standing";
 import { buildWsOriginAllowlist, isWsOriginAllowed } from "./ws-origin";
 import { sanitizeRealtimeBroadcastPayload, sanitizeTargetedRealtimePayload } from "./helper-tracking";
@@ -587,14 +587,22 @@ function dispatchBroadcast(
       }
     }
     if (!wss) return true;
-    // Admin-intended broadcasts go only to active approved admins, never
-    // to every authenticated socket (pending accounts included).
-    let adminSockets: Set<WebSocket> | null = null;
+    // Admin-intended broadcasts go only to active approved admins, and
+    // member-activity broadcasts (presence) only to approved actors —
+    // never to every authenticated socket (pending accounts included).
+    // Both lookups fail closed to an empty audience.
+    let audienceSockets: Set<WebSocket> | null = null;
     if (ADMIN_ONLY_BROADCAST_WS_EVENT_TYPES.has(event.type)) {
       const adminIds = await adminWsActorIds([...userSockets.keys()]);
-      adminSockets = new Set();
+      audienceSockets = new Set();
       for (const adminId of adminIds) {
-        userSockets.get(adminId)?.forEach((sock) => adminSockets!.add(sock));
+        userSockets.get(adminId)?.forEach((sock) => audienceSockets!.add(sock));
+      }
+    } else if (APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES.has(event.type)) {
+      const approvedIds = await approvedWsActorIds([...userSockets.keys()]);
+      audienceSockets = new Set();
+      for (const approvedId of approvedIds) {
+        userSockets.get(approvedId)?.forEach((sock) => audienceSockets!.add(sock));
       }
     }
     const legacyFrame = unified
@@ -606,7 +614,7 @@ function dispatchBroadcast(
     }
     wss.clients.forEach((client) => {
       if (client.readyState !== WebSocket.OPEN || !authenticatedSockets.has(client)) return;
-      if (adminSockets && !adminSockets.has(client)) return;
+      if (audienceSockets && !audienceSockets.has(client)) return;
       try {
         frames.forEach((frame) => client.send(frame));
       } catch (err) {

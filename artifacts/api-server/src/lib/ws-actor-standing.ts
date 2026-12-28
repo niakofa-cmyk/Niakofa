@@ -57,6 +57,19 @@ export const ADMIN_ONLY_BROADCAST_WS_EVENT_TYPES = new Set([
   "pool_low_balance",
 ]);
 
+/**
+ * Broadcast event types carrying member activity. Presence (online /
+ * busy / in-request, identity-verified) is exactly what the approved-only
+ * People directory and helper lists expose over HTTP, so a pending or
+ * denied socket — registered only to hear its approval decision — must
+ * not receive it live either. Audience-filtered to approved actors at
+ * dispatch, fail-closed, like the admin-only set above. General refresh
+ * triggers (pool_updated, request_updated) stay broadcast.
+ */
+export const APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES = new Set([
+  "presence_update",
+]);
+
 export const APPROVED_ONLY_WS_EVENT_TYPES = new Set([
   "chat_message",
   "direct_message",

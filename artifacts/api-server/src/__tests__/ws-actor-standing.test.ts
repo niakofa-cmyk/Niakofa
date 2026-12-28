@@ -2,6 +2,7 @@ import { promises as fs } from "node:fs";
 import { describe, expect, it } from "@jest/globals";
 import {
   ADMIN_ONLY_BROADCAST_WS_EVENT_TYPES,
+  APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES,
   APPROVED_ONLY_WS_EVENT_TYPES,
   isApprovedWsActor,
 } from "../lib/ws-actor-standing";
@@ -85,6 +86,18 @@ describe("realtime approved-actor standing", () => {
     const src = await fs.readFile(wsHubPath, "utf8");
     expect(src).toMatch(/ADMIN_ONLY_BROADCAST_WS_EVENT_TYPES\.has\(event\.type\)/);
     expect(src).toMatch(/isActiveApprovedAdmin\(row\)/);
-    expect(src).toMatch(/adminSockets && !adminSockets\.has\(client\)/);
+    expect(src).toMatch(/audienceSockets && !audienceSockets\.has\(client\)/);
+  });
+
+  it("keeps member presence broadcasts off pending/denied sockets", async () => {
+    // Presence is what the approved-only People directory exposes over
+    // HTTP; a pending/denied socket must not track members live either.
+    expect(APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES.has("presence_update")).toBe(true);
+    for (const type of ["pool_updated", "request_updated", "account_approval_decided"]) {
+      expect(APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES.has(type)).toBe(false);
+    }
+    const src = await fs.readFile(wsHubPath, "utf8");
+    expect(src).toMatch(/APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES\.has\(event\.type\)/);
+    expect(src).toMatch(/approvedWsActorIds\(\[\.\.\.userSockets\.keys\(\)\]\)/);
   });
 });
