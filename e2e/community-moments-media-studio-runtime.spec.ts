@@ -269,7 +269,7 @@ studioRuntimeSuite("real local Media Studio upload and playback regression", () 
       await expect(page.getByRole("button", { name: /Next, review 1 items/ })).toBeVisible();
       await page.getByRole("button", { name: /Next, review 1 items/ }).click();
       await expect(page.getByLabel("Caption")).toHaveValue(recoveredCaption);
-      await expect(page.getByRole("option", { name: "photo 1", exact: true })).toBeVisible();
+      await expect(page.getByRole("option", { name: /^(?:photo|foto) 1$/i })).toBeVisible();
       createdStoryIds.push(await publishCurrentMoment(page, recoveredCaption, "A bright JPEG photo uploaded through Media Studio."));
       await expectPhotoDecoded(page, createdStoryIds[0]);
       const photoStory = await getStory(page, recoveredCaption);
