@@ -72,6 +72,12 @@ export function CommunityHomeView({
               >
                 {tx(k("Open Exchange"))}
               </Link>
+              <Link
+                href="/request/new?category=emergency&urgency=emergency"
+                className="ml-2 mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-[#ff5a5f] px-5 py-2 text-sm font-bold text-[#08182b]"
+              >
+                {tx(k("Emergency help"))}
+              </Link>
             </>
           )}
         </div>

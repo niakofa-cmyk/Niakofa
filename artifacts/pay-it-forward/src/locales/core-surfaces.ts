@@ -9,6 +9,7 @@ export const coreSurfacesEs: Record<string, string> = {
   "Help and be helped nearby": "Ayuda y recibe ayuda cerca de ti",
   "Ask for help, offer what you can, and connect with neighbors in the Exchange.": "Pide ayuda, ofrece lo que puedas y conecta con tus vecinos en Intercambio.",
   "Open Exchange": "Abrir Intercambio",
+  "Emergency help": "Ayuda de emergencia",
 
   "Community people": "Personas de la comunidad",
   "Niakofa · Community": "Niakofa · Comunidad",

@@ -22,7 +22,7 @@ import { newOperationKey } from "@/lib/retryableMutation";
 import { useAppContext } from "@/lib/AppContext";
 import { k, useBasics } from "@/lib/basics";
 import { useQueryClient } from "@tanstack/react-query";
-import { resolveRequestCategory } from "@/lib/request-category-handoff";
+import { resolveRequestCategory, resolveRequestUrgency } from "@/lib/request-category-handoff";
 import { StripePaymentModal, isStripeConfigured } from "@/components/StripePaymentModal";
 import { WaiverModal, WAIVER_CATEGORIES, CURRENT_TOS_VERSION, type WaiverCategory } from "@/components/WaiverModal";
 import { CANCELLATION_POLICY_VERSION } from "@/pages/cancellation-terms";
@@ -212,7 +212,7 @@ export default function NewRequestScreen() {
       title: prefillTitle,
       description: prefillNeighborhood ? `Inspired by the ${prefillNeighborhood} diaspora community.` : "",
       category: resolveRequestCategory(prefillCategory, null),
-      urgency: "medium",
+      urgency: resolveRequestUrgency(urlParams?.get("urgency") ?? null, resolveRequestCategory(prefillCategory, null)),
     },
   });
 
