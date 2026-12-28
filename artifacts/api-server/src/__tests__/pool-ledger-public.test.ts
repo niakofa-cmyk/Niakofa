@@ -45,3 +45,26 @@ describe("toPublicPoolLedgerEntry", () => {
     expect(entry.description).toBe("Community contribution received");
   });
 });
+
+describe("toPublicPoolLedgerEntry anonymous giving", () => {
+  it("masks a sponsor who opted into anonymous giving", () => {
+    const entry = toPublicPoolLedgerEntry({
+      id: 5,
+      entry_type: "sponsor_contribution",
+      amount: 25,
+      created_at: "2026-12-28T12:27:54.000Z",
+      user_name: "Sam Sponsor",
+      anonymous_giving: true,
+      gross_amount_cents: null,
+      stripe_fee_cents: null,
+      climate_contribution_cents: null,
+      net_amount_cents: null,
+      stripe_verification_status: null,
+      settlement_status: null,
+      available_on: null,
+      paid_out_at: null,
+    });
+    expect(entry.display_name).toBe("Anonymous");
+    expect(JSON.stringify(entry)).not.toContain("Sam");
+  });
+});

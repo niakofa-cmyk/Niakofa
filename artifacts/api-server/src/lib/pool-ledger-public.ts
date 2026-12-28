@@ -17,6 +17,8 @@ export interface PoolLedgerPublicRow {
   amount: number;
   created_at: Date | string;
   user_name: string | null;
+  /** Sponsor opted into "Anonymous giving" — name must not appear. */
+  anonymous_giving?: boolean | null;
   gross_amount_cents: number | null;
   stripe_fee_cents: number | null;
   climate_contribution_cents: number | null;
@@ -41,9 +43,14 @@ export function toPublicPoolLedgerEntry(row: PoolLedgerPublicRow) {
     entry_type: row.entry_type,
     amount: row.amount,
     // Only sponsors are named (first name) — helper payouts stay anonymous.
+    // A sponsor who turned on "Anonymous giving" ("Niakofa contributions
+    // appear as anonymous") must not be named on this public feed either;
+    // the leaderboard already honors the toggle, this feed did not.
     display_name:
       row.entry_type === "sponsor_contribution" && row.user_name
-        ? row.user_name.split(" ")[0]
+        ? row.anonymous_giving
+          ? "Anonymous"
+          : row.user_name.split(" ")[0]
         : null,
     description: ENTRY_LABELS[row.entry_type] ?? "Pool activity",
     created_at: row.created_at,

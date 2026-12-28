@@ -67,6 +67,7 @@ jest.unstable_mockModule("@workspace/db", () => ({
     pledge_paid: "pledge_paid",
   },
   usersTable: { id: "id", community_id: "community_id", benevolence_wallet: "benevolence_wallet" },
+  userSettingsTable: { user_id: "user_id", privacy_anonymous_giving: "privacy_anonymous_giving" },
   transactionsTable: {},
   communityPoolLedgerTable: {},
   communityPoolFinancialEventsTable: {},

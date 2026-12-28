@@ -36,6 +36,7 @@ const mockDb: Record<string, jest.Mock> = {
 jest.unstable_mockModule("@workspace/db", () => ({
   db: mockDb,
   usersTable: usersColumns,
+  userSettingsTable: { user_id: "user_settings.user_id", privacy_anonymous_giving: "user_settings.privacy_anonymous_giving" },
   communityPoolLedgerTable: poolColumns,
   communityPoolFinancialEventsTable: {},
   poolPendingMinimumsTable: pendingMinimumColumns,

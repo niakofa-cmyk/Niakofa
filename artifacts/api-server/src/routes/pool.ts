@@ -6,6 +6,7 @@ import {
   communityPoolFinancialEventsTable,
   poolPendingMinimumsTable,
   usersTable,
+  userSettingsTable,
   requestsTable,
 } from "@workspace/db";
 import { desc, eq, sql } from "drizzle-orm";
@@ -193,6 +194,7 @@ router.get("/pool/ledger", generalApiLimiter, async (req, res) => {
         amount: communityPoolLedgerTable.amount,
         created_at: communityPoolLedgerTable.created_at,
         user_name: usersTable.name,
+        anonymous_giving: userSettingsTable.privacy_anonymous_giving,
         gross_amount_cents: communityPoolFinancialEventsTable.gross_amount_cents,
         stripe_fee_cents: communityPoolFinancialEventsTable.stripe_fee_cents,
         climate_contribution_cents: communityPoolFinancialEventsTable.climate_contribution_cents,
@@ -204,6 +206,7 @@ router.get("/pool/ledger", generalApiLimiter, async (req, res) => {
       })
       .from(communityPoolLedgerTable)
       .leftJoin(usersTable, eq(communityPoolLedgerTable.user_id, usersTable.id))
+      .leftJoin(userSettingsTable, eq(userSettingsTable.user_id, communityPoolLedgerTable.user_id))
       .leftJoin(
         communityPoolFinancialEventsTable,
         eq(communityPoolFinancialEventsTable.community_pool_ledger_id, communityPoolLedgerTable.id),
@@ -348,6 +351,7 @@ router.get("/pool/my-ledger", requireAuth, async (req, res) => {
         amount: communityPoolLedgerTable.amount,
         created_at: communityPoolLedgerTable.created_at,
         user_name: usersTable.name,
+        anonymous_giving: userSettingsTable.privacy_anonymous_giving,
         gross_amount_cents: communityPoolFinancialEventsTable.gross_amount_cents,
         stripe_fee_cents: communityPoolFinancialEventsTable.stripe_fee_cents,
         climate_contribution_cents: communityPoolFinancialEventsTable.climate_contribution_cents,
@@ -359,6 +363,7 @@ router.get("/pool/my-ledger", requireAuth, async (req, res) => {
       })
       .from(communityPoolLedgerTable)
       .leftJoin(usersTable, eq(communityPoolLedgerTable.user_id, usersTable.id))
+      .leftJoin(userSettingsTable, eq(userSettingsTable.user_id, communityPoolLedgerTable.user_id))
       .leftJoin(
         communityPoolFinancialEventsTable,
         eq(communityPoolFinancialEventsTable.community_pool_ledger_id, communityPoolLedgerTable.id),
