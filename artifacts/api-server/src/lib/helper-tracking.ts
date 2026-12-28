@@ -30,6 +30,10 @@ export interface HelperNearbyCandidateBounds {
   longitudeMax?: number;
 }
 
+const HELPER_LOCATION_FUZZ_MAX_MILES = 0.1;
+const ROUNDED_DISTANCE_MARGIN_MILES = 0.05;
+const CANDIDATE_BOUNDS_SAFETY_MARGIN_MILES = 0.001;
+
 /**
  * Candidate lookup must include the complete public-fuzz envelope. The final
  * distance check uses the returned approximate point; consulting an exact
@@ -39,7 +43,10 @@ export function helperNearbyCandidateBounds(
   location: { lat: number; lng: number },
   radiusMiles: number,
 ): HelperNearbyCandidateBounds {
-  const candidateRadiusMiles = Math.max(0, radiusMiles) + 0.151;
+  const candidateRadiusMiles = Math.max(0, radiusMiles)
+    + HELPER_LOCATION_FUZZ_MAX_MILES
+    + ROUNDED_DISTANCE_MARGIN_MILES
+    + CANDIDATE_BOUNDS_SAFETY_MARGIN_MILES;
   const latitudeDelta = candidateRadiusMiles / 68;
   const latitudeMin = Math.max(-90, location.lat - latitudeDelta);
   const latitudeMax = Math.min(90, location.lat + latitudeDelta);
@@ -239,7 +246,7 @@ export function sanitizeRequestBroadcastPayload(payload: unknown): unknown {
       .map(([key, value]) => [key, sanitizeRequestBroadcastPayload(value)]),
   );
   const { id, lat, lng, urgency } = source;
-  if (Number.isSafeInteger(id)
+  if (Number.isSafeInteger(id) && (id as number) > 0
     && typeof lat === "number" && Number.isFinite(lat) && lat >= -90 && lat <= 90
     && typeof lng === "number" && Number.isFinite(lng) && lng >= -180 && lng <= 180
     && typeof urgency === "string") {

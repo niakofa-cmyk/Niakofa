@@ -117,3 +117,4 @@
 - [Niakofa Kids discovery](niakofa-kids-discovery.md) — promote only working resources; add a War for Mars Play Now link only when its real public game URL is verified.
 - [Fresh Niakofa workspace scope](fresh-niakofa-workspace-scope.md) — keep Niakofa fixes in this fresh Replit checkout; do not modify older Niakofa apps.
 - [Claim dispatch privacy](niakofa-claim-cancel.md) — preserve sanitized dispatch status broadcasts for map freshness; exact helper tracking and private notices stay participant-scoped.
+- [Nearby location fuzzing](nearby-location-fuzzing.md) — key public jitter with a server secret and include its full envelope in nearby candidate queries.

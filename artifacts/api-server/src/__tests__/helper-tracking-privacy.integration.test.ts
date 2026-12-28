@@ -8,8 +8,9 @@ import { pool } from "@workspace/db";
 import { broadcast, sendToUsers, initWebSocketServer, stopHeartbeat } from "../lib/ws-hub";
 import { logger } from "../lib/logger";
 import { parseAuth, signTokenById } from "../middlewares/auth";
-import { exactLocationTargets } from "../lib/helper-tracking";
+import { exactLocationTargets, fuzzHelperCoords } from "../lib/helper-tracking";
 import { fuzzRequestCoordinates } from "../lib/request-location";
+import helpersRouter from "../routes/helpers";
 import usersRouter from "../routes/users";
 import requestsRouter from "../routes/requests";
 import realtimeEventsRouter from "../routes/realtime-events";
@@ -64,6 +65,7 @@ function openSocket(
   userId?: number,
   token?: string,
   registration: "accepted" | "rejected" = "accepted",
+  waitForPresence = true,
 ): Promise<SyntheticSocket> {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(url);
@@ -85,9 +87,11 @@ function openSocket(
           ? undefined
           : registration === "rejected"
             ? waitUntil(() => events.some((event) => event.type === "error"))
-            : waitUntil(() => events.some((event) =>
-              event.type === "presence_update" && event.payload?.user_id === userId
-            )))
+            : waitForPresence
+              ? waitUntil(() => events.some((event) =>
+                event.type === "presence_update" && event.payload?.user_id === userId
+              ))
+              : undefined)
         .then(() => resolve({ socket, events }))
         .catch(reject);
     });
@@ -118,11 +122,13 @@ suite("synthetic helper tracking runtime privacy", () => {
   const requestChatMarker = "Synthetic request-chat participant marker AUTHZ-REQUEST-CHAT-9126";
   const emergencyRequestIds: Record<string, number> = {};
   let emergencyRequestId: number;
+  let mapHelperId: number;
   const sockets: SyntheticSocket[] = [];
 
   app.use(express.json());
   app.use(parseAuth);
   app.use("/api", usersRouter);
+  app.use("/api", helpersRouter);
   app.use("/api", requestsRouter);
   app.use("/api", realtimeEventsRouter);
 
@@ -185,8 +191,9 @@ suite("synthetic helper tracking runtime privacy", () => {
   async function connect(
     key: string,
     registration: "accepted" | "rejected" = "accepted",
+    waitForPresence = true,
   ): Promise<SyntheticSocket> {
-    const client = await openSocket(socketUrl, users[key], tokens[key], registration);
+    const client = await openSocket(socketUrl, users[key], tokens[key], registration, waitForPresence);
     sockets.push(client);
     return client;
   }
@@ -208,6 +215,18 @@ suite("synthetic helper tracking runtime privacy", () => {
     await createUser("suspended", "approved", true);
     await createUser("emergencyHelper", "approved", false, true);
     await createUser("admin", "approved");
+    mapHelperId = await createUser("mapHelper", "approved", false, true);
+    await pool.query(
+      "UPDATE users SET lat = $2, lng = $3 WHERE id = $1",
+      [mapHelperId, HELPER_LAT, HELPER_LNG],
+    );
+    await pool.query(
+      `INSERT INTO user_settings(user_id, privacy_live_location, privacy_profile_visible)
+       VALUES ($1, true, true)
+       ON CONFLICT (user_id) DO UPDATE
+         SET privacy_live_location = true, privacy_profile_visible = true`,
+      [mapHelperId],
+    );
     await pool.query("UPDATE users SET is_admin = true WHERE id = $1", [users.admin]);
 
     await createRequest(users.requester, "claimed");
@@ -270,6 +289,9 @@ suite("synthetic helper tracking runtime privacy", () => {
     }
     const userIds = Object.values(users);
     if (userIds.length) {
+      await pool.query("DELETE FROM user_settings WHERE user_id = ANY($1::int[])", [userIds]);
+    }
+    if (userIds.length) {
       await pool.query("DELETE FROM users WHERE id = ANY($1::int[])", [userIds]);
     }
     await pool.end();
@@ -294,16 +316,6 @@ suite("synthetic helper tracking runtime privacy", () => {
     expect(publicEmergency.estimated_duration_min).toBe(Math.round(publicEmergency.distance_miles * 3));
     expectNoSerializedExactLocation(publicNearby.text, EMERGENCY_REQUEST_LAT, EMERGENCY_REQUEST_LNG);
 
-    const unapprovedList = await request(app)
-      .get("/api/requests")
-      .query({ status: "open" })
-      .set("Authorization", `Bearer ${tokens.unapproved}`);
-    expect(unapprovedList.status).toBe(200);
-    const unapprovedEmergency = unapprovedList.body.find((row: { id: number }) => row.id === emergencyRequestId);
-    expect(unapprovedEmergency.lat).not.toBe(EMERGENCY_REQUEST_LAT);
-    expect(unapprovedEmergency.lng).not.toBe(EMERGENCY_REQUEST_LNG);
-    expectNoSerializedExactLocation(unapprovedList.text, EMERGENCY_REQUEST_LAT, EMERGENCY_REQUEST_LNG);
-
     const approximatePoint = fuzzRequestCoordinates(
       EMERGENCY_REQUEST_LAT,
       EMERGENCY_REQUEST_LNG,
@@ -316,6 +328,51 @@ suite("synthetic helper tracking runtime privacy", () => {
       approximatePoint.lat,
       approximatePoint.lng,
     );
+    const fuzzedCenterNearby = await request(app)
+      .get("/api/requests/nearby")
+      .query({
+        lat: approximatePoint.lat,
+        lng: approximatePoint.lng,
+        radius_miles: 0.001,
+      });
+    expect(fuzzedCenterNearby.body.some((row: { id: number }) => row.id === emergencyRequestId)).toBe(true);
+
+    const justOutsideFuzzedBoundary = await request(app)
+      .get("/api/requests/nearby")
+      .query({
+        lat: approximatePoint.lat + 0.01 / 69,
+        lng: approximatePoint.lng,
+        radius_miles: 0.001,
+      });
+    expect(justOutsideFuzzedBoundary.body.some((row: { id: number }) => row.id === emergencyRequestId)).toBe(false);
+
+    for (const token of [tokens.unapproved, tokens.suspended, tokens.unrelated]) {
+      const approximateForActor = await request(app)
+        .get("/api/requests/nearby")
+        .query({
+          lat: approximatePoint.lat,
+          lng: approximatePoint.lng,
+          radius_miles: 0.001,
+        })
+        .set("Authorization", `Bearer ${token}`);
+      const actorRequest = approximateForActor.body.find((row: { id: number }) => row.id === emergencyRequestId);
+      expect(actorRequest).toMatchObject(approximatePoint);
+      expectNoSerializedExactLocation(
+        approximateForActor.text,
+        EMERGENCY_REQUEST_LAT,
+        EMERGENCY_REQUEST_LNG,
+      );
+    }
+
+    const unapprovedList = await request(app)
+      .get("/api/requests")
+      .query({ status: "open" })
+      .set("Authorization", `Bearer ${tokens.unapproved}`);
+    expect(unapprovedList.status).toBe(200);
+    const unapprovedEmergency = unapprovedList.body.find((row: { id: number }) => row.id === emergencyRequestId);
+    expect(unapprovedEmergency).toBeUndefined();
+    expectNoSerializedExactLocation(unapprovedList.text, EMERGENCY_REQUEST_LAT, EMERGENCY_REQUEST_LNG);
+
     expect(approximateDistance).toBeGreaterThan(0);
     const narrowRadiusList = await request(app)
       .get("/api/requests")
@@ -341,7 +398,8 @@ suite("synthetic helper tracking runtime privacy", () => {
     const approximateListItem = approximateRadiusList.body.find((row: { id: number }) => row.id === emergencyRequestId);
     expect(approximateListItem).toMatchObject(approximatePoint);
 
-    const unapprovedSocket = await connect("unapproved");
+    const unapprovedSocket = await connect("unapproved", "accepted", false);
+    expect(unapprovedSocket.events.some((event) => event.type === "presence_update")).toBe(false);
     await broadcast({
       type: "request_updated",
       payload: {
@@ -547,6 +605,58 @@ suite("synthetic helper tracking runtime privacy", () => {
     });
   });
 
+  it("keeps helper-map access gated and repeated nearby probes on the fuzzed point", async () => {
+    const signedOut = await request(app)
+      .get("/api/helpers/online")
+      .query({ lat: HELPER_LAT, lng: HELPER_LNG, radius_miles: 1 });
+    expect(signedOut.status).toBe(401);
+
+    const unapproved = await request(app)
+      .get("/api/helpers/online")
+      .set("Authorization", `Bearer ${tokens.unapproved}`);
+    expect(unapproved.status).toBe(403);
+    const suspended = await request(app)
+      .get("/api/helpers/online")
+      .set("Authorization", `Bearer ${tokens.suspended}`);
+    expect(suspended.status).toBe(403);
+
+    const publicApproximation = await request(app)
+      .get("/api/helpers/online")
+      .set("Authorization", `Bearer ${tokens.unrelated}`);
+    expect(publicApproximation.status).toBe(200);
+    const mapHelper = publicApproximation.body.find((row: { id: number }) => row.id === mapHelperId);
+    const approximatePoint = fuzzHelperCoords(HELPER_LAT, HELPER_LNG, mapHelperId);
+    expect(mapHelper).toMatchObject(approximatePoint);
+    expectNoSerializedExactLocation(publicApproximation.text, HELPER_LAT, HELPER_LNG);
+
+    const probes = [
+      { northMiles: 0, eastMiles: 0, radius: 0.001, expected: true },
+      { northMiles: 0.04, eastMiles: 0, radius: 0.001, expected: true },
+      { northMiles: -0.04, eastMiles: 0, radius: 0.001, expected: true },
+      { northMiles: 0, eastMiles: 0.04, radius: 0.001, expected: true },
+      { northMiles: 0, eastMiles: -0.04, radius: 0.001, expected: true },
+      { northMiles: 0.06, eastMiles: 0, radius: 0.001, expected: false },
+      { northMiles: -0.06, eastMiles: 0, radius: 0.001, expected: false },
+      { northMiles: 0.14, eastMiles: 0, radius: 0.1, expected: true },
+      { northMiles: 0.16, eastMiles: 0, radius: 0.1, expected: false },
+    ];
+    for (const probe of probes) {
+      const queryPoint = {
+        lat: approximatePoint.lat + probe.northMiles / 69,
+        lng: approximatePoint.lng
+          + probe.eastMiles / (69 * Math.cos(approximatePoint.lat * Math.PI / 180)),
+      };
+      const response = await request(app)
+        .get("/api/helpers/online")
+        .query({ ...queryPoint, radius_miles: probe.radius })
+        .set("Authorization", `Bearer ${tokens.unrelated}`);
+      expect(response.status).toBe(200);
+      const included = response.body.some((row: { id: number }) => row.id === mapHelperId);
+      expect(included).toBe(probe.expected);
+      expectNoSerializedExactLocation(response.text, HELPER_LAT, HELPER_LNG);
+    }
+  });
+
   it("limits request-chat reads to its participants and admins", async () => {
     const requestId = requestIds[0];
     const signedOut = await request(app).get(`/api/requests/${requestId}/messages`);
@@ -576,7 +686,8 @@ suite("synthetic helper tracking runtime privacy", () => {
   it("delivers exact fixes only to the approved requester of each active matched request", async () => {
     const requester = await connect("requester");
     await wait(2100);
-    const unapproved = await connect("unapproved");
+    const unapproved = await connect("unapproved", "accepted", false);
+    expect(unapproved.events.some((event) => event.type === "presence_update")).toBe(false);
     await wait(2100);
     const unrelated = await connect("unrelated");
     await wait(2100);
