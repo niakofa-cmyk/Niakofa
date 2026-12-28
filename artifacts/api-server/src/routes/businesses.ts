@@ -4,7 +4,7 @@ import { requireAuth, requireApproved } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/authz";
 import { isActiveApprovedAdmin } from "../lib/admin-standing";
 import { db, businessesTable, businessMembersTable, usersTable, requestsTable, systemSettingsTable } from "@workspace/db";
-import { eq, and } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 import { logger } from "../lib/logger";
 import { adminLimiter, generalApiLimiter } from "../middlewares/rate-limit";
 import { sendPushToUser } from "./push";
@@ -106,32 +106,59 @@ router.post("/businesses", requireAuth, generalApiLimiter, async (req, res) => {
   }
   const { legal_name, display_name, address, phone } = parsed.data;
 
-  const [business] = await db
-    .insert(businessesTable)
-    .values({
-      legal_name,
-      display_name,
-      address: address || null,
-      phone: phone || null,
-      approval_status: "pending",
-      created_by_user_id: userId,
-    })
-    .returning();
+  // One pending application per account: this endpoint stays open to
+  // pending accounts, so without this a single unapproved account could
+  // flood the admin review queue with duplicate pending businesses (and
+  // concurrent submissions could race a plain check-then-insert). The
+  // per-user advisory lock serializes submissions inside the transaction;
+  // a rejected application can be resubmitted.
+  const business = await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(727505, ${userId})`);
+    const [existingPending] = await tx
+      .select({ id: businessesTable.id })
+      .from(businessesTable)
+      .where(
+        and(
+          eq(businessesTable.created_by_user_id, userId),
+          eq(businessesTable.approval_status, "pending"),
+        ),
+      )
+      .limit(1);
+    if (existingPending) return null;
 
-  // Creator becomes the owner automatically
-  await db.insert(businessMembersTable).values({
-    business_id: business.id,
-    user_id: userId,
-    role: "owner",
-    status: "active",
-    accepted_at: new Date(),
+    const [created] = await tx
+      .insert(businessesTable)
+      .values({
+        legal_name,
+        display_name,
+        address: address || null,
+        phone: phone || null,
+        approval_status: "pending",
+        created_by_user_id: userId,
+      })
+      .returning();
+
+    // Creator becomes the owner automatically
+    await tx.insert(businessMembersTable).values({
+      business_id: created.id,
+      user_id: userId,
+      role: "owner",
+      status: "active",
+      accepted_at: new Date(),
+    });
+
+    // Flip account_type on the user now that they've applied
+    await tx
+      .update(usersTable)
+      .set({ account_type: "business" })
+      .where(eq(usersTable.id, userId));
+
+    return created;
   });
 
-  // Flip account_type on the user now that they've applied
-  await db
-    .update(usersTable)
-    .set({ account_type: "business" })
-    .where(eq(usersTable.id, userId));
+  if (!business) {
+    return res.status(409).json({ error: "You already have a business application awaiting review." });
+  }
 
   logger.info({ business_id: business.id, owner_id: userId }, "Business application submitted");
   return res.status(201).json(toPublicBusiness(business));
