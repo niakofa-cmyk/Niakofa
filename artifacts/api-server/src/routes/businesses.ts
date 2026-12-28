@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { z } from "zod";
 import { requireAuth, requireApproved } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/authz";
 import { isActiveApprovedAdmin } from "../lib/admin-standing";
@@ -10,6 +11,13 @@ import { sendPushToUser } from "./push";
 import { toPublicBusiness, toBusinessMemberView } from "../lib/business-public";
 
 const router = Router();
+
+const BusinessApplicationBody = z.object({
+  legal_name: z.string().trim().min(1).max(200),
+  display_name: z.string().trim().min(1).max(200),
+  address: z.string().trim().max(500).optional(),
+  phone: z.string().trim().max(50).optional(),
+});
 
 // ── Helper: verify caller is an active owner of the business ─────────────────
 async function requireBusinessOwner(
@@ -81,24 +89,22 @@ router.post("/businesses", requireAuth, generalApiLimiter, async (req, res) => {
     return res.status(503).json({ error: "Business accounts are not available at this time." });
   }
 
-  const { legal_name, display_name, address, phone } = req.body as {
-    legal_name?: string;
-    display_name?: string;
-    address?: string;
-    phone?: string;
-  };
-
-  if (!legal_name?.trim() || !display_name?.trim()) {
-    return res.status(400).json({ error: "legal_name and display_name are required." });
+  // Type-checked, length-bounded fields: this application endpoint stays
+  // open to pending accounts, so unbounded/non-string values must not reach
+  // the admin review queue (or crash on .trim()).
+  const parsed = BusinessApplicationBody.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: "legal_name and display_name are required and fields must be within length limits." });
   }
+  const { legal_name, display_name, address, phone } = parsed.data;
 
   const [business] = await db
     .insert(businessesTable)
     .values({
-      legal_name: legal_name.trim(),
-      display_name: display_name.trim(),
-      address: address?.trim() ?? null,
-      phone: phone?.trim() ?? null,
+      legal_name,
+      display_name,
+      address: address || null,
+      phone: phone || null,
       approval_status: "pending",
       created_by_user_id: userId,
     })

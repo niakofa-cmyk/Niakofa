@@ -12,6 +12,7 @@
  * PATCH  /admin/gov-sponsors/:id/approve  — approve or reject (admin only)
  */
 import { Router } from "express";
+import { z } from "zod";
 import { requireAuth } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/authz";
 import { db, communityPoolLedgerTable, governmentSponsorsTable, usersTable, requestsTable } from "@workspace/db";
@@ -23,6 +24,18 @@ import { broadcast } from "../lib/ws-hub";
 import { isExactCentAmount, resolvePledgeSubsidy } from "../lib/money-amounts";
 
 const router = Router();
+
+const GovSponsorApplicationBody = z.object({
+  entity_name: z.string().trim().min(1).max(200),
+  county: z.string().trim().min(1).max(100),
+  state: z.string().trim().min(1).max(50),
+  city: z.string().trim().max(100).optional(),
+  contact_name: z.string().trim().min(1).max(200),
+  contact_email: z.string().trim().email().max(254),
+  contact_phone: z.string().trim().max(50).optional(),
+  description: z.string().trim().max(2000).optional(),
+  website_url: z.string().trim().max(500).optional(),
+});
 
 async function findCommunityId(county: string, state: string): Promise<number | null> {
   const result = await db.execute<{ id: number }>(sql`
@@ -40,46 +53,30 @@ async function findCommunityId(county: string, state: string): Promise<number | 
 router.post("/gov-sponsors", requireAuth, generalApiLimiter, async (req, res) => {
   const submittedBy = req.authenticatedUserId!;
 
+  // Type-checked, length-bounded fields: this application endpoint stays
+  // open to pending accounts, so unbounded/non-string values must not reach
+  // the admin review queue (or crash on .trim()).
+  const parsed = GovSponsorApplicationBody.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: "entity_name, county, state, contact_name and a valid contact_email are required and fields must be within length limits." });
+  }
   const {
-    entity_name,
-    county,
-    state,
-    city,
-    contact_name,
-    contact_email,
-    contact_phone,
-    description,
-    website_url,
-  } = req.body as {
-    entity_name?: string;
-    county?: string;
-    state?: string;
-    city?: string;
-    contact_name?: string;
-    contact_email?: string;
-    contact_phone?: string;
-    description?: string;
-    website_url?: string;
-  };
-
-  if (!entity_name?.trim()) return res.status(400).json({ error: "entity_name is required." });
-  if (!county?.trim())       return res.status(400).json({ error: "county is required." });
-  if (!state?.trim())        return res.status(400).json({ error: "state is required." });
-  if (!contact_name?.trim()) return res.status(400).json({ error: "contact_name is required." });
-  if (!contact_email?.trim()) return res.status(400).json({ error: "contact_email is required." });
+    entity_name, county, state, city, contact_name,
+    contact_email, contact_phone, description, website_url,
+  } = parsed.data;
 
   const [created] = await db
     .insert(governmentSponsorsTable)
     .values({
-      entity_name: entity_name.trim(),
-      county: county.trim(),
-      state: state.trim().toUpperCase(),
-      city: city?.trim() ?? null,
-      contact_name: contact_name.trim(),
-      contact_email: contact_email.trim().toLowerCase(),
-      contact_phone: contact_phone?.trim() ?? null,
-      description: description?.trim() ?? null,
-      website_url: website_url?.trim() ?? null,
+      entity_name,
+      county,
+      state: state.toUpperCase(),
+      city: city || null,
+      contact_name,
+      contact_email: contact_email.toLowerCase(),
+      contact_phone: contact_phone || null,
+      description: description || null,
+      website_url: website_url || null,
       submitted_by_user_id: submittedBy,
     })
     .returning();
