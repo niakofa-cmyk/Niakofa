@@ -1221,3 +1221,17 @@ push do not, by themselves, certify production end to end.
   logo-source, and Spanish checks. River Green remains limited to Offer.
 - No API, database, migration, payment, storage, secret, or deployment-flag
   changes were made.
+
+### Session: December 28, 2026 — Locked color-pop logo rollout
+
+- Replaced the shell, Home, bottom-navigation, map-menu, and Return Home marks
+  with the supplied color-pop master logo. The Helper Mode center action still
+  returns to `/community`, retains its translated accessible label, and keeps
+  its existing touch target.
+- Added the supplied detailed-secondary artwork as a separately named public
+  asset. No existing shell/Home placement is large enough to use it without
+  forcing it into a small surface; a regression guard keeps it off all current
+  shell, nav, Home, favicon, and PWA surfaces.
+- Rebuilt favicon and PWA raster assets from the exact master image, added a
+  128px shell derivative, updated offline precaching and the deployment asset
+  check, and kept the existing River palette, pattern bands, and Home behavior.

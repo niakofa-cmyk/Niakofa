@@ -252,15 +252,15 @@ describe("Community Social V4 view boundaries", () => {
     assert.doesNotMatch(mobileDrawer, /\?\? "you"/);
   });
 
-  test("the exact Sankofa bird asset brands the shell and returns Helper Mode Home", () => {
+  test("the locked color-pop master brands shell and Helper Mode returns Home", () => {
     for (const source of [shell, desktopSidebar, bottomNav, homeLaunch, mobileDrawer]) {
-      assert.match(source, /src="\/sankofa-bird-new\.png"/);
+      assert.match(source, /src="\/brand\/niakofa-logo-master-128\.webp"/);
     }
     assert.match(shell, /aria-label=\{tx\(k\("Home"\)\)\}/);
     const helperTabs = bottomNav.match(/const HELPER_TABS: Tab\[\] = \[([\s\S]*?)\];/)?.[1] ?? "";
     assert.match(helperTabs, /path: "\/community",\s+icon: House,\s+labelKey: "nav\.home", center: true/);
     assert.doesNotMatch(bottomNav, /__active_job__/);
-    assert.match(bottomNav, /if \(tab\.center\) \{[\s\S]*?<img src="\/sankofa-bird-new\.png"/);
+    assert.match(bottomNav, /if \(tab\.center\) \{[\s\S]*?<img src="\/brand\/niakofa-logo-master-128\.webp"/);
     assert.match(bottomNav, /aria-label=\{t\(tab\.labelKey\)\}/);
     assert.match(i18nCatalog, /home: "Home"/);
     assert.match(i18nCatalog, /home: "Inicio"/);
@@ -271,7 +271,9 @@ describe("Community Social V4 view boundaries", () => {
     assert.match(homeLaunchStyles, /\.gv-home-active-job\s*\{[\s\S]*?min-height:\s*44px;/);
     const sliceSources = [shell, desktopSidebar, bottomNav, homeLaunch, mobileDrawer].join("\n");
     assert.doesNotMatch(sliceSources, /NiakofaRiverMark/);
+    assert.match(sharedTheme, /\.nk-river-logo-image\s*\{[\s\S]*?background-color:\s*var\(--river-cream\)/);
     assert.match(riverSliceStyles, /\.nk-river-brand-mark\s*\{[^}]*object-fit:\s*contain;/);
+    assert.match(riverSliceStyles, /\.nk-river-brand-mark\s*\{[^}]*background:\s*var\(--river-cream\)/);
     assert.doesNotMatch(riverSliceStyles, /\.nk-river-(?:brand|home)-mark\s*\{[^}]*\b(?:filter|mix-blend-mode):/);
     assert.doesNotMatch(sliceSources, /filter=|mixBlendMode|mix-blend-mode/);
     assert.doesNotMatch(homeLaunch, /1284|1500|Grace House|Renée C\./);

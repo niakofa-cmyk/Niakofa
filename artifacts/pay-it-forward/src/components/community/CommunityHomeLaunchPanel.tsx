@@ -157,7 +157,7 @@ export function CommunityHomeLaunchPanel() {
     <section className="gv-home-panel nk-river-home" aria-label={tx(k("Community help at a glance"))}>
       <header className="gv-home-panel__intro">
         <span className="gv-home-orb" aria-hidden="true">
-          <img src="/sankofa-bird-new.png" alt="" aria-hidden="true" className="nk-river-home-mark" />
+          <img src="/brand/niakofa-logo-master-128.webp" alt="" aria-hidden="true" className="nk-river-home-mark" />
         </span>
         <div className="gv-home-panel__hero-copy">
           <p className="gv-home-panel__eyebrow">

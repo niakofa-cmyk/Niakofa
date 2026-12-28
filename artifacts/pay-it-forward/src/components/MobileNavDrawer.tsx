@@ -63,7 +63,7 @@ export function MobileNavDrawer({ open, onClose }: { open: boolean; onClose: () 
               {/* Brand */}
               <div className="nk-river-sidebar-brand px-5 py-5 border-b border-border flex items-start justify-between">
                 <div className="flex items-center gap-2">
-                  <img src="/sankofa-bird-new.png" alt="" aria-hidden="true" className="nk-river-brand-mark" />
+                  <img src="/brand/niakofa-logo-master-128.webp" alt="" aria-hidden="true" className="nk-river-brand-mark" />
                   <div>
                     <strong className="nk-river-mobile-brand-name">Niakofa</strong>
                     <div className="nk-river-sidebar-tagline">{tx("Help Today. Pay It Forward Tomorrow.")}</div>

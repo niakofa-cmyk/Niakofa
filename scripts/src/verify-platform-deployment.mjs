@@ -60,7 +60,20 @@ try {
   );
   assert(entry.body.includes("Niakofa"), "Entry script is missing Niakofa app content");
 
-  for (const path of ["/manifest.json", "/favicon.ico", "/favicon-32.png"]) {
+  const requiredBrandAssets = [
+    "/manifest.json",
+    "/favicon.ico",
+    "/brand/niakofa-logo-master.webp",
+    "/brand/niakofa-logo-master-128.webp",
+    "/brand/niakofa-logo-master.ico",
+    "/brand/niakofa-logo-master-favicon-16.png",
+    "/brand/niakofa-logo-master-favicon-32.png",
+    "/brand/niakofa-logo-master-apple-touch-180.png",
+    "/brand/niakofa-logo-master-app-192.png",
+    "/brand/niakofa-logo-master-app-512.png",
+    "/brand/niakofa-logo-master-maskable-512.png",
+  ];
+  for (const path of requiredBrandAssets) {
     const asset = await get(path);
     assert(
       asset.response.ok,
@@ -86,8 +99,9 @@ try {
     "Manifest is missing the Niakofa installable-app contract",
   );
   assert(
-    manifestData.icons?.some((icon) => icon.src === "/icon-512.png") &&
-      manifestData.icons?.some((icon) => icon.src === "/icon-maskable-512.png"),
+    manifestData.icons?.some((icon) => icon.src === "/brand/niakofa-logo-master-app-512.png") &&
+      manifestData.icons?.some((icon) => icon.src === "/brand/niakofa-logo-master-maskable-512.png") &&
+      !manifestData.icons?.some((icon) => icon.src.includes("detailed-secondary")),
     "Manifest is missing the Niakofa raster app-icon contract",
   );
 

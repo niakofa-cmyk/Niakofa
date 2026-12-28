@@ -349,7 +349,7 @@ export function BottomNav() {
             )}
           </AnimatePresence>
 
-          {/* The exact Sankofa bird image remains the map-menu toggle. */}
+          {/* The locked color-pop master remains the map-menu toggle. */}
           <button
             onClick={() => setMapNavOpen(!mapNavOpen)}
             aria-label={mapNavOpen ? tx("Close navigation") : tx("Open navigation menu")}
@@ -368,7 +368,7 @@ export function BottomNav() {
             {mapNavOpen
               ? <X className="w-5 h-5" aria-hidden="true" />
               : (
-                <img src="/sankofa-bird-new.png" alt="" aria-hidden="true" className="relative h-10 w-10 object-contain" />
+                <img src="/brand/niakofa-logo-master-128.webp" alt="" aria-hidden="true" className="nk-river-logo-image relative h-10 w-10" />
               )
             }
             {/* Unread badge */}
@@ -428,7 +428,7 @@ export function BottomNav() {
                       className="nk-river-bottom-helper w-14 h-14 rounded-full flex items-center justify-center shadow-lg transition-all relative"
                       aria-hidden="true"
                     >
-                      <img src="/sankofa-bird-new.png" alt="" className="h-10 w-10 object-contain" />
+                      <img src="/brand/niakofa-logo-master-128.webp" alt="" className="nk-river-logo-image h-10 w-10" />
                     </div>
                     <span className="text-[10px] font-bold uppercase tracking-wider mt-1 text-muted-foreground">
                       {t(tab.labelKey)}

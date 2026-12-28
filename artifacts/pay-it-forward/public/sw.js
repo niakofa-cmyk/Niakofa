@@ -14,20 +14,21 @@
  *  - API requests (/api/) : network-only — never cache, let the app handle errors
  */
 
-const CACHE_NAME = "niakofa-v9";
+const CACHE_NAME = "niakofa-v10";
 
 // Assets to pre-cache during install — ensures core app shell works offline
 const PRECACHE_ASSETS = [
   "/offline.html",
   "/favicon.ico",
-  "/favicon-16.png",
-  "/favicon-32.png",
-  "/apple-touch-icon.png",
   "/manifest.json",
-  "/icon-192.png",
-  "/icon-512.png",
-  "/icon-maskable-512.png",
-  "/sankofa-bird-new.png",
+  "/brand/niakofa-logo-master.ico",
+  "/brand/niakofa-logo-master-favicon-16.png",
+  "/brand/niakofa-logo-master-favicon-32.png",
+  "/brand/niakofa-logo-master-apple-touch-180.png",
+  "/brand/niakofa-logo-master-app-192.png",
+  "/brand/niakofa-logo-master-app-512.png",
+  "/brand/niakofa-logo-master-maskable-512.png",
+  "/brand/niakofa-logo-master-128.webp",
 ];
 
 // ── Install ───────────────────────────────────────────────────────────────────
@@ -158,8 +159,8 @@ self.addEventListener("push", (event) => {
   const title = data.title || "Niakofa — Community Help";
   const options = {
     body: data.body || "Help Today. Pay It Forward Tomorrow.",
-    icon: "/icon-192.png",
-    badge: "/favicon-32.png",
+    icon: "/brand/niakofa-logo-master-app-192.png",
+    badge: "/brand/niakofa-logo-master-favicon-32.png",
     vibrate: [200, 100, 200],
     tag: data.requestId
       ? `request-${data.requestId}`

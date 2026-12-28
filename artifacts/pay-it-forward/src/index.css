@@ -236,6 +236,12 @@
   --destructive-border: hsl(from hsl(var(--destructive)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
 }
 
+.nk-river-logo-image {
+  background-color: var(--river-cream);
+  border-radius: 50%;
+  object-fit: contain;
+}
+
 .dark {
   color-scheme: dark;
   --nk-ink: hsl(var(--foreground));

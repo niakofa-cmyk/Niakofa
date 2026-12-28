@@ -161,7 +161,7 @@ export function CommunitySocialShell({
             aria-label={tx(k("Home"))}
             className="nk-community-v4-wordmark nk-river-brand text-left"
           >
-            <img src="/sankofa-bird-new.png" alt="" aria-hidden="true" className="nk-river-brand-mark" />
+            <img src="/brand/niakofa-logo-master-128.webp" alt="" aria-hidden="true" className="nk-river-brand-mark" />
             <span>
               <span className="nk-community-brand-name nk-river-brand-name">Niakofa</span>
               <span className="nk-community-brand-line nk-river-brand-line">{tx(k("The Global Village"))}</span>
