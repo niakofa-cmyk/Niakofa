@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@jest/globals";
 import { readFileSync } from "node:fs";
 import { serializeExchangeRecord } from "../lib/exchange-privacy";
+import { coarseExchangeCoordinate } from "../lib/exchange-location";
 
 const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const route = source("../routes/community-exchange.ts");
@@ -48,5 +49,29 @@ describe("Exchange Spark location privacy", () => {
     expect(feed).toContain("getExchangeMatchingLocation(userId)");
     expect(feed).not.toMatch(/req\.(query|body)\.(lat|lng|latitude|longitude)/);
     expect(feed).not.toMatch(/\b(latitude|longitude|geog|lat|lng):\s*(row|listing)\./);
+  });
+
+  it("keeps nearby listing coordinates at the existing coarse grid precision", () => {
+    expect(coarseExchangeCoordinate(32.7767123)).toBe(32.78);
+    expect(coarseExchangeCoordinate(-96.7970456)).toBe(-96.8);
+    expect(coarseExchangeCoordinate(null)).toBeNull();
+
+    const listingFeed = route.slice(
+      route.indexOf('router.get("/community/exchange/listings"'),
+      route.indexOf('router.get("/community/exchange/listings/:id"'),
+    );
+    expect(listingFeed).toContain("getExchangeMatchingLocation(userId)");
+    expect(listingFeed).toContain("exchangeNearbyCondition(");
+    expect(listingFeed).toContain(".orderBy(desc(exchangeListingsTable.created_at), desc(exchangeListingsTable.id))");
+    expect(listingFeed).not.toContain("distance_miles");
+    expect(listingFeed).not.toMatch(/req\.(query|body)\.(lat|lng|latitude|longitude)/);
+  });
+
+  it("keeps Spark discovery tied to the linked coarse listing without distance ranking", () => {
+    expect(feed).toContain("exchangeNearbyCondition(");
+    expect(feed).toContain("exchangeListingsTable.geog");
+    expect(feed).toContain(".orderBy(desc(exchangeSparksTable.created_at), desc(exchangeSparksTable.id))");
+    expect(feed).not.toContain("distance_miles");
+    expect(feed).not.toMatch(/req\.(query|body)\.(lat|lng|latitude|longitude)/);
   });
 });

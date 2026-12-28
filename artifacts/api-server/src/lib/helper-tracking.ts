@@ -1,4 +1,5 @@
 import { fuzzRequestCoordinates } from "./request-location";
+import { stableLocationFuzzOffsets } from "./location-fuzz";
 
 /**
  * Helper live-tracking audience policy.
@@ -13,13 +14,53 @@ export const TRACKING_ACTIVE_STATUSES = ["claimed", "en_route", "arrived"] as co
 
 /** Stable, opt-in map approximation; never use the source fix in responses. */
 export function fuzzHelperCoords(lat: number, lng: number, userId: number): { lat: number; lng: number } {
-  const h1 = Math.abs(Math.sin(userId * 127.1 + 43758.5453) * 43758.5453);
-  const h2 = Math.abs(Math.sin(userId * 311.7 + 78231.1234) * 78231.1234);
-  const fuzzLat = ((h1 % 10000) / 10000 - 0.5) * 0.002;
-  const fuzzLng = ((h2 % 10000) / 10000 - 0.5) * 0.002 / Math.cos(lat * (Math.PI / 180));
+  const offsets = stableLocationFuzzOffsets("helper", userId);
+  const fuzzLat = offsets.lat;
+  const fuzzLng = offsets.lng / Math.cos(lat * (Math.PI / 180));
   return {
     lat: Math.round((lat + fuzzLat) * 1e5) / 1e5,
     lng: Math.round((lng + fuzzLng) * 1e5) / 1e5,
+  };
+}
+
+export interface HelperNearbyCandidateBounds {
+  latitudeMin: number;
+  latitudeMax: number;
+  longitudeMin?: number;
+  longitudeMax?: number;
+}
+
+/**
+ * Candidate lookup must include the complete public-fuzz envelope. The final
+ * distance check uses the returned approximate point; consulting an exact
+ * coordinate in a tighter prefilter would expose it through repeated queries.
+ */
+export function helperNearbyCandidateBounds(
+  location: { lat: number; lng: number },
+  radiusMiles: number,
+): HelperNearbyCandidateBounds {
+  const candidateRadiusMiles = Math.max(0, radiusMiles) + 0.151;
+  const latitudeDelta = candidateRadiusMiles / 68;
+  const latitudeMin = Math.max(-90, location.lat - latitudeDelta);
+  const latitudeMax = Math.min(90, location.lat + latitudeDelta);
+  const maxAbsoluteLatitude = Math.max(Math.abs(latitudeMin), Math.abs(latitudeMax));
+  const cosineAtEdge = Math.cos(Math.min(89.999, maxAbsoluteLatitude) * Math.PI / 180);
+  const longitudeDelta = candidateRadiusMiles / (68 * cosineAtEdge);
+
+  // At a pole or across the antimeridian, omit the longitude prefilter rather
+  // than risk excluding an eligible approximate point.
+  if (!Number.isFinite(longitudeDelta)
+    || longitudeDelta >= 180
+    || location.lng - longitudeDelta < -180
+    || location.lng + longitudeDelta > 180) {
+    return { latitudeMin, latitudeMax };
+  }
+
+  return {
+    latitudeMin,
+    latitudeMax,
+    longitudeMin: location.lng - longitudeDelta,
+    longitudeMax: location.lng + longitudeDelta,
   };
 }
 

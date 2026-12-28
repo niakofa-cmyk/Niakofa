@@ -8,7 +8,7 @@ import { eq, and, sql, inArray, ne } from "drizzle-orm";
 import { GetOnlineHelpersQueryParams } from "@workspace/api-zod";
 import { computeMatchScore } from "../lib/matching";
 import { isProfileLookupHidden } from "../lib/profile-visibility";
-import { fuzzHelperCoords } from "../lib/helper-tracking";
+import { fuzzHelperCoords, helperNearbyCandidateBounds } from "../lib/helper-tracking";
 
 const router = Router();
 
@@ -71,12 +71,15 @@ router.get("/helpers/online", requireAuth, requireApproved, async (req, res) => 
     inArray(usersTable.id, optedInIdSet),
   ];
   if (location) {
-    const latDelta = radius / 69;
-    const lngDelta = radius / (69 * Math.cos(location.lat * Math.PI / 180));
+    const bounds = helperNearbyCandidateBounds(location, radius);
     conditions.push(
-      sql`${usersTable.lat} BETWEEN ${location.lat - latDelta} AND ${location.lat + latDelta}`,
-      sql`${usersTable.lng} BETWEEN ${location.lng - lngDelta} AND ${location.lng + lngDelta}`
+      sql`${usersTable.lat} BETWEEN ${bounds.latitudeMin} AND ${bounds.latitudeMax}`,
     );
+    if (bounds.longitudeMin !== undefined && bounds.longitudeMax !== undefined) {
+      conditions.push(
+        sql`${usersTable.lng} BETWEEN ${bounds.longitudeMin} AND ${bounds.longitudeMax}`,
+      );
+    }
   }
   const helpers = await query.where(and(...conditions));
 

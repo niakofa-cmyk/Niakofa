@@ -1,3 +1,5 @@
+import { stableLocationFuzzOffsets } from "./location-fuzz";
+
 /** Stable neighborhood-level pin for request discovery and unscoped broadcasts. */
 export function fuzzRequestCoordinates(
   lat: number,
@@ -5,12 +7,9 @@ export function fuzzRequestCoordinates(
   requestId: number,
   _urgency: string,
 ): { lat: number; lng: number } {
-  // Seed the two axes independently so the pin stays stable across refreshes.
-  const h1 = (requestId * 2654435761) >>> 0;
-  const h2 = (requestId * 1234567891 + 9876543) >>> 0;
-  const fuzzLat = ((h1 % 10000) / 10000 - 0.5) * 0.002;
-  const fuzzLng = ((h2 % 10000) / 10000 - 0.5) * 0.002
-    / Math.cos(lat * (Math.PI / 180));
+  const offsets = stableLocationFuzzOffsets("request", requestId);
+  const fuzzLat = offsets.lat;
+  const fuzzLng = offsets.lng / Math.cos(lat * (Math.PI / 180));
   const fuzzCoordinate = (value: number, offset: number, min: number, max: number): number => {
     const rounded = Math.round((value + offset) * 1e5) / 1e5;
     if (rounded !== value) return rounded;
