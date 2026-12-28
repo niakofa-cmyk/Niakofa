@@ -621,6 +621,25 @@ export default function ActiveRequestScreen() {
     if (completionPending) return;
     setCompletionPending(true);
     try {
+      // Completion requires recorded arrival server-side (it pays the
+      // helper). The "I'm here — Complete" action therefore sequences the
+      // state transitions first: claimed → en-route → arrived → complete.
+      // Each step is idempotent for the assigned helper, so a retry after
+      // a partial sequence resumes instead of failing.
+      if (request.status !== "arrived") {
+        const steps = request.status === "claimed" ? ["en-route", "arrived"] : ["arrived"];
+        for (const step of steps) {
+          const stepRes = await fetch(`/api/requests/${requestId}/${step}`, {
+            method: "POST",
+            headers: { ...authHeaders(), "Content-Type": "application/json" },
+            body: JSON.stringify({ helper_id: currentUser.id }),
+          }).catch(() => null);
+          if (!stepRes?.ok) {
+            const stepPayload = await stepRes?.json().catch(() => ({}));
+            throw new Error(stepPayload?.error ?? "Couldn't record your arrival. Please try again.");
+          }
+        }
+      }
       const response = await retryableMutation(
         `/api/requests/${requestId}/complete`,
         {

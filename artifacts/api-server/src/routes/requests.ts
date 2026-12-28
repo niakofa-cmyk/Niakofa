@@ -1996,6 +1996,11 @@ router.post("/requests/:id/complete", requireAuth, requireApproved, async (req, 
   // Status guard makes completion idempotent: a request can only transition to
   // completed ONCE, so every side effect below (help_count, pool front,
   // guaranteed minimum, payout) fires exactly once even on repeated calls.
+  // Arrival is part of the guard: completion pays the helper, so it requires
+  // the arrived transition (which records arrived_at + arrival coordinates)
+  // first — a claimed/en_route request must not complete, and collect, with
+  // no arrival evidence. The client sequences en-route → arrived → complete
+  // for its "I'm here" action.
   const [request] = await db.update(requestsTable)
     .set({
       status: "completed",
@@ -2005,11 +2010,23 @@ router.post("/requests/:id/complete", requireAuth, requireApproved, async (req, 
     .where(and(
       eq(requestsTable.id, pParsed.data.id),
       eq(requestsTable.helper_id, helperId),
-      sql`${requestsTable.status} NOT IN ('completed', 'cancelled')`
+      eq(requestsTable.status, "arrived"),
+      isNotNull(requestsTable.arrived_at),
     ))
     .returning();
   if (!request) {
-    return res.status(404).json({ 
+    const [current] = await db
+      .select({ status: requestsTable.status, helper_id: requestsTable.helper_id })
+      .from(requestsTable)
+      .where(eq(requestsTable.id, pParsed.data.id))
+      .limit(1);
+    if (current?.helper_id === helperId && (current.status === "claimed" || current.status === "en_route" || current.status === "arrived")) {
+      return res.status(409).json({
+        error: "Mark arrived before completing — completion requires recorded arrival.",
+        request_id: pParsed.data.id,
+      });
+    }
+    return res.status(404).json({
       error: "Request not found, already completed, or you are not the assigned helper",
       request_id: pParsed.data.id
     });

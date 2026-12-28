@@ -62,7 +62,7 @@ jest.unstable_mockModule("@workspace/db", () => {
     // from "@workspace/db" — under native ESM, a missing key here throws
     // "does not provide an export named X" at import time, not at use time.
     requestCancellationSettlementsTable: { id: "id" },
-    requestsTable: { id: "id", status: "status", helper_id: "helper_id", requester_id: "requester_id", lat: "lat", lng: "lng", urgency: "urgency", category: "category" },
+    requestsTable: { id: "id", status: "status", helper_id: "helper_id", requester_id: "requester_id", lat: "lat", lng: "lng", urgency: "urgency", category: "category", arrived_at: "arrived_at" },
     hubCommunityLeadersTable: { id: "id", user_id: "user_id", hub_id: "hub_id", approved: "approved", approved_at: "approved_at" },
     usersTable: { id: "id", name: "name", email: "email", help_count: "help_count", trust_score: "trust_score", goodwill_score: "goodwill_score", benevolence_wallet: "benevolence_wallet", helper_mode_active: "helper_mode_active", lat: "lat", lng: "lng", token_version: "token_version" },
     userSettingsTable: { id: "id", user_id: "user_id", max_travel_miles: "max_travel_miles" },
@@ -347,6 +347,23 @@ describe("POST /api/requests/:id/complete", () => {
       .send({});
     expect(res.status).toBe(404);
     expect(res.body.error).toMatch(/already completed/i);
+  });
+
+  // Completion pays the helper, so it requires recorded arrival: the
+  // atomic UPDATE only matches status='arrived' with arrived_at set. An
+  // assigned helper who is still claimed/en_route gets a 409 telling them
+  // to mark arrived, and no completion side effects fire.
+  it("returns 409 when the assigned helper completes before arriving", async () => {
+    (db.returning as jest.Mock).mockResolvedValueOnce([]); // completion UPDATE matches nothing
+    (db.limit as jest.Mock)
+      .mockResolvedValueOnce([]) // retry-safety preflight: not already completed
+      .mockResolvedValueOnce([{ status: "en_route", helper_id: 20 }]); // current row
+    const res = await request(app)
+      .post("/api/requests/2/complete")
+      .set("Authorization", bearerToken(20))
+      .send({});
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(/mark arrived before completing/i);
   });
 
   it("returns 200 when the assigned helper completes an active request", async () => {
