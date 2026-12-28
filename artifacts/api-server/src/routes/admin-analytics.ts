@@ -11,7 +11,7 @@ import { requireAuth } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/authz";
 import { adminLimiter, authLimiter, generalApiLimiter } from "../middlewares/rate-limit";
 import { logger } from "../lib/logger";
-import { broadcast } from "../lib/ws-hub";
+import { broadcast, sendToUser } from "../lib/ws-hub";
 import { getSystemSettings, setSystemSettings, getUserById } from "../lib/db-helpers";
 import { cacheGet, cacheSet } from "../lib/cache";
 import { requestNia } from "../lib/nia-client";
@@ -690,7 +690,7 @@ router.patch("/admin/accounts/:id/approval", requireAuth, requireAdmin(), adminL
     }).catch(err => logger.error({ err, userId }, "mailer import failed for approval decision email"));
 
     // WS push so the user's app updates instantly if they still have a tab open
-    broadcast({
+    sendToUser(updated.id, {
       type: "account_approval_decided",
       payload: { user_id: updated.id, status },
     });

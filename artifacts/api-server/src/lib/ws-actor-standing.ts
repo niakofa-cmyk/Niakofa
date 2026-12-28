@@ -35,6 +35,25 @@ export function isApprovedWsActor(user: WsActorStanding | null | undefined): boo
  * notices a denied participant still needs (cancellation settlement,
  * safety, approval decision) use other types and are unaffected.
  */
+/**
+ * Broadcast event types intended only for administrators. broadcast()
+ * reaches every authenticated socket — including pending accounts, which
+ * may register to hear their approval decision — so admin notices
+ * (new-account/helper applications carrying name + email, SOS alerts,
+ * report queue updates) must be audience-filtered to active approved
+ * admins at dispatch, fail-closed. Targeted sends (sendToUser) are a
+ * separate path: the SOS notice to the other participant is unaffected.
+ */
+export const ADMIN_ONLY_BROADCAST_WS_EVENT_TYPES = new Set([
+  "new_account_pending",
+  "new_helper_application",
+  "admin_summary_update",
+  "safety_sos",
+  "safety_ping",
+  "new_report",
+  "report_reviewed",
+]);
+
 export const APPROVED_ONLY_WS_EVENT_TYPES = new Set([
   "chat_message",
   "direct_message",

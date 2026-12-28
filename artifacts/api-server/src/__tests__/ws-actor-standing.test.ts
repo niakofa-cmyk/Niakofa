@@ -1,6 +1,7 @@
 import { promises as fs } from "node:fs";
 import { describe, expect, it } from "@jest/globals";
 import {
+  ADMIN_ONLY_BROADCAST_WS_EVENT_TYPES,
   APPROVED_ONLY_WS_EVENT_TYPES,
   isApprovedWsActor,
 } from "../lib/ws-actor-standing";
@@ -61,5 +62,28 @@ describe("realtime approved-actor standing", () => {
     expect(src.match(/isApprovedWsActorId\(senderId\)/g)).toHaveLength(2);
     expect(src).toMatch(/isApprovedWsActorId\(registeredUserId\)/);
     expect(src).toMatch(/approvedWsActorIds\(\[registeredUserId, to_user_id\]\)/);
+  });
+
+  it("keeps admin-intended broadcasts off non-admin sockets", async () => {
+    for (const type of [
+      "new_account_pending",
+      "new_helper_application",
+      "admin_summary_update",
+      "safety_sos",
+      "safety_ping",
+      "new_report",
+      "report_reviewed",
+    ]) {
+      expect(ADMIN_ONLY_BROADCAST_WS_EVENT_TYPES.has(type)).toBe(true);
+    }
+    // General refresh triggers stay broadcast; the approval decision is
+    // targeted to its user instead of broadcast.
+    for (const type of ["pool_updated", "presence_update", "account_approval_decided"]) {
+      expect(ADMIN_ONLY_BROADCAST_WS_EVENT_TYPES.has(type)).toBe(false);
+    }
+    const src = await fs.readFile(wsHubPath, "utf8");
+    expect(src).toMatch(/ADMIN_ONLY_BROADCAST_WS_EVENT_TYPES\.has\(event\.type\)/);
+    expect(src).toMatch(/isActiveApprovedAdmin\(row\)/);
+    expect(src).toMatch(/adminSockets && !adminSockets\.has\(client\)/);
   });
 });

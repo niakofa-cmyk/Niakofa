@@ -219,7 +219,6 @@ router.post("/auth/google", authLimiter, async (req: Request, res: Response) => 
           payload: {
             user_id:        user.id,
             name:           user.name,
-            email:          user.email,
             account_type:   "individual",
             oauth_provider: "google",
             created_at:     user.created_at,

@@ -23,7 +23,8 @@ import { db, chatMessagesTable, requestsTable, usersTable, directConversationMem
 import { moderatePostText, moderationStorage } from "./post-moderation";
 import { recordContentModerationEvent } from "./content-moderation-audit";
 import { and, eq, inArray, or } from "drizzle-orm";
-import { APPROVED_ONLY_WS_EVENT_TYPES, isApprovedWsActor } from "./ws-actor-standing";
+import { ADMIN_ONLY_BROADCAST_WS_EVENT_TYPES, APPROVED_ONLY_WS_EVENT_TYPES, isApprovedWsActor } from "./ws-actor-standing";
+import { isActiveApprovedAdmin } from "./admin-standing";
 import { buildWsOriginAllowlist, isWsOriginAllowed } from "./ws-origin";
 import { sanitizeRealtimeBroadcastPayload, sanitizeTargetedRealtimePayload } from "./helper-tracking";
 import {
@@ -471,6 +472,29 @@ async function approvedWsActorIds(userIds: number[]): Promise<Set<number>> {
   }
 }
 
+/** Connected user ids that are active approved admins. Fails closed. */
+async function adminWsActorIds(userIds: number[]): Promise<Set<number>> {
+  const ids = [...new Set(userIds.filter((id) => Number.isSafeInteger(id) && id > 0))];
+  if (ids.length === 0) return new Set();
+  try {
+    const rows = await db
+      .select({
+        id: usersTable.id,
+        is_admin: usersTable.is_admin,
+        approval_status: usersTable.approval_status,
+        is_suspended: usersTable.is_suspended,
+        trust_score: usersTable.trust_score,
+        deletion_status: usersTable.deletion_status,
+      })
+      .from(usersTable)
+      .where(inArray(usersTable.id, ids));
+    return new Set(rows.filter((row) => isActiveApprovedAdmin(row)).map((row) => row.id));
+  } catch (err) {
+    logHandledFailure("ws.admin-standing-lookup", err);
+    return new Set();
+  }
+}
+
 async function isApprovedWsActorId(userId: number): Promise<boolean> {
   return (await approvedWsActorIds([userId])).has(userId);
 }
@@ -563,6 +587,16 @@ function dispatchBroadcast(
       }
     }
     if (!wss) return true;
+    // Admin-intended broadcasts go only to active approved admins, never
+    // to every authenticated socket (pending accounts included).
+    let adminSockets: Set<WebSocket> | null = null;
+    if (ADMIN_ONLY_BROADCAST_WS_EVENT_TYPES.has(event.type)) {
+      const adminIds = await adminWsActorIds([...userSockets.keys()]);
+      adminSockets = new Set();
+      for (const adminId of adminIds) {
+        userSockets.get(adminId)?.forEach((sock) => adminSockets!.add(sock));
+      }
+    }
     const legacyFrame = unified
       ? { ...event, event_id: unified.event_id, occurred_at: unified.occurred_at, idempotency_key: unified.idempotency_key }
       : event;
@@ -572,6 +606,7 @@ function dispatchBroadcast(
     }
     wss.clients.forEach((client) => {
       if (client.readyState !== WebSocket.OPEN || !authenticatedSockets.has(client)) return;
+      if (adminSockets && !adminSockets.has(client)) return;
       try {
         frames.forEach((frame) => client.send(frame));
       } catch (err) {

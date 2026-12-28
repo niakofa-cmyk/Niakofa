@@ -343,7 +343,6 @@ router.post("/users/register", authLimiter, async (req, res) => {
     payload: {
       user_id: user.id,
       name: user.name,
-      email: user.email,
       account_type,
       is_helper: user.is_helper,
       created_at: user.created_at,
@@ -1839,7 +1838,6 @@ router.patch("/users/:id/helper-application", requireAuth, async (req, res) => {
     payload: {
       user_id: updated.id,
       name: updated.name,
-      email: updated.email,
       helper_skills: updated.helper_skills,
       created_at: new Date().toISOString(),
     },
