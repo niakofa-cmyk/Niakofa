@@ -7,14 +7,14 @@
  *     when the user navigates with no network connection.
  *
  * Caching strategy:
- *  - Navigation requests  : network-first → cache → offline.html fallback
+ *  - Navigation requests  : network-only → offline.html fallback (never cached)
  *    (Legacy routes are network-only so old HTML cannot reference deleted
  *     hashed chunks after a deployment.)
  *  - Static assets        : cache-first → network (stale-while-revalidate feel)
  *  - API requests (/api/) : network-only — never cache, let the app handle errors
  */
 
-const CACHE_NAME = "niakofa-v6";
+const CACHE_NAME = "niakofa-v7";
 
 // Assets to pre-cache during install — ensures core app shell works offline
 const PRECACHE_ASSETS = [
@@ -85,26 +85,11 @@ self.addEventListener("fetch", (event) => {
       return;
     }
 
-    // Other navigation (HTML page loads): network-first → cache → offline page.
+    // Navigation HTML is never cached: it is the authenticated app shell
+    // and references hashed chunks that change per deploy. Network-first,
+    // offline page only on failure. API/private data is never cached.
     event.respondWith(
-      fetch(request)
-        .then((response) => {
-          // Never cache an error document (including a Railway 429/5xx
-          // response) as the next navigation's app shell.
-          if (response.ok && response.headers.get("content-type")?.includes("text/html")) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
-          }
-          return response;
-        })
-        .catch(() =>
-          // Network failed — try the cache first, then the offline page
-          caches.match(request).then(
-            (cached) =>
-              cached ||
-              caches.match("/offline.html")
-          )
-        )
+      fetch(request).catch(() => caches.match("/offline.html"))
     );
     return;
   }

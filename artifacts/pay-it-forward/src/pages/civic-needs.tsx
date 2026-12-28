@@ -12,7 +12,7 @@ import { reportClientSideEffectFailure } from "@/lib/client-error-reporting";
  * Route: /civic-needs
  */
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import {
   ClipboardList, ChevronLeft, Plus, Clock, CheckCircle2,
   AlertCircle, DollarSign, Send, RefreshCw, Receipt, X, Landmark,
@@ -23,6 +23,9 @@ import { toast } from "@/hooks/use-toast";
 import { authHeaders } from "@/lib/auth";
 import { useAppContext } from "@/lib/AppContext";
 import { usePersistedState } from "@/hooks/usePersistedState";
+import { UrlDrawer } from "@/components/UrlDrawer";
+import { Skeleton } from "@/components/ui/skeleton";
+import { parseOpaqueId, withOverlayParam, withoutOverlayParam } from "@/lib/url-drawer";
 
 const BASE = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
 
@@ -109,7 +112,8 @@ function parseCivicCost(raw: string): number | null {
 }
 
 export default function CivicNeedsPage() {
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
+  const search = useSearch();
   const { currentUser } = useAppContext();
 
   const [mainTab, setMainTab] = useState<MainTab>("browse");
@@ -152,11 +156,24 @@ export default function CivicNeedsPage() {
   // as /civic-needs?need=<id> rather than a dedicated detail route (there
   // isn't one — this page's Browse tab already renders each need in full).
   // We just highlight and scroll to it once the open-needs list has loaded.
-  const [highlightNeedId] = useState<number | null>(() => {
-    const v = new URLSearchParams(window.location.search).get("need");
-    const n = v ? Number(v) : NaN;
-    return Number.isFinite(n) ? n : null;
-  });
+  const highlightNeedId = parseOpaqueId(new URLSearchParams(search).get("need"));
+  const [detailNeed, setDetailNeed] = useState<CivicNeed | null>(null);
+  const [detailState, setDetailState] = useState<"idle" | "loading" | "error">("idle");
+  useEffect(() => {
+    if (highlightNeedId == null) { setDetailNeed(null); setDetailState("idle"); return; }
+    const controller = new AbortController();
+    setDetailState("loading");
+    // Server authorizes (requireAuth + requireApproved); the opaque ID in
+    // the URL grants nothing by itself.
+    fetch(`${BASE}/api/civic/needs/${highlightNeedId}`, { headers: authHeaders(), signal: controller.signal })
+      .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<CivicNeed>; })
+      .then(need => { setDetailNeed(need); setDetailState("idle"); })
+      .catch(err => { if (!controller.signal.aborted) { setDetailNeed(null); setDetailState("error"); reportClientSideEffectFailure("pages.civic-needs.detail")(err); } });
+    return () => controller.abort();
+  }, [highlightNeedId]);
+  const closeDetail = useCallback(() => {
+    setLocation(`${location}${withoutOverlayParam(search, "need")}`);
+  }, [location, search, setLocation]);
   const needCardRefs = useState(() => new Map<number, HTMLDivElement>())[0];
 
   // Check for an approved gov-sponsor record so we know whether to show "Post".
@@ -412,7 +429,7 @@ export default function CivicNeedsPage() {
 
   if (!currentUser) {
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4 px-4">
+      <div className="min-h-[100dvh] bg-background flex flex-col items-center justify-center gap-4 px-4">
         <ClipboardList className="w-12 h-12 text-muted-foreground" />
         <p className="text-muted-foreground text-sm">Sign in to browse or post civic needs.</p>
         <Button onClick={() => setLocation("/")}>Go Home</Button>
@@ -427,7 +444,7 @@ export default function CivicNeedsPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col pb-24">
+    <div className="min-h-[100dvh] bg-background text-foreground flex flex-col pb-24">
       <div className="sticky top-0 z-10 bg-card/95 backdrop-blur-xl border-b border-border px-4 pb-4 pt-[calc(1rem+env(safe-area-inset-top,0px))]">
         <button
           onClick={() => setLocation("/community")}
@@ -577,7 +594,10 @@ export default function CivicNeedsPage() {
                   )}
                   {n.due_date && <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> Due {fmtDate(n.due_date)}</span>}
                 </div>
-                <Button size="sm" className="w-full mt-3" onClick={() => claimNeed(n)}>
+                <Button size="sm" variant="outline" className="w-full mt-3 min-h-11" onClick={() => setLocation(`${location}${withOverlayParam(search, "need", n.id)}`)}>
+                  View details
+                </Button>
+                <Button size="sm" className="w-full mt-2 min-h-11" onClick={() => claimNeed(n)}>
                   <Send className="w-4 h-4 mr-1.5" /> Claim this need
                 </Button>
               </div>
@@ -589,7 +609,7 @@ export default function CivicNeedsPage() {
         {mainTab === "mine" && (
           <div className="space-y-3">
             {loadingSponsor ? (
-              <div className="text-center py-10 text-muted-foreground text-[13px]">Loading…</div>
+              <div className="space-y-3" role="status" aria-label="Loading"><Skeleton className="h-28 w-full" /><Skeleton className="h-28 w-full" /></div>
             ) : sponsorLoadFailed && !sponsor ? (
               <div className="bg-card border border-destructive/40 rounded-2xl p-6 text-center space-y-3" role="alert">
                 <AlertCircle className="w-10 h-10 text-destructive mx-auto" />
@@ -611,7 +631,7 @@ export default function CivicNeedsPage() {
                 </Button>
               </div>
             ) : loading && myPosted.length === 0 ? (
-              <div className="text-center py-10 text-muted-foreground text-[13px]">Loading…</div>
+              <div className="space-y-3" role="status" aria-label="Loading"><Skeleton className="h-28 w-full" /><Skeleton className="h-28 w-full" /></div>
             ) : mineLoadFailed && myPosted.length === 0 ? (
               <div className="bg-card border border-destructive/40 rounded-2xl p-6 text-center" role="alert">
                 <AlertCircle className="w-8 h-8 text-destructive mx-auto mb-2" />
@@ -678,7 +698,7 @@ export default function CivicNeedsPage() {
         {mainTab === "post" && (
           <>
             {loadingSponsor ? (
-              <div className="text-center py-10 text-muted-foreground text-[13px]">Loading…</div>
+              <div className="space-y-3" role="status" aria-label="Loading"><Skeleton className="h-28 w-full" /><Skeleton className="h-28 w-full" /></div>
             ) : sponsorLoadFailed && !sponsor ? (
               <div className="bg-card border border-destructive/40 rounded-2xl p-6 text-center space-y-3" role="alert">
                 <AlertCircle className="w-10 h-10 text-destructive mx-auto" />
@@ -766,6 +786,25 @@ export default function CivicNeedsPage() {
         )}
       </div>
 
+      <UrlDrawer open={highlightNeedId != null} title={detailNeed?.title ?? "Civic need details"} onClose={closeDetail}>
+        {detailState === "loading" ? (
+          <div className="space-y-3" role="status" aria-label="Loading details"><Skeleton className="h-6 w-2/3" /><Skeleton className="h-24 w-full" /></div>
+        ) : detailState === "error" || !detailNeed ? (
+          <p className="text-sm text-muted-foreground" role="alert">This need isn&rsquo;t available.</p>
+        ) : (
+          <div className="space-y-3 text-sm">
+            <p className="text-muted-foreground">{detailNeed.sponsor_entity_name ?? "County"} · {categoryLabel(detailNeed.category)} · {detailNeed.status}</p>
+            {detailNeed.description && <p className="leading-relaxed">{detailNeed.description}</p>}
+            {detailNeed.estimated_cost && <p>Estimated cost: ${Number(detailNeed.estimated_cost).toFixed(2)}</p>}
+            {detailNeed.due_date && <p>Due {fmtDate(detailNeed.due_date)}</p>}
+            {detailNeed.status === "open" && (
+              <Button className="w-full min-h-11" onClick={() => claimNeed(detailNeed)}>
+                <Send className="w-4 h-4 mr-1.5" /> Claim this need
+              </Button>
+            )}
+          </div>
+        )}
+      </UrlDrawer>
       {/* Complete modal */}
       {completing && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-4" onClick={() => setCompleting(null)}>

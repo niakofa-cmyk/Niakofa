@@ -1,7 +1,7 @@
 {
-  "name": "Niakofa — The Global Village",
+  "name": "Niakofa \u2014 The Global Village",
   "short_name": "Niakofa",
-  "description": "Help Today. Pay It Forward Tomorrow. Real-time mutual aid for the Global Village — live now in Tarrant County, TX.",
+  "description": "Help Today. Pay It Forward Tomorrow. Real-time mutual aid for the Global Village \u2014 live now in Tarrant County, TX.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -9,7 +9,10 @@
   "theme_color": "#08182B",
   "orientation": "portrait-primary",
   "lang": "en-US",
-  "categories": ["social", "utilities"],
+  "categories": [
+    "social",
+    "utilities"
+  ],
   "icons": [
     {
       "src": "/favicon.svg",
@@ -36,7 +39,10 @@
       "purpose": "maskable"
     }
   ],
-  "display_override": ["standalone", "minimal-ui"],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "shortcuts": [
     {
       "name": "Request Help",
@@ -48,7 +54,7 @@
       "name": "Community",
       "short_name": "Community",
       "url": "/community",
-      "description": "See the community leaderboard and gratitude feed"
+      "description": "Home, Moments, People and Exchange"
     },
     {
       "name": "My Wallet",
@@ -60,7 +66,7 @@
       "name": "Helper Dashboard",
       "short_name": "Earnings",
       "url": "/helper-dashboard",
-      "description": "Earnings projections, streak, and impact feed"
+      "description": "Helper earnings and impact"
     }
   ],
   "prefer_related_applications": false,

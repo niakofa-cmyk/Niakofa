@@ -1697,6 +1697,7 @@ export default function MapScreen() {
         style={{ width: "100%", height: "100%" }}
         mapStyle="mapbox://styles/mapbox/dark-v11"
         attributionControl={false}
+        reuseMaps
         onError={onMapError}
         initialViewState={{
           longitude: myLocation?.lng ?? ipFallback?.lng ?? 0,
