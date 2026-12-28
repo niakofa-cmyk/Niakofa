@@ -67,6 +67,13 @@ describe("realtime approved-actor standing", () => {
       "circle_recording_available",
       "circle_went_live",
       "circle_invite",
+      // Story/gratitude activity (actor ids, private gratitude message)
+      // and read receipts mirror the approved-only HTTP reads.
+      "community_story_viewed",
+      "community_story_reaction",
+      "community_story_shared",
+      "new_gratitude",
+      "message_read",
       "typing",
       "direct_call_invite",
       "direct_call_accept",
@@ -93,6 +100,10 @@ describe("realtime approved-actor standing", () => {
     expect(src.match(/isApprovedWsActorId\(senderId\)/g)).toHaveLength(2);
     expect(src).toMatch(/isApprovedWsActorId\(registeredUserId\)/);
     expect(src).toMatch(/approvedWsActorIds\(\[registeredUserId, to_user_id\]\)/);
+    // Presence is member activity: register-time ONLINE and inbound
+    // presence changes require approved standing, status enum-validated.
+    expect(src).toMatch(/isApprovedWsActor\(currentUser\)/);
+    expect(src).toMatch(/validStatuses\.includes\(status as PresenceStatus\)/);
   });
 
   it("keeps admin-intended broadcasts off non-admin sockets", async () => {
