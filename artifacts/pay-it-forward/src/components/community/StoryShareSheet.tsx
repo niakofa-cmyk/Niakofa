@@ -115,7 +115,7 @@ export function StoryShareSheet({
       onShared?.();
       trackCommunityContent("community_spark_shared", { spark_id: storyId });
       onClose();
-    } catch (reason) {
+    } catch {
       setError(tx(k("Could not share the Spark.")));
     } finally {
       setSendingTo(null);

@@ -48,7 +48,7 @@ describe("notification bell badge", () => {
     assert.match(messengerMobileHome, /notificationBadgeCount\(serverUnreadCount, 0\)/);
     assert.match(messengerMobileHome, /items\.reduce\(\(total, item\) => total \+ item\.unreadCount, 0\)/);
     assert.match(messengerMobileHome, /tx\(k\("Chats, \{\{count\}\} unread"\), \{ count: chatsBadge \}\)/);
-    assert.match(messengerMobileHome, /Notifications, \$\{notificationsBadge\} unread/);
+    assert.match(messengerMobileHome, /tx\(k\("Notifications, \{\{count\}\} unread"\), \{ count: notificationsBadge \}\)/);
   });
 
   test("notification history mark-read button is a full 44px tap target", () => {
