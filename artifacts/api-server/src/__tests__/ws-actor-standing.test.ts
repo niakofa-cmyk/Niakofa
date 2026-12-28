@@ -157,6 +157,9 @@ describe("realtime approved-actor standing", () => {
       "tip_paid", "payment_completed", "payment_refunded",
       "payouts_enabled", "payment_confirmed", "PAYMENT_CONFIRMED",
       "community_story_expired",
+      // Full ranking (names/cities/trust) mirrors the launch-gated
+      // GET /leaderboard; pending/denied sockets must not receive it.
+      "leaderboard_update",
     ]) {
       expect(APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES.has(type)).toBe(true);
     }

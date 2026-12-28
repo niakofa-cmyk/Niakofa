@@ -123,6 +123,13 @@ export const APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES = new Set([
   "payment_confirmed",
   "PAYMENT_CONFIRMED",
   "community_story_expired",
+  // Leaderboard updates carry the full ranking — real names, cities,
+  // neighborhoods, avatars, trust scores, tier changes — which the
+  // launch-gated GET /leaderboard withholds from non-admins while
+  // REWARDS is off. broadcastToAuthenticated still reaches pending/
+  // denied sockets (registered to hear their approval decision), so
+  // when rewards return the live ranking must stay approved-only too.
+  "leaderboard_update",
   ...REQUEST_BROADCAST_WS_EVENT_TYPES,
 ]);
 
