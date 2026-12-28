@@ -3,7 +3,7 @@
 **Status: local synthetic/code evidence only. This is not a production certification.**
 
 Evidence date: 2026-12-27. Application source reviewed at
-`164016e68ccbba6cb7ea7688269aabea553613cb` before this documentation/test-fixture
+`8e982e42ece7bbb5d5d517391f4bc4b2883eb21a` before this test/documentation
 update. No production data, real payments, or real arrival evidence was used.
 
 ## Current matrix
@@ -12,7 +12,7 @@ update. No production data, real payments, or real arrival evidence was used.
 | --- | --- | --- |
 | Authentication and ownership | `POST /requests/:id/claim` uses `requireAuth` and `requireApproved`; the helper ID comes from the verified token, not the body. `lifecycle.test.ts`: “returns 401 when no Authorization header”, “returns 403 when requester tries to claim own request”, and “returns 200 when a different user claims an open request”. | Source and route tests pass. The current focused suite does not separately submit claims as pending and suspended actors. |
 | Eligibility and travel | The route checks request moderation state, self-claim, sensitive-category clearance, and non-emergency travel distance/location. `bug-15b-15c.test.ts`: exceeded limit, emergency bypass, default 15-mile limit, within-limit success, and missing-location failures. `request-moderation-hold.test.ts` covers held-content visibility; the claim route itself rejects held requests. | Focused tests pass. Claim rate limiting is wired at 10 attempts per 15 minutes but has no behavioral test in this evidence set. |
-| Concurrent and repeated claim | The claim transaction updates only a request whose status is `open` and moderation state is approved; a lost race returns 409. A same-helper retry after a committed claim returns the existing claimed request. | Source reviewed, but no current dedicated concurrent-claim or same-helper retry test was found. The earlier manual result was at an older code SHA and is not counted as current verification. |
+| Concurrent and repeated claim | The claim transaction updates only a request whose status is `open` and moderation state is approved; a lost race returns 409. The isolated local PostgreSQL runtime test races two eligible helpers and verifies one 200, one 409, one assigned helper, and one persisted dispatch event. Same-helper retry returns the committed row without duplicate event, message notification, or payment record. | Runtime tests pass against a disposable loopback database. Cancelled, completed, and expired requests reject claims; malformed and unknown IDs fail closed. Body-supplied helper/request IDs do not override authenticated identity or the URL target. |
 | Blocked pairs and helper mode | The claim route has no reciprocal blocked-pair check and does not require `helper_mode_active`; the UI toggle is not server authorization. | Unresolved policy gaps. No behavior was changed. |
 | Identity and business accounts | `sensitive-helper-gate.test.ts` covers the Verified-tier plus identity/background-clearance gate. It applies to childcare, senior care, and medical categories; other categories do not use this gate. | Sensitive-category tests pass. No separate business-account claim rule was found. Broader identity rules remain a policy decision. |
 | Payment authorization | Personal immediate-pay requests with an amount due remain `pending_payment` until the payment and any required travel authorization are confirmed; claim requires `open`. Emergency requests follow the existing no-checkout-delay path. `stripe-money-moving.test.ts` exercises mocked webhook ordering, replay, and held-request release. | Source and mocked/test-only payment checks reviewed. No real Stripe charge, authorization, or payout was attempted; no direct claim-versus-pending-payment integration test was found. |
@@ -44,9 +44,19 @@ With `HELPER_TRACKING_PRIVACY_RUNTIME_TEST=1` against the local synthetic
 passed **6 tests**. Its fixture was updated to expect the existing suspended
 account WebSocket rejection; application behavior was not changed.
 
-The full gates after the matrix and fixture update passed:
+`bash scripts/run-request-claim-race-runtime.sh` created an isolated disposable
+loopback PostgreSQL database, applied the existing migrations there, ran the
+synthetic claim route, then removed the temporary cluster. The new
+`request-claim-race-runtime.integration.test.ts` passed **4 tests**:
 
-- API: 160 suites passed, 7 skipped; 1,075 tests passed, 22 skipped.
+- Two eligible helpers racing for one open request: exactly one success and one conflict.
+- Same-helper retry: stable assignment and no duplicate dispatch event, notification, or payment record.
+- Cancelled, completed, and expired requests plus malformed/unknown IDs: rejected without side effects.
+- Forged body IDs: ignored; authenticated helper and URL request remain authoritative.
+
+The full gates after the claim-race test and matrix update passed:
+
+- API: 161 suites passed, 8 skipped; 1,077 tests passed, 26 skipped.
 - API new-endpoint checks: 19 tests passed.
 - API utility/build-metadata checks: 20 tests passed.
 - Frontend: 757 tests passed.
@@ -57,8 +67,8 @@ The full gates after the matrix and fixture update passed:
 - Production run on the served commit; no production accounts or data were used.
 - Real card payment, travel authorization, payout, or refund; Stripe checks above are mocked.
 - Real arrival/GPS evidence or physical-device notification/live-update acceptance.
-- Dedicated current regression tests for concurrent claims, same-helper retries,
-  pending/suspended claim actors, claim rate limiting, and helper cancellation/rematch.
+- Dedicated route tests for pending/suspended claim actors, claim rate limiting,
+  and helper cancellation/rematch.
 - Community Pool region blocking beyond the focused decision-unit tests.
 
 ## Policy gaps retained without implementation
