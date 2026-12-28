@@ -54,7 +54,8 @@ describe("return-to wiring (source contract)", () => {
     const app = read("../../App.tsx");
     assert.match(app, /captureReturnToFromLocation/);
     assert.match(app, /\/messages\/direct\/:conversationId/);
-    assert.match(app, /canonicalizeLegacyDirectMessageUrl/);
+    const alias = read("../../pages/direct-message-alias.tsx");
+    assert.match(alias, /canonicalizeLegacyDirectMessageUrl/);
   });
 
   test("login consumes only for approved users and keeps it through pending", () => {

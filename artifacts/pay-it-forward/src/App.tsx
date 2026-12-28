@@ -16,7 +16,8 @@ import { CIRCLE_ROUTE_ALIASES, SPIRAL_ROUTE_ALIASES } from "@/lib/spirals";
 import { KidsHomePage, WarForMarsLandingPage } from "@/pages/kids";
 import { DeferredFeaturePage } from "@/pages/deferred-feature";
 import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
-import { canonicalizeLegacyDirectMessageUrl, captureReturnToFromLocation } from "@/lib/return-to";
+import { captureReturnToFromLocation } from "@/lib/return-to";
+import { DirectMessageAlias } from "@/pages/direct-message-alias";
 
 import MapScreen from "@/pages/map";
 
@@ -130,15 +131,6 @@ function NiaGlobal() {
   const showFloatingFab = !isMap;
   if (niaEnabled === null) return null;
   return <>{showFloatingFab && niaEnabled === true && <NiaFab onClick={() => setNiaOpen(true)} enabled={true} />}<NiaDrawer open={niaEnabled === true && niaOpen} onClose={() => { setNiaOpen(false); setNiaInitialMessage(undefined); }} initialMessage={niaInitialMessage} userId={currentUser?.id ?? null} userName={currentUser?.name ?? null} userLocation={myLocation ? { lat: myLocation.lat, lon: myLocation.lng } : null} userCity={userPlace?.city ?? null} userCounty={userPlace?.county ?? null} userState={userPlace?.state ?? null} helperModeActive={helperModeActive} activeRequestId={activeRequestId} accountType={currentUser?.account_type ?? null} /></>;
-}
-
-// Stored notifications from before the canonical messages surface link to
-// /messages/direct/:id, which is not a frontend route. Redirect those (and
-// any bookmarked legacy link) to /messages?mode=direct&conversation=:id.
-function DirectMessageAlias() {
-  const [, params] = useRoute("/messages/direct/:conversationId");
-  const target = canonicalizeLegacyDirectMessageUrl(`/messages/direct/${params?.conversationId ?? ""}`);
-  return <Redirect to={target ?? "/messages"} replace />;
 }
 
 function AppShell() {
