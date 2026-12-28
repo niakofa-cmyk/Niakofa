@@ -7,7 +7,7 @@ import { requireAdmin } from "../middlewares/authz";
 import { eq, and, sql, inArray, ne } from "drizzle-orm";
 import { GetOnlineHelpersQueryParams } from "@workspace/api-zod";
 import { computeMatchScore } from "../lib/matching";
-import { isHelperProfileHidden } from "../lib/profile-visibility";
+import { isProfileLookupHidden } from "../lib/profile-visibility";
 import { fuzzHelperCoords } from "../lib/helper-tracking";
 
 const router = Router();
@@ -139,6 +139,9 @@ router.get("/helpers/:id", requireAuth, async (req, res) => {
       help_count: usersTable.help_count,
       helper_mode_active: usersTable.helper_mode_active,
       helper_status: usersTable.helper_status,
+      approval_status: usersTable.approval_status,
+      is_suspended: usersTable.is_suspended,
+      deletion_status: usersTable.deletion_status,
     })
     .from(usersTable)
     .where(eq(usersTable.id, helperId))
@@ -148,12 +151,15 @@ router.get("/helpers/:id", requireAuth, async (req, res) => {
     return res.status(404).json({ error: "Helper not found" });
   }
 
-  // Enforce "Profile discoverable" here too — this returns the same profile
-  // card GET /users/:id/public withholds for a hidden profile (owner/admin
-  // excepted, same 404 as a missing helper).
+  // Enforce the same profile-lookup guard as GET /users/:id/public: the
+  // "Profile discoverable" toggle (owner/admin excepted) AND account
+  // lifecycle — helper_status stays "approved" when an account is denied,
+  // suspended/banned, or pending deletion, so without this a non-live
+  // member's name/avatar/bio/online state still resolved here (same 404 as
+  // a missing helper; self always resolves).
   if (
-    await isHelperProfileHidden({
-      helperId,
+    await isProfileLookupHidden({
+      target: helper,
       callerId: req.authenticatedUserId,
     })
   ) {
