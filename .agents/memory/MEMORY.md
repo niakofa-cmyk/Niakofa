@@ -116,3 +116,4 @@
 - [Community-service vision](community-service-vision.md) — preserve neighbor-to-neighbor help, flexible later contributions, and fair helper compensation as the product objective.
 - [Niakofa Kids discovery](niakofa-kids-discovery.md) — promote only working resources; add a War for Mars Play Now link only when its real public game URL is verified.
 - [Fresh Niakofa workspace scope](fresh-niakofa-workspace-scope.md) — keep Niakofa fixes in this fresh Replit checkout; do not modify older Niakofa apps.
+- [Claim dispatch privacy](niakofa-claim-cancel.md) — preserve sanitized dispatch status broadcasts for map freshness; exact helper tracking and private notices stay participant-scoped.

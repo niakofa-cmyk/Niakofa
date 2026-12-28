@@ -44,3 +44,18 @@ PostgreSQL serializes row-level writes. If two helpers POST simultaneously, one 
 `"REQUEST_CANCELLED"` was not in the `WsEventType` union in `ws-hub.ts`. Added it alongside `REQUEST_CREATED`, `REQUEST_ACCEPTED`, etc.
 
 **Why:** TypeScript would accept the string literal at call site but emit a type error at the union boundary. Adding it makes the type contract accurate and enables frontend WS listeners to pattern-match on it.
+
+## Dispatch visibility boundary
+
+Sanitized request lifecycle events remain authenticated dispatch broadcasts so
+map/list clients can promptly remove or redisplay a request. Broadcast
+serialization strips exact request coordinates and private row fields before
+live delivery and replay. Exact `helper_location` fixes and private notices
+remain targeted to the authorized request participants.
+
+**Why:** DeAndre approved keeping sanitized dispatch updates broad for map
+freshness while reserving exact tracking for matched requesters.
+
+**How to apply:** Preserve this distinction when changing claim, release,
+cancel, or rematch events. Do not make map status updates participant-only, and
+never send raw coordinates or private request fields to dispatch sockets.

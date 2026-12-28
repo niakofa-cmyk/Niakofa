@@ -59,7 +59,12 @@ function expectNoSerializedExactLocation(serialized: string, lat: number, lng: n
   expect(serialized).not.toMatch(exactCoordinateFieldPattern("lng", lng));
 }
 
-function openSocket(url: string, userId?: number, token?: string): Promise<SyntheticSocket> {
+function openSocket(
+  url: string,
+  userId?: number,
+  token?: string,
+  registration: "accepted" | "rejected" = "accepted",
+): Promise<SyntheticSocket> {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(url);
     const events: CapturedEvent[] = [];
@@ -78,9 +83,11 @@ function openSocket(url: string, userId?: number, token?: string): Promise<Synth
       void waitUntil(() => events.some((event) => event.type === "connected"))
         .then(() => userId === undefined
           ? undefined
-          : waitUntil((() => events.some((event) =>
-            event.type === "presence_update" && event.payload?.user_id === userId
-          ))))
+          : registration === "rejected"
+            ? waitUntil(() => events.some((event) => event.type === "error"))
+            : waitUntil(() => events.some((event) =>
+              event.type === "presence_update" && event.payload?.user_id === userId
+            )))
         .then(() => resolve({ socket, events }))
         .catch(reject);
     });
@@ -175,8 +182,11 @@ suite("synthetic helper tracking runtime privacy", () => {
     return rows[0].id;
   }
 
-  async function connect(key: string): Promise<SyntheticSocket> {
-    const client = await openSocket(socketUrl, users[key], tokens[key]);
+  async function connect(
+    key: string,
+    registration: "accepted" | "rejected" = "accepted",
+  ): Promise<SyntheticSocket> {
+    const client = await openSocket(socketUrl, users[key], tokens[key], registration);
     sockets.push(client);
     return client;
   }
@@ -570,7 +580,8 @@ suite("synthetic helper tracking runtime privacy", () => {
     await wait(2100);
     const unrelated = await connect("unrelated");
     await wait(2100);
-    const suspended = await connect("suspended");
+    const suspended = await connect("suspended", "rejected");
+    expect(suspended.events.some((event) => event.type === "error")).toBe(true);
     await wait(2100);
     const signedOut = await openSocket(socketUrl);
     sockets.push(signedOut);
