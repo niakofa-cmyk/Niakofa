@@ -19,6 +19,7 @@ import type { ExchangeListing } from "@/lib/community-exchange-types";
 import { newStudioPublishId, studioFileFingerprint } from "../community/story-studio-draft";
 import { storiesClient } from "../family/stories-client";
 import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
+import { k, useBasics } from "@/lib/basics";
 import "./media-studio.css";
 
 export type MediaStudioResult =
@@ -68,6 +69,9 @@ const DEST_LABEL: Record<StudioDestination, string> = { moment: "Moment", exchan
 
 export function MediaStudio(props: MediaStudioProps) {
   const { open, scope, onClose, onPublished } = props;
+  const tx = useBasics();
+  const ui = (source: string) => tx(k(source));
+  const destinationLabel = (destination: StudioDestination) => ui(DEST_LABEL[destination]);
   const reduce = useReducedMotion();
   const [state, dispatch] = useReducer(studioReducer, undefined, () => initialStudioState());
   const capture = useCaptureSession();
@@ -319,18 +323,18 @@ export function MediaStudio(props: MediaStudioProps) {
   const clipPct = Math.min(100, (capture.elapsedMs / Math.max(1, budgetMs)) * 100);
 
   return createPortal(
-    <div ref={dialogRef} tabIndex={-1} className="nk-studio" role="dialog" aria-modal="true" aria-label="Media Studio" data-mode={state.mode} data-testid="media-studio">
+    <div ref={dialogRef} tabIndex={-1} className="nk-studio" role="dialog" aria-modal="true" aria-label={ui("Media Studio")} data-mode={state.mode} data-testid="media-studio">
       {/* Layer 0: the live camera stays mounted for the whole session; every other layer slides over it. */}
       <video ref={capture.videoRef} className={`nk-studio__camera${mirrored ? " is-mirrored" : ""}`} muted playsInline aria-hidden="true" />
-      {capture.status === "starting" && state.mode === "capture" && <div className="nk-studio__center" role="status"><Loader2 className="h-7 w-7 animate-spin" aria-hidden="true" /><span>Starting camera…</span></div>}
+      {capture.status === "starting" && state.mode === "capture" && <div className="nk-studio__center" role="status"><Loader2 className="h-7 w-7 animate-spin" aria-hidden="true" /><span>{ui("Starting camera…")}</span></div>}
       {capture.status === "error" && state.mode === "capture" && (
         <div className="nk-studio__center nk-studio__center--card" role="alert">
-          <p>{capture.error}</p>
-          <div className="nk-studio__row"><button type="button" className="nk-studio__pill" onClick={() => void capture.start()}>Try again</button><button type="button" className="nk-studio__pill" onClick={() => galleryRef.current?.click()}>Choose from library</button></div>
+          <p>{ui(capture.error)}</p>
+          <div className="nk-studio__row"><button type="button" className="nk-studio__pill" onClick={() => void capture.start()}>{ui("Try again")}</button><button type="button" className="nk-studio__pill" onClick={() => galleryRef.current?.click()}>{ui("Choose from library")}</button></div>
         </div>
       )}
 
-      <input ref={galleryRef} type="file" multiple className="sr-only" aria-label="Choose photos or videos"
+      <input ref={galleryRef} type="file" multiple className="sr-only" aria-label={ui("Choose photos or videos")}
         accept={props.responseToStoryId ? "video/mp4,video/webm" : "image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm"}
         onChange={(event) => { const files = Array.from(event.target.files ?? []); event.target.value = ""; if (files.length) void addFiles(files, "gallery"); }} />
 
@@ -343,34 +347,34 @@ export function MediaStudio(props: MediaStudioProps) {
               {recording && <span className="nk-studio__budget-seg is-live" style={{ flexGrow: Math.max(1, capture.elapsedMs) }} />}
               <span className="nk-studio__budget-rest" style={{ flexGrow: Math.max(1, MOMENT_TOTAL_MAX_MS - usedMs - (recording ? capture.elapsedMs : 0)) }} />
             </div>
-            {recording && secondsLeft <= 10 && <span className="pointer-events-none absolute inset-0 grid place-items-center text-8xl font-bold text-white drop-shadow-lg" role="timer" aria-label={`${secondsLeft} seconds left`} data-testid="status-studio-clip-countdown">{secondsLeft}</span>}
+            {recording && secondsLeft <= 10 && <span className="pointer-events-none absolute inset-0 grid place-items-center text-8xl font-bold text-white drop-shadow-lg" role="timer" aria-label={tx(k("{{count}} seconds left"), { count: secondsLeft })} data-testid="status-studio-clip-countdown">{secondsLeft}</span>}
             <header className="nk-studio__top">
-              <button type="button" className="nk-studio__icon" onClick={back} aria-label="Close Studio"><X className="h-5 w-5" /></button>
+              <button type="button" className="nk-studio__icon" onClick={back} aria-label={ui("Close Studio")}><X className="h-5 w-5" /></button>
               {recording ? <span className="nk-studio__rec" role="timer" aria-live="off"><Circle className="h-2.5 w-2.5 fill-current" /> {formatClock(capture.elapsedMs)} / {formatClock(budgetMs)}</span>
-                : <span className="nk-studio__hint">{state.items.length ? `${state.items.length} added · ${formatClock(usedMs)} of ${formatClock(MOMENT_TOTAL_MAX_MS)}` : "Spark Studio"}</span>}
+                : <span className="nk-studio__hint">{state.items.length ? tx(k("{{count}} added · {{used}} of {{total}}"), { count: state.items.length, used: formatClock(usedMs), total: formatClock(MOMENT_TOTAL_MAX_MS) }) : ui("Spark Studio")}</span>}
               <div className="nk-studio__row">
-                {capture.torchSupported && <button type="button" className="nk-studio__icon" onClick={() => void capture.toggleTorch()} aria-pressed={capture.torchOn} aria-label="Toggle light"><Flashlight className="h-5 w-5" /></button>}
-                {capture.canFlip && !recording && <button type="button" className="nk-studio__icon" onClick={() => void capture.flip()} aria-label="Flip camera"><SwitchCamera className="h-5 w-5" /></button>}
+                {capture.torchSupported && <button type="button" className="nk-studio__icon" onClick={() => void capture.toggleTorch()} aria-pressed={capture.torchOn} aria-label={ui("Toggle light")}><Flashlight className="h-5 w-5" /></button>}
+                {capture.canFlip && !recording && <button type="button" className="nk-studio__icon" onClick={() => void capture.flip()} aria-label={ui("Flip camera")}><SwitchCamera className="h-5 w-5" /></button>}
               </div>
             </header>
-            {!capture.micAvailable && capture.status === "live" && <p className="nk-studio__notice" role="status">Microphone is off — clips will have no sound.</p>}
-            {state.error && <p className="nk-studio__notice" role="alert">{state.error}</p>}
+            {!capture.micAvailable && capture.status === "live" && <p className="nk-studio__notice" role="status">{ui("Microphone is off — clips will have no sound.")}</p>}
+            {state.error && <p className="nk-studio__notice" role="alert">{ui(state.error)}</p>}
             <div className="nk-studio__bottom">
               {!recording && (
-                <div className="nk-studio__modes" role="radiogroup" aria-label="Capture mode">
-                  <button type="button" role="radio" aria-checked={captureKind === "video"} className={captureKind === "video" ? "is-on" : ""} onClick={() => setCaptureKind("video")}><Video className="h-4 w-4" /> Video</button>
-                  <button type="button" role="radio" aria-checked={captureKind === "photo"} className={captureKind === "photo" ? "is-on" : ""} onClick={() => setCaptureKind("photo")}><Camera className="h-4 w-4" /> Photo</button>
-                  {!props.responseToStoryId && <button type="button" onClick={() => dispatch({ type: "text" })}><Type className="h-4 w-4" /> Text</button>}
+                <div className="nk-studio__modes" role="radiogroup" aria-label={ui("Capture mode")}>
+                  <button type="button" role="radio" aria-checked={captureKind === "video"} className={captureKind === "video" ? "is-on" : ""} onClick={() => setCaptureKind("video")}><Video className="h-4 w-4" /> {ui("Video")}</button>
+                  <button type="button" role="radio" aria-checked={captureKind === "photo"} className={captureKind === "photo" ? "is-on" : ""} onClick={() => setCaptureKind("photo")}><Camera className="h-4 w-4" /> {ui("Photo")}</button>
+                  {!props.responseToStoryId && <button type="button" onClick={() => dispatch({ type: "text" })}><Type className="h-4 w-4" /> {ui("Text")}</button>}
                 </div>
               )}
               <div className="nk-studio__controls">
-                <button type="button" className="nk-studio__side" onClick={() => galleryRef.current?.click()} disabled={recording || !canAddItem(state.items)} aria-label="Choose from library"><ImagePlus className="h-6 w-6" /></button>
+                <button type="button" className="nk-studio__side" onClick={() => galleryRef.current?.click()} disabled={recording || !canAddItem(state.items)} aria-label={ui("Choose from library")}><ImagePlus className="h-6 w-6" /></button>
                 <button type="button" className={`nk-studio__shutter${recording ? " is-recording" : ""}${captureKind === "photo" ? " is-photo" : ""}`} onClick={() => void onShutter()}
-                  disabled={capture.status !== "live" && !recording} aria-label={captureKind === "photo" ? "Take photo" : recording ? "Stop recording" : "Start recording"}>
+                  disabled={capture.status !== "live" && !recording} aria-label={ui(captureKind === "photo" ? "Take photo" : recording ? "Stop recording" : "Start recording")}>
                   {recording && <svg className="nk-studio__ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" pathLength="100" strokeDasharray={`${clipPct} 100`} /></svg>}
                   <span />
                 </button>
-                <button type="button" className="nk-studio__side nk-studio__next" disabled={recording || (!state.items.length)} onClick={() => dispatch({ type: "mode", mode: "review" })} aria-label={`Next, review ${state.items.length} items`}>
+                <button type="button" className="nk-studio__side nk-studio__next" disabled={recording || (!state.items.length)} onClick={() => dispatch({ type: "mode", mode: "review" })} aria-label={tx(k("Next, review {{count}} items"), { count: state.items.length })}>
                   {state.items[state.items.length - 1] ? <>{state.items[state.items.length - 1].kind === "photo"
                     ? <img src={urlFor(state.items[state.items.length - 1])} alt="" /> : <video src={urlFor(state.items[state.items.length - 1])} muted playsInline preload="metadata" />}<b>{state.items.length}</b></> : <ChevronRight className="h-6 w-6" />}
                 </button>
@@ -386,17 +390,17 @@ export function MediaStudio(props: MediaStudioProps) {
           <motion.div key="review" className="nk-studio__layer nk-studio__review" initial={{ opacity: 0, scale: 0.985 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.985 }} transition={spring}>
             <div className="nk-studio__stage">
               {active ? (active.kind === "photo"
-                ? <img key={active.id} src={urlFor(active)} alt="Selected photo" />
-                : <video key={active.id} ref={stageVideoRef} src={urlFor(active)} autoPlay={!trimming} loop playsInline muted controls={false} aria-label="Selected video" />)
-                : <textarea ref={textRef} className="nk-studio__textcard" value={state.caption} onChange={(e) => dispatch({ type: "caption", caption: e.target.value })} placeholder="Write something…" aria-label="Write your Moment" maxLength={2200} />}
+                ? <img key={active.id} src={urlFor(active)} alt={ui("Selected photo")} />
+                : <video key={active.id} ref={stageVideoRef} src={urlFor(active)} autoPlay={!trimming} loop playsInline muted controls={false} aria-label={ui("Selected video")} />)
+                : <textarea ref={textRef} className="nk-studio__textcard" value={state.caption} onChange={(e) => dispatch({ type: "caption", caption: e.target.value })} placeholder={ui("Write something…")} aria-label={ui("Write your Moment")} maxLength={2200} />}
             </div>
             <header className="nk-studio__top">
-              <button type="button" className="nk-studio__icon" onClick={back} aria-label="Back to camera"><ArrowLeft className="h-5 w-5" /></button>
-              <span className="nk-studio__hint">{state.items.length ? `${formatClock(usedMs)} of ${formatClock(MOMENT_TOTAL_MAX_MS)}` : "Text Moment"}</span>
+              <button type="button" className="nk-studio__icon" onClick={back} aria-label={ui("Back to camera")}><ArrowLeft className="h-5 w-5" /></button>
+              <span className="nk-studio__hint">{state.items.length ? tx(k("{{used}} of {{total}}"), { used: formatClock(usedMs), total: formatClock(MOMENT_TOTAL_MAX_MS) }) : ui("Text Moment")}</span>
               {active ? <div className="nk-studio__row">
-                {isLaunchFeatureEnabled("mediaTrim") && active.kind === "video" && active.durationMs && state.mode === "review" && <button type="button" className="nk-studio__icon" onClick={() => { setDescribing(false); setTrimming((open) => !open); }} aria-pressed={trimming} aria-label="Trim video"><Scissors className="h-5 w-5" /></button>}
-                {state.mode === "review" && <button type="button" className={`nk-studio__icon${altRequired && missingAlt.has(active.id) ? " has-flag" : ""}`} onClick={() => { setTrimming(false); setDescribing((open) => !open); }} aria-pressed={describing} aria-label={altRequired && missingAlt.has(active.id) ? "Add description (required)" : "Description and cover"}><Captions className="h-5 w-5" /></button>}
-                <button type="button" className="nk-studio__icon" onClick={() => dispatch({ type: "remove", id: active.id })} aria-label="Delete this item"><Trash2 className="h-5 w-5" /></button>
+                {isLaunchFeatureEnabled("mediaTrim") && active.kind === "video" && active.durationMs && state.mode === "review" && <button type="button" className="nk-studio__icon" onClick={() => { setDescribing(false); setTrimming((open) => !open); }} aria-pressed={trimming} aria-label={ui("Trim video")}><Scissors className="h-5 w-5" /></button>}
+                {state.mode === "review" && <button type="button" className={`nk-studio__icon${altRequired && missingAlt.has(active.id) ? " has-flag" : ""}`} onClick={() => { setTrimming(false); setDescribing((open) => !open); }} aria-pressed={describing} aria-label={ui(altRequired && missingAlt.has(active.id) ? "Add description (required)" : "Description and cover")}><Captions className="h-5 w-5" /></button>}
+                <button type="button" className="nk-studio__icon" onClick={() => dispatch({ type: "remove", id: active.id })} aria-label={ui("Delete this item")}><Trash2 className="h-5 w-5" /></button>
               </div> : <span className="w-11" />}
             </header>
             <div className="nk-studio__bottom">
@@ -424,25 +428,25 @@ export function MediaStudio(props: MediaStudioProps) {
               ) : (
                 <>
               {state.items.length > 0 && (
-                <div className="nk-studio__tray" role="listbox" aria-label="Your items">
+                <div className="nk-studio__tray" role="listbox" aria-label={ui("Your items")}>
                   {state.items.map((item, index) => (
                     <div key={item.id} className="nk-studio__thumbwrap">
-                      <button type="button" role="option" aria-selected={item.id === active?.id} className={`nk-studio__thumb${item.id === active?.id ? " is-on" : ""}`} onClick={() => dispatch({ type: "select", id: item.id })} aria-label={`${item.kind} ${index + 1}${item.durationMs ? `, ${formatClock(item.durationMs)}` : ""}`}>
+                      <button type="button" role="option" aria-selected={item.id === active?.id} className={`nk-studio__thumb${item.id === active?.id ? " is-on" : ""}`} onClick={() => dispatch({ type: "select", id: item.id })} aria-label={tx(k("{{kind}} {{number}}{{duration}}"), { kind: ui(item.kind === "photo" ? "Photo" : "Video"), number: index + 1, duration: item.durationMs ? `, ${formatClock(item.durationMs)}` : "" })}>
                         {item.kind === "photo" ? <img src={urlFor(item)} alt="" /> : <video src={urlFor(item)} muted playsInline preload="metadata" />}
                         {missingAlt.has(item.id) && <i className="nk-studio__flag" aria-hidden="true" />}
                       </button>
                       {item.id === active?.id && state.items.length > 1 && <div className="nk-studio__reorder">
-                        <button type="button" disabled={index === 0} onClick={() => dispatch({ type: "move", id: item.id, to: index - 1 })} aria-label="Move earlier"><ChevronLeft className="h-3.5 w-3.5" /></button>
-                        <button type="button" disabled={index === state.items.length - 1} onClick={() => dispatch({ type: "move", id: item.id, to: index + 1 })} aria-label="Move later"><ChevronRight className="h-3.5 w-3.5" /></button>
+                        <button type="button" disabled={index === 0} onClick={() => dispatch({ type: "move", id: item.id, to: index - 1 })} aria-label={ui("Move earlier")}><ChevronLeft className="h-3.5 w-3.5" /></button>
+                        <button type="button" disabled={index === state.items.length - 1} onClick={() => dispatch({ type: "move", id: item.id, to: index + 1 })} aria-label={ui("Move later")}><ChevronRight className="h-3.5 w-3.5" /></button>
                       </div>}
                     </div>
                   ))}
-                  {canAddItem(state.items) && <button type="button" className="nk-studio__thumb nk-studio__add" onClick={() => dispatch({ type: "mode", mode: "capture" })} aria-label="Add another"><Plus className="h-5 w-5" /></button>}
+                  {canAddItem(state.items) && <button type="button" className="nk-studio__thumb nk-studio__add" onClick={() => dispatch({ type: "mode", mode: "capture" })} aria-label={ui("Add another")}><Plus className="h-5 w-5" /></button>}
                 </div>
               )}
-              {state.items.length > 0 && <input className="nk-studio__caption" value={state.caption} onChange={(e) => dispatch({ type: "caption", caption: e.target.value })} placeholder="Add a caption…" aria-label="Caption" maxLength={2200} />}
-              {state.error && state.mode === "review" && <p className="nk-studio__notice" role="alert">{state.error}</p>}
-              <button type="button" className="nk-studio__primary" disabled={!state.items.length && !state.caption.trim()} onClick={() => dispatch({ type: "mode", mode: "publish" })}>Next <ChevronRight className="h-5 w-5" /></button>
+              {state.items.length > 0 && <input className="nk-studio__caption" value={state.caption} onChange={(e) => dispatch({ type: "caption", caption: e.target.value })} placeholder={ui("Add a caption…")} aria-label={ui("Caption")} maxLength={2200} />}
+              {state.error && state.mode === "review" && <p className="nk-studio__notice" role="alert">{ui(state.error)}</p>}
+              <button type="button" className="nk-studio__primary" disabled={!state.items.length && !state.caption.trim()} onClick={() => dispatch({ type: "mode", mode: "publish" })}>{ui("Next")} <ChevronRight className="h-5 w-5" /></button>
                 </>
               )}
             </div>
@@ -457,15 +461,15 @@ export function MediaStudio(props: MediaStudioProps) {
             <div className="nk-studio__grab" aria-hidden="true" />
             {state.mode === "publishing" ? (
               <div className="nk-studio__publishing" role="status" aria-live="polite">
-                <p>{state.progress.label || "Working…"}</p>
-                <p>Keep this screen open until publishing finishes.</p>
+                <p>{ui(state.progress.label || "Working…")}</p>
+                <p>{ui("Keep this screen open until publishing finishes.")}</p>
                 <div className="nk-studio__bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={state.progress.percent}><span style={{ width: `${state.progress.percent}%` }} /></div>
-                <button type="button" className="nk-studio__pill" onClick={back}>Cancel</button>
+                <button type="button" className="nk-studio__pill" onClick={back}>{ui("Cancel")}</button>
               </div>
             ) : (
               <>
-                <h2>Share to</h2>
-                <div className="nk-studio__dests" role="radiogroup" aria-label="Destination">
+                <h2>{ui("Share to")}</h2>
+                <div className="nk-studio__dests" role="radiogroup" aria-label={ui("Destination")}>
                    {(["moment", "exchange_spark", "family_story"] as StudioDestination[]).filter((d) => (
                    props.responseToStoryId ? d === "moment"
                      : d === "family_story" ? Boolean(props.familySpaceId || familySpaces.length)
@@ -473,17 +477,17 @@ export function MediaStudio(props: MediaStudioProps) {
                  )).map((dest) => (
                     <button key={dest} type="button" role="radio" aria-checked={state.destination === dest} disabled={!availability[dest].ok && !(dest === "moment" && !state.items.length && state.caption.trim())}
                       className={state.destination === dest ? "is-on" : ""} onClick={() => dispatch({ type: "destination", destination: dest })}>
-                      <strong>{DEST_LABEL[dest]}</strong>
-                      <small>{availability[dest].ok || (dest === "moment" && !state.items.length) ? (dest === "moment" ? "Visible 24 hours" : dest === "exchange_spark" ? "On your listing" : "Private, kept") : availability[dest].reason}</small>
+                      <strong>{destinationLabel(dest)}</strong>
+                      <small>{availability[dest].ok || (dest === "moment" && !state.items.length) ? (dest === "moment" ? ui("Visible 24 hours") : dest === "exchange_spark" ? ui("On your listing") : ui("Private, kept")) : ui(availability[dest].reason)}</small>
                     </button>
                   ))}
                 </div>
                 {(state.destination === "family_story" || (offerFamily && state.destination === "moment" && state.saveOriginalPrivately)) && (
                   <label className="nk-studio__listing">
-                    <span>Save originals to a private Family Story</span>
-                    {familySpacesLoading ? <small role="status">Loading writable Family Spaces…</small> : familySpacesError ? <small role="alert">{familySpacesError}</small> : (
-                      <select value={props.familySpaceId ?? ""} onChange={(event) => props.onFamilySpaceChange?.(event.target.value ? Number(event.target.value) : null)} aria-label="Choose a private Family Space">
-                        <option value="">Choose a Family Space</option>
+                    <span>{ui("Save originals to a private Family Story")}</span>
+                    {familySpacesLoading ? <small role="status">{ui("Loading writable Family Spaces…")}</small> : familySpacesError ? <small role="alert">{ui(familySpacesError)}</small> : (
+                      <select value={props.familySpaceId ?? ""} onChange={(event) => props.onFamilySpaceChange?.(event.target.value ? Number(event.target.value) : null)} aria-label={ui("Choose a private Family Space")}>
+                        <option value="">{ui("Choose a Family Space")}</option>
                         {familySpaces.map((family) => <option key={family.id} value={family.id}>{family.name}</option>)}
                       </select>
                     )}
@@ -491,38 +495,38 @@ export function MediaStudio(props: MediaStudioProps) {
                 )}
                 {state.destination === "exchange_spark" && (
                   <label className="nk-studio__listing">
-                    <span>Choose an active Exchange listing</span>
+                    <span>{ui("Choose an active Exchange listing")}</span>
                     <select value={selectedListingId} onChange={(event) => {
                       setSelectedListingId(event.target.value);
                       props.onExchangeListingChange?.(event.target.value);
-                    }} aria-label="Choose an active Exchange listing">
-                      <option value="">Choose a listing</option>
+                    }} aria-label={ui("Choose an active Exchange listing")}>
+                      <option value="">{ui("Choose a listing")}</option>
                       {(props.exchangeListings ?? []).map((listing) => <option key={listing.id} value={listing.id}>{listing.title} · {listing.neighborhood}</option>)}
                     </select>
                   </label>
                 )}
-                {availability.moment.note && state.destination === "moment" && <p className="nk-studio__notice" role="status">{availability.moment.note}</p>}
+                {availability.moment.note && state.destination === "moment" && <p className="nk-studio__notice" role="status">{ui(availability.moment.note)}</p>}
                 {offerFamily && state.destination === "moment" && (
                   <label className="nk-studio__offer"><input type="checkbox" checked={state.saveOriginalPrivately} onChange={(e) => dispatch({ type: "saveOriginal", value: e.target.checked })} />
-                    <span><ShieldCheck className="inline h-4 w-4" /> Also save the full originals as a private Family Story. Your Moment will use the earliest clips that fit {formatClock(MOMENT_TOTAL_MAX_MS)}.</span></label>
+                    <span><ShieldCheck className="inline h-4 w-4" /> {ui("Also save the full originals as a private Family Story. Your Moment will use the earliest clips that fit {{duration}}.").replace("{{duration}}", formatClock(MOMENT_TOTAL_MAX_MS))}</span></label>
                 )}
                 {state.destination === "moment" && state.items.length > 0 && (
                   <label className="nk-studio__field">
-                    <span>Tags (optional)</span>
-                    <input value={state.tagsInput} onChange={(e) => dispatch({ type: "tags", value: e.target.value })} placeholder="food, neighbors, fort-worth" aria-invalid={Boolean(tagsProblem)} autoCapitalize="none" />
+                    <span>{ui("Tags (optional)")}</span>
+                    <input value={state.tagsInput} onChange={(e) => dispatch({ type: "tags", value: e.target.value })} placeholder={ui("food, neighbors, fort-worth")} aria-invalid={Boolean(tagsProblem)} autoCapitalize="none" />
                     {tagsProblem && <small role="alert" className="is-error">{tagsProblem}</small>}
                   </label>
                 )}
                 {a11yIssues.length > 0 && state.destination === "moment" && (
                   <div className="nk-studio__notice" role="alert">
-                    <p>{a11yIssues[0].message}</p>
+                    <p>{ui(a11yIssues[0].message)}</p>
                     <button type="button" className="nk-studio__pill" onClick={() => { dispatch({ type: "select", id: a11yIssues[0].itemId }); dispatch({ type: "mode", mode: "review" }); setTrimming(false); setDescribing(true); }}>
-                      {a11yIssues.length > 1 ? `Fix now (${a11yIssues.length} to go)` : "Fix now"}
+                      {a11yIssues.length > 1 ? ui("Fix now ({{count}} to go)").replace("{{count}}", String(a11yIssues.length)) : ui("Fix now")}
                     </button>
                   </div>
                 )}
-                {state.error && <p className="nk-studio__notice" role="alert">{state.error}</p>}
-                <button type="button" className="nk-studio__primary" onClick={() => void publish()} disabled={adding || (state.destination === "moment" && (a11yIssues.length > 0 || Boolean(tagsProblem))) || (state.destination === "exchange_spark" && !(Number(selectedListingId) > 0))}>Share {DEST_LABEL[state.destination]}</button>
+                {state.error && <p className="nk-studio__notice" role="alert">{ui(state.error)}</p>}
+                <button type="button" className="nk-studio__primary" onClick={() => void publish()} disabled={adding || (state.destination === "moment" && (a11yIssues.length > 0 || Boolean(tagsProblem))) || (state.destination === "exchange_spark" && !(Number(selectedListingId) > 0))}>{ui("Share")} {destinationLabel(state.destination)}</button>
               </>
             )}
           </motion.div>
@@ -530,9 +534,9 @@ export function MediaStudio(props: MediaStudioProps) {
       </AnimatePresence>
 
       {confirmDiscard && (
-        <div className="nk-studio__scrim" role="alertdialog" aria-label="Discard your work?">
-          <div className="nk-studio__card"><p>Discard your {state.items.length ? `${state.items.length} item${state.items.length === 1 ? "" : "s"} and unsaved changes` : "unsaved text"}?</p>
-            <div className="nk-studio__row"><button type="button" className="nk-studio__pill" onClick={() => setConfirmDiscard(false)}>Keep editing</button><button type="button" className="nk-studio__pill is-danger" onClick={() => { setConfirmDiscard(false); onClose(); }}>Discard</button></div></div>
+        <div className="nk-studio__scrim" role="alertdialog" aria-label={ui("Discard your work?")}>
+          <div className="nk-studio__card"><p>{state.items.length ? tx(k("Discard {{count}} items and unsaved changes?"), { count: state.items.length }) : ui("Discard your unsaved text?")}</p>
+            <div className="nk-studio__row"><button type="button" className="nk-studio__pill" onClick={() => setConfirmDiscard(false)}>{ui("Keep editing")}</button><button type="button" className="nk-studio__pill is-danger" onClick={() => { setConfirmDiscard(false); onClose(); }}>{ui("Discard")}</button></div></div>
         </div>
       )}
     </div>,

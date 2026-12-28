@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, Upload, X } from "lucide-react";
+import { k, useBasics } from "@/lib/basics";
 import {
   deleteCommunityMomentDraft,
   getCommunityMomentDraft,
@@ -32,6 +33,8 @@ export function CommunityMomentsUploader({
     mediaAccessibility: Array<{ mediaAssetId: number; altText: string; captionsVtt?: string }>;
   }) => Promise<void>;
 }) {
+  const tx = useBasics();
+  const ui = (source: string) => tx(k(source));
   const draftId = `${contextKind}:${contextId}:${userId}`;
   const [caption, setCaption] = useState("");
   const [files, setFiles] = useState<File[]>([]);
@@ -64,11 +67,11 @@ export function CommunityMomentsUploader({
           setAltTexts(draft.files.map(() => ""));
           setCaptionsVtt(draft.files.map(() => ""));
           setUploadedMediaAssetIds(draft.uploadedMediaAssetIds ?? []);
-          setDraftNotice("Your saved draft was restored on this device.");
+          setDraftNotice(ui("Your saved draft was restored on this device."));
         }
       })
       .catch((reason: unknown) => {
-        if (active) setError(reason instanceof Error ? reason.message : "Saved draft could not be restored.");
+        if (active) setError(ui(reason instanceof Error ? reason.message : "Saved draft could not be restored."));
       })
       .finally(() => {
         if (active) {
@@ -94,8 +97,8 @@ export function CommunityMomentsUploader({
         files,
         uploadedMediaAssetIds,
         updatedAt: Date.now(),
-      }).then(() => setDraftNotice("Draft saved on this device."))
-        .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Draft could not be saved."));
+      }).then(() => setDraftNotice(ui("Draft saved on this device.")))
+        .catch((reason: unknown) => setError(ui(reason instanceof Error ? reason.message : "Draft could not be saved.")));
     }, 250);
     return () => window.clearTimeout(timeout);
   }, [caption, contextId, contextKind, draftId, files, initialized, loadingDraft, uploading, uploadedMediaAssetIds, userId]);
@@ -118,7 +121,7 @@ export function CommunityMomentsUploader({
         continue;
       }
       if (next.length >= MAX_MEDIA_FILES) {
-        selectionError ||= `Moments can include up to ${MAX_MEDIA_FILES} media files.`;
+        selectionError ||= ui("Moments can include up to {{count}} media files.").replace("{{count}}", String(MAX_MEDIA_FILES));
         break;
       }
       next.push(file);
@@ -135,7 +138,7 @@ export function CommunityMomentsUploader({
       (file.type.startsWith("image/") || file.type.startsWith("video/")) && !altTexts[index]?.trim()
     ));
     if (missingDescription >= 0) {
-      setError(`Add alternative text for ${files[missingDescription].name} before uploading.`);
+      setError(ui("Add alternative text for {{file}} before uploading.").replace("{{file}}", files[missingDescription].name));
       return;
     }
     setUploading(true);
@@ -190,7 +193,7 @@ export function CommunityMomentsUploader({
       setDraftNotice("");
       setProgress(100);
     } catch (reason: unknown) {
-      setError(reason instanceof Error ? reason.message : "Your Moment could not be uploaded. The draft is saved for retry.");
+      setError(ui(reason instanceof Error ? reason.message : "Your Moment could not be uploaded. The draft is saved for retry."));
     } finally {
       controllerRef.current = null;
       setUploading(false);
@@ -205,17 +208,17 @@ export function CommunityMomentsUploader({
       setAltTexts([]);
       setCaptionsVtt([]);
       setUploadedMediaAssetIds([]);
-      setDraftNotice("Saved draft removed.");
+      setDraftNotice(ui("Saved draft removed."));
       setError("");
     } catch (reason: unknown) {
-      setError(reason instanceof Error ? reason.message : "Saved draft could not be removed.");
+      setError(ui(reason instanceof Error ? reason.message : "Saved draft could not be removed."));
     }
   };
 
   return (
-    <section className="space-y-3 rounded-2xl border border-primary/20 bg-primary/5 p-4" aria-label={`${contextKind === "hub" || contextKind === "hub_moment" ? "Hub" : "Community"} Moments uploader`}>
+    <section className="space-y-3 rounded-2xl border border-primary/20 bg-primary/5 p-4" aria-label={ui(contextKind === "hub" || contextKind === "hub_moment" ? "Hub Moments uploader" : "Community Moments uploader")}>
       <div>
-        <label htmlFor={`moment-caption-${draftId}`} className="text-xs font-bold text-foreground">Caption</label>
+        <label htmlFor={`moment-caption-${draftId}`} className="text-xs font-bold text-foreground">{ui("Caption")}</label>
         <textarea
           id={`moment-caption-${draftId}`}
           data-testid="input-community-moment-caption"
@@ -223,13 +226,13 @@ export function CommunityMomentsUploader({
           onChange={(event) => setCaption(event.target.value)}
           maxLength={1000}
           rows={3}
-          placeholder="Add a few words to your Moment…"
+          placeholder={ui("Add a few words to your Moment…")}
           className="mt-1 w-full resize-y rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
         />
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-border bg-background px-3 text-xs font-bold hover:border-primary/50">
-          <Upload className="h-4 w-4" aria-hidden="true" /> Add photo, video, or audio
+          <Upload className="h-4 w-4" aria-hidden="true" /> {ui("Add photo, video, or audio")}
           <input
             type="file"
             data-testid="input-community-moment-media"
@@ -244,11 +247,11 @@ export function CommunityMomentsUploader({
           />
         </label>
         <button type="button" data-testid="button-clear-community-moment-draft" onClick={() => void clearDraft()} disabled={uploading || loadingDraft || uploadedMediaAssetIds.length > 0} className="min-h-11 rounded-xl px-3 text-xs font-bold text-muted-foreground hover:bg-muted disabled:opacity-50">
-          Clear saved draft
+          {ui("Clear saved draft")}
         </button>
       </div>
       {fileNames.length > 0 && (
-        <ul className="space-y-1" aria-label="Selected media">
+        <ul className="space-y-1" aria-label={ui("Selected media")}>
           {files.map((file, index) => (
             <li key={`${file.name}-${file.lastModified}-${index}`} className="space-y-2 rounded-lg bg-background/70 px-3 py-3 text-xs">
               <div className="flex items-center gap-2">
@@ -258,31 +261,31 @@ export function CommunityMomentsUploader({
                   setFiles((current) => current.filter((_, item) => item !== index));
                   setAltTexts((current) => current.filter((_, item) => item !== index));
                   setCaptionsVtt((current) => current.filter((_, item) => item !== index));
-                }} className="rounded p-1 text-muted-foreground hover:text-foreground disabled:opacity-50" aria-label={`Remove ${file.name}`}>
+                }} className="rounded p-1 text-muted-foreground hover:text-foreground disabled:opacity-50" aria-label={ui("Remove {{file}}").replace("{{file}}", file.name)}>
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
               {(file.type.startsWith("image/") || file.type.startsWith("video/")) && (
                 <div className="space-y-2">
                   <label htmlFor={`moment-alt-${draftId}-${index}`} className="block font-bold">
-                    Alternative text <span className="font-normal text-muted-foreground">(required, up to 250 characters)</span>
+                    {ui("Alternative text")} <span className="font-normal text-muted-foreground">{ui("(required, up to 250 characters)")}</span>
                   </label>
                   <textarea id={`moment-alt-${draftId}-${index}`} value={altTexts[index] ?? ""} maxLength={250} rows={2}
                     onChange={(event) => setAltTexts((current) => current.map((value, item) => item === index ? event.target.value : value))}
-                    placeholder="Describe the important visual information"
+                    placeholder={ui("Describe the important visual information")}
                     className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" data-testid={`input-community-moment-alt-${index}`} />
                 </div>
               )}
               {file.type.startsWith("video/") && (
                 <div className="space-y-2">
                   <label htmlFor={`moment-captions-${draftId}-${index}`} className="block font-bold">
-                    Video captions <span className="font-normal text-muted-foreground">(optional plain-text WebVTT cues)</span>
+                    {ui("Video captions")} <span className="font-normal text-muted-foreground">{ui("(optional plain-text WebVTT cues)")}</span>
                   </label>
                   <textarea id={`moment-captions-${draftId}-${index}`} value={captionsVtt[index] ?? ""} maxLength={64 * 1024} rows={4}
                     onChange={(event) => setCaptionsVtt((current) => current.map((value, item) => item === index ? event.target.value : value))}
-                    placeholder={"WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nSpoken words"}
+                    placeholder={ui("WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nSpoken words")}
                     className="w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-xs" data-testid={`input-community-moment-captions-${index}`} />
-                  <p className="text-muted-foreground">Use plain text, with cues ending within this video and the 180-second Moment limit.</p>
+                  <p className="text-muted-foreground">{ui("Use plain text, with cues ending within this video and the 180-second Moment limit.")}</p>
                 </div>
               )}
             </li>
@@ -290,14 +293,14 @@ export function CommunityMomentsUploader({
         </ul>
       )}
       {draftNotice && <p role="status" data-testid="status-community-moment-draft" className="text-xs text-muted-foreground">{draftNotice}</p>}
-      {loadingDraft && <p className="text-xs text-muted-foreground">Checking for a saved draft…</p>}
+      {loadingDraft && <p className="text-xs text-muted-foreground">{ui("Checking for a saved draft…")}</p>}
       {uploading && (
         <div className="space-y-1" role="status" aria-live="polite">
           <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary transition-all" style={{ width: `${progress}%` }} /></div>
-          <p className="text-xs text-muted-foreground">Uploading securely… {progress}%</p>
+          <p className="text-xs text-muted-foreground">{ui("Uploading securely…")} {progress}%</p>
         </div>
       )}
-      {error && <p role="alert" data-testid="status-community-moment-error" className="text-sm text-destructive">{error}</p>}
+      {error && <p role="alert" data-testid="status-community-moment-error" className="text-sm text-destructive">{ui(error)}</p>}
       <button
         type="button"
         data-testid="button-upload-community-moment"
@@ -306,7 +309,7 @@ export function CommunityMomentsUploader({
         className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50"
       >
         {uploading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-        {uploading ? "Uploading…" : "Upload Moment"}
+        {uploading ? ui("Uploading…") : ui("Upload Moment")}
       </button>
       <p className="text-[11px] text-muted-foreground">Unpublished drafts and selected files are kept in this browser until shared or cleared.</p>
     </section>

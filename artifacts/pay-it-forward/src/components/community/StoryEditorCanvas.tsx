@@ -1,5 +1,6 @@
 import { Redo2, RotateCw, Shrink, Trash2, Undo2, ZoomIn } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { k, useBasics } from "@/lib/basics";
 
 export type EditableStoryElement = {
   id: string | number;
@@ -77,6 +78,8 @@ export function StoryEditorCanvas({
   drawingColor?: string;
   drawingWidth?: number;
 }) {
+  const tx = useBasics();
+  const ui = (source: string) => tx(k(source));
   const [selectedId, setSelectedId] = useState<string | number | null>(null);
   const [past, setPast] = useState<HistoryState>([]);
   const [future, setFuture] = useState<HistoryState>([]);
@@ -260,7 +263,7 @@ export function StoryEditorCanvas({
     <div
       className={className ?? "relative aspect-[9/16] w-full overflow-hidden rounded-3xl bg-black"}
       data-testid="story-editor"
-      aria-label="Spark editor"
+      aria-label={tx(k("Spark editor"), { ns: "basics" })}
     >
       <div
         className={`relative h-full w-full touch-none select-none overflow-hidden ${drawingMode ? "cursor-crosshair" : ""}`}
@@ -360,24 +363,24 @@ export function StoryEditorCanvas({
           aria-label={`Controls for ${selected.type}`}
         >
           {selected.type !== "drawing" && <>
-            <button type="button" className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-white/10" onClick={() => updateSelected({ scale: clamp(selected.scale - 0.1, 0.5, 3) })} aria-label="Shrink Spark element">
+            <button type="button" className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-white/10" onClick={() => updateSelected({ scale: clamp(selected.scale - 0.1, 0.5, 3) })} aria-label={ui("Shrink Spark element")}>
               <Shrink className="h-4 w-4" />
             </button>
-            <button type="button" className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-white/10" onClick={() => updateSelected({ scale: clamp(selected.scale + 0.1, 0.5, 3) })} aria-label="Grow Spark element">
+            <button type="button" className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-white/10" onClick={() => updateSelected({ scale: clamp(selected.scale + 0.1, 0.5, 3) })} aria-label={ui("Grow Spark element")}>
               <ZoomIn className="h-4 w-4" />
             </button>
-            <button type="button" className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-white/10" onClick={() => updateSelected({ rotation: ((selected.rotation + 15 + 180) % 360) - 180 })} aria-label="Rotate Spark element">
+            <button type="button" className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-white/10" onClick={() => updateSelected({ rotation: ((selected.rotation + 15 + 180) % 360) - 180 })} aria-label={ui("Rotate Spark element")}>
               <RotateCw className="h-4 w-4" />
             </button>
           </>}
-          <button type="button" className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-white/10" onClick={() => { commit(elements.filter((element) => element.id !== selected.id)); setSelectedId(null); }} aria-label="Delete Spark element">
+          <button type="button" className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-white/10" onClick={() => { commit(elements.filter((element) => element.id !== selected.id)); setSelectedId(null); }} aria-label={ui("Delete Spark element")}>
             <Trash2 className="h-4 w-4" />
           </button>
           <span className="mx-1 h-6 w-px bg-white/10" />
-          <button type="button" disabled={!past.length} className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-white/10 disabled:opacity-30" onClick={undo} aria-label="Undo Spark edit">
+          <button type="button" disabled={!past.length} className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-white/10 disabled:opacity-30" onClick={undo} aria-label={ui("Undo Spark edit")}>
             <Undo2 className="h-4 w-4" />
           </button>
-          <button type="button" disabled={!future.length} className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-white/10 disabled:opacity-30" onClick={redo} aria-label="Redo Spark edit">
+          <button type="button" disabled={!future.length} className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-white/10 disabled:opacity-30" onClick={redo} aria-label={ui("Redo Spark edit")}>
             <Redo2 className="h-4 w-4" />
           </button>
         </div>

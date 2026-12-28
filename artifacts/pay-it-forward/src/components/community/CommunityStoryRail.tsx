@@ -1941,7 +1941,7 @@ export function CommunityStoryRail({
       )}
       {!studioV2 && composerOpen && !cameraOpen && draftReady && !draftRecoveryFailed && activeScopeRef.current === scopeKey && recoveredScopeRef.current === scopeKey && studioEntryInitializedRef.current && (
         <div className="nia-story-composer-overlay">
-          <input ref={galleryInput} type="file" accept={responseTargetId ? "video/*" : "image/*,video/*"} multiple className="sr-only" onChange={onFileChange} aria-label={responseTargetId ? "Choose video response clips" : "Choose Spark media"} disabled={trimming} />
+          <input ref={galleryInput} type="file" accept={responseTargetId ? "video/*" : "image/*,video/*"} multiple className="sr-only" onChange={onFileChange} aria-label={ui(responseTargetId ? "Choose video response clips" : "Choose Spark media")} disabled={trimming} />
           <div className="nia-story-composer-shell">
             {exchangeDraftRef.current && <div className="flex items-center justify-between gap-3 border-b border-white/20 bg-[#08182b] px-4 py-3 text-xs text-white" role="status"><span>{ui("A listing-owned Exchange video draft is saved. Resume with its original listing and video, or discard it.")}</span><button type="button" onClick={() => void discardDraft()} className="min-h-11 shrink-0 rounded-lg border border-white/40 px-3 font-bold" data-testid="button-discard-exchange-draft">{ui("Discard")}</button></div>}
             <SparkComposerChrome
@@ -1967,7 +1967,7 @@ export function CommunityStoryRail({
                       selectedPreviewFile?.type.startsWith("video/") ? <video ref={previewVideo} key={selectedFileUrl} src={selectedFileUrl} controls playsInline preload="metadata" aria-label={momentAccessibility.momentAltTexts[previewFileIndex] || `Spark video attachment ${previewFileIndex + 1}`} className="h-full w-full object-contain" style={{ filter }} onError={() => setError("This video preview could not be loaded. Try selecting the clip again or choose another video.")} onLoadedMetadata={(event) => { setVideoDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0); event.currentTarget.currentTime = trimPreview[previewFileIndex]?.start ?? 0; }} onPlay={(event) => { if (event.currentTarget.currentTime < (trimPreview[previewFileIndex]?.start ?? 0)) event.currentTarget.currentTime = trimPreview[previewFileIndex].start; }} onTimeUpdate={(event) => {
                         const bounds = trimPreview[previewFileIndex];
                         if (bounds && event.currentTarget.currentTime >= bounds.end) { event.currentTarget.pause(); event.currentTarget.currentTime = bounds.start; }
-                      }} >{previewCaptionsTrackUrl && <track kind="captions" src={previewCaptionsTrackUrl} srcLang="und" label="Creator captions" default />}</video> : <img src={selectedFileUrl} alt={momentAccessibility.momentAltTexts[previewFileIndex] || `Spark photo attachment ${previewFileIndex + 1}`} className="h-full w-full object-contain" style={{ filter }} />
+                      }} >{previewCaptionsTrackUrl && <track kind="captions" src={previewCaptionsTrackUrl} srcLang="und" label={ui("Creator captions")} default />}</video> : <img src={selectedFileUrl} alt={momentAccessibility.momentAltTexts[previewFileIndex] || tx(k("Spark photo attachment {{number}}"), { number: previewFileIndex + 1 })} className="h-full w-full object-contain" style={{ filter }} />
                     ) : !caption ? (
                       <div className="nia-story-text-preview">
                          <span>Niakofa / Spark</span>
@@ -1998,8 +1998,8 @@ export function CommunityStoryRail({
                  <span>{ui(draftReady ? draftError ? "Local save unavailable" : draftSaved ? "Draft saved on this device" : "Saving draft…" : "Recovering your draft…")}</span>
                  {(files.length > 0 || caption.trim() || momentAccessibility.momentTagsInput.trim() || exchangeDraftRef.current) && <button type="button" className="min-h-11 rounded-lg border border-white/30 px-3 py-2 font-semibold" onClick={() => void discardDraft()} disabled={publishing || pendingCameraReelStoryId !== null} data-testid="button-discard-studio-draft">{ui("Discard draft")}</button>}
                 </div>
-                {draftError && <p role="alert" className="mb-2 rounded-xl border border-amber-300/40 bg-amber-300/10 p-3 text-xs text-amber-100">{draftError} Keep this tab open or try editing again to save.</p>}
-                {error && <p role="alert" className="mb-2 rounded-xl border border-rose-300/20 bg-rose-300/10 px-3 py-2 text-xs text-rose-100">{error}</p>}
+                {draftError && <p role="alert" className="mb-2 rounded-xl border border-amber-300/40 bg-amber-300/10 p-3 text-xs text-amber-100">{ui(draftError)} {ui("Keep this tab open or try editing again to save.")}</p>}
+                {error && <p role="alert" className="mb-2 rounded-xl border border-rose-300/20 bg-rose-300/10 px-3 py-2 text-xs text-rose-100">{ui(error)}</p>}
                  {checkingStudioDuration && <p role="status" className="mb-2 rounded-xl border border-primary/30 bg-primary/10 p-3 text-xs">{ui("Checking selected video lengths…")}</p>}
                  {validCameraClipReel && <p role="status" className="mb-2 rounded-xl border border-primary/30 bg-primary/10 p-3 text-xs">{ui("Camera-recorded clips will be stitched into one Spark video. Reordering or removing these clips keeps the stitch sequence; adding library media turns camera-only stitching off.")}</p>}
                  {pendingCameraReelStoryId !== null && <button type="button" onClick={() => void retryCameraClipStitching()} disabled={publishing} className="mb-3 min-h-11 rounded-xl border border-amber-300/50 px-4 text-xs font-bold text-amber-100 disabled:opacity-50" data-testid="button-retry-camera-reel">{ui("Retry stitching — Spark already posted")}</button>}
@@ -2049,16 +2049,16 @@ export function CommunityStoryRail({
                     ? "A linked video appears in Exchange Sparks while its listing remains active. It does not appear in 24-hour Moments. Only the original video and caption are published; editing overlays are not available here."
                     : `Confirm: ${audience === "hub" ? "this Hub's members" : "your approved community"} can see this Spark for 24 hours. ${selectedFiles.length ? `${selectedFiles.length} media item${selectedFiles.length === 1 ? "" : "s"} in your chosen order.` : "Text-only Spark."}`}</p>
                 </> : <>
-                {files.length > 0 && <div className="mb-3 flex gap-2 overflow-x-auto pb-1" aria-label="Spark media sequence">
-                  {files.map((file, index) => <button key={`${file.name}-${index}`} type="button" disabled={trimming} onClick={() => setPreviewFileIndex(index)} className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2 ${previewFileIndex === index ? "border-primary" : "border-white/20"}`} aria-label={`Preview Spark item ${index + 1}`}>
+                {files.length > 0 && <div className="mb-3 flex gap-2 overflow-x-auto pb-1" aria-label={ui("Spark media sequence")}>
+                  {files.map((file, index) => <button key={`${file.name}-${index}`} type="button" disabled={trimming} onClick={() => setPreviewFileIndex(index)} className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2 ${previewFileIndex === index ? "border-primary" : "border-white/20"}`} aria-label={tx(k("Preview Spark item {{number}}"), { number: index + 1 })}>
                     {previewUrls[index] ? (file.type.startsWith("video/") ? <video src={previewUrls[index]} muted playsInline className="h-full w-full object-cover" /> : <img src={previewUrls[index]} alt="" className="h-full w-full object-cover" />) : <span className="grid h-full place-items-center text-xs">{index + 1}</span>}
                     <span className="absolute bottom-1 right-1 rounded bg-black/70 px-1 text-[9px] text-white">{index + 1}</span>
                   </button>)}
                 </div>}
                 {selectedPreviewFile?.type.startsWith("video/") && videoDuration > 0 && <div className="mb-3 rounded-xl border border-white/20 bg-white/5 p-3 text-xs text-white/80">
-                  <p className="mb-2 font-bold">Edit video</p>
+                  <p className="mb-2 font-bold">{ui("Edit video")}</p>
                   <div className="grid grid-cols-2 gap-3">
-                    <label>Start {Math.round(trimStart)}s<input type="range" min={0} max={Math.max(0, Math.floor(videoDuration * 10 - 1) / 10)} step={0.1} value={trimStart} disabled={trimming} onChange={(event) => {
+                    <label>{ui("Start")} {Math.round(trimStart)}s<input type="range" min={0} max={Math.max(0, Math.floor(videoDuration * 10 - 1) / 10)} step={0.1} value={trimStart} disabled={trimming} onChange={(event) => {
                       const start = Math.min(Number(event.target.value), Math.max(0, videoDuration - 0.1));
                       const end = Math.min(videoDuration, Math.max(start + Math.min(0.1, videoDuration), trimEnd));
                       setTrimPreview((current) => ({ ...current, [previewFileIndex]: { start, end } }));
@@ -2070,7 +2070,7 @@ export function CommunityStoryRail({
                       });
                       if (previewVideo.current) previewVideo.current.currentTime = start;
                     }} className="w-full" data-testid="input-spark-preview-start" /></label>
-                    <label>End {Math.round(trimEnd)}s<input type="range" min={Math.min(videoDuration, trimStart + Math.min(0.1, videoDuration))} max={videoDuration} step={0.1} value={trimEnd} disabled={trimming} onChange={(event) => {
+                    <label>{ui("End")} {Math.round(trimEnd)}s<input type="range" min={Math.min(videoDuration, trimStart + Math.min(0.1, videoDuration))} max={videoDuration} step={0.1} value={trimEnd} disabled={trimming} onChange={(event) => {
                       const end = Math.min(videoDuration, Number(event.target.value));
                       const start = Math.min(trimStart, Math.max(0, end - Math.min(0.1, videoDuration)));
                       setTrimPreview((current) => ({ ...current, [previewFileIndex]: { start, end } }));
@@ -2156,24 +2156,24 @@ export function CommunityStoryRail({
                           setTrimming(false);
                         }
                       }}
-                    >{trimming ? "Trimming…" : "Apply trim"}</button>
-                    <label className="flex items-center gap-2">Cover frame
+                    >{ui(trimming ? "Trimming…" : "Apply trim")}</button>
+                    <label className="flex items-center gap-2">{ui("Cover frame")}
                       <input type="range" min={coverMinMs} max={coverMaxMs} step={100} value={coverValueMs} disabled={trimming} onChange={(event) => {
                         const time = Math.max(coverMinMs, Math.min(Number(event.target.value), coverMaxMs));
                         setCoverTimes((current) => ({ ...current, [previewFileIndex]: time }));
                         if (previewVideo.current) previewVideo.current.currentTime = time / 1000;
-                      }} data-testid="input-spark-cover-time" aria-label="Cover frame time" />
+                      }} data-testid="input-spark-cover-time" aria-label={ui("Cover frame time")} />
                       <span>{Math.round(coverValueMs / 1000)}s</span>
                     </label>
                   </div>
                 </div>}
                 {tool === "music" && <div className="space-y-4 rounded-2xl border border-white/15 bg-white/5 p-4" data-testid="panel-spark-music">
                   <div>
-                    <p className="text-sm font-bold">Background music</p>
-                    <p className="mt-1 text-xs text-white/65">Add one MP3, OGG, or WAV track to a video Moment. Your video stays playable while the mixed version is prepared.</p>
+                    <p className="text-sm font-bold">{ui("Background music")}</p>
+                    <p className="mt-1 text-xs text-white/65">{ui("Add one MP3, OGG, or WAV track to a video Moment. Your video stays playable while the mixed version is prepared.")}</p>
                   </div>
                   <label className="block text-xs font-bold text-white/80">
-                    Music file
+                    {ui("Music file")}
                     <input
                       type="file"
                       accept=".mp3,.ogg,.wav,audio/mpeg,audio/ogg,audio/wav"
@@ -2203,11 +2203,11 @@ export function CommunityStoryRail({
                         setUploadedMusicAssetId(null);
                         setMusicRightsAccepted(false);
                         setMusicLicenseReference("");
-                      }} className="min-h-11 rounded-lg border border-white/20 px-3 text-xs font-bold hover:bg-white/10" data-testid="button-remove-spark-music">Remove</button>
+                      }} className="min-h-11 rounded-lg border border-white/20 px-3 text-xs font-bold hover:bg-white/10" data-testid="button-remove-spark-music">{ui("Remove")}</button>
                     </div>
-                    {musicPreviewUrls[0] && <audio className="w-full" controls preload="metadata" src={musicPreviewUrls[0]}>Audio preview unavailable.</audio>}
-                    {!selectedVideo && <p className="text-xs text-amber-200">Select at least one video for background music.</p>}
-                    {!!exchangeListingId && <p className="text-xs text-amber-200">Background music is not supported for Exchange listing Sparks yet.</p>}
+                    {musicPreviewUrls[0] && <audio className="w-full" controls preload="metadata" src={musicPreviewUrls[0]}>{ui("Audio preview unavailable.")}</audio>}
+                    {!selectedVideo && <p className="text-xs text-amber-200">{ui("Select at least one video for background music.")}</p>}
+                    {!!exchangeListingId && <p className="text-xs text-amber-200">{ui("Background music is not supported for Exchange listing Sparks yet.")}</p>}
                     <label className="block text-xs font-bold text-white/80">
                       Rights basis
                       <select
@@ -2247,7 +2247,7 @@ export function CommunityStoryRail({
                       <span>I confirm I created this recording or have rights to reproduce and distribute it in this Moment.</span>
                     </label>
                     <label className="block text-xs font-bold text-white/80">
-                      Music volume
+                      {ui("Music volume")}
                       <input
                         type="range"
                         min={0}
@@ -2256,7 +2256,7 @@ export function CommunityStoryRail({
                         value={musicVolume}
                         onChange={(event) => setMusicVolume(Number(event.target.value))}
                         className="mt-2 w-full"
-                        aria-label="Background music volume"
+                        aria-label={ui("Background music volume")}
                         data-testid="input-spark-music-volume"
                       />
                     </label>
@@ -2264,7 +2264,7 @@ export function CommunityStoryRail({
                   </div>}
                 </div>}
                 {tool === "templates" && <div className="space-y-3" data-testid="panel-spark-templates">
-                  <div><p className="text-sm font-bold">Reusable Spark formats</p><p className="text-xs text-white/60">Templates save text and layout on this device. Your photos and videos are never included.</p></div>
+                  <div><p className="text-sm font-bold">{ui("Reusable Spark formats")}</p><p className="text-xs text-white/60">Templates save text and layout on this device. Your photos and videos are never included.</p></div>
                   <div className="grid gap-2 sm:grid-cols-2">
                     {[...BUILT_IN_STORY_TEMPLATES, ...studioTemplates].map((template) => (
                       <div key={template.id} className="flex min-w-0 items-stretch gap-2 rounded-xl border border-white/15 bg-white/5 p-2">
@@ -2280,29 +2280,29 @@ export function CommunityStoryRail({
                           } catch (reason) {
                             setTemplateError(reason instanceof Error ? reason.message : "This template could not be removed.");
                           }
-                        }} className="min-h-11 rounded-lg px-3 text-xs text-white/65 hover:bg-white/10 hover:text-white" aria-label={`Delete ${template.name} template`}>Delete</button>}
+                        }} className="min-h-11 rounded-lg px-3 text-xs text-white/65 hover:bg-white/10 hover:text-white" aria-label={ui("Delete {{name}} template").replace("{{name}}", template.name)}>{ui("Delete")}</button>}
                       </div>
                     ))}
                   </div>
                   <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); saveCurrentStudioTemplate(); }}>
-                    <input value={templateName} onChange={(event) => { setTemplateName(event.target.value); setTemplateError(""); }} maxLength={60} className="min-h-11 min-w-0 flex-1 rounded-xl border border-white/20 bg-white/10 px-3 text-sm text-white outline-none focus:border-primary" placeholder="Name this layout" aria-label="Template name" />
-                    <button type="submit" disabled={!userId || !templateName.trim()} className="min-h-11 rounded-xl bg-[#00cfff] px-3 text-xs font-bold text-[#08182b] transition-colors hover:bg-[#66e4ff] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00cfff] disabled:opacity-40" data-testid="button-save-spark-template">Save layout</button>
+                    <input value={templateName} onChange={(event) => { setTemplateName(event.target.value); setTemplateError(""); }} maxLength={60} className="min-h-11 min-w-0 flex-1 rounded-xl border border-white/20 bg-white/10 px-3 text-sm text-white outline-none focus:border-primary" placeholder={ui("Name this layout")} aria-label={ui("Template name")} />
+                    <button type="submit" disabled={!userId || !templateName.trim()} className="min-h-11 rounded-xl bg-[#00cfff] px-3 text-xs font-bold text-[#08182b] transition-colors hover:bg-[#66e4ff] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00cfff] disabled:opacity-40" data-testid="button-save-spark-template">{ui("Save layout")}</button>
                   </form>
-                  {templateError && <p role="alert" className="text-xs text-rose-200">{templateError}</p>}
+                  {templateError && <p role="alert" className="text-xs text-rose-200">{ui(templateError)}</p>}
                 </div>}
                 {tool === "draw" && <div className="flex flex-wrap items-end gap-3" data-testid="panel-spark-drawing">
-                  <label className="text-xs font-bold text-white/75">Brush color<input type="color" value={drawingColor} onChange={(event) => setDrawingColor(event.target.value)} className="mt-1 block h-11 w-14 cursor-pointer rounded-lg border border-white/20 bg-white/10" /></label>
-                  <label className="min-w-36 flex-1 text-xs font-bold text-white/75">Brush size
-                    <input type="range" min={1} max={12} step={1} value={drawingWidth} onChange={(event) => setDrawingWidth(Number(event.target.value))} className="mt-2 w-full" aria-label="Drawing brush size" />
+                  <label className="text-xs font-bold text-white/75">{ui("Brush color")}<input type="color" value={drawingColor} onChange={(event) => setDrawingColor(event.target.value)} className="mt-1 block h-11 w-14 cursor-pointer rounded-lg border border-white/20 bg-white/10" /></label>
+                  <label className="min-w-36 flex-1 text-xs font-bold text-white/75">{ui("Brush size")}
+                    <input type="range" min={1} max={12} step={1} value={drawingWidth} onChange={(event) => setDrawingWidth(Number(event.target.value))} className="mt-2 w-full" aria-label={ui("Drawing brush size")} />
                   </label>
-                  <button type="button" onClick={() => setEditorElements((current) => current.filter((element) => element.type !== "drawing"))} disabled={!editorElements.some((element) => element.type === "drawing")} className="min-h-11 rounded-lg border border-white/20 px-3 text-xs font-bold disabled:opacity-40">Clear drawings</button>
-                  <p className="w-full text-xs text-white/60">Draw on the preview. Use Undo to remove the last stroke.</p>
+                  <button type="button" onClick={() => setEditorElements((current) => current.filter((element) => element.type !== "drawing"))} disabled={!editorElements.some((element) => element.type === "drawing")} className="min-h-11 rounded-lg border border-white/20 px-3 text-xs font-bold disabled:opacity-40">{ui("Clear drawings")}</button>
+                  <p className="w-full text-xs text-white/60">{ui("Draw on the preview. Use Undo to remove the last stroke.")}</p>
                 </div>}
-                {tool === "stickers" && <div className="flex gap-2 overflow-x-auto pb-1">{["💙", "🙏", "🤝", "🌍", "🙌", "✨", "📍"].map((item) => <button key={item} type="button" onClick={() => { setSticker(item); upsertEditorElement({ id: "sticker", type: "sticker", payload: { sticker: item }, position_x: 50, position_y: 50, scale: 1, rotation: 0, z_index: 15 }); }} className={`h-11 w-11 shrink-0 rounded-xl border text-xl ${sticker === item ? "border-primary bg-primary/10" : "border-white/20"}`} aria-label={`Add ${item} sticker`}>{item}</button>)}</div>}
-                {tool === "effects" && <div className="flex gap-2 overflow-x-auto pb-1">{(["none", "warmth", "contrast", "grayscale", "vignette"] as Effect[]).map((item) => <button key={item} type="button" onClick={() => setEffect(item)} className={`shrink-0 rounded-full border px-3 py-2 text-xs font-bold capitalize ${effect === item ? "border-primary bg-primary/10 text-primary" : "border-white/20"}`}>{item}</button>)}</div>}
-                {tool === "mention" && <div className="space-y-2"><input value={mention} onChange={(event) => { setMention(event.target.value); setMentionUserId(null); setMentionCandidates([]); setEditorElements((current) => current.filter((element) => element.id !== "mention")); }} className="min-h-11 w-full rounded-xl border border-white/20 bg-white/10 px-3 text-sm text-white outline-none focus:border-primary" placeholder="Search by name or @username" />{mentionCandidates.slice(0, 5).map((candidate) => <button key={candidate.id} type="button" onClick={() => { const displayName = candidate.username ?? candidate.name; setMention(candidate.username ? `@${candidate.username}` : candidate.name); setMentionUserId(candidate.id); setMentionCandidates([]); upsertEditorElement({ id: "mention", type: "mention", payload: { display_name: displayName, mention_user_id: candidate.id }, position_x: 50, position_y: 65, scale: 1, rotation: 0, z_index: 18 }); }} className={`flex w-full items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-bold ${mentionUserId === candidate.id ? "border-primary bg-primary/10 text-primary" : "border-white/20"}`}><MessageAvatar name={candidate.name} avatarUrl={candidate.avatar_url} size={28} /><span className="min-w-0"><span className="block truncate">{candidate.username ? `@${candidate.username}` : candidate.name}</span>{candidate.username && candidate.name.toLocaleLowerCase() !== candidate.username.toLocaleLowerCase() && <span className="block truncate text-[10px] font-medium text-white/60">{candidate.name}</span>}</span></button>)}</div>}
-                {tool === "text" && <div className="grid grid-cols-3 gap-2"><label className="text-[10px] font-bold text-white/65">Color<input type="color" value={textColor} onChange={(event) => { const value = event.target.value; setTextColor(value); updateEditorElement("caption", { payload: { color: value } }); }} className="mt-1 h-11 w-full rounded-lg border border-white/20 bg-white/10" /></label><label className="text-[10px] font-bold text-white/65">Size<select value={textSize} onChange={(event) => { const value = event.target.value; setTextSize(value); updateEditorElement("caption", { payload: { font_size: Number(value) } }); }} className="mt-1 h-11 w-full rounded-lg border border-white/20 bg-black px-1 text-xs"><option value="14">Small</option><option value="18">Medium</option><option value="26">Large</option></select></label><label className="text-[10px] font-bold text-white/65">Align<select value={textAlign} onChange={(event) => { const value = event.target.value as "left" | "center" | "right"; setTextAlign(value); updateEditorElement("caption", { payload: { align: value } }); }} className="mt-1 h-11 w-full rounded-lg border border-white/20 bg-black px-1 text-xs"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label><div className="col-span-3"><p className="mb-1 text-[10px] font-bold text-white/65">Text background</p><div className="flex gap-2">{TEXT_STORY_BACKGROUNDS.map((color) => <button key={color} type="button" onClick={() => setTextBackground(color)} className={`h-11 w-11 rounded-full border-2 ${textBackground === color ? "border-white ring-2 ring-primary" : "border-white/20"}`} style={{ background: color }} aria-label={`Choose background ${color}`} />)}</div></div></div>}
-                <textarea value={caption} onChange={(event) => updateCaption(event.target.value)} maxLength={1000} rows={2} className="mt-3 w-full resize-none rounded-2xl border border-white/20 bg-white/10 p-3 text-sm text-white outline-none focus:border-primary" placeholder="Add text to your Spark…" />
+                {tool === "stickers" && <div className="flex gap-2 overflow-x-auto pb-1">{["💙", "🙏", "🤝", "🌍", "🙌", "✨", "📍"].map((item) => <button key={item} type="button" onClick={() => { setSticker(item); upsertEditorElement({ id: "sticker", type: "sticker", payload: { sticker: item }, position_x: 50, position_y: 50, scale: 1, rotation: 0, z_index: 15 }); }} className={`h-11 w-11 shrink-0 rounded-xl border text-xl ${sticker === item ? "border-primary bg-primary/10" : "border-white/20"}`} aria-label={ui("Add {{sticker}} sticker").replace("{{sticker}}", item)}>{item}</button>)}</div>}
+                {tool === "effects" && <div className="flex gap-2 overflow-x-auto pb-1">{(["none", "warmth", "contrast", "grayscale", "vignette"] as Effect[]).map((item) => <button key={item} type="button" onClick={() => setEffect(item)} className={`shrink-0 rounded-full border px-3 py-2 text-xs font-bold capitalize ${effect === item ? "border-primary bg-primary/10 text-primary" : "border-white/20"}`}>{ui(({ none: "No effect", warmth: "Warm", contrast: "Contrast", grayscale: "Black and white", vignette: "Vignette" } as const)[item])}</button>)}</div>}
+                {tool === "mention" && <div className="space-y-2"><input value={mention} onChange={(event) => { setMention(event.target.value); setMentionUserId(null); setMentionCandidates([]); setEditorElements((current) => current.filter((element) => element.id !== "mention")); }} className="min-h-11 w-full rounded-xl border border-white/20 bg-white/10 px-3 text-sm text-white outline-none focus:border-primary" placeholder={ui("Search by name or @username")} />{mentionCandidates.slice(0, 5).map((candidate) => <button key={candidate.id} type="button" onClick={() => { const displayName = candidate.username ?? candidate.name; setMention(candidate.username ? `@${candidate.username}` : candidate.name); setMentionUserId(candidate.id); setMentionCandidates([]); upsertEditorElement({ id: "mention", type: "mention", payload: { display_name: displayName, mention_user_id: candidate.id }, position_x: 50, position_y: 65, scale: 1, rotation: 0, z_index: 18 }); }} className={`flex w-full items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-bold ${mentionUserId === candidate.id ? "border-primary bg-primary/10 text-primary" : "border-white/20"}`}><MessageAvatar name={candidate.name} avatarUrl={candidate.avatar_url} size={28} /><span className="min-w-0"><span className="block truncate">{candidate.username ? `@${candidate.username}` : candidate.name}</span>{candidate.username && candidate.name.toLocaleLowerCase() !== candidate.username.toLocaleLowerCase() && <span className="block truncate text-[10px] font-medium text-white/60">{candidate.name}</span>}</span></button>)}</div>}
+                {tool === "text" && <div className="grid grid-cols-3 gap-2"><label className="text-[10px] font-bold text-white/65">{ui("Color")}<input type="color" value={textColor} onChange={(event) => { const value = event.target.value; setTextColor(value); updateEditorElement("caption", { payload: { color: value } }); }} className="mt-1 h-11 w-full rounded-lg border border-white/20 bg-white/10" /></label><label className="text-[10px] font-bold text-white/65">{ui("Size")}<select value={textSize} onChange={(event) => { const value = event.target.value; setTextSize(value); updateEditorElement("caption", { payload: { font_size: Number(value) } }); }} className="mt-1 h-11 w-full rounded-lg border border-white/20 bg-black px-1 text-xs"><option value="14">{ui("Small")}</option><option value="18">{ui("Medium")}</option><option value="26">{ui("Large")}</option></select></label><label className="text-[10px] font-bold text-white/65">{ui("Align")}<select value={textAlign} onChange={(event) => { const value = event.target.value as "left" | "center" | "right"; setTextAlign(value); updateEditorElement("caption", { payload: { align: value } }); }} className="mt-1 h-11 w-full rounded-lg border border-white/20 bg-black px-1 text-xs"><option value="left">{ui("Left")}</option><option value="center">{ui("Center")}</option><option value="right">{ui("Right")}</option></select></label><div className="col-span-3"><p className="mb-1 text-[10px] font-bold text-white/65">{ui("Text background")}</p><div className="flex gap-2">{TEXT_STORY_BACKGROUNDS.map((color) => <button key={color} type="button" onClick={() => setTextBackground(color)} className={`h-11 w-11 rounded-full border-2 ${textBackground === color ? "border-white ring-2 ring-primary" : "border-white/20"}`} style={{ background: color }} aria-label={ui("Choose background color")} />)}</div></div></div>}
+                <textarea value={caption} onChange={(event) => updateCaption(event.target.value)} maxLength={1000} rows={2} className="mt-3 w-full resize-none rounded-2xl border border-white/20 bg-white/10 p-3 text-sm text-white outline-none focus:border-primary" placeholder={ui("Add text to your Spark…")} />
                  <div className="mt-4 space-y-4 rounded-2xl border border-white/15 bg-black/15 p-3" data-testid="panel-moment-accessibility">
                    <div>
                       <label htmlFor="spark-moment-tags" className="block text-xs font-bold text-white/85">{ui("Moment tags")} <span className="font-normal text-white/55">{ui("(optional, up to 10)")}</span></label>

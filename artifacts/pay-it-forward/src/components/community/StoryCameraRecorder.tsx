@@ -706,9 +706,17 @@ export function StoryCameraRecorder({ onUse, onCancel, onGallery, onText, allowT
   const remainingSeconds = Math.max(0, Math.ceil((maxRecordingMs - recordedVideoMs - elapsed) / 1000));
   const clipSecondsLeft = Math.max(0, Math.ceil((Math.min(CLIP_MAX_MS, maxRecordingMs - recordedVideoMs) - elapsed) / 1000));
   const overFamilyStory = recordedVideoMs + elapsed > 180_000;
-  const recordingStatus = `${totalSeconds} / ${capSeconds} video seconds recorded · ${remainingSeconds} seconds remaining`;
-  const statusText = `${cameraSwitching ? "Switching cameras… " : ""}${error ? `${error} · ` : ""}${phase === "preview"
-    ? `Preview ${clips.length} of ${maxItems} clip${clips.length === 1 ? "" : "s"} · ${Math.ceil(recordedVideoMs / 1000)} / ${capSeconds} video seconds recorded · ${Math.max(0, Math.ceil((maxRecordingMs - recordedVideoMs) / 1000))} seconds remaining`
+  const recordingStatus = ui("{{total}} / {{cap}} video seconds recorded · {{remaining}} seconds remaining")
+    .replace("{{total}}", String(totalSeconds))
+    .replace("{{cap}}", String(capSeconds))
+    .replace("{{remaining}}", String(remainingSeconds));
+  const statusText = `${cameraSwitching ? `${ui("Switching cameras…")} ` : ""}${error ? `${ui(error)} · ` : ""}${phase === "preview"
+    ? ui("Preview {{clips}} of {{max}} clips · {{total}} / {{cap}} video seconds recorded · {{remaining}} seconds remaining")
+      .replace("{{clips}}", String(clips.length))
+      .replace("{{max}}", String(maxItems))
+      .replace("{{total}}", String(Math.ceil(recordedVideoMs / 1000)))
+      .replace("{{cap}}", String(capSeconds))
+      .replace("{{remaining}}", String(Math.max(0, Math.ceil((maxRecordingMs - recordedVideoMs) / 1000))))
     : recordingStatus}`;
 
   return <div className={`nia-spark-camera fixed inset-0 z-[120] h-[100dvh] w-screen overflow-hidden bg-[#193d3b] text-[#f7f5eb] ${phase === "preview" ? "nia-spark-camera--playback flex flex-col" : ""}`} role="dialog" aria-modal="true" aria-label={ui("Spark camera")} data-testid="dialog-spark-camera">
@@ -720,7 +728,7 @@ export function StoryCameraRecorder({ onUse, onCancel, onGallery, onText, allowT
           <span><strong>{ui("Spark Studio")}</strong><small>{ui(phase === "preview" ? "Review your capture" : singleVideo ? "Exchange Spark · up to 60 seconds" : "Moments Spark · up to 180 seconds, in 60-second clips")}</small></span>
         </div>
         <div className="nia-spark-camera__header-actions">
-          <div className="nia-spark-camera__duration" aria-label={`${totalSeconds} of ${capSeconds} seconds recorded`}>{totalSeconds}s / {capSeconds}s</div>
+          <div className="nia-spark-camera__duration" aria-label={ui("{{total}} of {{cap}} seconds recorded").replace("{{total}}", String(totalSeconds)).replace("{{cap}}", String(capSeconds))}>{totalSeconds}s / {capSeconds}s</div>
           {clips.length > 0 && (
             <button type="button" onClick={() => onUse(clips, recordedVideoMsRef.current)} className="nia-spark-camera__next" data-testid="button-use-spark-camera">{ui("Next")} <ArrowRight aria-hidden="true" className="h-4 w-4" /></button>
           )}
@@ -805,7 +813,7 @@ export function StoryCameraRecorder({ onUse, onCancel, onGallery, onText, allowT
       </div>}
 
       <div className="nia-spark-camera__dock absolute inset-x-0 bottom-0 z-10 px-4 pb-[max(16px,env(safe-area-inset-bottom))]">
-        <p className="sr-only" aria-live="polite" data-testid="status-spark-camera">{phase === "recording" ? "Recording · " : phase === "paused" ? "Recording paused · " : ""}{statusText}</p>
+        <p className="sr-only" aria-live="polite" data-testid="status-spark-camera">{phase === "recording" ? `${ui("Recording")} · ` : phase === "paused" ? `${ui("Recording paused")} · ` : ""}{statusText}</p>
         {phase === "preview" && clips.length > 0 && <ol className="mb-3 flex gap-2 overflow-x-auto" aria-label={ui("Recorded Spark clip sequence")}>
           {clips.map((clip, index) => <li key={`${clip.name}-${index}`} className={`shrink-0 rounded-lg border px-3 py-1 text-xs ${clip === file ? "border-[#00cfff] bg-[#00cfff]/15" : "border-white/20"}`} aria-current={clip === file ? "step" : undefined} data-testid={`item-spark-clip-${index}`}>
             {ui(clip.type.startsWith("video/") ? "Video" : "Photo")} {index + 1}
