@@ -10,6 +10,7 @@ import {
   normalizeCommunitySection,
   SPIRALS_ROUTE,
 } from "../../components/community/CommunityMomentsMigration";
+import { HOME_REQUEST_CARD_LIMIT, filterHomeRequests } from "../community-home-requests";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const page = fs.readFileSync(path.join(__dirname, "../../pages/community.tsx"), "utf8");
@@ -68,8 +69,30 @@ describe("Community Social V4 view boundaries", () => {
     assert.match(homeLaunch, /href="\/requests"/);
     assert.match(homeLaunch, /href="\/community\/pool"/);
     assert.match(homeLaunch, /href=\{`\/request\/\$\{request\.id\}\/view`\}/);
+    assert.match(homeLaunch, /data-testid="home-open-map"/);
+    assert.match(homeLaunch, /href="\/"/);
+    assert.match(homeLaunch, /<span lang="zu">/);
+    assert.match(homeLaunch, /pool\.pool_health_pct/);
+    assert.match(homeLaunch, /role="progressbar"/);
+    assert.match(homeLaunch, /aria-pressed=\{categoryFilter === category\}/);
+    assert.match(homeLaunch, /exact destinations are limited to the requester, matched helper, and authorized admins/);
+    assert.match(shell, /nk-community-brand-line">\{tx\(k\("The Global Village"\)\)\}/);
     assert.doesNotMatch(homeLaunch, /request\.(?:lat|lng|neighborhood|distance_miles)/);
     assert.doesNotMatch(homeLaunch, /request\.(?:trust|points|reward|badge|rank)/i);
+    assert.doesNotMatch(homeLaunch, /1284|1500|Grace House|Renée C\./);
+  });
+
+  test("Home request filters are category-scoped and use only real request rows", () => {
+    const rows = [
+      { id: 1, category: "groceries" },
+      { id: 2, category: "transportation" },
+      { id: 3, category: "groceries" },
+      { id: 4, category: "home_repair" },
+    ];
+    assert.deepEqual(filterHomeRequests(rows, "groceries").map((row) => row.id), [1, 3]);
+    assert.deepEqual(filterHomeRequests(rows, "emergency"), []);
+    assert.deepEqual(filterHomeRequests(rows, "all").map((row) => row.id), [1, 2, 3]);
+    assert.equal(HOME_REQUEST_CARD_LIMIT, 3);
   });
 
   test("Global Village cards expose loading, error, empty, and responsive accessible states", () => {

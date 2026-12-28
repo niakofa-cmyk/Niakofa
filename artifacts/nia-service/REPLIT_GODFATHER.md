@@ -1184,3 +1184,18 @@ push do not, by themselves, certify production end to end.
   Media Platform V21 enabled before this code release.
 - Focused MOV and limiter tests, the isolated Community media runtime tests,
   API suites, typecheck, lint, and build passed locally.
+
+---
+
+### Session: December 28, 2026 — Global Village Home reference reconciliation
+
+- Community Home now follows the uploaded reference's Global Village greeting,
+  Ask/Offer actions, Community Pool feature card, map handoff, category filters,
+  and request-card hierarchy.
+- Pool balance and reserve coverage and all request cards use existing live API
+  responses. The ZIP's sample names, numbers, map markers, weekly goal, and
+  contribution form were not copied into the app.
+- Request cards omit coordinates, neighborhood, distance, payment, and
+  reputation data. The map handoff states the approximate-location boundary;
+  existing routes, dock destinations, and deferred-feature gates remain intact.
+- Local typecheck, frontend tests, lint, and production build passed.
