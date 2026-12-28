@@ -67,6 +67,13 @@ describe("realtime approved-actor standing", () => {
       "circle_recording_available",
       "circle_went_live",
       "circle_invite",
+      // Story/gratitude activity (actor ids, private gratitude message)
+      // and read receipts mirror the approved-only HTTP reads.
+      "community_story_viewed",
+      "community_story_reaction",
+      "community_story_shared",
+      "new_gratitude",
+      "message_read",
       "typing",
       "direct_call_invite",
       "direct_call_accept",

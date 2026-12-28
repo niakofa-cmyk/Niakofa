@@ -179,6 +179,19 @@ export const APPROVED_ONLY_WS_EVENT_TYPES = new Set([
   "circle_recording_available",
   "circle_went_live",
   "circle_invite",
+  // Story/gratitude activity and read receipts are member content too:
+  // story viewed/reaction/shared carry the actor's user id (reaction also
+  // the reaction), new_gratitude carries the full private post incl. its
+  // message, and message_read enumerates conversation read state. Their
+  // HTTP surfaces (stories, gratitude, DM/request/hub reads) mount
+  // requireApproved, so an author/recipient denied or suspended after the
+  // fact must stop receiving them live and in replay. Approval-decision,
+  // moderation, settlement, and safety notices stay deliverable.
+  "community_story_viewed",
+  "community_story_reaction",
+  "community_story_shared",
+  "new_gratitude",
+  "message_read",
   "typing",
   "direct_call_invite",
   "direct_call_accept",
