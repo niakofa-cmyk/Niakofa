@@ -1,6 +1,8 @@
 /** Exact civic-need location is poster/claimant-only. Everyone else gets
  * coarse (~1km) coordinates and no street address, so a URL overlay ID or
  * map pin never grants exact-location access. */
+export function roundCoordinate(value: number): number;
+export function roundCoordinate(value: number | null): number | null;
 export function roundCoordinate(value: number | null): number | null {
   return value == null ? null : Math.round(value * 100) / 100;
 }

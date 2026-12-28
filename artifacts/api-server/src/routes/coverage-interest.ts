@@ -16,6 +16,7 @@ import { requireAuth } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/authz";
 import { generalApiLimiter, adminLimiter } from "../middlewares/rate-limit";
 import { logger } from "../lib/logger";
+import { roundCoordinate } from "../lib/civic-need-location";
 
 const router = Router();
 
@@ -40,12 +41,15 @@ router.post("/coverage-interest", generalApiLimiter, async (req, res) => {
     return res.status(400).json({ error: "Sign in or provide an email so we can notify you." });
   }
 
+  // County demand only: never store the exact request pin (often a home)
+  // alongside the caller's email/account. Coarsen to ~1km, same as civic
+  // needs, before insert.
   const [row] = await db
     .insert(coverageInterestTable)
     .values({
       user_id: userId,
-      lat: parsed.data.lat,
-      lng: parsed.data.lng,
+      lat: roundCoordinate(parsed.data.lat),
+      lng: roundCoordinate(parsed.data.lng),
       neighborhood: parsed.data.neighborhood ?? null,
       email: parsed.data.email ?? null,
     })
@@ -74,7 +78,13 @@ router.get("/admin/coverage-interest", requireAuth, requireAdmin(), adminLimiter
     .orderBy(desc(coverageInterestTable.created_at))
     .limit(500);
 
-  return res.json({ interests: rows, total: rows.length });
+  // Legacy rows may still hold exact pins; coarsen on read too.
+  const interests = rows.map((row) => ({
+    ...row,
+    lat: roundCoordinate(row.lat),
+    lng: roundCoordinate(row.lng),
+  }));
+  return res.json({ interests, total: interests.length });
 });
 
 export default router;
