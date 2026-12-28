@@ -12,7 +12,15 @@ process.env.VAPID_PUBLIC_KEY = "test-public-key";
 process.env.VAPID_PRIVATE_KEY = "test-private-key";
 
 const deleteWhere = jest.fn().mockResolvedValue(undefined);
-const pushSubscriptionsTable = { endpoint: "endpoint", user_id: "user_id" };
+const pushSubscriptionsTable = { endpoint: "endpoint", user_id: "user_id", subscription: "subscription" };
+const usersTable = {
+  id: "id", helper_mode_active: "helper_mode_active", approval_status: "approval_status",
+  is_suspended: "is_suspended", trust_score: "trust_score", deletion_status: "deletion_status",
+};
+const approvedHelperRow = (id: number) => ({
+  id, helper_mode_active: true, approval_status: "approved",
+  is_suspended: false, trust_score: 5, deletion_status: "active",
+});
 const selectFrom = jest.fn();
 const mockDb = {
   select: jest.fn(() => ({ from: selectFrom })),
@@ -25,7 +33,7 @@ const sendNotification = jest.fn();
 jest.unstable_mockModule("@workspace/db", () => ({
   db: mockDb,
   pushSubscriptionsTable,
-  usersTable: {},
+  usersTable,
   userSettingsTable: {},
 }));
 
@@ -156,6 +164,9 @@ describe("web-push subscription cleanup", () => {
       if (table === pushSubscriptionsTable) {
         return Promise.resolve([{ user_id: 37, subscription: { endpoint } }]);
       }
+      if (table === usersTable) {
+        return { where: jest.fn(() => Promise.resolve([approvedHelperRow(37)])) };
+      }
       return {
         where: jest.fn(() => ({
           limit: jest.fn().mockResolvedValue([{ notif_community_activity: false }]),
@@ -170,6 +181,32 @@ describe("web-push subscription cleanup", () => {
     });
 
     expect(sendNotification).not.toHaveBeenCalled();
+  });
+
+  it("all-helpers broadcast reaches only approved in-good-standing helpers", async () => {
+    const subs = [37, 38, 39, 40].map((user_id) => ({
+      user_id, subscription: { endpoint: `https://push.example/${user_id}` },
+    }));
+    selectFrom.mockImplementation((table: unknown) => {
+      if (table === pushSubscriptionsTable) return Promise.resolve(subs);
+      if (table === usersTable) {
+        return { where: jest.fn(() => Promise.resolve([
+          approvedHelperRow(37),
+          { ...approvedHelperRow(38), approval_status: "denied" },
+          { ...approvedHelperRow(39), helper_mode_active: false },
+          { ...approvedHelperRow(40), is_suspended: true },
+        ])) };
+      }
+      return { where: jest.fn(() => ({ limit: jest.fn().mockResolvedValue([]) })) };
+    });
+    sendNotification.mockResolvedValue(undefined);
+
+    await sendPushToAllHelpers({
+      title: "Urgent Request Nearby", body: "A neighbor needs help", notifType: "nearby_requests",
+    });
+
+    expect(sendNotification).toHaveBeenCalledTimes(1);
+    expect(sendNotification.mock.calls[0][0]).toEqual({ endpoint: "https://push.example/37" });
   });
 
   it("treats a missing settings row as schema defaults, not opt-in", async () => {

@@ -7,6 +7,7 @@ import { logger } from "../lib/logger";
 import type { NotificationType } from "../lib/notification-types";
 import { requireAuth } from "../middlewares/auth";
 import { requireOwnership } from "../middlewares/authz";
+import { isApprovedWsActor } from "../lib/ws-actor-standing";
 
 const router = Router();
 
@@ -175,6 +176,40 @@ export function withinServiceRadius(
   if (serviceRadiusMiles == null || !Number.isFinite(serviceRadiusMiles) || serviceRadiusMiles <= 0) return true;
   if (!Number.isFinite(distanceMiles)) return false;
   return distanceMiles <= serviceRadiusMiles;
+}
+
+/**
+ * Helper-broadcast recipients must be approved, in-good-standing accounts
+ * with helper mode on. Nearby/all-helper alerts carry the request title,
+ * and only approved accounts may claim — a pending/denied/suspended helper
+ * (helper_mode_active can predate the decision) must not receive request
+ * titles by push or emergency email. Targeted sendPushToUser notices
+ * (settlement/safety/approval) are unaffected. Fail closed on lookup error.
+ */
+export async function filterApprovedHelperIds(userIds: number[]): Promise<Set<number>> {
+  const unique = [...new Set(userIds)];
+  if (unique.length === 0) return new Set();
+  try {
+    const rows = await db
+      .select({
+        id: usersTable.id,
+        helper_mode_active: usersTable.helper_mode_active,
+        approval_status: usersTable.approval_status,
+        is_suspended: usersTable.is_suspended,
+        trust_score: usersTable.trust_score,
+        deletion_status: usersTable.deletion_status,
+      })
+      .from(usersTable)
+      .where(inArray(usersTable.id, unique));
+    return new Set(
+      rows
+        .filter((r) => r.helper_mode_active && isApprovedWsActor(r))
+        .map((r) => r.id),
+    );
+  } catch (err) {
+    logger.warn({ err }, "push: helper standing lookup failed — skipping helper broadcast");
+    return new Set();
+  }
 }
 
 async function getSubsForUser(userId: number): Promise<webpush.PushSubscription[]> {
@@ -464,8 +499,9 @@ export async function sendPushToNearbyHelpers(
         .select({ id: usersTable.id, email: usersTable.email })
         .from(usersTable)
         .where(eq(usersTable.helper_mode_active, true));
+      const approvedIds = await filterApprovedHelperIds(helpers.map(h => h.id));
       await Promise.allSettled(
-        helpers.filter(h => h.id !== excludeUserId).map(h =>
+        helpers.filter(h => h.id !== excludeUserId && approvedIds.has(h.id)).map(h =>
           sendAlertEmail({
             to: h.email,
             subject: `🚨 Emergency request near you: ${payload.title}`,
@@ -515,6 +551,8 @@ export async function sendPushToNearbyHelpers(
   }
 
   if (excludeUserId != null) nearbyHelpers = nearbyHelpers.filter(h => h.id !== excludeUserId);
+  const approvedNearbyIds = await filterApprovedHelperIds(nearbyHelpers.map(h => h.id));
+  nearbyHelpers = nearbyHelpers.filter(h => approvedNearbyIds.has(h.id));
   if (nearbyHelpers.length === 0) return;
 
   // Honor each helper's saved service radius for non-emergency alerts.
@@ -557,7 +595,7 @@ export async function sendPushToNearbyHelpers(
   );
 }
 
-/** Send a push notification to all registered subscribers (broadcast fallback) */
+/** Broadcast fallback: approved, in-good-standing helpers only (see filterApprovedHelperIds). */
 export async function sendPushToAllHelpers(payload: PushPayload): Promise<void> {
   if (!VAPID_PUBLIC || !VAPID_PRIVATE) return;
 
@@ -573,11 +611,14 @@ export async function sendPushToAllHelpers(payload: PushPayload): Promise<void> 
     subscriptions.push(row.subscription as unknown as webpush.PushSubscription);
     subscriptionsByUser.set(row.user_id, subscriptions);
   }
+  const approvedIds = await filterApprovedHelperIds([...subscriptionsByUser.keys()]);
   await Promise.allSettled(
-    [...subscriptionsByUser].map(async ([userId, subs]) => {
-      if (!(await userAllowsNotif(userId, payload))) return;
-      await deliverToSubs(subs, payload, userId);
-    }),
+    [...subscriptionsByUser]
+      .filter(([userId]) => approvedIds.has(userId))
+      .map(async ([userId, subs]) => {
+        if (!(await userAllowsNotif(userId, payload))) return;
+        await deliverToSubs(subs, payload, userId);
+      }),
   );
 }
 
