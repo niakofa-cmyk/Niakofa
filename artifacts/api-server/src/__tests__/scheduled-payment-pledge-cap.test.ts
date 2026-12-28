@@ -29,6 +29,17 @@ describe("scheduled-payment pay-from-wallet pledge cap", () => {
     expect(route).toContain("if (!credited) throw new Error(");
   });
 
+  it("requires an approved account like the sibling pledge routes", () => {
+    // Denial flips approval_status without suspending, so requireAuth alone
+    // let a denied account debit its stored wallet balance here while
+    // POST /users/:id/pledge and POST /users/:id/scheduled-payment blocked it.
+    const routeLine = source
+      .split("\n")
+      .find((line) => line.includes('router.post("/users/:id/scheduled-payments/:spId/pay-from-wallet"'));
+    expect(routeLine).toContain("requireApproved");
+    expect(routeLine).toContain("requireOwnership()");
+  });
+
   it("surfaces transaction races as 409 instead of an unhandled 500", () => {
     expect(route).toContain('code: "payment_conflict"');
   });

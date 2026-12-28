@@ -610,7 +610,11 @@ router.get("/users/:id/public", requireAuth, resolveMeParam, async (req, res) =>
 //   3. Marks the scheduled_payment as 'paid'
 //   4. Increments pledge_paid on the parent request
 //   5. Logs a ledger transaction for audit
-router.post("/users/:id/scheduled-payments/:spId/pay-from-wallet", requireAuth, resolveMeParam, requireOwnership(), async (req, res) => {
+// Money-moving: debits the stored wallet balance and credits pledge_paid.
+// requireApproved like its siblings POST /users/:id/pledge and
+// POST /users/:id/scheduled-payment — a pending/denied account (denial flips
+// approval_status without suspending) must not move stored balance.
+router.post("/users/:id/scheduled-payments/:spId/pay-from-wallet", requireAuth, resolveMeParam, requireApproved, requireOwnership(), async (req, res) => {
   const userId = parseInt(String(req.params.id), 10);
   const spId   = parseInt(String(req.params.spId), 10);
   if (isNaN(userId) || isNaN(spId)) return res.status(400).json({ error: "Invalid id" });
