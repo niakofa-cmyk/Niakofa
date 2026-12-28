@@ -1,6 +1,7 @@
 import { reportClientSideEffectFailure } from "@/lib/client-error-reporting";
 
 import { useState, useEffect, useRef, type ReactElement } from "react";
+import { useTranslation } from "react-i18next";
 import { getIpLocation } from "@/lib/locale-utils";
 import { useLocation } from "wouter";
 import { useForm } from "react-hook-form";
@@ -20,6 +21,7 @@ import { createRequest, useCreateRequest, getGetRequestsQueryKey, getGetNearbyRe
 import { newOperationKey } from "@/lib/retryableMutation";
 import { useAppContext } from "@/lib/AppContext";
 import { useQueryClient } from "@tanstack/react-query";
+import { resolveRequestCategory } from "@/lib/request-category-handoff";
 import { StripePaymentModal, isStripeConfigured } from "@/components/StripePaymentModal";
 import { WaiverModal, WAIVER_CATEGORIES, CURRENT_TOS_VERSION, type WaiverCategory } from "@/components/WaiverModal";
 import { CANCELLATION_POLICY_VERSION } from "@/pages/cancellation-terms";
@@ -145,9 +147,17 @@ function checkWebGL(): boolean {
 
 export default function NewRequestScreen() {
   const [, setLocation] = useLocation();
+  const { t } = useTranslation();
   const { currentUser, myLocation, userPlace } = useAppContext();
   const queryClient = useQueryClient();
   const createMutation = useCreateRequest();
+  const categoryOptionLabel = (category: (typeof CATEGORIES)[number]) => {
+    const match = category.label.match(/^(\S+)\s+(.*)$/u);
+    const icon = match?.[1] ?? "";
+    const fallback = match?.[2] ?? category.label;
+    const translated = t(`category.${category.value}`, { defaultValue: fallback });
+    return icon ? `${icon} ${translated}` : translated;
+  };
   const [paymentType, setPaymentType] = useState<PaymentType | null>(null);
   const [cancellationTermsAccepted, setCancellationTermsAccepted] = useState(false);
   const [travelAuthorizationRequested, setTravelAuthorizationRequested] = useState(false);
@@ -191,6 +201,7 @@ export default function NewRequestScreen() {
   const urlParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
   const prefillTitle = urlParams?.get("title") ?? "";
   const prefillNeighborhood = urlParams?.get("neighborhood") ?? "";
+  const prefillCategory = CATEGORIES.find((c) => c.value === urlParams?.get("category"))?.value ?? null;
   const [storyInspiredBanner] = useState(!!prefillTitle);
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -198,7 +209,7 @@ export default function NewRequestScreen() {
     defaultValues: {
       title: prefillTitle,
       description: prefillNeighborhood ? `Inspired by the ${prefillNeighborhood} diaspora community.` : "",
-      category: CATEGORIES.find((c) => c.value === urlParams?.get("category"))?.value ?? "other",
+      category: resolveRequestCategory(prefillCategory, null),
       urgency: "medium",
     },
   });
@@ -364,7 +375,7 @@ export default function NewRequestScreen() {
         form.reset({
           title:       String(vals.title ?? ""),
           description: String(vals.description ?? ""),
-          category:    String(vals.category ?? "other"),
+          category:    resolveRequestCategory(prefillCategory, vals.category),
           urgency:     (vals.urgency as "low" | "medium" | "high" | "emergency") ?? "medium",
         });
         toast({ title: "✏️ Draft restored", description: "Your previous unfinished request has been loaded." });
@@ -837,12 +848,12 @@ export default function NewRequestScreen() {
                           <div className="px-2 py-1 text-[10px] font-black uppercase tracking-wider text-muted-foreground">Community</div>
                           {COMMUNITY_CATS.map(c => (
                             <SelectItem key={c.value} value={c.value}>
-                              {c.label}{isSensitiveCategory(c.value) ? " 🛡️" : ""}
+                              {categoryOptionLabel(c)}{isSensitiveCategory(c.value) ? " 🛡️" : ""}
                             </SelectItem>
                           ))}
                           <div className="px-2 py-1 text-[10px] font-black uppercase tracking-wider text-muted-foreground border-t border-border mt-1 pt-2">Business</div>
                           {BUSINESS_CATS.map(c => (
-                            <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
+                            <SelectItem key={c.value} value={c.value}>{categoryOptionLabel(c)}</SelectItem>
                           ))}
                         </SelectContent>
                       </Select>

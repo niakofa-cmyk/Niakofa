@@ -43,7 +43,7 @@ function unavailableMessage(code: string | undefined, message: string): string {
 
 export function CommunityExchangeSparkComposer({ onPublished }: { onPublished: (status: "published" | "pending") => void }) {
   const [open, setOpen] = useState(false);
-  const [draftEntryVisible, setDraftEntryVisible] = useState(false);
+  const [hasSavedDraft, setHasSavedDraft] = useState(false);
   const [listings, setListings] = useState<ExchangeListing[]>([]);
   const [listingsLoading, setListingsLoading] = useState(false);
   const [listingsError, setListingsError] = useState("");
@@ -74,20 +74,20 @@ export function CommunityExchangeSparkComposer({ onPublished }: { onPublished: (
       savedDraftId = loadExchangeSparkDraftId();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Saved Spark draft reference could not be read.");
-      setDraftEntryVisible(true);
+      setHasSavedDraft(true);
     }
     void listExchangeSparkDrafts(controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) {
           if (!Array.isArray(result.drafts)) throw new Error("The server returned an invalid saved-drafts response.");
-          setDraftEntryVisible(result.drafts.length > 0 || savedDraftId !== null);
+          setHasSavedDraft(result.drafts.length > 0 || savedDraftId !== null);
         }
       })
       .catch((reason: unknown) => {
         if (controller.signal.aborted) return;
         // Keep recovery reachable if the server cannot confirm whether an
         // in-progress draft exists. Opening the fallback reports the cause.
-        setDraftEntryVisible(true);
+        setHasSavedDraft(true);
         setError(reason instanceof Error ? reason.message : "Saved Spark drafts could not be checked.");
       });
     return () => controller.abort();
@@ -364,7 +364,7 @@ export function CommunityExchangeSparkComposer({ onPublished }: { onPublished: (
         setStatusText(`${result.status === "pending" ? "Spark submitted for review." : "Your Exchange Spark is live."} The device could not clear its saved draft reference; it may reappear after reload.`);
       }
       resetForm();
-      setDraftEntryVisible(false);
+      setHasSavedDraft(false);
     } catch (reason) {
       if (controller.signal.aborted) return;
       const failure = reason instanceof ExchangeSparkUploadError
@@ -415,18 +415,16 @@ export function CommunityExchangeSparkComposer({ onPublished }: { onPublished: (
     }
   };
 
-  if (!draftEntryVisible) return null;
-
   return (
     <section id="exchange-spark-composer" className="scroll-mt-24 overflow-hidden rounded-2xl border border-primary/25 bg-card" aria-label="Create an Exchange Spark">
       <div className="flex flex-wrap items-center justify-between gap-3 p-4">
         <div>
           <p className="inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.16em] text-primary"><Video className="h-4 w-4" aria-hidden="true" /> Exchange video draft</p>
-          <p className="mt-1 text-sm text-muted-foreground">Resume a saved video upload from the legacy composer. For new Sparks, use the unified Studio above.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Create or resume an Exchange Spark video, then connect it to an active post you own.</p>
         </div>
         <button type="button" onClick={() => setOpen((value) => !value)} disabled={busy} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-3.5 py-2 text-sm font-black text-primary-foreground disabled:opacity-60" aria-expanded={open}>
           {open ? <X className="h-4 w-4" aria-hidden="true" /> : <Video className="h-4 w-4" aria-hidden="true" />}
-          {open ? "Close recovery" : "Resume saved video draft"}
+          {open ? "Close composer" : hasSavedDraft ? "Resume saved video draft" : "Open Spark composer"}
         </button>
       </div>
       {open && (

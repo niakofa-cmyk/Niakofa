@@ -6,7 +6,9 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const componentPath = path.resolve(__dirname, "../../components/community/CommunityExchangeSparks.tsx");
+const composerPath = path.resolve(__dirname, "../../components/community/CommunityExchangeSparkComposer.tsx");
 const viewer = fs.readFileSync(componentPath, "utf8");
+const composer = fs.readFileSync(composerPath, "utf8");
 
 describe("Exchange Sparks viewer reliability", () => {
   test("pauses playback when the viewer leaves the viewport or the document is hidden", () => {
@@ -47,5 +49,13 @@ describe("Exchange Sparks viewer reliability", () => {
     assert.match(viewer, /Loading video…/);
     assert.match(viewer, /handlePlaybackError/);
     assert.match(viewer, /Retry video/);
+  });
+
+  test("keeps the visible create anchor mounted when no saved draft exists", () => {
+    assert.match(viewer, /href="#exchange-spark-composer"/);
+    assert.match(composer, /id="exchange-spark-composer"/);
+    assert.doesNotMatch(composer, /if\s*\(!hasSavedDraft\)\s*return null/);
+    assert.match(composer, /Create or resume an Exchange Spark video/);
+    assert.match(composer, /hasSavedDraft \? "Resume saved video draft" : "Open Spark composer"/);
   });
 });

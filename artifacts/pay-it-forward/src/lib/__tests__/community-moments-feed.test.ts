@@ -200,7 +200,7 @@ describe("authorized Community Moments browsing feed", () => {
     assert.match(exchange, /button-previous-exchange-spark/);
   });
 
-  test("Exchange creation defaults to the unified Studio and keeps legacy draft recovery available", () => {
+  test("Exchange creation links to a mounted create-and-resume composer", () => {
     assert.match(exchange, /href="#exchange-spark-composer"/);
     assert.match(exchange, /Create Exchange Spark/);
     assert.match(exchange, /bg-\[#00cfff\]/);
@@ -211,7 +211,8 @@ describe("authorized Community Moments browsing feed", () => {
     assert.match(momentsView, /openComposerSignal=\{openComposerSignal\}/);
     assert.match(moments, /openComposerSignal=\{openComposerSignal\}/);
     assert.match(exchangeComposer, /listExchangeSparkDrafts\(controller\.signal\)/);
-    assert.match(exchangeComposer, /if \(!draftEntryVisible\) return null/);
+    assert.doesNotMatch(exchangeComposer, /if\s*\(!hasSavedDraft\)\s*return null/);
+    assert.match(exchangeComposer, /Create or resume an Exchange Spark video/);
     assert.match(exchangeComposer, /Resume saved video draft/);
     assert.match(exchangeView, /Post to Exchange/);
   });

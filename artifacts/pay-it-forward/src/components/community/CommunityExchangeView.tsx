@@ -4,7 +4,9 @@ import { exchangeWaitingConfirmationLabel } from "@/lib/exchange-confirmation";
 import "./community-exchange-view.css";
 import { HELP_CATEGORIES, HELP_CATEGORY_LABELS, requiresHelpFlow } from "@workspace/trust-tiers";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
+import i18n from "@/i18n";
 import { useLocation, useSearch } from "wouter";
 import { exchangeListingId, exchangeListingRoute } from "@/lib/exchange-navigation";
 import {
@@ -105,15 +107,20 @@ const serviceCategories: Array<{ value: ExchangeCategory; label: string }> = [
   { value: "other", label: "Other" },
 ];
 function categoriesFor(resourceType: ExchangeResourceType) {
-  return resourceType === "services" ? serviceCategories : goodsCategories;
+  const categories = resourceType === "services" ? serviceCategories : goodsCategories;
+  return categories.map((category) => ({
+    ...category,
+    label: i18n.t(`category.${category.value}`, { defaultValue: category.label }),
+  }));
 }
 function categoryForResource(category: ExchangeCategory, resourceType: ExchangeResourceType): ExchangeCategory {
   const options = categoriesFor(resourceType);
   return options.some((option) => option.value === category) ? category : options[0].value;
 }
 function categoryLabel(category: ExchangeCategory): string {
-  return [...goodsCategories, ...serviceCategories].find((option) => option.value === category)?.label
+  const fallback = [...goodsCategories, ...serviceCategories].find((option) => option.value === category)?.label
     ?? category.replaceAll("_", " ");
+  return i18n.t(`category.${category}`, { defaultValue: fallback });
 }
 const conditions: Array<{ value: ExchangeCondition; label: string }> = [
   { value: "new", label: "New" },
@@ -240,7 +247,7 @@ function ModalFrame({
                   {eyebrow && <p className="text-[10px] font-black uppercase tracking-[0.18em] text-primary">{eyebrow}</p>}
                   <DialogPrimitive.Title asChild><h2 className="mt-1 text-xl font-black tracking-tight">{title}</h2></DialogPrimitive.Title>
                 </div>
-                <button type="button" onClick={onClose} className="rounded-xl p-2 text-muted-foreground transition hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary" aria-label="Close dialog" data-testid="button-close-dialog">
+                <button type="button" onClick={onClose} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl p-2 text-muted-foreground transition hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary" aria-label="Close dialog" data-testid="button-close-dialog">
                   <X className="h-5 w-5" aria-hidden="true" />
                 </button>
               </div>
@@ -338,6 +345,7 @@ async function ensureStagedListingFiles(
 }
 
 export function CommunityExchangeView() {
+  useTranslation();
   const { currentUser } = useAppContext();
   const [pathname, navigate] = useLocation();
   const search = useSearch();
@@ -1001,7 +1009,7 @@ export function CommunityExchangeView() {
         <div className="flex items-start gap-3 rounded-2xl border border-primary/30 bg-primary/10 p-3 text-sm" role="status" data-testid="status-exchange-notice">
           <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
           <span className="flex-1">{notice}</span>
-          <button type="button" onClick={() => setNotice("")} className="rounded p-1 text-muted-foreground hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary" aria-label="Dismiss notice" data-testid="button-dismiss-notice"><X className="h-4 w-4" /></button>
+          <button type="button" onClick={() => setNotice("")} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded p-1 text-muted-foreground hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary" aria-label="Dismiss notice" data-testid="button-dismiss-notice"><X className="h-4 w-4" /></button>
         </div>
       )}
 
