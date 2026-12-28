@@ -1134,7 +1134,7 @@ router.get("/requests/:id", requireAuth, async (req, res) => {
   });
 });
 
-router.patch("/requests/:id", requireAuth, async (req, res) => {
+router.patch("/requests/:id", requireAuth, requireApproved, async (req, res) => {
   const authenticatedUserId = req.authenticatedUserId!;
   const requestId = parseInt(String(req.params.id));
   const [request] = await db.select().from(requestsTable).where(eq(requestsTable.id, requestId)).limit(1);
@@ -2450,7 +2450,7 @@ const RateRequestBody = z.object({
   review: z.string().max(500).trim().optional(),
 });
 
-router.post("/requests/:id/rate", requireAuth, async (req, res) => {
+router.post("/requests/:id/rate", requireAuth, requireApproved, async (req, res) => {
   const pParsed = ClaimRequestParams.safeParse({ id: parseInt(String(req.params.id)) });
   if (!pParsed.success) return res.status(400).json({ error: "Invalid request id" });
 
@@ -3500,7 +3500,7 @@ router.post("/requests/:id/repayment-plan", requireAuth, requestCreationLimiter,
 });
 
 // GET /requests/:id/helpers — list all chain members with basic profile info
-router.get("/requests/:id/helpers", requireAuth, async (req, res) => {
+router.get("/requests/:id/helpers", requireAuth, requireApproved, async (req, res) => {
   const requestId = parseInt(req.params.id as string);
   if (isNaN(requestId)) return res.status(400).json({ error: "Invalid id" });
 
@@ -3541,7 +3541,7 @@ router.get("/requests/:id/helpers", requireAuth, async (req, res) => {
 // GET /requests/:id/messages — load chat history for a request
 // Returns the last 100 messages, newest last.
 // Both the requester and the assigned helper can access this.
-router.get("/requests/:id/messages", requireAuth, async (req, res) => {
+router.get("/requests/:id/messages", requireAuth, requireApproved, async (req, res) => {
   const requestId = parseInt(String(req.params.id ?? ""), 10);
   if (isNaN(requestId)) return res.status(400).json({ error: "Invalid id" });
 
@@ -3649,7 +3649,7 @@ router.get("/requests/:id/messages", requireAuth, async (req, res) => {
 // POST /requests/:id/messages/attachments — create a request chat message
 // with one validated attachment. This mirrors the Direct message attachment
 // flow while keeping the existing request chat table and WS event shape.
-router.post("/requests/:id/messages/attachments", requireAuth, async (req, res) => {
+router.post("/requests/:id/messages/attachments", requireAuth, requireApproved, async (req, res) => {
   const requestId = parseInt(String(req.params.id ?? ""), 10);
   if (isNaN(requestId)) return res.status(400).json({ error: "Invalid id" });
 
@@ -3808,7 +3808,7 @@ router.post("/requests/:id/messages/attachments", requireAuth, async (req, res) 
   }
 });
 
-router.get("/requests/:id/messages/attachments/:attachmentId", requireAuth, async (req, res) => {
+router.get("/requests/:id/messages/attachments/:attachmentId", requireAuth, requireApproved, async (req, res) => {
   const requestId = parseInt(String(req.params.id ?? ""), 10);
   const attachmentId = parseInt(String(req.params.attachmentId ?? ""), 10);
   if (isNaN(requestId) || isNaN(attachmentId)) {
@@ -4011,7 +4011,7 @@ router.post("/requests/:id/safety-sos", requireAuth, async (req, res) => {
 });
 
 // POST /requests/:id/messages — send a chat message via REST (fallback if WS unavailable)
-router.post("/requests/:id/messages", requireAuth, async (req, res) => {
+router.post("/requests/:id/messages", requireAuth, requireApproved, async (req, res) => {
   const requestId = parseInt(String(req.params.id ?? ""), 10);
   if (isNaN(requestId)) return res.status(400).json({ error: "Invalid id" });
 
