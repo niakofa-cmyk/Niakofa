@@ -121,9 +121,22 @@ async function visibleParticipants<T extends { user_id: number }>(
   return participants.filter((participant) => !blockedIds.has(participant.user_id));
 }
 
-/** Realtime recipients for a frame naming `actorId`, minus blocked pairs. */
-async function recipientsNotBlockedWith(userIds: number[], actorId: number): Promise<number[]> {
-  const blockedIds = await blockedUserIdsAgainst(userIds, [actorId]);
+/**
+ * Realtime recipients for a frame naming `actorId` (or several named
+ * subjects, e.g. host transfer), minus blocked pairs. A named subject
+ * still receives their own frame (counterpart handling exempts them),
+ * so kick/mute/role frames still reach the person they act on.
+ */
+async function recipientsNotBlockedWith(
+  userIds: number[],
+  actorId: number | Array<number | null>,
+): Promise<number[]> {
+  const blockedIds = await blockedUserIdsAgainst(
+    userIds,
+    (Array.isArray(actorId) ? actorId : [actorId]).filter(
+      (id): id is number => id !== null,
+    ),
+  );
   return userIds.filter((id) => !blockedIds.has(id));
 }
 
@@ -232,7 +245,9 @@ async function expireIfHostGraceElapsed(session: typeof audioCircleSessionsTable
   }
   if (outcome.status === "not_expired") return outcome.session;
   if (outcome.status === "promoted") {
-    sendToCircleParticipants(outcome.participantIds, {
+    sendToCircleParticipants(
+      await recipientsNotBlockedWith(outcome.participantIds, [outcome.newHostId, session.host_id]),
+      {
       type: "circle_host_transfer",
       payload: {
         session_id: session.id,
@@ -240,7 +255,8 @@ async function expireIfHostGraceElapsed(session: typeof audioCircleSessionsTable
         former_host_id: session.host_id,
         auto: true,
       },
-    });
+      },
+    );
 
     logger.info({
       session_id: session.id,
@@ -829,7 +845,7 @@ router.post("/audio-circle-sessions/:id/leave", requireAuth, generalApiLimiter, 
   removeCircleParticipant(sessionId, userId);
 
   const remaining = await getActiveParticipants(sessionId);
-  sendToCircleParticipants(remaining.map(p => p.user_id), {
+  sendToCircleParticipants(await recipientsNotBlockedWith(remaining.map(p => p.user_id), userId), {
     type: "circle_participant_left",
     payload: { session_id: sessionId, user_id: userId },
   });
@@ -901,7 +917,7 @@ router.post("/audio-circle-sessions/:id/hand", requireAuth, requireApproved, gen
     ));
 
   const activeParticipants = await getActiveParticipants(sessionId);
-  sendToCircleParticipants(activeParticipants.map(p => p.user_id), {
+  sendToCircleParticipants(await recipientsNotBlockedWith(activeParticipants.map(p => p.user_id), targetUserId), {
     type: "circle_hand_raised",
     payload: { session_id: sessionId, user_id: targetUserId, raised: parsed.data.raised },
   });
@@ -937,7 +953,7 @@ router.post("/audio-circle-sessions/:id/promote", requireAuth, requireApproved, 
 
   logModerationAction("promote", sessionId, req.authenticatedUserId!, parsed.data.user_id);
 
-  sendToCircleParticipants(activeParticipants.map(p => p.user_id), {
+  sendToCircleParticipants(await recipientsNotBlockedWith(activeParticipants.map(p => p.user_id), parsed.data.user_id), {
     type: "circle_role_changed",
     payload: { session_id: sessionId, user_id: parsed.data.user_id, role: "speaker" },
   });
@@ -971,7 +987,7 @@ router.post("/audio-circle-sessions/:id/demote", requireAuth, requireApproved, g
   logModerationAction("demote", sessionId, userId, parsed.data.user_id);
 
   const activeParticipants = await getActiveParticipants(sessionId);
-  sendToCircleParticipants(activeParticipants.map(p => p.user_id), {
+  sendToCircleParticipants(await recipientsNotBlockedWith(activeParticipants.map(p => p.user_id), parsed.data.user_id), {
     type: "circle_role_changed",
     payload: { session_id: sessionId, user_id: parsed.data.user_id, role: "listener" },
   });
@@ -1003,7 +1019,7 @@ router.post("/audio-circle-sessions/:id/assign-cohost", requireAuth, requireAppr
 
   logModerationAction("assign_cohost", sessionId, req.authenticatedUserId!, parsed.data.user_id);
 
-  sendToCircleParticipants(activeParticipants.map(p => p.user_id), {
+  sendToCircleParticipants(await recipientsNotBlockedWith(activeParticipants.map(p => p.user_id), parsed.data.user_id), {
     type: "circle_cohost_assigned",
     payload: { session_id: sessionId, user_id: parsed.data.user_id },
   });
@@ -1033,7 +1049,7 @@ router.post("/audio-circle-sessions/:id/remove-cohost", requireAuth, requireAppr
 
   logModerationAction("remove_cohost", sessionId, req.authenticatedUserId!, parsed.data.user_id);
 
-  sendToCircleParticipants(activeParticipants.map(p => p.user_id), {
+  sendToCircleParticipants(await recipientsNotBlockedWith(activeParticipants.map(p => p.user_id), parsed.data.user_id), {
     type: "circle_cohost_removed",
     payload: { session_id: sessionId, user_id: parsed.data.user_id },
   });
@@ -1069,7 +1085,7 @@ router.post("/audio-circle-sessions/:id/mute", requireAuth, requireApproved, gen
 
   logModerationAction(parsed.data.muted ? "mute" : "unmute", sessionId, req.authenticatedUserId!, parsed.data.user_id);
 
-  sendToCircleParticipants(activeParticipants.map(p => p.user_id), {
+  sendToCircleParticipants(await recipientsNotBlockedWith(activeParticipants.map(p => p.user_id), parsed.data.user_id), {
     type: "circle_muted",
     payload: { session_id: sessionId, user_id: parsed.data.user_id, muted: parsed.data.muted },
   });
@@ -1142,7 +1158,7 @@ router.post("/audio-circle-sessions/:id/kick", requireAuth, requireApproved, gen
   logModerationAction("kick", sessionId, actingUserId, parsed.data.user_id);
 
   const remaining = await getActiveParticipants(sessionId);
-  sendToCircleParticipants(remaining.map(p => p.user_id).concat(parsed.data.user_id), {
+  sendToCircleParticipants(await recipientsNotBlockedWith(remaining.map(p => p.user_id).concat(parsed.data.user_id), parsed.data.user_id), {
     type: "circle_kicked",
     payload: { session_id: sessionId, user_id: parsed.data.user_id },
   });
@@ -1712,6 +1728,17 @@ router.post("/audio-circle-sessions/:id/invite", requireAuth, requireApproved, g
     return res.status(400).json({ error: "You can't invite yourself" });
   }
 
+  // A blocked pair must not receive the inviter's name or the room
+  // title/topic, and joining a blocked host is barred anyway. Return
+  // the same ok without sending so the block itself is not revealed.
+  if (
+    await isBlockedBetween(actingUserId, parsed.data.user_id) ||
+    (session.host_id !== null &&
+      await isBlockedBetween(session.host_id, parsed.data.user_id))
+  ) {
+    return res.json({ ok: true });
+  }
+
   const [inviter] = await db.select({ name: usersTable.name }).from(usersTable).where(eq(usersTable.id, actingUserId)).limit(1);
 
   sendToUser(parsed.data.user_id, {
@@ -1779,7 +1806,7 @@ router.post("/audio-circle-sessions/:id/transfer-host", requireAuth, requireAppr
 
   logModerationAction("transfer_host", sessionId, actingUserId, parsed.data.user_id);
 
-  sendToCircleParticipants(activeParticipants.map(p => p.user_id), {
+  sendToCircleParticipants(await recipientsNotBlockedWith(activeParticipants.map(p => p.user_id), [parsed.data.user_id, actingUserId]), {
     type: "circle_host_transfer",
     payload: {
       session_id: sessionId,
@@ -1873,7 +1900,7 @@ router.post("/audio-circle-sessions/:id/block", requireAuth, generalApiLimiter, 
   logModerationAction("block", sessionId, actingUserId, parsed.data.user_id, { blockHostId });
 
   const remaining = await getActiveParticipants(sessionId);
-  sendToCircleParticipants(remaining.map(p => p.user_id).concat(parsed.data.user_id), {
+  sendToCircleParticipants(await recipientsNotBlockedWith(remaining.map(p => p.user_id).concat(parsed.data.user_id), parsed.data.user_id), {
     type: "circle_kicked",
     payload: { session_id: sessionId, user_id: parsed.data.user_id },
   });

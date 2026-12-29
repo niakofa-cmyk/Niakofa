@@ -4,6 +4,10 @@ const audioCircles = readFileSync(
   new URL("../routes/audio-circles.ts", import.meta.url),
   "utf8",
 );
+const circleHeartbeat = readFileSync(
+  new URL("../routes/circle-heartbeat.ts", import.meta.url),
+  "utf8",
+);
 
 describe("audio circle blocked-host privacy", () => {
   it("hides a blocked host's live room from discovery and detail", () => {
@@ -61,6 +65,49 @@ describe("audio circle blocked-host privacy", () => {
     );
     expect(audioCircles).toContain(
       "await recipientsNotBlockedWith(activeParticipants.map(p => p.user_id), userId)",
+    );
+  });
+
+  it("hides remaining subject-naming frames and invites from blocked pairs", () => {
+    // Left/hand/role/co-host/mute/kick frames name their subject, so
+    // recipients in a blocked pair with the subject are skipped; the
+    // subject still receives their own frame.
+    expect(audioCircles).toContain(
+      "await recipientsNotBlockedWith(remaining.map(p => p.user_id), userId)",
+    );
+    expect(audioCircles).toContain(
+      "await recipientsNotBlockedWith(activeParticipants.map(p => p.user_id), targetUserId)",
+    );
+    expect(
+      audioCircles.split(
+        "await recipientsNotBlockedWith(activeParticipants.map(p => p.user_id), parsed.data.user_id)",
+      ).length - 1,
+    ).toBe(5);
+    expect(
+      audioCircles.split(
+        "await recipientsNotBlockedWith(remaining.map(p => p.user_id).concat(parsed.data.user_id), parsed.data.user_id)",
+      ).length - 1,
+    ).toBe(2);
+    // Host transfer names both hosts; invites never reach a blocked
+    // pair with the inviter or the host (silent ok, no block reveal).
+    expect(audioCircles).toContain(
+      "await recipientsNotBlockedWith(outcome.participantIds, [outcome.newHostId, session.host_id])",
+    );
+    expect(audioCircles).toContain(
+      "await recipientsNotBlockedWith(activeParticipants.map(p => p.user_id), [parsed.data.user_id, actingUserId])",
+    );
+    expect(audioCircles).toContain(
+      "await isBlockedBetween(actingUserId, parsed.data.user_id)",
+    );
+    expect(audioCircles).toContain(
+      "await isBlockedBetween(session.host_id, parsed.data.user_id)",
+    );
+    // Heartbeat active-speaker and ghost-left frames name their subject.
+    expect(circleHeartbeat).toContain(
+      "await recipientsNotBlockedWith(otherParticipantIds, [activeSpeakerId, userId])",
+    );
+    expect(circleHeartbeat).toContain(
+      "await recipientsNotBlockedWith(remaining.map((p) => p.user_id), [ghost.user_id])",
     );
   });
 });

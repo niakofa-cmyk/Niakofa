@@ -22,8 +22,18 @@ import {
   isSessionPastMaxDuration,
 } from "../lib/circleSessionLifecycle";
 import { logger } from "../lib/logger";
+import { blockedUserIdsAgainst } from "../lib/user-blocks";
 
 const router = Router();
+
+/** Realtime recipients for a frame naming `subjectIds`, minus blocked pairs. */
+async function recipientsNotBlockedWith(
+  userIds: number[],
+  subjectIds: number[],
+): Promise<number[]> {
+  const blockedIds = await blockedUserIdsAgainst(userIds, subjectIds);
+  return userIds.filter((id) => !blockedIds.has(id));
+}
 
 const HeartbeatBody = z.object({
   active_speaker_id: z.number().int().positive().nullable().optional(),
@@ -98,10 +108,13 @@ router.post("/audio-circle-sessions/:id/heartbeat", requireAuth, requireApproved
         .map((p) => p.user_id)
         .filter((participantId) => participantId !== userId);
       if (otherParticipantIds.length > 0) {
-        sendToCircleParticipants(otherParticipantIds, {
+        sendToCircleParticipants(
+          await recipientsNotBlockedWith(otherParticipantIds, [activeSpeakerId, userId]),
+          {
           type: "circle_active_speaker",
           payload: { session_id: sessionId, user_id: activeSpeakerId, reporter_id: userId },
-        });
+          },
+        );
       }
     } else {
       logger.warn(
@@ -135,10 +148,13 @@ router.post("/audio-circle-sessions/:id/heartbeat", requireAuth, requireApproved
           isNull(audioCircleParticipantsTable.left_at),
         ));
       for (const ghost of ghosts) {
-        sendToCircleParticipants(remaining.map((p) => p.user_id), {
+        sendToCircleParticipants(
+          await recipientsNotBlockedWith(remaining.map((p) => p.user_id), [ghost.user_id]),
+          {
           type: "circle_participant_left",
           payload: { session_id: sessionId, user_id: ghost.user_id },
-        });
+          },
+        );
         logger.info(
           { session_id: sessionId, user_id: ghost.user_id, role: ghost.role },
           "circle: ghost participant swept",

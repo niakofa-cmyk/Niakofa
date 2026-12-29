@@ -45,6 +45,8 @@ jest.unstable_mockModule("@workspace/db", () => ({
     ended_at: "ended_at",
     host_disconnected_at: "host_disconnected_at",
   },
+  // Required by lib/user-blocks (blocked-pair frame filtering).
+  directMessageBlocksTable: { id: "id", blocker_id: "blocker_id", blocked_id: "blocked_id" },
 }));
 
 jest.unstable_mockModule("drizzle-orm", () => ({
@@ -53,6 +55,7 @@ jest.unstable_mockModule("drizzle-orm", () => ({
   isNull: jest.fn(),
   lt: jest.fn(),
   inArray: jest.fn(),
+  or: jest.fn(),
   sql: jest.fn(),
 }));
 
