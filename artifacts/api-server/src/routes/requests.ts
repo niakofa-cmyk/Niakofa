@@ -54,7 +54,7 @@ import { CURRENT_TOS_VERSION } from "../lib/tos-waiver";
 import { sendReceipt } from "../lib/mailer";
 import { moderatePostText, moderateRequestText, moderationStorage, isHeldRequestModeration } from "../lib/post-moderation";
 import { recordContentModerationEvent } from "../lib/content-moderation-audit";
-import { isBlockedBetween } from "../lib/user-blocks";
+import { blockedRequestDiscoveryExclusion, isBlockedBetween } from "../lib/user-blocks";
 import { validateRequestCreateFields } from "../lib/request-create-validation";
 import Stripe from "stripe";
 import type { repaymentPlansTable as RepaymentPlansTable } from "@workspace/db";
@@ -478,6 +478,16 @@ router.get("/requests", requireAuth, async (req, res) => {
     conditions.push(or(
       eq(requestsTable.requester_id, callerId),
       eq(requestsTable.helper_id, callerId),
+    ));
+  }
+  // Blocked pairs are invisible in discovery (claim/join already barred):
+  // neither side sees the other's request name/description/location.
+  // Participants keep their own rows; admins keep full oversight.
+  if (!callerIsAdmin) {
+    conditions.push(blockedRequestDiscoveryExclusion(
+      callerId,
+      requestsTable.requester_id,
+      requestsTable.helper_id,
     ));
   }
   if (helperId !== null) conditions.push(eq(requestsTable.helper_id, helperId));
@@ -1115,6 +1125,15 @@ router.get("/requests/:id", requireAuth, async (req, res) => {
     isParticipant: isRequester || isAssignedHelper,
     isAdmin,
   })) {
+    return res.status(404).json({ error: "Not found" });
+  }
+  // Blocked pairs get the same 404 as a missing request: detail exposes
+  // name/avatar/description/fuzzed location, and claim/join are barred.
+  // Participants and admins keep access.
+  if (!hasFullAccess && (
+    await isBlockedBetween(authenticatedUserId, request.requester_id)
+    || (request.helper_id != null && await isBlockedBetween(authenticatedUserId, request.helper_id))
+  )) {
     return res.status(404).json({ error: "Not found" });
   }
 
