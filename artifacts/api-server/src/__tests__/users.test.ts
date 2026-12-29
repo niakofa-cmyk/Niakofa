@@ -118,6 +118,10 @@ jest.unstable_mockModule("../lib/launch-flags.js", () => ({
 jest.unstable_mockModule("../lib/profile-visibility.js", () => ({
   isProfileLookupHidden: jest.fn().mockResolvedValue(false),
 }));
+const mockIsBlockedBetween = jest.fn<() => Promise<boolean>>().mockResolvedValue(false);
+jest.unstable_mockModule("../lib/user-blocks.js", () => ({
+  isBlockedBetween: mockIsBlockedBetween,
+}));
 jest.unstable_mockModule("../lib/leader-tier.js", () => ({
   tierHistoryWithoutLeaderBonus: jest.fn((_userId: number, tier: string | null) => tier),
 }));
@@ -381,6 +385,24 @@ describe("user profile responses", () => {
       no_show_count: 2,
       highest_tier_reached: "trusted",
     });
+  });
+
+  it("does not resolve a blocked pair's public profile or handle", async () => {
+    mockIsBlockedBetween.mockResolvedValueOnce(true);
+    mockDb.limit.mockResolvedValueOnce([{ id: 99, name: "Blocked Fixture", city: "Fort Worth" }]);
+    const publicProfile = await request(app)
+      .get("/api/users/99/public")
+      .set("Authorization", "Bearer <redacted>");
+    expect(publicProfile.status).toBe(404);
+    expect(publicProfile.body).toEqual({ error: "User not found" });
+
+    mockIsBlockedBetween.mockResolvedValueOnce(true);
+    mockDb.limit.mockResolvedValueOnce([{ id: 99, name: "Blocked Fixture", username: "blocked_fixture", avatar_url: null, city: "Fort Worth", neighborhood: null, approval_status: "approved", is_suspended: false, deletion_status: "active" }]);
+    const handle = await request(app)
+      .get("/api/users/handle/blocked_fixture")
+      .set("Authorization", "Bearer <redacted>");
+    expect(handle.status).toBe(404);
+    expect(handle.body).toEqual({ error: "No Niakofa account uses that username." });
   });
 
   it("omits credential and internal fields from PATCH /api/users/:id", async () => {

@@ -43,6 +43,7 @@ import {
 } from "../lib/settings-validation";
 import { normalizeHelperSkills } from "../lib/helper-skills";
 import { isProfileLookupHidden } from "../lib/profile-visibility";
+import { isBlockedBetween } from "../lib/user-blocks";
 import { isExactCentAmount, isValidPledgePaymentAmount } from "../lib/money-amounts";
 import { toParticipantRequest } from "../lib/request-participant-public";
 import { CURRENT_TOS_VERSION, validateTosAcceptance } from "../lib/tos-waiver";
@@ -574,6 +575,14 @@ router.get("/users/:id/public", requireAuth, resolveMeParam, async (req, res) =>
   if (await isProfileLookupHidden({ target: user, callerId })) {
     return res.status(404).json({ error: "User not found" });
   }
+  // Blocked pairs (either direction) must not resolve each other's profile
+  // by id either — People, requests, Exchange, Stories, and online helpers
+  // already hide blocked pairs, but this route still returned name, avatar,
+  // city/neighborhood, and helper bio. Same generic 404 as a missing user;
+  // the owner always resolves their own profile.
+  if (callerId !== undefined && callerId !== id && await isBlockedBetween(callerId, id)) {
+    return res.status(404).json({ error: "User not found" });
+  }
   // Return only public-safe fields — never email, password, lat/lng, tokens,
   // or any admin/moderation field.
   // With rewards off, scores, counts, and tiers are private to their owner.
@@ -758,6 +767,12 @@ router.get("/users/handle/:username", requireAuth, async (req, res) => {
   // unused username, so existence isn't confirmed. The owner still
   // resolves their own handle (profile-save check in profile.tsx).
   if (!user || await isProfileLookupHidden({ target: user, callerId: req.authenticatedUserId })) {
+    return res.status(404).json({ error: "No Niakofa account uses that username." });
+  }
+  // Same blocked-pair bar as /users/:id/public: a handle must not resolve
+  // name/avatar/city/neighborhood across a block (either direction).
+  const handleCallerId = req.authenticatedUserId;
+  if (handleCallerId !== undefined && handleCallerId !== user.id && await isBlockedBetween(handleCallerId, user.id)) {
     return res.status(404).json({ error: "No Niakofa account uses that username." });
   }
   const { approval_status: _approval, is_suspended: _suspended, deletion_status: _deletion, ...publicUser } = user;
