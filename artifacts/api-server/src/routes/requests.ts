@@ -54,7 +54,7 @@ import { CURRENT_TOS_VERSION } from "../lib/tos-waiver";
 import { sendReceipt } from "../lib/mailer";
 import { moderatePostText, moderateRequestText, moderationStorage, isHeldRequestModeration } from "../lib/post-moderation";
 import { recordContentModerationEvent } from "../lib/content-moderation-audit";
-import { blockedRequestDiscoveryExclusion, isBlockedBetween } from "../lib/user-blocks";
+import { blockedRequestDiscoveryExclusion, isBlockedBetween, requestChatCounterpartId } from "../lib/user-blocks";
 import { validateRequestCreateFields } from "../lib/request-create-validation";
 import Stripe from "stripe";
 import type { repaymentPlansTable as RepaymentPlansTable } from "@workspace/db";
@@ -3781,6 +3781,12 @@ router.post("/requests/:id/messages/attachments", requireAuth, requireApproved, 
   if (!isParticipant && !isActiveApprovedAdmin(caller)) {
     return res.status(403).json({ error: "Not a participant of this request" });
   }
+  // A pair matched before either side blocked the other must not keep
+  // messaging through the request thread (admin oversight exempt).
+  const attachmentCounterpartId = requestChatCounterpartId(callerId, request.requester_id, request.helper_id);
+  if (attachmentCounterpartId !== null && await isBlockedBetween(callerId, attachmentCounterpartId)) {
+    return res.status(403).json({ error: "Messaging is blocked between these accounts." });
+  }
 
   const decoded = parseRequestAttachment(req.body?.attachment ?? req.body);
   if ("error" in decoded) return res.status(400).json({ error: decoded.error });
@@ -4150,6 +4156,13 @@ router.post("/requests/:id/messages", requireAuth, requireApproved, async (req, 
 
   const isParticipant = request.requester_id === callerId || request.helper_id === callerId;
   if (!isParticipant) return res.status(403).json({ error: "Not a participant of this request" });
+
+  // A pair matched before either side blocked the other must not keep
+  // messaging through the request thread.
+  const counterpartId = requestChatCounterpartId(callerId, request.requester_id, request.helper_id);
+  if (counterpartId !== null && await isBlockedBetween(callerId, counterpartId)) {
+    return res.status(403).json({ error: "Messaging is blocked between these accounts." });
+  }
 
   const [sender] = await db.select({ name: usersTable.name, avatar_url: usersTable.avatar_url }).from(usersTable).where(eq(usersTable.id, callerId)).limit(1);
 

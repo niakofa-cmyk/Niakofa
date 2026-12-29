@@ -93,3 +93,22 @@ export async function blockedUserIdsAgainst(
   }
   return blocked;
 }
+
+/**
+ * The other participant in a request thread, or null when the caller is not
+ * a participant (admin oversight) or no helper is assigned yet. Request-chat
+ * sends use this for the blocked-pair check: claim/join bar blocked pairs
+ * from matching, but a pair matched before either side blocked the other
+ * could still message (text and attachments) through the request thread,
+ * defeating the block that direct messages and Exchange already enforce.
+ * Reading history stays open so either side keeps evidence of the session.
+ */
+export function requestChatCounterpartId(
+  callerId: number,
+  requesterId: number,
+  helperId: number | null,
+): number | null {
+  if (callerId === requesterId) return helperId;
+  if (helperId !== null && callerId === helperId) return requesterId;
+  return null;
+}

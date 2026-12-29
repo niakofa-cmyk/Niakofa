@@ -53,4 +53,28 @@ describe("blocked-pair request discovery", () => {
     // Lookup failure fails closed to participants only.
     expect(hub).toContain('logHandledFailure("ws.blocked-pair-lookup", err)');
   });
+  it("bars blocked pairs from sending request-thread messages and attachments", async () => {
+    const lib = await fs.readFile(new URL("../lib/user-blocks.ts", import.meta.url), "utf8");
+    expect(lib).toContain("requestChatCounterpartId");
+    expect(lib).toContain("if (callerId === requesterId) return helperId;");
+    expect(lib).toContain("if (helperId !== null && callerId === helperId) return requesterId;");
+
+    const route = await fs.readFile(new URL("../routes/requests.ts", import.meta.url), "utf8");
+    const attachments = route.slice(
+      route.indexOf('router.post("/requests/:id/messages/attachments"'),
+      route.indexOf('router.get("/requests/:id/messages/attachments/:attachmentId"'),
+    );
+    expect(attachments).toContain("requestChatCounterpartId(callerId, request.requester_id, request.helper_id)");
+    expect(attachments).toContain("isBlockedBetween(callerId, attachmentCounterpartId)");
+    // Block check runs before any attachment bytes are stored.
+    expect(attachments.indexOf("isBlockedBetween(callerId, attachmentCounterpartId)"))
+      .toBeLessThan(attachments.indexOf("putAsset("));
+
+    const messages = route.slice(route.indexOf('router.post("/requests/:id/messages"'));
+    expect(messages).toContain("requestChatCounterpartId(callerId, request.requester_id, request.helper_id)");
+    expect(messages).toContain("isBlockedBetween(callerId, counterpartId)");
+    // Block check runs before the message row is inserted.
+    expect(messages.indexOf("isBlockedBetween(callerId, counterpartId)"))
+      .toBeLessThan(messages.indexOf("insert(chatMessagesTable)"));
+  });
 });
