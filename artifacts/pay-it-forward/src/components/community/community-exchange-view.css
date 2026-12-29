@@ -216,3 +216,120 @@
   background: hsl(var(--card));
   box-shadow: 0 24px 70px hsl(222 31% 12% / .22);
 }
+/* Redesign slice 4 — Exchange joins the river system, from the saved
+   light/dark master boards + pattern (~/workspace/niakofa-brand/redesign:
+   light/dark screens, master-light/master-dark boards, pattern).
+   Eight approved colors + Error only, via --river-* tokens; Fraunces
+   headings, Inter body; pattern-band framing at header/empty state as in
+   the board phone outlines; Earth Clay is Need-only, River Green is
+   Offer/success-only, generic actions Deep Flow, Error true errors only.
+   Mist/Cyan never small text on Warm Cream. */
+.nia-exchange { font-family: var(--river-body); }
+html:not(.dark) .nia-exchange {
+  background:
+    radial-gradient(ellipse at 92% 0%, color-mix(in srgb, var(--river-mist) 26%, transparent), transparent 24rem),
+    var(--river-cream);
+  color: var(--river-navy);
+}
+.nia-exchange > header { padding-bottom: 1.9rem; border-radius: 1.3rem .8rem 1.3rem .8rem; }
+html:not(.dark) .nia-exchange > header {
+  border: 1px solid color-mix(in srgb, var(--river-deep) 18%, transparent);
+  border-top: 3px solid var(--river-teal);
+  background:
+    radial-gradient(ellipse at 96% 0%, color-mix(in srgb, var(--river-mist) 32%, transparent), transparent 42%),
+    var(--river-cream);
+  color: var(--river-navy);
+  box-shadow: 0 14px 28px color-mix(in srgb, var(--river-navy) 8%, transparent);
+}
+.nia-exchange > header::after { content: none; }
+.nk-river-pattern-band--exchange-header { position: absolute; right: 0; bottom: 0; left: 0; }
+.nk-river-pattern-band--exchange-empty { width: min(12rem, 100%); margin: 0 auto 1rem; border-radius: 9999px; }
+.nia-exchange :is(h1, h2, h3) { font-family: var(--river-display); letter-spacing: -.03em; }
+html:not(.dark) .nia-exchange :is(h1, h2, h3, h4) { color: var(--river-navy); }
+html:not(.dark) .nia-exchange .text-muted-foreground { color: var(--river-deep); }
+html:not(.dark) .nia-exchange .text-primary { color: var(--river-deep); }
+.nia-exchange__pill--need { background: color-mix(in srgb, var(--river-clay) 22%, var(--river-cream)); color: var(--river-navy); }
+.nia-exchange__pill--offer { background: color-mix(in srgb, var(--river-green) 18%, var(--river-cream)); color: var(--river-green); }
+html:not(.dark) .nia-exchange [data-testid^="card-listing-"],
+html:not(.dark) .nia-exchange .nia-exchange__coordination,
+html:not(.dark) .nia-exchange .nia-exchange__empty {
+  border: 1px solid color-mix(in srgb, var(--river-deep) 18%, transparent);
+  background: var(--river-cream);
+  color: var(--river-navy);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--river-navy) 6%, transparent);
+}
+html:not(.dark) .nia-exchange [data-testid^="card-listing-"]:hover { border-color: var(--river-teal); }
+html:not(.dark) .nia-exchange [role="tablist"] {
+  border: 1px solid color-mix(in srgb, var(--river-deep) 18%, transparent);
+  background: var(--river-cream);
+}
+.nia-exchange [role="tab"][aria-selected="true"],
+.nia-exchange [data-testid="button-create-listing"],
+.nia-exchange [data-testid="button-empty-listings-action"] {
+  background: var(--river-deep);
+  color: var(--river-cream);
+}
+.nia-exchange [data-testid="button-create-listing"]:hover,
+.nia-exchange [data-testid="button-empty-listings-action"]:hover { background: var(--river-teal); }
+html:not(.dark) .nia-exchange :is(input, select, textarea) {
+  border-color: color-mix(in srgb, var(--river-deep) 28%, transparent);
+  background: var(--river-cream);
+  color: var(--river-navy);
+}
+.nia-exchange [data-testid="status-exchange-notice"] {
+  border-color: var(--river-green);
+  background: color-mix(in srgb, var(--river-green) 12%, var(--river-cream));
+  color: var(--river-navy);
+}
+.nia-exchange [data-testid="error-listings"],
+.nia-exchange [data-testid="error-pickup-requests"] {
+  border-color: var(--river-error);
+  background: color-mix(in srgb, var(--river-error) 8%, var(--river-cream));
+  color: var(--river-error);
+}
+.nia-exchange :is(a, button, input, select, textarea):focus-visible {
+  outline: 3px solid var(--river-deep);
+  outline-offset: 2px;
+}
+html.dark .nia-exchange {
+  background:
+    radial-gradient(ellipse at 92% 0%, color-mix(in srgb, var(--river-cyan) 14%, transparent), transparent 24rem),
+    var(--river-navy);
+  color: var(--river-cream);
+}
+html.dark .nia-exchange > header,
+html.dark .nia-exchange [data-testid^="card-listing-"],
+html.dark .nia-exchange .nia-exchange__coordination,
+html.dark .nia-exchange .nia-exchange__empty,
+html.dark .nia-exchange [role="tablist"] {
+  border-color: color-mix(in srgb, var(--river-mist) 24%, transparent);
+  background: var(--river-navy);
+  color: var(--river-cream);
+}
+html.dark .nia-exchange > header { border-top: 3px solid var(--river-teal); }
+html.dark .nia-exchange :is(h1, h2, h3, h4) { color: var(--river-cream); }
+html.dark .nia-exchange .text-muted-foreground,
+html.dark .nia-exchange .text-primary { color: var(--river-mist); }
+html.dark .nia-exchange__pill--need { background: color-mix(in srgb, var(--river-clay) 30%, var(--river-navy)); color: var(--river-cream); }
+html.dark .nia-exchange__pill--offer { background: color-mix(in srgb, var(--river-green) 35%, var(--river-navy)); color: var(--river-cream); }
+html.dark .nia-exchange [role="tab"][aria-selected="true"],
+html.dark .nia-exchange [data-testid="button-create-listing"],
+html.dark .nia-exchange [data-testid="button-empty-listings-action"] {
+  background: var(--river-mist);
+  color: var(--river-navy);
+}
+html.dark .nia-exchange :is(input, select, textarea) {
+  border-color: color-mix(in srgb, var(--river-mist) 32%, transparent);
+  background: var(--river-deep);
+  color: var(--river-cream);
+}
+html.dark .nia-exchange [data-testid="status-exchange-notice"] {
+  background: color-mix(in srgb, var(--river-green) 22%, var(--river-navy));
+  color: var(--river-cream);
+}
+html.dark .nia-exchange [data-testid="error-listings"],
+html.dark .nia-exchange [data-testid="error-pickup-requests"] {
+  background: color-mix(in srgb, var(--river-error) 18%, var(--river-navy));
+  color: var(--river-cream);
+}
+html.dark .nia-exchange :is(a, button, input, select, textarea):focus-visible { outline-color: var(--river-mist); }

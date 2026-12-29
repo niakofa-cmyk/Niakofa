@@ -2,6 +2,8 @@ import { reportClientSideEffectFailure } from "@/lib/client-error-reporting";
 import { exchangeWaitingConfirmationLabel } from "@/lib/exchange-confirmation";
 
 import "./community-exchange-view.css";
+import "./river-community-slice.css";
+import { RiverPatternBand } from "./RiverPatternBand";
 import { HELP_CATEGORIES, HELP_CATEGORY_LABELS, requiresHelpFlow } from "@workspace/trust-tiers";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -293,7 +295,7 @@ function ListingCard({ listing, onOpen, onRenew, onEdit }: {
       <button type="button" onClick={onOpen} className="flex min-h-36 flex-1 flex-col text-left focus:outline-none focus:ring-2 focus:ring-primary">
         {listing.media?.[0] && <ExchangeListingMediaPreview item={listing.media[0]} />}
         <div className="flex items-center justify-between gap-2">
-          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.12em] ${isNeed ? "bg-amber-400/15 text-amber-200" : "bg-primary/15 text-primary"}`}>
+          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.12em] ${isNeed ? "nia-exchange__pill nia-exchange__pill--need" : "nia-exchange__pill nia-exchange__pill--offer"}`}>
             {isNeed ? <HeartHandshake className="h-3.5 w-3.5" aria-hidden="true" /> : <HandHeart className="h-3.5 w-3.5" aria-hidden="true" />}
             {tx(k(isNeed ? "Need" : "Offer"))}
           </span>
@@ -1009,6 +1011,7 @@ export function CommunityExchangeView() {
             <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/60 px-3 py-2"><MapPin className="h-3.5 w-3.5 text-primary" aria-hidden="true" /> {tx(k("Coarse areas only"))}</span>
           </div>
         </div>
+        <RiverPatternBand className="nk-river-pattern-band nk-river-pattern-band--exchange-header" />
       </header>
 
       {notice && (
@@ -1065,7 +1068,8 @@ export function CommunityExchangeView() {
           <div className="flex items-start gap-3"><AlertCircle className="h-5 w-5 shrink-0 text-destructive" aria-hidden="true" /><div><h3 className="font-bold">{tx(k("The local board is having a quiet moment."))}</h3><p className="mt-1 text-sm text-muted-foreground">{tx(listingsError)}</p><button type="button" onClick={() => setRefreshTick((tick) => tick + 1)} className="mt-3 inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-bold hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary" data-testid="button-retry-listings"><RefreshCw className="h-3.5 w-3.5" /> {tx(k("Try again"))}</button></div></div>
         </div>
       ) : listings.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border bg-card/60 p-8 text-center" data-testid="empty-listings">
+        <div className="nia-exchange__empty rounded-2xl border border-dashed border-border bg-card/60 p-8 text-center" data-testid="empty-listings">
+          <RiverPatternBand className="nk-river-pattern-band nk-river-pattern-band--exchange-empty" />
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Compass className="h-6 w-6" aria-hidden="true" /></div>
           <h3 className="mt-4 text-lg font-black">{query ? tx(k("Nothing matches that search yet.")) : tx(k("Your neighborhood board is ready for its first share."))}</h3>
           <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">{query ? tx(k("Try another phrase or clear the search to see the full local board.")) : tx(k("Post a free offer or a need. Every small act helps make the area more resilient."))}</p>
@@ -1091,7 +1095,7 @@ export function CommunityExchangeView() {
         </>
       )}
 
-      <section className="rounded-2xl border border-border bg-card p-4 sm:p-5" aria-labelledby="coordination-heading">
+      <section className="nia-exchange__coordination rounded-2xl border border-border bg-card p-4 sm:p-5" aria-labelledby="coordination-heading">
         <div className="flex items-start justify-between gap-3">
           <div><p className="text-[10px] font-black uppercase tracking-[0.18em] text-primary">{tx(k("Keep it neighborly"))}</p><h2 id="coordination-heading" className="mt-1 text-xl font-black">{tx(k("Coordination"))}</h2><p className="mt-1 text-sm text-muted-foreground">{tx(k("Your pickup notes and requests live here. Keep exact addresses and private contact details out of posts."))}</p></div>
           <MessageSquare className="mt-1 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />

@@ -53,6 +53,8 @@ const emergencyStyleSources = [
 const profile = fs.readFileSync(path.join(__dirname, "../../pages/profile.tsx"), "utf8");
 const people = fs.readFileSync(path.join(__dirname, "../../components/community/CommunityPeopleView.tsx"), "utf8");
 const peopleStyles = fs.readFileSync(path.join(__dirname, "../../components/community/CommunityHomeView.css"), "utf8");
+const exchange = fs.readFileSync(path.join(__dirname, "../../components/community/CommunityExchangeView.tsx"), "utf8");
+const exchangeStyles = fs.readFileSync(path.join(__dirname, "../../components/community/community-exchange-view.css"), "utf8");
 const localeUtils = fs.readFileSync(path.join(__dirname, "../locale-utils.ts"), "utf8");
 const app = fs.readFileSync(path.join(__dirname, "../../App.tsx"), "utf8");
 
@@ -112,6 +114,18 @@ describe("Community Social V4 view boundaries", () => {
     assert.match(peopleStyles, /\.nia-people \.nia-people__title \{[^}]*font-family: var\(--river-display\)/s);
     assert.match(peopleStyles, /\.nia-people \.nia-people__message \{[^}]*background: var\(--river-deep\)/s);
     assert.match(peopleStyles, /html\.dark \.nia-people \.nia-people__message \{[^}]*background: var\(--river-mist\)/s);
+  });
+
+  test("Exchange carries redesign slice 4 river styling from the master boards", () => {
+    assert.match(exchange, /RiverPatternBand className="nk-river-pattern-band nk-river-pattern-band--exchange-header"/);
+    assert.match(exchange, /RiverPatternBand className="nk-river-pattern-band nk-river-pattern-band--exchange-empty"/);
+    assert.match(exchange, /nia-exchange__pill--need/);
+    assert.match(exchange, /nia-exchange__pill--offer/);
+    assert.match(exchangeStyles, /Redesign slice 4/);
+    assert.match(exchangeStyles, /\.nia-exchange \{ font-family: var\(--river-body\); \}/);
+    assert.match(exchangeStyles, /\.nia-exchange__pill--need \{[^}]*var\(--river-clay\)/s);
+    assert.match(exchangeStyles, /\.nia-exchange__pill--offer \{[^}]*var\(--river-green\)/s);
+    assert.match(exchangeStyles, /html\.dark \.nia-exchange \[data-testid="button-create-listing"\]/);
   });
 
   test("Global Village Home actions and cards use live endpoints and existing routes", () => {
