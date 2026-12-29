@@ -18,6 +18,12 @@ test("public pages bypass auth and are linked from login footer + sitemap", () =
     assert.match(sitemap, new RegExp(`https://www\\.niakofa\\.com/${slug}<`), `sitemap lists /${slug}`);
   }
   assert.match(login, /<PublicFooterNav \/>/);
+  // Owner decision 2026-12-29: no public fictional Stories article page.
+  // Community memory is aggregated from existing in-app features with
+  // consent instead (docs/COMMUNITY_MEMORY_AGGREGATE_CONSENT_PLAN.md).
+  // This does not affect the authenticated community stories/Sparks API.
+  assert.doesNotMatch(pages, /the-map-remembers|href: "\/stories"/);
+  assert.doesNotMatch(app, /"stories"\]/);
 });
 
 test("terms/privacy share one copy source between modal and public pages", () => {
