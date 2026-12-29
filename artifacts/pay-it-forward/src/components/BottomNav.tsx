@@ -1,5 +1,5 @@
 import { useLocation, useSearch, Link } from "wouter";
-import { Map, Trees, Users, DollarSign, Radio, Bell, X, SlidersHorizontal, HeartHandshake, Menu, Baby, Globe2, House, Clapperboard, ShoppingBag, UserRound } from "lucide-react";
+import { Map, Trees, Users, DollarSign, Radio, Bell, X, SlidersHorizontal, HeartHandshake, Menu, Baby, House, Clapperboard, ShoppingBag, UserRound } from "lucide-react";
 import { useIsAnimationSuppressed } from "@/hooks/useAnimationPreference";
 import { useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -39,10 +39,6 @@ const BASE_TABS: Tab[] = [
   { path: "/community/people",   icon: Users,       labelKey: "nav.people" },
   { path: "/community/exchange", icon: ShoppingBag, labelKey: "nav.exchange" },
   { path: "/profile",            icon: UserRound,   labelKey: "nav.profile" },
-  // Diaspora deferred for launch: extra tab only when the flag flips on.
-  ...(isLaunchFeatureEnabled("diaspora")
-    ? [{ path: "/diaspora", icon: Globe2, labelKey: "nav.diaspora" }]
-    : []),
 ];
 
 // Helper Mode ON — the center button is the Home return control. A helper's

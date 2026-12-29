@@ -33,7 +33,6 @@ describe("launch deferral flags", () => {
     assert.match(sharedNav, /isLaunchFeatureEnabled\("nia"\)/);
 
     const bottomNav = source("../../components/BottomNav.tsx");
-    assert.match(bottomNav, /isLaunchFeatureEnabled\("diaspora"\)/);
     assert.match(bottomNav, /isLaunchFeatureEnabled\("kids"\)/);
 
     for (const menu of [
@@ -47,6 +46,26 @@ describe("launch deferral flags", () => {
     }
 
     assert.match(source("../../pages/login.tsx"), /isLaunchFeatureEnabled\("kids"\)/);
+  });
+
+  test("base bottom navigation stays at five tabs regardless of the Diaspora flag", () => {
+    const bottomNav = source("../../components/BottomNav.tsx");
+    const baseTabs = bottomNav.match(/const BASE_TABS: Tab\[\] = \[([\s\S]*?)\n\];/);
+    assert.ok(baseTabs, "BASE_TABS must remain an explicit, testable list");
+
+    const paths = [...baseTabs[1].matchAll(/path:\s*"([^"]+)"/g)].map((match) => match[1]);
+    assert.deepStrictEqual(paths, [
+      "/community",
+      "/community/moments",
+      "/community/people",
+      "/community/exchange",
+      "/profile",
+    ]);
+    // The base list has no feature-flag dependency, so Diaspora on/off cannot
+    // add or remove a tab. Other deferred controls (such as Kids) stay gated.
+    assert.doesNotMatch(baseTabs[1], /diaspora|isLaunchFeatureEnabled/);
+    assert.doesNotMatch(bottomNav, /isLaunchFeatureEnabled\("diaspora"\)/);
+    assert.match(bottomNav, /isLaunchFeatureEnabled\("kids"\)/);
   });
 
   test("Community home/discovery and dashboard gate Diaspora CTAs behind the flag", () => {
