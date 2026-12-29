@@ -34,7 +34,7 @@ import {
 } from "@workspace/db";
 import { eq, and, isNull, desc, asc, inArray, sql, or } from "drizzle-orm";
 import { requireAuth, requireApproved } from "../middlewares/auth";
-import { blockedUserIdsAgainst, isBlockedBetween } from "../lib/user-blocks";
+import { blockedAuthorExclusion, blockedUserIdsAgainst, isBlockedBetween } from "../lib/user-blocks";
 import { generalApiLimiter } from "../middlewares/rate-limit";
 import { normalizeCityKey, ensureNeighborhoodsForCity } from "./community-neighborhoods";
 import { getCuratedSpiralCity } from "../lib/curatedSpiralCatalog";
@@ -1149,6 +1149,10 @@ router.get("/audio-circle-sessions/:id/chat", requireAuth, requireApproved, gene
         eq(audioCircleMessagesTable.moderation_status, "approved"),
         eq(audioCircleMessagesTable.sender_id, userId),
       ),
+      // Join bars a blocked host, but a pair can block mid-session or
+      // share a third party's room — chat history must not surface the
+      // other side's name/avatar/body. Own messages stay visible.
+      blockedAuthorExclusion(userId, audioCircleMessagesTable.sender_id),
     ))
     .orderBy(desc(audioCircleMessagesTable.sent_at))
     .limit(CHAT_HISTORY_LIMIT);
@@ -1220,9 +1224,15 @@ router.post("/audio-circle-sessions/:id/chat", requireAuth, requireApproved, gen
     decision: moderation.decision,
     reason: storedModeration.moderation_reason,
   });
+  // Realtime delivery mirrors the history filter: participants in a
+  // blocked pair with the sender (either direction) never receive the
+  // frame. Lookup failure throws, failing closed with no delivery.
+  const blockedRecipientIds = moderation.decision === "held"
+    ? new Set<number>()
+    : await blockedUserIdsAgainst(activeParticipants.map((p) => p.user_id), [userId]);
   const recipients = moderation.decision === "held"
     ? [userId]
-    : activeParticipants.map((p) => p.user_id);
+    : activeParticipants.map((p) => p.user_id).filter((id) => !blockedRecipientIds.has(id));
   sendToCircleParticipants(recipients, {
     type: "circle_chat_message",
     payload: {

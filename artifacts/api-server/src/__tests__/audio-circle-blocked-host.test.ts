@@ -32,4 +32,17 @@ describe("audio circle blocked-host privacy", () => {
     );
     expect(audioCircles).toContain("!blockedFollowerIds.has(f.user_id)");
   });
+
+  it("hides blocked-pair chat history and realtime delivery in a shared room", () => {
+    // A pair can block mid-session or share a third party's room, so
+    // history excludes blocked senders (own messages stay) and the
+    // realtime frame skips recipients blocked with the sender.
+    expect(audioCircles).toContain(
+      "blockedAuthorExclusion(userId, audioCircleMessagesTable.sender_id)",
+    );
+    expect(audioCircles).toContain(
+      "await blockedUserIdsAgainst(activeParticipants.map((p) => p.user_id), [userId])",
+    );
+    expect(audioCircles).toContain("!blockedRecipientIds.has(id)");
+  });
 });
