@@ -281,4 +281,26 @@ describe("blocked-pair request discovery", () => {
     expect(matched.indexOf("blockedAuthorExclusion"))
       .toBeLessThan(matched.indexOf("distance_miles"));
   });
+
+  it("bars blocked pairs from WS request chat and typing", async () => {
+    const hub = await fs.readFile(new URL("../lib/ws-hub.ts", import.meta.url), "utf8");
+    // The socket path must enforce the same bar as the HTTP message
+    // route: check the counterpart block (fail closed) before the
+    // message row is inserted or delivered.
+    const chat = hub.slice(
+      hub.indexOf('(msg as { type: string }).type === "chat_message"'),
+      hub.indexOf('(msg as { type: string }).type === "direct_call_invite"'),
+    );
+    expect(chat).toContain("requestChatCounterpartId(senderId, request.requester_id, request.helper_id)");
+    expect(chat).toContain("blockedPair = await isBlockedBetween(senderId, counterpartId)");
+    expect(chat).toContain("if (blockedPair) return;");
+    expect(chat.indexOf("isBlockedBetween(senderId, counterpartId)"))
+      .toBeLessThan(chat.indexOf("insert(chatMessagesTable)"));
+
+    const typing = hub.slice(hub.indexOf('(msg as { type: string }).type === "typing"'));
+    expect(typing).toContain("requestChatCounterpartId(senderId, request.requester_id, request.helper_id)");
+    expect(typing).toContain("blockedPair = await isBlockedBetween(senderId, otherId)");
+    expect(typing.indexOf("isBlockedBetween(senderId, otherId)"))
+      .toBeLessThan(typing.indexOf("sendToUser(otherId"));
+  });
 });

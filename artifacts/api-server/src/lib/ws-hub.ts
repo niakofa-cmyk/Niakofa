@@ -27,7 +27,7 @@ import { ADMIN_ONLY_BROADCAST_WS_EVENT_TYPES, APPROVED_ONLY_BROADCAST_WS_EVENT_T
 import { isActiveApprovedAdmin } from "./admin-standing";
 import { buildWsOriginAllowlist, isWsOriginAllowed } from "./ws-origin";
 import { sanitizeRealtimeBroadcastPayload, sanitizeTargetedRealtimePayload } from "./helper-tracking";
-import { blockedUserIdsAgainst, isBlockedBetween } from "./user-blocks";
+import { blockedUserIdsAgainst, isBlockedBetween, requestChatCounterpartId } from "./user-blocks";
 import {
   createUnifiedEvent,
   persistUnifiedEvent,
@@ -1053,6 +1053,19 @@ export function initWebSocketServer(server: HttpServer): WebSocketServer {
               // a participant denied after joining cannot keep chatting
               // over the socket.
               if (!(await isApprovedWsActorId(senderId))) return;
+              // Same blocked-pair bar as POST /requests/:id/messages: a
+              // pair matched before either side blocked the other must not
+              // keep messaging over the socket either. Fail closed.
+              const counterpartId = requestChatCounterpartId(senderId, request.requester_id, request.helper_id);
+              if (counterpartId !== null) {
+                let blockedPair = true;
+                try {
+                  blockedPair = await isBlockedBetween(senderId, counterpartId);
+                } catch {
+                  blockedPair = true;
+                }
+                if (blockedPair) return;
+              }
               const moderation = moderatePostText(safeBody);
               if (moderation.blocked) {
                 await recordContentModerationEvent({
@@ -1257,9 +1270,18 @@ export function initWebSocketServer(server: HttpServer): WebSocketServer {
                 request.requester_id === senderId || request.helper_id === senderId;
               if (!isParticipant) return;
               if (!(await isApprovedWsActorId(senderId))) return;
-              // Route to the OTHER participant only
-              const otherId = senderId === request.requester_id ? request.helper_id : request.requester_id;
+              // Route to the OTHER participant only, and never across a
+              // block: typing reveals live activity to a blocked pair.
+              // Fail closed on lookup error.
+              const otherId = requestChatCounterpartId(senderId, request.requester_id, request.helper_id);
               if (otherId) {
+                let blockedPair = true;
+                try {
+                  blockedPair = await isBlockedBetween(senderId, otherId);
+                } catch {
+                  blockedPair = true;
+                }
+                if (blockedPair) return;
                 sendToUser(otherId, {
                   type: "typing" as WsEventType,
                   payload: { sender_id: senderId, request_id },
