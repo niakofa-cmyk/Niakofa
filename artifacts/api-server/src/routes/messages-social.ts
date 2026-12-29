@@ -10,6 +10,7 @@ import { requireApproved, requireAuth } from "../middlewares/auth";
 import { generalApiLimiter, adminLimiter } from "../middlewares/rate-limit";
 import { requireAdmin } from "../middlewares/authz";
 import { getPresence, isUserOnline } from "../lib/ws-hub";
+import { blockedAuthorExclusion } from "../lib/user-blocks";
 import { messageActivityEventsTable } from "@workspace/db";
 
 const router = Router();
@@ -34,6 +35,10 @@ function cleanText(value: unknown, maxLength: number): string {
 // must not be listed with name/city/presence just because the account is
 // approved. Search matches name only — matching email turned the directory
 // into an oracle that ties a guessed email address to a named account.
+// Blocked pairs (either direction) are excluded too: the directory carries
+// city/neighborhood, helper status, and live presence, and every other
+// discovery surface (requests, Exchange, Stories, online helpers) already
+// hides blocked pairs from each other.
 router.get("/messages/people", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const userId = req.authenticatedUserId!;
   const query = cleanText(req.query.q, 100);
@@ -62,6 +67,7 @@ router.get("/messages/people", requireAuth, requireApproved, generalApiLimiter, 
         eq(userSettingsTable.privacy_profile_visible, true),
       ),
       sql`${usersTable.id} <> ${userId}`,
+      blockedAuthorExclusion(userId, usersTable.id),
       ...(pattern ? [ilike(usersTable.name, pattern)] : []),
     ))
     .orderBy(asc(usersTable.name))

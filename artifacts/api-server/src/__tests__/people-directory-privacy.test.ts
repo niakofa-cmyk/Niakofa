@@ -23,6 +23,15 @@ describe("people directory privacy", () => {
     expect(messagesSocial).not.toContain("ilike(usersTable.email");
   });
 
+  it("hides blocked-pair accounts and their live presence", () => {
+    expect(messagesSocial).toContain(
+      'import { blockedAuthorExclusion } from "../lib/user-blocks";',
+    );
+    expect(messagesSocial).toContain(
+      "blockedAuthorExclusion(userId, usersTable.id)",
+    );
+  });
+
   it("lists only active accounts", () => {
     expect(messagesSocial).toContain(
       'eq(usersTable.deletion_status, "active")',
