@@ -96,4 +96,19 @@ describe("blocked-pair request discovery", () => {
       .toBeLessThan(online.indexOf("fuzzHelperCoords("));
     expect(online).toContain("const result = visibleHelpers");
   });
+
+  it("bars blocked pairs from sending a new private thank-you", async () => {
+    const route = await fs.readFile(new URL("../routes/gratitude.ts", import.meta.url), "utf8");
+    const post = route.slice(
+      route.indexOf('router.post("/gratitude"'),
+      route.indexOf('router.post("/gratitude/:id/like"'),
+    );
+    expect(post).toContain("isBlockedBetween(authorId, attribution.helper_id)");
+    expect(post).toContain('return res.status(403).json({ error: "Messaging is blocked between these accounts." });');
+    // Block check runs before the thank-you row is inserted or delivered.
+    expect(post.indexOf("isBlockedBetween(authorId, attribution.helper_id)"))
+      .toBeLessThan(post.indexOf("insert(gratitudePostsTable)"));
+    expect(post.indexOf("isBlockedBetween(authorId, attribution.helper_id)"))
+      .toBeLessThan(post.indexOf("sendToUser("));
+  });
 });

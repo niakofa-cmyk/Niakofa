@@ -8,6 +8,7 @@ import { CreateGratitudeBody, resolveGratitudeAttribution } from "../lib/gratitu
 import { logger } from "../lib/logger";
 import { moderatePostText, moderationStorage } from "../lib/post-moderation";
 import { recordContentModerationEvent } from "../lib/content-moderation-audit";
+import { isBlockedBetween } from "../lib/user-blocks";
 
 const router = Router();
 
@@ -112,6 +113,14 @@ router.post("/gratitude", requireAuth, requireApproved, communityPostLimiter, as
   });
   if (!attribution.ok) {
     return res.status(attribution.status).json({ error: attribution.error });
+  }
+
+  // A pair matched before either side blocked the other must not make new
+  // contact through a private thank-you (stored + realtime-delivered).
+  // Reading thank-yous sent before the block stays open, as with
+  // request-thread history. Lookup failure throws, failing closed.
+  if (await isBlockedBetween(authorId, attribution.helper_id)) {
+    return res.status(403).json({ error: "Messaging is blocked between these accounts." });
   }
 
   const existing = await db
