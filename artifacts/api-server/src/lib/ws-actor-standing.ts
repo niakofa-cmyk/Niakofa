@@ -148,6 +148,24 @@ export function requestBroadcastParticipantIds(type: string, payload: unknown): 
   return ids;
 }
 
+/**
+ * Subject ids of presence/helper-availability broadcasts. The People
+ * directory and helpers/online list hide blocked pairs over HTTP, so a
+ * blocked pair must not receive the subject's live presence timing,
+ * helper online/offline deltas, or identity-verified moment either.
+ * Dispatch filters the approved audience against these ids (the subject
+ * keeps their own frame), failing closed to the subject only.
+ */
+export function presenceBroadcastSubjectIds(type: string, payload: unknown): number[] {
+  const key = type === "presence_update" ? "user_id"
+    : type === "helper_online" || type === "helper_offline" ? "id"
+    : null;
+  if (!key) return [];
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return [];
+  const id = (payload as Record<string, unknown>)[key];
+  return Number.isSafeInteger(id) && (id as number) > 0 ? [id as number] : [];
+}
+
 export const APPROVED_ONLY_WS_EVENT_TYPES = new Set([
   "chat_message",
   "direct_message",

@@ -23,7 +23,7 @@ import { db, chatMessagesTable, requestsTable, usersTable, directConversationMem
 import { moderatePostText, moderationStorage } from "./post-moderation";
 import { recordContentModerationEvent } from "./content-moderation-audit";
 import { and, eq, inArray, or } from "drizzle-orm";
-import { ADMIN_ONLY_BROADCAST_WS_EVENT_TYPES, APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES, APPROVED_ONLY_WS_EVENT_TYPES, isApprovedWsActor, requestBroadcastParticipantIds } from "./ws-actor-standing";
+import { ADMIN_ONLY_BROADCAST_WS_EVENT_TYPES, APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES, APPROVED_ONLY_WS_EVENT_TYPES, isApprovedWsActor, presenceBroadcastSubjectIds, requestBroadcastParticipantIds } from "./ws-actor-standing";
 import { isActiveApprovedAdmin } from "./admin-standing";
 import { buildWsOriginAllowlist, isWsOriginAllowed } from "./ws-origin";
 import { sanitizeRealtimeBroadcastPayload, sanitizeTargetedRealtimePayload } from "./helper-tracking";
@@ -604,22 +604,28 @@ function dispatchBroadcast(
       // A request's own participants keep realtime updates for their
       // request even if their standing changed after joining it.
       const participantIds = requestBroadcastParticipantIds(event.type, event.payload);
-      for (const participantId of participantIds) {
-        approvedIds.add(participantId);
+      // Presence/helper-availability frames name one subject; the People
+      // directory and helpers/online list hide blocked pairs over HTTP,
+      // so the subject is a blocked-pair counterpart here too.
+      const subjectIds = presenceBroadcastSubjectIds(event.type, event.payload);
+      const counterpartIds = [...new Set([...participantIds, ...subjectIds])];
+      for (const counterpartId of counterpartIds) {
+        approvedIds.add(counterpartId);
       }
       // Blocked non-participants must not receive the request row live:
       // claim/join and authenticated discovery already bar blocked
       // pairs, so the broadcast (title, description, fuzzed location)
-      // would defeat the block. Participants keep their own request.
-      // Lookup failure fails closed to participants only.
-      if (participantIds.length > 0) {
+      // would defeat the block. Participants keep their own request,
+      // and a presence subject keeps their own frame. Lookup failure
+      // fails closed to counterparts only.
+      if (counterpartIds.length > 0) {
         try {
-          const blockedIds = await blockedUserIdsAgainst([...approvedIds], participantIds);
+          const blockedIds = await blockedUserIdsAgainst([...approvedIds], counterpartIds);
           for (const blockedId of blockedIds) approvedIds.delete(blockedId);
         } catch (err) {
           logHandledFailure("ws.blocked-pair-lookup", err);
           for (const id of [...approvedIds]) {
-            if (!participantIds.includes(id)) approvedIds.delete(id);
+            if (!counterpartIds.includes(id)) approvedIds.delete(id);
           }
         }
       }

@@ -5,6 +5,7 @@ import {
   APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES,
   APPROVED_ONLY_WS_EVENT_TYPES,
   isApprovedWsActor,
+  presenceBroadcastSubjectIds,
   requestBroadcastParticipantIds,
 } from "../lib/ws-actor-standing";
 
@@ -195,5 +196,22 @@ describe("realtime approved-actor standing", () => {
     expect(requestBroadcastParticipantIds("request_updated", null)).toEqual([]);
     const src = await fs.readFile(wsHubPath, "utf8");
     expect(src).toMatch(/requestBroadcastParticipantIds\(event\.type, event\.payload\)/);
+  });
+
+  it("keeps presence and helper-availability broadcasts away from blocked pairs", async () => {
+    // People directory / helpers-online hide blocked pairs over HTTP;
+    // live presence timing, helper online/offline deltas, and the
+    // identity-verified presence frame must not reach a blocked pair.
+    expect(presenceBroadcastSubjectIds("presence_update", { user_id: 7, status: "ONLINE" })).toEqual([7]);
+    expect(presenceBroadcastSubjectIds("presence_update", { user_id: 7, identity_verified: true })).toEqual([7]);
+    expect(presenceBroadcastSubjectIds("helper_online", { id: 9 })).toEqual([9]);
+    expect(presenceBroadcastSubjectIds("helper_offline", { id: 9 })).toEqual([9]);
+    expect(presenceBroadcastSubjectIds("presence_update", { user_id: "7" })).toEqual([]);
+    expect(presenceBroadcastSubjectIds("helper_online", { id: -1 })).toEqual([]);
+    expect(presenceBroadcastSubjectIds("request_updated", { user_id: 7 })).toEqual([]);
+    expect(presenceBroadcastSubjectIds("presence_update", null)).toEqual([]);
+    const src = await fs.readFile(wsHubPath, "utf8");
+    expect(src).toMatch(/presenceBroadcastSubjectIds\(event\.type, event\.payload\)/);
+    expect(src).toMatch(/blockedUserIdsAgainst\(\[\.\.\.approvedIds\], counterpartIds\)/);
   });
 });

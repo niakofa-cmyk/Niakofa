@@ -49,8 +49,11 @@ describe("blocked-pair request discovery", () => {
     expect(push.match(/await filterHelpersNotBlockedFromRequester\(/g)).toHaveLength(3);
 
     const hub = await fs.readFile(new URL("../lib/ws-hub.ts", import.meta.url), "utf8");
-    expect(hub).toContain("blockedUserIdsAgainst([...approvedIds], participantIds)");
-    // Lookup failure fails closed to participants only.
+    // Counterparts are the request participants plus any presence
+    // subject named by the frame; both stay exempt from the filter.
+    expect(hub).toContain("const counterpartIds = [...new Set([...participantIds, ...subjectIds])]");
+    expect(hub).toContain("blockedUserIdsAgainst([...approvedIds], counterpartIds)");
+    // Lookup failure fails closed to counterparts only.
     expect(hub).toContain('logHandledFailure("ws.blocked-pair-lookup", err)');
   });
   it("bars blocked pairs from sending request-thread messages and attachments", async () => {
