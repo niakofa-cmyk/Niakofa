@@ -27,6 +27,7 @@ import { ADMIN_ONLY_BROADCAST_WS_EVENT_TYPES, APPROVED_ONLY_BROADCAST_WS_EVENT_T
 import { isActiveApprovedAdmin } from "./admin-standing";
 import { buildWsOriginAllowlist, isWsOriginAllowed } from "./ws-origin";
 import { sanitizeRealtimeBroadcastPayload, sanitizeTargetedRealtimePayload } from "./helper-tracking";
+import { blockedUserIdsAgainst } from "./user-blocks";
 import {
   createUnifiedEvent,
   persistUnifiedEvent,
@@ -602,8 +603,25 @@ function dispatchBroadcast(
       const approvedIds = await approvedWsActorIds([...userSockets.keys()]);
       // A request's own participants keep realtime updates for their
       // request even if their standing changed after joining it.
-      for (const participantId of requestBroadcastParticipantIds(event.type, event.payload)) {
+      const participantIds = requestBroadcastParticipantIds(event.type, event.payload);
+      for (const participantId of participantIds) {
         approvedIds.add(participantId);
+      }
+      // Blocked non-participants must not receive the request row live:
+      // claim/join and authenticated discovery already bar blocked
+      // pairs, so the broadcast (title, description, fuzzed location)
+      // would defeat the block. Participants keep their own request.
+      // Lookup failure fails closed to participants only.
+      if (participantIds.length > 0) {
+        try {
+          const blockedIds = await blockedUserIdsAgainst([...approvedIds], participantIds);
+          for (const blockedId of blockedIds) approvedIds.delete(blockedId);
+        } catch (err) {
+          logHandledFailure("ws.blocked-pair-lookup", err);
+          for (const id of [...approvedIds]) {
+            if (!participantIds.includes(id)) approvedIds.delete(id);
+          }
+        }
       }
       audienceSockets = new Set();
       for (const approvedId of approvedIds) {

@@ -14,6 +14,8 @@ process.env.VAPID_PRIVATE_KEY = "test-private-key";
 
 const deleteWhere = jest.fn().mockResolvedValue(undefined);
 const pushSubscriptionsTable = { endpoint: "endpoint", user_id: "user_id", subscription: "subscription" };
+const requestsTable = { id: "id", requester_id: "requester_id" };
+const directMessageBlocksTable = { blocker_id: "blocker_id", blocked_id: "blocked_id" };
 const usersTable = {
   id: "id", helper_mode_active: "helper_mode_active", approval_status: "approval_status",
   is_suspended: "is_suspended", trust_score: "trust_score", deletion_status: "deletion_status",
@@ -34,6 +36,8 @@ const sendNotification = jest.fn();
 jest.unstable_mockModule("@workspace/db", () => ({
   db: mockDb,
   pushSubscriptionsTable,
+  requestsTable,
+  directMessageBlocksTable,
   usersTable,
   userSettingsTable: {},
 }));
@@ -41,6 +45,7 @@ jest.unstable_mockModule("@workspace/db", () => ({
 jest.unstable_mockModule("drizzle-orm", () => ({
   eq: mockEq,
   and: mockAnd,
+  or: jest.fn((...conditions: unknown[]) => ({ conditions })),
   sql: jest.fn(),
   inArray: jest.fn((column: unknown, values: unknown) => ({ column, values })),
 }));
@@ -209,6 +214,35 @@ describe("web-push subscription cleanup", () => {
 
     expect(sendNotification).toHaveBeenCalledTimes(1);
     expect(sendNotification.mock.calls[0][0]).toEqual({ endpoint: "https://push.example/37" });
+  });
+
+it("all-helpers request broadcast skips helpers blocked with the requester", async () => {
+    const subs = [37, 38].map((user_id) => ({
+      user_id, subscription: { endpoint: `https://push.example/${user_id}` },
+    }));
+    selectFrom.mockImplementation((table: unknown) => {
+      if (table === pushSubscriptionsTable) return Promise.resolve(subs);
+      if (table === usersTable) {
+        return { where: jest.fn(() => Promise.resolve([approvedHelperRow(37), approvedHelperRow(38)])) };
+      }
+      if (table === requestsTable) {
+        return { where: jest.fn(() => ({ limit: jest.fn().mockResolvedValue([{ requester_id: 99 }]) })) };
+      }
+      if (table === directMessageBlocksTable) {
+        // Requester 99 blocked helper 37; helper 38 has no block either way.
+        return { where: jest.fn(() => Promise.resolve([{ blocker_id: 99, blocked_id: 37 }])) };
+      }
+      return { where: jest.fn(() => ({ limit: jest.fn().mockResolvedValue([]) })) };
+    });
+    sendNotification.mockResolvedValue(undefined);
+
+    await sendPushToAllHelpers({
+      title: "Urgent Request Nearby", body: "A neighbor needs help",
+      notifType: "nearby_requests", requestId: 123,
+    });
+
+    expect(sendNotification).toHaveBeenCalledTimes(1);
+    expect(sendNotification.mock.calls[0][0]).toEqual({ endpoint: "https://push.example/38" });
   });
 
   it("treats a missing settings row as schema defaults, not opt-in", async () => {

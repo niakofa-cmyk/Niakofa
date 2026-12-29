@@ -35,4 +35,22 @@ describe("blocked-pair request discovery", () => {
     expect(detail).toContain("isBlockedBetween(authenticatedUserId, request.helper_id)");
     expect(detail).toContain('return res.status(404).json({ error: "Not found" });');
   });
+
+  it("keeps request alerts and realtime broadcasts from blocked non-participants", async () => {
+    const lib = await fs.readFile(new URL("../lib/user-blocks.ts", import.meta.url), "utf8");
+    expect(lib).toContain("blockedUserIdsAgainst");
+    // Both block directions between the audience and the counterparts.
+    expect(lib).toContain("inArray(directMessageBlocksTable.blocker_id, users)");
+    expect(lib).toContain("inArray(directMessageBlocksTable.blocked_id, users)");
+
+    const push = await fs.readFile(new URL("../routes/push.ts", import.meta.url), "utf8");
+    expect(push).toContain("filterHelpersNotBlockedFromRequester");
+    // Nearby, emergency-email, and all-helpers broadcast paths all filter.
+    expect(push.match(/await filterHelpersNotBlockedFromRequester\(/g)).toHaveLength(3);
+
+    const hub = await fs.readFile(new URL("../lib/ws-hub.ts", import.meta.url), "utf8");
+    expect(hub).toContain("blockedUserIdsAgainst([...approvedIds], participantIds)");
+    // Lookup failure fails closed to participants only.
+    expect(hub).toContain('logHandledFailure("ws.blocked-pair-lookup", err)');
+  });
 });

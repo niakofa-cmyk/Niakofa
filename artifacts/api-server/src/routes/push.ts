@@ -1,6 +1,6 @@
 import { Router } from "express";
 import webpush from "web-push";
-import { db, pushSubscriptionsTable, usersTable, userSettingsTable } from "@workspace/db";
+import { db, pushSubscriptionsTable, requestsTable, usersTable, userSettingsTable } from "@workspace/db";
 import { eq, and, sql, inArray } from "drizzle-orm";
 import { sendAlertEmail } from "../lib/mailer";
 import { logger } from "../lib/logger";
@@ -8,6 +8,7 @@ import type { NotificationType } from "../lib/notification-types";
 import { requireAuth } from "../middlewares/auth";
 import { requireOwnership } from "../middlewares/authz";
 import { isApprovedWsActor } from "../lib/ws-actor-standing";
+import { blockedUserIdsAgainst } from "../lib/user-blocks";
 
 const router = Router();
 
@@ -208,6 +209,38 @@ export async function filterApprovedHelperIds(userIds: number[]): Promise<Set<nu
     );
   } catch (err) {
     logger.warn({ err }, "push: helper standing lookup failed — skipping helper broadcast");
+    return new Set();
+  }
+}
+
+/**
+ * Helper-broadcast recipients must not be in a blocked pair with the
+ * requester. Claim/join and authenticated discovery already bar blocked
+ * pairs, so a nearby/emergency push or email carrying the request title
+ * would defeat the block and leak the requester's activity to the person
+ * they blocked (or who blocked them). Payloads without a requestId are
+ * generic broadcasts with no requester to check against. A request that
+ * no longer exists, or a failed lookup, fails closed like the standing
+ * filter above.
+ */
+export async function filterHelpersNotBlockedFromRequester(
+  helperIds: number[],
+  payload: PushPayload,
+): Promise<Set<number>> {
+  const unique = [...new Set(helperIds)];
+  if (unique.length === 0) return new Set();
+  if (payload.requestId == null) return new Set(unique);
+  try {
+    const [request] = await db
+      .select({ requester_id: requestsTable.requester_id })
+      .from(requestsTable)
+      .where(eq(requestsTable.id, payload.requestId))
+      .limit(1);
+    if (!request) return new Set();
+    const blocked = await blockedUserIdsAgainst(unique, [request.requester_id]);
+    return new Set(unique.filter((id) => id !== request.requester_id && !blocked.has(id)));
+  } catch (err) {
+    logger.warn({ err }, "push: blocked-pair lookup failed — skipping helper broadcast");
     return new Set();
   }
 }
@@ -557,8 +590,10 @@ export async function sendPushToNearbyHelpers(
         .from(usersTable)
         .where(eq(usersTable.helper_mode_active, true));
       const approvedIds = await filterApprovedHelperIds(helpers.map(h => h.id));
+      const notBlockedIds = await filterHelpersNotBlockedFromRequester(
+        helpers.filter(h => approvedIds.has(h.id)).map(h => h.id), payload);
       await Promise.allSettled(
-        helpers.filter(h => h.id !== excludeUserId && approvedIds.has(h.id)).map(h =>
+        helpers.filter(h => h.id !== excludeUserId && notBlockedIds.has(h.id)).map(h =>
           sendAlertEmail({
             to: h.email,
             subject: `🚨 Emergency request near you: ${payload.title}`,
@@ -609,7 +644,9 @@ export async function sendPushToNearbyHelpers(
 
   if (excludeUserId != null) nearbyHelpers = nearbyHelpers.filter(h => h.id !== excludeUserId);
   const approvedNearbyIds = await filterApprovedHelperIds(nearbyHelpers.map(h => h.id));
-  nearbyHelpers = nearbyHelpers.filter(h => approvedNearbyIds.has(h.id));
+  const notBlockedNearbyIds = await filterHelpersNotBlockedFromRequester(
+    nearbyHelpers.filter(h => approvedNearbyIds.has(h.id)).map(h => h.id), payload);
+  nearbyHelpers = nearbyHelpers.filter(h => notBlockedNearbyIds.has(h.id));
   if (nearbyHelpers.length === 0) return;
 
   // Honor each helper's saved service radius for non-emergency alerts.
@@ -669,9 +706,11 @@ export async function sendPushToAllHelpers(payload: PushPayload): Promise<void> 
     subscriptionsByUser.set(row.user_id, subscriptions);
   }
   const approvedIds = await filterApprovedHelperIds([...subscriptionsByUser.keys()]);
+  const notBlockedIds = await filterHelpersNotBlockedFromRequester(
+    [...subscriptionsByUser.keys()].filter((id) => approvedIds.has(id)), payload);
   await Promise.allSettled(
     [...subscriptionsByUser]
-      .filter(([userId]) => approvedIds.has(userId))
+      .filter(([userId]) => notBlockedIds.has(userId))
       .map(async ([userId, subs]) => {
         if (!(await userAllowsNotif(userId, payload))) return;
         await deliverToSubs(subs, payload, userId);

@@ -1,5 +1,5 @@
 import { db, directMessageBlocksTable } from "@workspace/db";
-import { and, eq, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 
 /**
  * True when either account has blocked the other. Blocks are recorded for
@@ -48,4 +48,48 @@ export function blockedRequestDiscoveryExclusion(
       AND (${directMessageBlocksTable.blocker_id} = ${requesterIdColumn}
         OR ${directMessageBlocksTable.blocker_id} = ${helperIdColumn}))
   ))`;
+}
+
+/**
+ * Which of `userIds` are in a blocked pair (either direction) with any of
+ * `counterpartIds`. Used to keep request alerts/broadcasts away from
+ * blocked non-participants: claim/join and discovery already bar blocked
+ * pairs, so a push, emergency email, or realtime frame carrying the
+ * request title/description would defeat the block. Counterparts
+ * themselves are never returned (participants keep their own request).
+ * Throws on lookup failure so callers can fail closed.
+ */
+export async function blockedUserIdsAgainst(
+  userIds: number[],
+  counterpartIds: number[],
+): Promise<Set<number>> {
+  const counterparts = [...new Set(counterpartIds.filter((id) => Number.isSafeInteger(id) && id > 0))];
+  const counterpartSet = new Set(counterparts);
+  const users = [...new Set(userIds.filter(
+    (id) => Number.isSafeInteger(id) && id > 0 && !counterpartSet.has(id),
+  ))];
+  if (users.length === 0 || counterparts.length === 0) return new Set();
+  const rows = await db
+    .select({
+      blocker_id: directMessageBlocksTable.blocker_id,
+      blocked_id: directMessageBlocksTable.blocked_id,
+    })
+    .from(directMessageBlocksTable)
+    .where(or(
+      and(
+        inArray(directMessageBlocksTable.blocker_id, users),
+        inArray(directMessageBlocksTable.blocked_id, counterparts),
+      ),
+      and(
+        inArray(directMessageBlocksTable.blocked_id, users),
+        inArray(directMessageBlocksTable.blocker_id, counterparts),
+      ),
+    ));
+  const userSet = new Set(users);
+  const blocked = new Set<number>();
+  for (const row of rows) {
+    if (userSet.has(row.blocker_id)) blocked.add(row.blocker_id);
+    if (userSet.has(row.blocked_id)) blocked.add(row.blocked_id);
+  }
+  return blocked;
 }
