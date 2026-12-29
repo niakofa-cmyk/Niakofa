@@ -218,4 +218,15 @@ describe("blocked-pair request discovery", () => {
     expect(profile.indexOf("isBlockedBetween"))
       .toBeLessThan(profile.indexOf("showRewardMetrics"));
   });
+  it("does not resolve a blocked pair's Story creator header", async () => {
+    const stories = await fs.readFile(new URL("../routes/community-stories.ts", import.meta.url), "utf8");
+    const creator = stories.slice(
+      stories.indexOf('router.get("/community/stories/creator/:authorId"'),
+      stories.indexOf('router.post("/community/stories/:id/archive"'),
+    );
+    expect(creator).toContain("!isOwner && await isBlockedBetween(userId, authorId)");
+    expect(creator).toContain('return res.status(404).json({ error: "Creator not found." });');
+    // Bar runs before any story rows / creator header are returned.
+    expect(creator.indexOf("isBlockedBetween")).toBeLessThan(creator.indexOf("creator: { id: creator.id"));
+  });
 });

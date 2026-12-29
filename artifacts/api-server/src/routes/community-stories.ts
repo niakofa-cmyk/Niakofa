@@ -23,7 +23,7 @@ import { recordContentModerationEvent } from "../lib/content-moderation-audit";
 import { deleteAsset, deleteAssetStrict, putAsset, streamAssetRange, streamAssetSameOrigin } from "../lib/storage";
 import { hasExpectedSignature, inspectMedia } from "../lib/media-validation";
 import { createMessageNotification } from "../lib/message-notifications";
-import { blockedAuthorExclusion } from "../lib/user-blocks";
+import { blockedAuthorExclusion, isBlockedBetween } from "../lib/user-blocks";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { isMediaPlatformV21Enabled, isMomentMusicAsset } from "../lib/media-platform";
@@ -648,6 +648,12 @@ router.get("/community/stories/creator/:authorId", requireAuth, requireApproved,
   }).from(usersTable).where(eq(usersTable.id, authorId)).limit(1);
   if (!creator || creator.approval_status !== "approved" || creator.is_suspended) return res.status(404).json({ error: "Creator not found." });
   const isOwner = userId === authorId;
+  // The story rows below already exclude blocked pairs, but the creator
+  // header (name/avatar) was still returned — resolving a blocked pair
+  // here would defeat the People/public-profile hiding.
+  if (!isOwner && await isBlockedBetween(userId, authorId)) {
+    return res.status(404).json({ error: "Creator not found." });
+  }
   if (view === "archive" && !isOwner) return res.status(404).json({ error: "Creator archive not found." });
   if (view === "featured" && !isOwner && (creator.community_id == null || creator.community_id !== viewer?.community_id)) {
     return res.status(404).json({ error: "Creator not found." });
