@@ -2209,7 +2209,10 @@ export default function ProfileScreen() {
               </div>
             </div>
 
-            {/* Admin — trust & safety review queue */}
+            {/* Admin — trust & safety review queue. Entry hidden from
+                non-admins; the /admin route and API still enforce admin
+                standing server-side for anyone who navigates there. */}
+            {currentUser.is_admin === true && (
             <div className="bg-card border border-border rounded-2xl overflow-hidden">
               <div className="p-4 border-b border-border">
                 <div className="font-black text-sm uppercase tracking-wider flex items-center gap-2">
@@ -2230,6 +2233,7 @@ export default function ProfileScreen() {
                 </button>
               </div>
             </div>
+            )}
 
             {/* Business Account */}
             <div className="bg-card border border-border rounded-2xl overflow-hidden">
