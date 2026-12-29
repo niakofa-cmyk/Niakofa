@@ -274,6 +274,7 @@ router.get("/community/stories/mention-candidates", requireAuth, requireApproved
       eq(usersTable.is_suspended, false),
       eq(usersTable.deletion_status, "active"),
       sql`${usersTable.id} <> ${userId}`,
+      blockedAuthorExclusion(userId, usersTable.id),
       query
         ? usernameOnly
           ? sql`${usersTable.username} ILIKE ${pattern}`

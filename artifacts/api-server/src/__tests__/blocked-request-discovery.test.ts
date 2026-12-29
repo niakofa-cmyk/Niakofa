@@ -198,4 +198,11 @@ describe("blocked-pair request discovery", () => {
     // authors in a blocked pair with the viewer (own comments exempt in lib).
     expect(interactions.match(/blockedAuthorExclusion\(req\.authenticatedUserId!, communityStoryCommentsTable\.author_user_id\)/g)).toHaveLength(3);
   });
+  it("bars blocked-pair Story mentions and hides them from candidates", async () => {
+    const stories = await fs.readFile(new URL("../routes/community-stories.ts", import.meta.url), "utf8");
+    expect(stories).toContain("blockedAuthorExclusion(userId, usersTable.id)");
+    const interactions = await fs.readFile(new URL("../routes/community-story-interactions.ts", import.meta.url), "utf8");
+    const candidates = interactions.slice(interactions.indexOf('"/community/stories/mention-candidates"'));
+    expect(candidates).toContain("blockedAuthorExclusion(userId, usersTable.id)");
+  });
 });

@@ -23,6 +23,7 @@ import { recordContentModerationEvent } from "../lib/content-moderation-audit";
 import { deleteAsset, deleteAssetStrict, putAsset, streamAssetRange, streamAssetSameOrigin } from "../lib/storage";
 import { hasExpectedSignature, inspectMedia } from "../lib/media-validation";
 import { createMessageNotification } from "../lib/message-notifications";
+import { blockedAuthorExclusion } from "../lib/user-blocks";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { isMediaPlatformV21Enabled, isMomentMusicAsset } from "../lib/media-platform";
@@ -1705,6 +1706,9 @@ router.post("/community/stories", requireAuth, requireApproved, communityPostLim
         eq(usersTable.approval_status, "approved"),
         eq(usersTable.is_suspended, false),
         eq(usersTable.deletion_status, "active"),
+        // A blocked pair (either direction) cannot be tagged in a Story:
+        // the generic unavailable error below reveals nothing about the block.
+        blockedAuthorExclusion(userId, usersTable.id),
       )) : [];
     if (mentionUsers.length !== mentionIds.length) return res.status(400).json({ error: "One or more Story mentions are no longer available." });
     const result = await db.transaction(async (tx) => {
