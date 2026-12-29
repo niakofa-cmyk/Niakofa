@@ -206,8 +206,13 @@ async function notifyExchangeActivity(listing: typeof exchangeListingsTable.$inf
     .where(and(
       eq(userSettingsTable.notif_exchange_activity, true),
       eq(userSettingsTable.notif_optional_paused, false),
+      // Same approved-only standing as Exchange browse (requireApproved):
+      // pending/denied accounts must not be alerted to new listings they
+      // cannot open, matching the weekly digest recipient guard.
+      eq(usersTable.approval_status, "approved"),
       eq(usersTable.is_suspended, false),
       eq(usersTable.deletion_status, "active"),
+      sql`(${usersTable.trust_score} IS NULL OR ${usersTable.trust_score} > -1)`,
       ne(usersTable.id, listing.seller_id),
       // Blocked pairs must not be alerted to each other's new listings.
       sql`NOT EXISTS (

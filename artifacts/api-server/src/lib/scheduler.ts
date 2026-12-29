@@ -428,6 +428,14 @@ async function processExchangeDigest(now = new Date()): Promise<void> {
     .where(and(
       eq(userSettingsTable.notif_exchange_digest, true),
       eq(userSettingsTable.notif_optional_paused, false),
+      // Exchange browse is approved-only (requireApproved), so discovery
+      // content must stop at the same standing line: a pending, denied,
+      // suspended/banned, or pending-deletion account must not keep
+      // receiving nearby listing titles and neighborhoods by push/email.
+      eq(usersTable.approval_status, "approved"),
+      eq(usersTable.is_suspended, false),
+      eq(usersTable.deletion_status, "active"),
+      sql`(${usersTable.trust_score} IS NULL OR ${usersTable.trust_score} > -1)`,
     ));
 
   for (const recipient of recipients) {
