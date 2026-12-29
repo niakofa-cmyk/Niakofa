@@ -51,6 +51,26 @@ export function blockedRequestDiscoveryExclusion(
 }
 
 /**
+ * List-scope exclusion for authored content (e.g. Story comments): a viewer
+ * must not see content whose author is in a blocked pair with them, even on
+ * a third party's Story — viewerCanReadStory only bars the Story author.
+ * The viewer's own content always stays visible. Column reference is passed
+ * in so this module needs no content-table import.
+ */
+export function blockedAuthorExclusion(
+  callerId: number,
+  authorIdColumn: SQL | unknown,
+): SQL {
+  return sql`(${authorIdColumn} = ${callerId} OR NOT EXISTS (
+    SELECT 1 FROM ${directMessageBlocksTable}
+    WHERE (${directMessageBlocksTable.blocker_id} = ${callerId}
+      AND ${directMessageBlocksTable.blocked_id} = ${authorIdColumn})
+      OR (${directMessageBlocksTable.blocked_id} = ${callerId}
+      AND ${directMessageBlocksTable.blocker_id} = ${authorIdColumn})
+  ))`;
+}
+
+/**
  * Which of `userIds` are in a blocked pair (either direction) with any of
  * `counterpartIds`. Used to keep request alerts/broadcasts away from
  * blocked non-participants: claim/join and discovery already bar blocked

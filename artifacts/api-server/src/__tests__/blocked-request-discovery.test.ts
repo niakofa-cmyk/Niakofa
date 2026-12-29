@@ -189,4 +189,13 @@ describe("blocked-pair request discovery", () => {
     );
     expect(decline).not.toContain("directMessageBlocksTable");
   });
+
+  it("hides Story comments from blocked-pair authors", async () => {
+    const lib = await fs.readFile(new URL("../lib/user-blocks.ts", import.meta.url), "utf8");
+    expect(lib).toContain("export function blockedAuthorExclusion");
+    const interactions = await fs.readFile(new URL("../routes/community-story-interactions.ts", import.meta.url), "utf8");
+    // Comment list, its total, and the interactions count all exclude
+    // authors in a blocked pair with the viewer (own comments exempt in lib).
+    expect(interactions.match(/blockedAuthorExclusion\(req\.authenticatedUserId!, communityStoryCommentsTable\.author_user_id\)/g)).toHaveLength(3);
+  });
 });

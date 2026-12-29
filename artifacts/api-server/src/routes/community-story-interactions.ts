@@ -18,6 +18,7 @@ import { normalizeCommunityStoryMentionQuery } from "../lib/community-story-poli
 import { createMessageNotification } from "../lib/message-notifications";
 import { sendToUser } from "../lib/ws-hub";
 import { viewerCanReadStory } from "./community-stories";
+import { blockedAuthorExclusion } from "../lib/user-blocks";
 
 const router = Router();
 
@@ -55,7 +56,11 @@ router.get("/community/stories/:id/interactions", requireAuth, requireApproved, 
   ]);
   const [commentCount] = await db.select({ count: sql<number>`count(*)::int` })
     .from(communityStoryCommentsTable)
-    .where(and(eq(communityStoryCommentsTable.story_id, id), eq(communityStoryCommentsTable.moderation_status, "approved")));
+    .where(and(
+      eq(communityStoryCommentsTable.story_id, id),
+      eq(communityStoryCommentsTable.moderation_status, "approved"),
+      blockedAuthorExclusion(req.authenticatedUserId!, communityStoryCommentsTable.author_user_id),
+    ));
   return res.json({
     story_id: id,
     views: Number(views[0]?.count ?? 0),
@@ -87,12 +92,19 @@ router.get("/community/stories/:id/comments", requireAuth, requireApproved, gene
         eq(communityStoryCommentsTable.moderation_status, "approved"),
         eq(communityStoryCommentsTable.author_user_id, req.authenticatedUserId!),
       ),
+      // viewerCanReadStory only bars a blocked Story author; comments by a
+      // third party in a blocked pair with the viewer stay hidden too.
+      blockedAuthorExclusion(req.authenticatedUserId!, communityStoryCommentsTable.author_user_id),
     ))
     .orderBy(communityStoryCommentsTable.created_at)
     .limit(50);
   const [total] = await db.select({ count: sql<number>`count(*)::int` })
     .from(communityStoryCommentsTable)
-    .where(and(eq(communityStoryCommentsTable.story_id, id), eq(communityStoryCommentsTable.moderation_status, "approved")));
+    .where(and(
+      eq(communityStoryCommentsTable.story_id, id),
+      eq(communityStoryCommentsTable.moderation_status, "approved"),
+      blockedAuthorExclusion(req.authenticatedUserId!, communityStoryCommentsTable.author_user_id),
+    ));
   const viewerId = req.authenticatedUserId!;
   return res.json({
     story_id: id,
