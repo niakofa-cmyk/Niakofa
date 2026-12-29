@@ -35,6 +35,7 @@ import { releaseHeldPayout } from "../lib/held-payout";
 import { refundImmediatePaymentForRequest } from "../lib/request-refund";
 import { logHandledFailure } from "../lib/handled-failure";
 import { isExactCentAmount } from "../lib/money-amounts";
+import { isBlockedBetween } from "../lib/user-blocks";
 import {
   CANCELLATION_POLICY_VERSION,
   maximumCancellationAuthorizationCents,
@@ -1365,6 +1366,12 @@ router.post("/stripe/payment-intent", requireAuth, requireApproved, requireOwner
     }
     if (!targetRequest.helper_id || helperId !== targetRequest.helper_id) {
       return res.status(400).json({ error: "helperId must match the request's assigned helper" });
+    }
+    // Same voluntary-contact rule as the wallet tip: a blocked pair must
+    // not start a new tip. An already-paid tip still credits in the
+    // webhook — money already taken is never withheld by a later block.
+    if (await isBlockedBetween(req.authenticatedUserId!, targetRequest.helper_id)) {
+      return res.status(403).json({ error: "Messaging is blocked between these accounts." });
     }
   } else if (effectivePaymentType === "pay_it_forward") {
     if (!targetRequest.helper_id || (helperId != null && helperId !== targetRequest.helper_id)) {

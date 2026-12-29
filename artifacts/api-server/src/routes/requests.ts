@@ -2662,6 +2662,14 @@ router.post("/requests/:id/tip-wallet", requireAuth, requireApproved, async (req
     return res.status(409).json({ error: "Tips are only allowed after the helper has arrived or the request is complete" });
   }
 
+  // A tip is voluntary new contact (money + realtime frame naming the
+  // tipper), not owed helper pay, so a blocked pair must not use it to
+  // reach each other. Lookup failure throws, failing closed before any
+  // wallet movement.
+  if (await isBlockedBetween(callerId, request.helper_id)) {
+    return res.status(403).json({ error: "Messaging is blocked between these accounts." });
+  }
+
   const tipDollars = tip_amount_cents / 100;
 
   let txFailed = false;

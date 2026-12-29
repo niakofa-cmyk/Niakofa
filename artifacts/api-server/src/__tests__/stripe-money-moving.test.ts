@@ -78,6 +78,7 @@ jest.unstable_mockModule("@workspace/db", () => ({
   diasporaHubsTable: { id: "id" },
   diasporaHubPledgesTable: { id: "id" },
   governmentRequestFundingTable: { id: "id", request_id: "request_id", status: "status", amount: "amount" },
+  directMessageBlocksTable: { blocker_id: "blocker_id", blocked_id: "blocked_id" },
 }));
 
 jest.unstable_mockModule("drizzle-orm", () => ({
