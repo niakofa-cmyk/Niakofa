@@ -45,4 +45,22 @@ describe("audio circle blocked-host privacy", () => {
     );
     expect(audioCircles).toContain("!blockedRecipientIds.has(id)");
   });
+
+  it("hides blocked-pair participants and joined/reaction frames in a shared room", () => {
+    // Participant rows carry name/avatar/role, so circle detail, session
+    // detail, and the join response all filter blocked pairs for the
+    // viewer (own row exempt via counterpart handling in the helper).
+    expect(audioCircles).toContain("async function visibleParticipants");
+    expect(audioCircles).toContain("await visibleParticipants(");
+    expect(audioCircles).toContain(
+      "participants: await visibleParticipants(activeParticipants, userId)",
+    );
+    // Frames naming the actor skip recipients in a blocked pair with them.
+    expect(audioCircles).toContain(
+      "await recipientsNotBlockedWith(otherUserIds, userId)",
+    );
+    expect(audioCircles).toContain(
+      "await recipientsNotBlockedWith(activeParticipants.map(p => p.user_id), userId)",
+    );
+  });
 });

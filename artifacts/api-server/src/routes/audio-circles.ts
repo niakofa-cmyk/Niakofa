@@ -103,6 +103,30 @@ async function getActiveParticipants(sessionId: number) {
     .limit(MAX_PARTICIPANTS_PER_QUERY);
 }
 
+/**
+ * Participant rows carry name/avatar/role. Join bars a blocked host and
+ * chat already hides blocked pairs, but a pair can block mid-session or
+ * share a third party's room — the participant list must not keep
+ * exposing the other side. The viewer's own row always stays; a lookup
+ * failure throws so callers fail closed with no identities.
+ */
+async function visibleParticipants<T extends { user_id: number }>(
+  participants: T[],
+  viewerId: number,
+): Promise<T[]> {
+  const blockedIds = await blockedUserIdsAgainst(
+    participants.map((participant) => participant.user_id),
+    [viewerId],
+  );
+  return participants.filter((participant) => !blockedIds.has(participant.user_id));
+}
+
+/** Realtime recipients for a frame naming `actorId`, minus blocked pairs. */
+async function recipientsNotBlockedWith(userIds: number[], actorId: number): Promise<number[]> {
+  const blockedIds = await blockedUserIdsAgainst(userIds, [actorId]);
+  return userIds.filter((id) => !blockedIds.has(id));
+}
+
 async function getActiveParticipantCounts(
   sessionIds: number[]
 ): Promise<Map<number, { speaker_count: number; listener_count: number }>> {
@@ -563,7 +587,10 @@ router.get("/audio-circles/:id", requireAuth, requireApproved, generalApiLimiter
     return res.json({ circle, live_session: null, participants: [] });
   }
 
-  const participants = await getActiveParticipants(live.id);
+  const participants = await visibleParticipants(
+    await getActiveParticipants(live.id),
+    req.authenticatedUserId!,
+  );
   return res.json({ circle, live_session: live, participants });
 });
 
@@ -583,7 +610,10 @@ router.get("/audio-circle-sessions/:id", requireAuth, requireApproved, generalAp
   }
 
   const [circle] = await db.select().from(audioCirclesTable).where(eq(audioCirclesTable.id, session.circle_id)).limit(1);
-  const participants = await getActiveParticipants(sessionId);
+  const participants = await visibleParticipants(
+    await getActiveParticipants(sessionId),
+    req.authenticatedUserId!,
+  );
 
   return res.json({ session, circle: circle ?? null, participants });
 });
@@ -755,12 +785,15 @@ router.post("/audio-circle-sessions/:id/join", requireAuth, requireApproved, gen
   const activeParticipants = await getActiveParticipants(sessionId);
   const otherUserIds = activeParticipants.map(p => p.user_id).filter(id => id !== userId);
 
-  sendToCircleParticipants(otherUserIds, {
+  sendToCircleParticipants(await recipientsNotBlockedWith(otherUserIds, userId), {
     type: "circle_participant_joined",
     payload: { session_id: sessionId, user_id: userId, name: user?.name, avatar_url: user?.avatar_url, role: participant.role },
   });
 
-  return res.json({ participant, participants: activeParticipants });
+  return res.json({
+    participant,
+    participants: await visibleParticipants(activeParticipants, userId),
+  });
 });
 
 // POST /audio-circle-sessions/:id/leave — listener leaves; host leaving starts
@@ -1293,10 +1326,13 @@ router.post("/audio-circle-sessions/:id/react", requireAuth, requireApproved, ge
   if (!participant) return res.status(403).json({ error: "You're not in this session" });
 
   const activeParticipants = await getActiveParticipants(sessionId);
-  sendToCircleParticipants(activeParticipants.map(p => p.user_id), {
-    type: "circle_reaction",
-    payload: { session_id: sessionId, user_id: userId, emoji: parsed.data.emoji },
-  });
+  sendToCircleParticipants(
+    await recipientsNotBlockedWith(activeParticipants.map(p => p.user_id), userId),
+    {
+      type: "circle_reaction",
+      payload: { session_id: sessionId, user_id: userId, emoji: parsed.data.emoji },
+    },
+  );
   return res.json({ ok: true });
 });
 
