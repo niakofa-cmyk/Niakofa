@@ -270,4 +270,15 @@ describe("blocked-pair request discovery", () => {
     // Bar runs before any story rows / creator header are returned.
     expect(creator.indexOf("isBlockedBetween")).toBeLessThan(creator.indexOf("creator: { id: creator.id"));
   });
+
+  it("hides recurring matched helpers from blocked pairs", async () => {
+    const recurring = await fs.readFile(new URL("../routes/recurring.ts", import.meta.url), "utf8");
+    const matched = recurring.slice(recurring.indexOf('"/recurring/matched-helpers"'));
+    // Helper profile query excludes blocked pairs and the caller themself
+    // before name/bio/city/distance/availability are returned.
+    expect(matched).toContain("blockedAuthorExclusion(userId, usersTable.id)");
+    expect(matched).toContain("ne(usersTable.id, userId)");
+    expect(matched.indexOf("blockedAuthorExclusion"))
+      .toBeLessThan(matched.indexOf("distance_miles"));
+  });
 });

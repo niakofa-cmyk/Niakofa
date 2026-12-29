@@ -10,7 +10,7 @@ import { isHelperAvailableNow } from "../lib/matching";
 import { fuzzHelperCoords } from "../lib/helper-tracking";
 import { requireAuth, requireApproved } from "../middlewares/auth";
 import { db, recurringRequestsTable, requestsTable, usersTable, helperAvailabilityTable, userSettingsTable } from "@workspace/db";
-import { eq, and, desc, lte, inArray, sql } from "drizzle-orm";
+import { eq, and, desc, lte, inArray, ne, sql } from "drizzle-orm";
 import { logger } from "../lib/logger";
 import { getUnrestrictedPoolBalance, isPoolEnabled } from "../lib/community-pool";
 import { checkPifReserve } from "../lib/pool-reserve";
@@ -22,6 +22,7 @@ import { CURRENT_TOS_VERSION } from "../lib/tos-waiver";
 import { moderateRequestText, moderationStorage, isHeldRequestModeration } from "../lib/post-moderation";
 import { recordContentModerationEvent } from "../lib/content-moderation-audit";
 import { recurringOwnerMayFire } from "../lib/recurring-owner-gate";
+import { blockedAuthorExclusion } from "../lib/user-blocks";
 
 export { computeNextFireAt };
 import { z } from "zod";
@@ -425,6 +426,12 @@ router.get("/recurring/matched-helpers", requireAuth, requireApproved, async (re
       eq(usersTable.helper_status, "approved"),
       eq(usersTable.is_suspended, false),
       eq(usersTable.deletion_status, "active"),
+      // A blocked pair (either direction) must not surface here: the payload
+      // carries name, bio, skills, city, fuzzed distance, and availability,
+      // and claim/matching into a session is already barred for the pair.
+      // The caller is never their own matched helper either.
+      ne(usersTable.id, userId),
+      blockedAuthorExclusion(userId, usersTable.id),
       inArray(usersTable.id, eligibleHelperIds.slice(0, 200))
     ));
 
