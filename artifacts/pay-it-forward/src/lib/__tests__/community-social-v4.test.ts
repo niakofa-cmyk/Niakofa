@@ -55,6 +55,7 @@ const people = fs.readFileSync(path.join(__dirname, "../../components/community/
 const peopleStyles = fs.readFileSync(path.join(__dirname, "../../components/community/CommunityHomeView.css"), "utf8");
 const exchange = fs.readFileSync(path.join(__dirname, "../../components/community/CommunityExchangeView.tsx"), "utf8");
 const exchangeStyles = fs.readFileSync(path.join(__dirname, "../../components/community/community-exchange-view.css"), "utf8");
+const profileStyles = fs.readFileSync(path.join(__dirname, "../../pages/profile.css"), "utf8");
 const localeUtils = fs.readFileSync(path.join(__dirname, "../locale-utils.ts"), "utf8");
 const app = fs.readFileSync(path.join(__dirname, "../../App.tsx"), "utf8");
 
@@ -126,6 +127,15 @@ describe("Community Social V4 view boundaries", () => {
     assert.match(exchangeStyles, /\.nia-exchange__pill--need \{[^}]*var\(--river-clay\)/s);
     assert.match(exchangeStyles, /\.nia-exchange__pill--offer \{[^}]*var\(--river-green\)/s);
     assert.match(exchangeStyles, /html\.dark \.nia-exchange \[data-testid="button-create-listing"\]/);
+  });
+
+  test("Profile carries redesign slice 5 river styling from the master boards", () => {
+    assert.match(profile, /RiverPatternBand className="nk-river-pattern-band nk-river-pattern-band--profile-hero"/);
+    assert.match(profileStyles, /Redesign slice 5/);
+    assert.match(profileStyles, /\.nia-profile \{ font-family: var\(--river-body\); \}/);
+    assert.match(profileStyles, /\.nia-profile__tabs button\[aria-current="page"\] \{ background: var\(--river-deep\);/);
+    assert.match(profileStyles, /html\.dark \.nia-profile__tabs button\[aria-current="page"\] \{ background: var\(--river-mist\);/);
+    assert.match(profileStyles, /\.nia-profile \.text-destructive \{ color: var\(--river-error\); \}/);
   });
 
   test("Global Village Home actions and cards use live endpoints and existing routes", () => {

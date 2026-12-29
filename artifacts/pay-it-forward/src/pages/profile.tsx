@@ -36,6 +36,7 @@ import { useCivicResources } from "@/hooks/useCivicResources";
 import { usePoolHistoryRefresh } from "@/lib/usePoolHistoryRefresh";
 import { CommunityPoolFinancialBreakdown } from "@/components/CommunityPoolFinancialBreakdown";
 import { ColorModeSwitch } from "@/components/appearance/ColorModeSwitch";
+import { RiverPatternBand } from "@/components/community/RiverPatternBand";
 import { k, useBasics } from "@/lib/basics";
 
 type ProfileTab = "overview" | "history" | "settings";
@@ -1349,7 +1350,8 @@ export default function ProfileScreen() {
         {/* ── OVERVIEW TAB ── */}
         {tab === "overview" && (
           <>
-            <div className="nia-profile__hero flex items-center gap-4 p-5">
+            <div className="nia-profile__hero flex items-center gap-4 p-5 pb-8">
+              <RiverPatternBand className="nk-river-pattern-band nk-river-pattern-band--profile-hero" />
               <div className="relative">
                 <button onClick={handleAvatarClick} className="relative group rounded-full" title={translate(k("Change profile photo"))} aria-label={translate(k("Change profile photo"))}>
                   <div className="nia-profile__avatar w-20 h-20 rounded-full border-4 flex items-center justify-center overflow-hidden">

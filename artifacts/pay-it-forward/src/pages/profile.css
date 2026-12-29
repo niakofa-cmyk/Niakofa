@@ -312,3 +312,93 @@ html:not(.dark) .nia-profile {
 
 html:not(.dark) .nia-profile .text-destructive { color: #b4232f; }
 .dark .nia-profile .text-destructive { color: #ff7b80; }
+/* Redesign slice 5 — Profile joins the river system, from the saved
+   light/dark master boards + pattern (~/workspace/niakofa-brand/redesign:
+   light/dark screens, master-light/master-dark boards, pattern).
+   Eight approved colors + Error only, via --river-* tokens; Fraunces
+   headings, Inter body; pattern-band framing at the hero bottom as in
+   the board phone outlines (global pattern top frame ships separately);
+   Earth Clay stays Need-only, River Green Offer/success-only, generic
+   actions Deep Flow, Error true errors only. Mist/Cyan never small
+   text on Warm Cream. */
+.nia-profile { font-family: var(--river-body); }
+.nia-profile :is(h2, h3) { font-family: var(--river-display); letter-spacing: -.03em; }
+.nk-river-pattern-band--profile-hero { position: absolute; right: 0; bottom: 0; left: 0; }
+html:not(.dark) .nia-profile {
+  --profile-ink: var(--river-navy);
+  --profile-muted: var(--river-deep);
+  --profile-paper: var(--river-cream);
+  --profile-card: var(--river-cream);
+  --profile-line: color-mix(in srgb, var(--river-deep) 18%, transparent);
+  --profile-link: var(--river-deep);
+  --profile-blue: var(--river-deep);
+  --profile-green: var(--river-teal);
+  --profile-orange: var(--river-deep);
+  --profile-pink: var(--river-teal);
+  background:
+    radial-gradient(ellipse at 92% 0%, color-mix(in srgb, var(--river-mist) 26%, transparent), transparent 24rem),
+    var(--river-cream);
+  color: var(--river-navy);
+}
+.nia-profile__hero {
+  color: var(--river-cream);
+  background:
+    radial-gradient(ellipse at 95% 0%, color-mix(in srgb, var(--river-cyan) 18%, transparent), transparent 38%),
+    linear-gradient(120deg, var(--river-navy) 0%, var(--river-deep) 100%);
+  border: 1px solid color-mix(in srgb, var(--river-mist) 24%, transparent);
+  border-radius: 1.3rem .8rem 1.3rem .8rem;
+}
+.nia-profile__hero::after { border-color: color-mix(in srgb, var(--river-mist) 22%, transparent); }
+.nia-profile__hero .nia-profile__identity { color: var(--river-cream); }
+.nia-profile__hero .nia-profile__eyebrow,
+.nia-profile__hero .text-primary { color: var(--river-mist); }
+.nia-profile__hero .text-muted-foreground { color: var(--river-mist); }
+.nia-profile__hero .nia-profile__avatar {
+  background: var(--river-deep);
+  border-color: var(--river-teal);
+  color: var(--river-cream);
+}
+html:not(.dark) .nia-profile :is(.nia-profile__stat, .nia-profile__panel, .nia-profile__heritage-link, .nia-profile__appearance, .nia-profile__account-details) {
+  border: 1px solid color-mix(in srgb, var(--river-deep) 18%, transparent);
+  background: var(--river-cream);
+  color: var(--river-navy);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--river-navy) 6%, transparent);
+}
+html:not(.dark) .nia-profile__heritage-link:hover { border-color: var(--river-teal); }
+.nia-profile__avatar, .nia-profile__heritage-mark {
+  background: color-mix(in srgb, var(--river-teal) 12%, var(--profile-card));
+  border-color: color-mix(in srgb, var(--river-teal) 32%, var(--profile-card));
+  color: var(--river-teal);
+}
+.nia-profile__tabs button[aria-current="page"] { background: var(--river-deep); color: var(--river-cream); }
+html:not(.dark) .nia-profile .text-muted-foreground { color: var(--river-deep); }
+html:not(.dark) .nia-profile .text-primary, html:not(.dark) .nia-profile__eyebrow { color: var(--river-deep); }
+.nia-profile .text-destructive { color: var(--river-error); }
+.nia-profile :is(button, a, input, [role="switch"]):focus-visible {
+  outline: 3px solid var(--river-deep);
+  outline-offset: 3px;
+}
+html.dark .nia-profile {
+  --profile-ink: var(--river-cream);
+  --profile-muted: var(--river-mist);
+  --profile-paper: var(--river-navy);
+  --profile-card: var(--river-navy);
+  --profile-line: color-mix(in srgb, var(--river-mist) 24%, transparent);
+  --profile-link: var(--river-mist);
+  --profile-blue: var(--river-mist);
+  --profile-green: var(--river-teal);
+  --profile-orange: var(--river-mist);
+  --profile-pink: var(--river-teal);
+  background:
+    radial-gradient(ellipse at 92% 0%, color-mix(in srgb, var(--river-cyan) 14%, transparent), transparent 24rem),
+    var(--river-navy);
+  color: var(--river-cream);
+}
+html.dark .nia-profile :is(.nia-profile__stat, .nia-profile__panel, .nia-profile__heritage-link, .nia-profile__appearance, .nia-profile__account-details) {
+  border: 1px solid color-mix(in srgb, var(--river-mist) 24%, transparent);
+  background: var(--river-navy);
+  color: var(--river-cream);
+}
+html.dark .nia-profile .text-muted-foreground, html.dark .nia-profile .text-primary { color: var(--river-mist); }
+html.dark .nia-profile__tabs button[aria-current="page"] { background: var(--river-mist); color: var(--river-navy); }
+html.dark .nia-profile :is(button, a, input, [role="switch"]):focus-visible { outline-color: var(--river-mist); }
