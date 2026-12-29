@@ -28,6 +28,7 @@ import { isActiveApprovedAdmin } from "./admin-standing";
 import { buildWsOriginAllowlist, isWsOriginAllowed } from "./ws-origin";
 import { sanitizeRealtimeBroadcastPayload, sanitizeTargetedRealtimePayload } from "./helper-tracking";
 import { blockedUserIdsAgainst, isBlockedBetween, requestChatCounterpartId } from "./user-blocks";
+import { socketKeysToClose, type RevalidationUserRow, type SocketAuthRecord } from "./ws-token-revalidation";
 import {
   createUnifiedEvent,
   persistUnifiedEvent,
@@ -849,6 +850,59 @@ const socketAlive       = new WeakMap<WebSocket, boolean>();
 // broadcast() uses this to skip unauthenticated sockets.
 const authenticatedSockets = new WeakSet<WebSocket>();
 
+// Auth record per registered socket, revalidated periodically (below) so
+// logout / password change / suspension / denial / deletion / token expiry
+// close live sockets instead of leaving realtime open indefinitely.
+const socketAuth = new Map<WebSocket, SocketAuthRecord>();
+const REVALIDATE_EVERY_HEARTBEATS = 2; // 30s heartbeat -> ~60s revalidation
+let heartbeatCount = 0;
+let revalidationInFlight = false;
+
+/** Immediately close every realtime socket for a user (revocation hook). */
+export function disconnectUserSockets(userId: number, reason = "Session revoked"): number {
+  const sockets = userSockets.get(userId);
+  if (!sockets || sockets.size === 0) return 0;
+  let closed = 0;
+  for (const socket of [...sockets]) {
+    socketAuth.delete(socket);
+    try { socket.close(1008, reason); closed++; } catch { /* already closing */ }
+  }
+  return closed;
+}
+
+async function revalidateSocketAuth(): Promise<void> {
+  if (revalidationInFlight || socketAuth.size === 0) return;
+  revalidationInFlight = true;
+  try {
+    const userIds = [...new Set([...socketAuth.values()].map((a) => a.userId))];
+    const rows = await db.select({
+      id: usersTable.id,
+      approval_status: usersTable.approval_status,
+      token_version: usersTable.token_version,
+      is_suspended: usersTable.is_suspended,
+      trust_score: usersTable.trust_score,
+      deletion_status: usersTable.deletion_status,
+    }).from(usersTable).where(inArray(usersTable.id, userIds));
+    const rowsById = new Map<number, RevalidationUserRow>(rows.map((r) => [r.id, r]));
+    for (const socket of socketKeysToClose(socketAuth, rowsById, Date.now())) {
+      const auth = socketAuth.get(socket);
+      socketAuth.delete(socket);
+      logger.info({ userId: auth?.userId }, "WS: closing socket — auth revalidation failed");
+      try { socket.close(1008, "Session revoked"); } catch { /* already closing */ }
+    }
+  } catch (err) {
+    // Fail closed: if standing cannot be verified, realtime does not stay
+    // open on unverifiable credentials. Clients reconnect and re-register.
+    logHandledFailure("ws.auth-revalidation", err);
+    for (const socket of [...socketAuth.keys()]) {
+      socketAuth.delete(socket);
+      try { socket.close(1011, "Authentication revalidation unavailable"); } catch { /* already closing */ }
+    }
+  } finally {
+    revalidationInFlight = false;
+  }
+}
+
 function getClientIp(req: IncomingMessage): string {
   const fwd = req.headers["x-forwarded-for"];
   if (fwd) return (Array.isArray(fwd) ? fwd[0] : fwd).split(",")[0]!.trim();
@@ -875,6 +929,8 @@ export function initWebSocketServer(server: HttpServer): WebSocketServer {
       socketAlive.set(client, false); // reset; must pong before next cycle
       client.ping();
     });
+    heartbeatCount++;
+    if (heartbeatCount % REVALIDATE_EVERY_HEARTBEATS === 0) void revalidateSocketAuth();
   }, HEARTBEAT_INTERVAL_MS);
 
   wss.on("connection", (socket: WebSocket, req: IncomingMessage) => {
@@ -975,6 +1031,11 @@ export function initWebSocketServer(server: HttpServer): WebSocketServer {
             if (valid && verifiedId === userId && currentUser && inGoodStanding
               && tokenVersion !== undefined && tokenVersion === currentUser.token_version) {
               registeredUserId = userId;
+              socketAuth.set(socket, {
+                userId,
+                tokenVersion,
+                expiresAt: Number.parseInt(token.split(".")[1] ?? "", 10),
+              });
               // Mark socket as authenticated so broadcast() includes it and the
               // auth timeout doesn't fire. Must be set before any broadcast call.
               authenticatedSockets.add(socket);
@@ -1316,6 +1377,7 @@ export function initWebSocketServer(server: HttpServer): WebSocketServer {
         ipLastConnectTime.delete(ip);
       }
       socketAlive.delete(socket);
+      socketAuth.delete(socket);
 
       if (registeredUserId !== null) {
         const sockets = userSockets.get(registeredUserId);

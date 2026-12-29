@@ -11,7 +11,7 @@ import { requireAuth } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/authz";
 import { adminLimiter, authLimiter, generalApiLimiter } from "../middlewares/rate-limit";
 import { logger } from "../lib/logger";
-import { broadcast, sendToUser } from "../lib/ws-hub";
+import { broadcast, disconnectUserSockets, sendToUser } from "../lib/ws-hub";
 import { getSystemSettings, setSystemSettings, getUserById } from "../lib/db-helpers";
 import { cacheGet, cacheSet } from "../lib/cache";
 import { requestNia } from "../lib/nia-client";
@@ -394,6 +394,7 @@ router.post("/admin/users/:id/suspend", requireAuth, requireAdmin(), adminLimite
     .returning({ id: usersTable.id, name: usersTable.name, is_suspended: usersTable.is_suspended });
 
   if (!user) return res.status(404).json({ error: "User not found" });
+  disconnectUserSockets(userId, "Account suspended");
   return res.json({ ok: true, user });
 });
 

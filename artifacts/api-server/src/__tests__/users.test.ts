@@ -133,6 +133,7 @@ jest.unstable_mockModule("../lib/ws-hub.js", () => ({
   sendToUser: jest.fn(),
   sendToRequestParticipants: jest.fn(),
   sendToUsers: jest.fn(),
+  disconnectUserSockets: jest.fn().mockReturnValue(0),
   isUserOnline: jest.fn().mockReturnValue(false),
   getConnectedUserIds: jest.fn().mockReturnValue([]),
   getHubMetrics: jest.fn().mockReturnValue({}),

@@ -84,7 +84,7 @@ jest.unstable_mockModule("../middlewares/authz.js", () => ({
 jest.unstable_mockModule("../middlewares/rate-limit.js", () => ({
   adminLimiter: (_req: express.Request, _res: express.Response, next: express.NextFunction) => next(),
 }));
-jest.unstable_mockModule("../lib/ws-hub.js", () => ({ broadcast: jest.fn() }));
+jest.unstable_mockModule("../lib/ws-hub.js", () => ({ broadcast: jest.fn(), disconnectUserSockets: jest.fn().mockReturnValue(0) }));
 jest.unstable_mockModule("../lib/logger.js", () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));

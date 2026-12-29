@@ -165,6 +165,7 @@ jest.unstable_mockModule("../src/lib/ws-hub.js", () => ({
   broadcastRequestEvent: jest.fn(),
   sendToRequestParticipants: jest.fn(),
   sendToUsers: jest.fn(),
+  disconnectUserSockets: jest.fn(),
 }));
 
 jest.unstable_mockModule("../src/lib/logger.js", () => ({

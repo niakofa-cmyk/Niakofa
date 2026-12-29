@@ -20,7 +20,7 @@ import {
   CreateScheduledPaymentBody,
   GetScheduledPaymentsParams,
 } from "@workspace/api-zod";
-import { broadcast, sendToUsers } from "../lib/ws-hub";
+import { broadcast, disconnectUserSockets, sendToUsers } from "../lib/ws-hub";
 import { exactLocationTargets, TRACKING_ACTIVE_STATUSES } from "../lib/helper-tracking";
 import { authLimiter, gpsLimiter, adminLimiter } from "../middlewares/rate-limit";
 import { requireAuth, requireApproved } from "../middlewares/auth";
@@ -506,6 +506,7 @@ router.post(["/users/set-initial-password", "/users/reset-password"], authLimite
     .where(eq(usersTable.id, user.id))
     .returning();
 
+  disconnectUserSockets(updated.id, "Password changed");
   const token = signTokenById(updated.id, updated.token_version);
   const safeUser = stripSensitiveUserFields(updated);
   return res.json({ user: await sessionUser(safeUser), token });
@@ -551,6 +552,7 @@ router.post("/users/:id/change-password", requireAuth, resolveMeParam, requireOw
     .where(eq(usersTable.id, id))
     .returning();
 
+  disconnectUserSockets(updatedPw.id, "Password changed");
   const pwToken = signTokenById(updatedPw.id, updatedPw.token_version);
   const { password_hash: _ph3, is_disposable_test_account: _disposableTestAccount, ...safePwUser } = updatedPw;
   return res.json({ user: await sessionUser(safePwUser), token: pwToken });
@@ -1606,12 +1608,14 @@ router.patch("/users/:id/moderation", requireAuth, requireAdmin(), adminLimiter,
     // same event the manual "go offline" toggle sends so every open map
     // drops the marker immediately.
     broadcast({ type: "helper_offline", payload: { id: userId } });
+    disconnectUserSockets(userId, "Account suspended");
   } else if (action === "suspend") {
     // Soft suspension
     await db.update(usersTable)
       .set({ is_suspended: true, suspended_at: new Date(), suspended_reason: req.body.reason ?? "Suspended by admin", helper_mode_active: false, token_version: sql`${usersTable.token_version} + 1` })
       .where(eq(usersTable.id, userId));
     broadcast({ type: "helper_offline", payload: { id: userId } });
+    disconnectUserSockets(userId, "Account suspended");
   } else {
     // Reduce trust score by 10 for a warning
     await db.update(usersTable)
@@ -1676,6 +1680,7 @@ router.post("/users/:id/logout", requireAuth, resolveMeParam, requireOwnership()
   await db.update(usersTable)
     .set({ token_version: sql`${usersTable.token_version} + 1` })
     .where(eq(usersTable.id, userId));
+  disconnectUserSockets(userId, "Logged out");
   return res.json({ ok: true });
 });
 

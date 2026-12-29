@@ -11,7 +11,7 @@ import {
 import { eq, and, desc, sql, inArray, isNotNull, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
-import { broadcast } from "../lib/ws-hub";
+import { broadcast, disconnectUserSockets } from "../lib/ws-hub";
 import { logger } from "../lib/logger";
 import { requireAuth } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/authz";
@@ -485,6 +485,7 @@ router.patch("/reports/:id/review", requireAuth, requireAdmin(), adminLimiter, a
             helper_mode_active: false,
             token_version: sql`${usersTable.token_version} + 1`,
           }).where(eq(usersTable.id, listing.seller_id));
+          disconnectUserSockets(listing.seller_id, "Account suspended");
         }
       }
 
