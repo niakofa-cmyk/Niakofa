@@ -9,7 +9,7 @@ import { logger } from "../lib/logger";
 import { adminLimiter, generalApiLimiter } from "../middlewares/rate-limit";
 import { sendPushToUser } from "./push";
 import { toPublicBusiness, toBusinessMemberView } from "../lib/business-public";
-import { blockedAuthorExclusion, blockedUserIdsAgainst, isBlockedBetween } from "../lib/user-blocks";
+import { blockedAuthorExclusion, blockedUserIdsAgainst, filterOutBlockedRows, isBlockedBetween } from "../lib/user-blocks";
 
 const router = Router();
 
@@ -440,6 +440,25 @@ router.post("/businesses/:id/members/:memberId/accept", requireAuth, requireAppr
   return res.json(updated);
 });
 
+/**
+ * Business request rows expose the requester's id, name, title, and amount.
+ * A blocked pair must not see each other's rows on the business dashboard
+ * or the owner approval queue — claim/discovery already bar blocked pairs,
+ * so leaving these lists unfiltered would defeat the block. The caller's
+ * own rows stay (blockedUserIdsAgainst never returns the counterpart).
+ * The lookup throws on failure, so callers fail closed with no rows.
+ */
+async function visibleBusinessRequestRows<T extends { requester_id: number }>(
+  rows: T[],
+  callerId: number,
+): Promise<T[]> {
+  const blockedIds = await blockedUserIdsAgainst(
+    rows.map((row) => row.requester_id),
+    [callerId],
+  );
+  return filterOutBlockedRows(rows, (row) => row.requester_id, blockedIds);
+}
+
 // ── GET /businesses/:id/requests — owner dashboard of all business requests ─────
 router.get("/businesses/:id/requests", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const callerId = req.authenticatedUserId!;
@@ -465,7 +484,7 @@ router.get("/businesses/:id/requests", requireAuth, requireApproved, generalApiL
     .where(eq(requestsTable.business_id, businessId))
     .orderBy(requestsTable.created_at);
 
-  return res.json(rows);
+  return res.json(await visibleBusinessRequestRows(rows, callerId));
 });
 
 // ── GET /businesses/:id/pending-requests — staff posts awaiting owner approval ──
@@ -498,7 +517,7 @@ router.get("/businesses/:id/pending-requests", requireAuth, requireApproved, gen
     )
     .orderBy(requestsTable.created_at);
 
-  return res.json(rows);
+  return res.json(await visibleBusinessRequestRows(rows, callerId));
 });
 
 // ── PATCH /businesses/:id/requests/:requestId/approve — owner approve/reject ─────
@@ -536,6 +555,15 @@ router.patch("/businesses/:id/requests/:requestId/approve", requireAuth, require
     .limit(1);
 
   if (!request) return res.status(404).json({ error: "Pending request not found." });
+
+  // A block in either direction bars owner action on the request: approving
+  // would push the request title to a blocked requester and open their post
+  // to helpers, and acting on it at all confirms the post exists. Same
+  // generic 404 as no pending request, so no block is revealed. The check
+  // throws on lookup failure, failing closed before any update or push.
+  if (await isBlockedBetween(callerId, request.requester_id)) {
+    return res.status(404).json({ error: "Pending request not found." });
+  }
 
   if (action === "reject") {
     await db

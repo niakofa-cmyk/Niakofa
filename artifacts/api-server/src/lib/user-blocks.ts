@@ -161,6 +161,22 @@ export function blockedIdsFromBlockRows(
 }
 
 /**
+ * Row-scope blocked-pair filter: drop rows whose owning user is in the
+ * blocked set. Rows with no owning user (e.g. a left-join miss) carry no
+ * identity and stay. Pure; exported for tests.
+ */
+export function filterOutBlockedRows<T>(
+  rows: readonly T[],
+  rowUserId: (row: T) => number | null | undefined,
+  blockedIds: ReadonlySet<number>,
+): T[] {
+  return rows.filter((row) => {
+    const id = rowUserId(row);
+    return id == null || !blockedIds.has(id);
+  });
+}
+
+/**
  * Per-counterpart view of blockedIdsFromBlockRows: for each counterpart,
  * which of `userIds` are in a blocked pair with them. Used when one shared
  * payload must be filtered differently per recipient (e.g. the leaderboard
