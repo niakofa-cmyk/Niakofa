@@ -193,6 +193,27 @@ describe("blocked-pair request discovery", () => {
     expect(decline).not.toContain("directMessageBlocksTable");
   });
 
+  it("keeps Exchange pickup pushes away from blocked pairs", async () => {
+    const exchange = await fs.readFile(new URL("../routes/community-exchange.ts", import.meta.url), "utf8");
+    // Stored notifications suppress blocked pairs centrally; the direct
+    // pickup pushes must apply the same either-direction check, fail
+    // closed on lookup error, and keep the actor's own completion push.
+    const helper = exchange.slice(
+      exchange.indexOf("async function pushToExchangeParticipant"),
+      exchange.indexOf("const listingSelect"),
+    );
+    expect(helper).toContain("await isBlockedBetween(actorId, recipientId)");
+    expect(helper).toContain("if (blocked) return;");
+    expect(helper).toContain("actorId !== recipientId");
+    expect(helper.indexOf("isBlockedBetween")).toBeLessThan(helper.indexOf("sendPushToUser(recipientId, payload)"));
+    // Every pickup push (create/accept/decline/cancel/confirm) goes
+    // through the helper; the only direct sendPushToUser left is the
+    // activity alert, whose candidate query already excludes blocks.
+    expect(exchange.match(/pushToExchangeParticipant\(/g)).toHaveLength(6);
+    expect(exchange.match(/sendPushToUser\(/g)).toHaveLength(2);
+    expect(exchange).toContain("activity_block.blocker_id");
+  });
+
   it("hides Story comments from blocked-pair authors", async () => {
     const lib = await fs.readFile(new URL("../lib/user-blocks.ts", import.meta.url), "utf8");
     expect(lib).toContain("export function blockedAuthorExclusion");

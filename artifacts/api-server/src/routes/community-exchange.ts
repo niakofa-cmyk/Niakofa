@@ -27,7 +27,7 @@ import { logger } from "../lib/logger";
 import { deleteAssetStrict } from "../lib/storage";
 import { isMediaPlatformV21Enabled } from "../lib/media-platform";
 import { mediaStorageKeys } from "../lib/media-cleanup";
-import { sendPushToUser } from "./push";
+import { sendPushToUser, type PushPayload } from "./push";
 import { createMessageNotification } from "../lib/message-notifications";
 import {
   exchangeNearbyCondition,
@@ -653,6 +653,38 @@ async function isBlockedBetween(firstUserId: number, secondUserId: number): Prom
     ))
     .limit(1);
   return Boolean(block);
+}
+
+/**
+ * Pickup-coordination push to the other participant. Stored notifications
+ * already suppress blocked pairs centrally (createMessageNotification), but
+ * these pushes called sendPushToUser directly, so a pair that blocked each
+ * other after the request was made still got decline/cancel/handoff pushes
+ * naming the timing of the other side's action. Route every pickup push
+ * through the same either-direction block check; the actor's own push
+ * (handoff completion) stays, and a failed lookup skips the push rather
+ * than delivering it (fail closed). Decline/cancel themselves stay open so
+ * either side can end a blocked request — only the push is suppressed.
+ */
+async function pushToExchangeParticipant(
+  actorId: number,
+  recipientId: number,
+  payload: PushPayload,
+): Promise<void> {
+  if (actorId !== recipientId) {
+    let blocked: boolean;
+    try {
+      blocked = await isBlockedBetween(actorId, recipientId);
+    } catch (error) {
+      logger.warn(
+        { errorName: error instanceof Error ? error.name : typeof error },
+        "community exchange: pickup push block check failed; push skipped",
+      );
+      return;
+    }
+    if (blocked) return;
+  }
+  await sendPushToUser(recipientId, payload);
 }
 
 const listingSelect = {
@@ -1396,7 +1428,7 @@ router.post("/community/exchange/listings/:id/pickup-requests", requireAuth, req
   }).catch((error) => {
     logger.warn({ errorName: error instanceof Error ? error.name : typeof error }, "community exchange: pickup request notification failed");
   });
-  void sendPushToUser(listing.seller_id, {
+  void pushToExchangeParticipant(userId, listing.seller_id, {
     title: "A neighbor wants to coordinate",
     body: `Someone responded to “${safeListingLabel(listing.title)}”. Open Exchange to review the request.`,
     notifType: "task_accepted",
@@ -1686,7 +1718,7 @@ router.post("/community/exchange/pickup-requests/:id/accept", requireAuth, requi
   }).catch((error) => {
     logger.warn({ errorName: error instanceof Error ? error.name : typeof error }, "community exchange: acceptance notification failed");
   });
-  void sendPushToUser(result.pickup_request.buyer_id, {
+  void pushToExchangeParticipant(userId, result.pickup_request.buyer_id, {
     title: "Your Exchange request was accepted",
     body: "Your neighbor accepted the coordination request. Open Exchange to confirm the handoff details.",
     notifType: "task_accepted",
@@ -1718,7 +1750,7 @@ router.post("/community/exchange/pickup-requests/:id/decline", requireAuth, requ
   }).catch((error) => {
     logger.warn({ errorName: error instanceof Error ? error.name : typeof error }, "community exchange: decline notification failed");
   });
-  void sendPushToUser(updated.buyer_id, {
+  void pushToExchangeParticipant(req.authenticatedUserId!, updated.buyer_id, {
     title: "Your Exchange request was declined",
     body: "This coordination request was declined. You can browse Exchange for other ways to connect with a neighbor.",
     notifType: "task_accepted",
@@ -1800,7 +1832,7 @@ router.post("/community/exchange/pickup-requests/:id/cancel", requireAuth, requi
   }).catch((error) => {
     logger.warn({ errorName: error instanceof Error ? error.name : typeof error }, "community exchange: cancellation notification failed");
   });
-  void sendPushToUser(otherParticipantId, {
+  void pushToExchangeParticipant(req.authenticatedUserId!, otherParticipantId, {
     title: "Exchange coordination was cancelled",
     body: result.listingAvailableAgain
       ? "The other participant cancelled this pickup coordination. The approved listing is available again."
@@ -1895,7 +1927,7 @@ router.post("/community/exchange/pickup-requests/:id/confirm-complete", requireA
         logger.warn({ errorName: error instanceof Error ? error.name : typeof error }, "community exchange: handoff notification failed");
       });
     }
-    void Promise.allSettled(result.notifyUserIds.map((participantId) => sendPushToUser(participantId, {
+    void Promise.allSettled(result.notifyUserIds.map((participantId) => pushToExchangeParticipant(userId, participantId, {
       title: result.awaiting_other_confirmation ? "Exchange handoff confirmation recorded" : "Exchange handoff completed",
       body: result.awaiting_other_confirmation
         ? "Your confirmation is recorded. The other participant still needs to confirm the handoff."
