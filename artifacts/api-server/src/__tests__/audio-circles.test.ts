@@ -90,6 +90,7 @@ jest.unstable_mockModule("@workspace/db", () => {
       user_id: "user_id", consented_at: "consented_at",
     },
     systemSettingsTable: { key: "key", value: "value" },
+    directMessageBlocksTable: { id: "id", blocker_id: "blocker_id", blocked_id: "blocked_id" },
   };
 });
 
@@ -1011,6 +1012,7 @@ describe("Audio Circles — room state resync (GET session)", () => {
           max_speakers: 13, host_disconnected_at: null,
         }])
       ) // session lookup
+      .mockImplementationOnce(() => Promise.resolve([])) // blocked-pair lookup (none)
       .mockImplementationOnce(() => Promise.resolve([{ id: 10, name: "Test Circle" }])) // circle lookup
       .mockImplementationOnce(() => Promise.resolve([
         { user_id: 7,  role: "host",     hand_raised: false, muted: false, name: "Host",    avatar_url: null },

@@ -34,6 +34,7 @@ import {
 } from "@workspace/db";
 import { eq, and, isNull, desc, asc, inArray, sql, or } from "drizzle-orm";
 import { requireAuth, requireApproved } from "../middlewares/auth";
+import { blockedUserIdsAgainst, isBlockedBetween } from "../lib/user-blocks";
 import { generalApiLimiter } from "../middlewares/rate-limit";
 import { normalizeCityKey, ensureNeighborhoodsForCity } from "./community-neighborhoods";
 import { getCuratedSpiralCity } from "../lib/curatedSpiralCatalog";
@@ -453,12 +454,16 @@ router.get("/audio-circles", requireAuth, requireApproved, generalApiLimiter, as
     ? await db.select({ id: usersTable.id, name: usersTable.name }).from(usersTable).where(inArray(usersTable.id, hostIds))
     : [];
   const hostNames = new Map(hosts.map((host) => [host.id, host.name]));
+  // A blocked pair must not see the other's live room (title, host name,
+  // topic) in discovery — join is barred below, so surfacing it would only
+  // defeat the block. The circle itself stays listed with no live session.
+  const blockedHostIds = await blockedUserIdsAgainst(hostIds, [userId]);
   const withLiveInfo = circles.map((circle) => {
     const neighborhood_geometry_status = circle.neighborhood_id == null
       ? "unconfigured" as const
       : getNeighborhoodGeometryStatus(circle);
     const live = liveByCircle.get(circle.id);
-    if (!live) return {
+    if (!live || (live.host_id != null && blockedHostIds.has(live.host_id))) return {
       ...circle,
       neighborhood_geometry_status,
       live_session: null,
@@ -553,6 +558,10 @@ router.get("/audio-circles/:id", requireAuth, requireApproved, generalApiLimiter
 
   const live = await getLiveSession(circleId);
   if (!live) return res.json({ circle, live_session: null, participants: [] });
+  if (live.host_id != null && live.host_id !== req.authenticatedUserId
+    && await isBlockedBetween(req.authenticatedUserId!, live.host_id)) {
+    return res.json({ circle, live_session: null, participants: [] });
+  }
 
   const participants = await getActiveParticipants(live.id);
   return res.json({ circle, live_session: live, participants });
@@ -568,6 +577,10 @@ router.get("/audio-circle-sessions/:id", requireAuth, requireApproved, generalAp
   if (!session) return res.status(404).json({ error: "Session not found" });
 
   if (session.status !== "live") return res.status(404).json({ error: "Session not found or no longer live" });
+  if (session.host_id != null && session.host_id !== req.authenticatedUserId
+    && await isBlockedBetween(req.authenticatedUserId!, session.host_id)) {
+    return res.status(404).json({ error: "Session not found or no longer live" });
+  }
 
   const [circle] = await db.select().from(audioCirclesTable).where(eq(audioCirclesTable.id, session.circle_id)).limit(1);
   const participants = await getActiveParticipants(sessionId);
@@ -648,8 +661,11 @@ router.post("/audio-circles/:id/start", requireAuth, requireApproved, generalApi
       .select({ user_id: audioCircleFollowsTable.user_id })
       .from(audioCircleFollowsTable)
       .where(eq(audioCircleFollowsTable.circle_id, circleId));
+    const blockedFollowerIds = await blockedUserIdsAgainst(
+      followers.map((f) => f.user_id), [hostId],
+    );
     for (const f of followers) {
-      if (f.user_id !== hostId) {
+      if (f.user_id !== hostId && !blockedFollowerIds.has(f.user_id)) {
         sendToUser(f.user_id, {
           type: "circle_went_live",
           payload: {
@@ -690,6 +706,11 @@ router.post("/audio-circle-sessions/:id/join", requireAuth, requireApproved, gen
       .where(and(eq(circleBlocksTable.host_id, session.host_id), eq(circleBlocksTable.blocked_user_id, userId)))
       .limit(1);
     if (block) return res.status(403).json({ error: "You have been blocked from this host's circles" });
+    // Account-wide block (either direction) also bars joining the other's
+    // live voice room; generic error does not confirm who blocked whom.
+    if (session.host_id !== userId && await isBlockedBetween(userId, session.host_id)) {
+      return res.status(403).json({ error: "This session is not available." });
+    }
   }
 
   const [existing] = await db
