@@ -111,4 +111,36 @@ describe("blocked-pair request discovery", () => {
     expect(post.indexOf("isBlockedBetween(authorId, attribution.helper_id)"))
       .toBeLessThan(post.indexOf("sendToUser("));
   });
+
+  it("hides blocked sellers' Exchange listings from list and detail", async () => {
+    const route = await fs.readFile(new URL("../routes/community-exchange.ts", import.meta.url), "utf8");
+    const list = route.slice(
+      route.indexOf('router.get("/community/exchange/listings",'),
+      route.indexOf('router.get("/community/exchange/listings/:id"'),
+    );
+    // Either-direction block exclusion against the seller; own listings exempt.
+    expect(list).toContain("mine ? undefined : sql`NOT EXISTS (");
+    expect(list).toContain("listing_block.blocker_id = ${userId} AND listing_block.blocked_id = ${exchangeListingsTable.seller_id}");
+    expect(list).toContain("listing_block.blocker_id = ${exchangeListingsTable.seller_id} AND listing_block.blocked_id = ${userId}");
+
+    const detail = route.slice(
+      route.indexOf('router.get("/community/exchange/listings/:id"'),
+      route.indexOf('router.post("/community/exchange/listings",'),
+    );
+    expect(detail).toContain("await isBlockedBetween(req.authenticatedUserId!, listing.seller_id)");
+    expect(detail).toContain('return res.status(404).json({ error: "Listing not found" });');
+    // Owner keeps access to their own listing.
+    expect(detail).toContain("!isOwner && (");
+
+    // Activity alerts and the weekly digest must not push a blocked
+    // seller's listing title/neighborhood either.
+    expect(route).toContain("activity_block.blocker_id = ${usersTable.id} AND activity_block.blocked_id = ${listing.seller_id}");
+    const scheduler = await fs.readFile(new URL("../lib/scheduler.ts", import.meta.url), "utf8");
+    const digest = scheduler.slice(
+      scheduler.indexOf("async function findExchangeDigestListings"),
+      scheduler.indexOf("async function processExchangeDigest"),
+    );
+    expect(digest.match(/digest_block\.blocker_id = \$\{recipient\.id\}/g)).toHaveLength(3);
+    expect(digest).toContain("digest_block.blocked_id = ${recipient.id}");
+  });
 });

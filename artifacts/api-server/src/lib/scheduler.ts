@@ -299,7 +299,7 @@ function haversineMiles(lat1: number, lng1: number, lat2: number, lng2: number):
 }
 
 async function findExchangeDigestListings(
-  recipient: { lat: number | null; lng: number | null; area: string | null },
+  recipient: { id: number; lat: number | null; lng: number | null; area: string | null },
   preferences: ExchangeDigestPreferences,
 ): Promise<ExchangeDigestListing[]> {
   let listings: ExchangeDigestListing[] = [];
@@ -318,6 +318,11 @@ async function findExchangeDigestListings(
         FROM exchange_listings
         WHERE status = 'active'
           AND moderation_status = 'approved'
+          AND NOT EXISTS (
+            SELECT 1 FROM direct_message_blocks digest_block
+            WHERE (digest_block.blocker_id = ${recipient.id} AND digest_block.blocked_id = exchange_listings.seller_id)
+               OR (digest_block.blocker_id = exchange_listings.seller_id AND digest_block.blocked_id = ${recipient.id})
+          )
           AND latitude IS NOT NULL
           AND longitude IS NOT NULL
           AND ST_DWithin(
@@ -344,6 +349,11 @@ async function findExchangeDigestListings(
         FROM exchange_listings
         WHERE status = 'active'
           AND moderation_status = 'approved'
+          AND NOT EXISTS (
+            SELECT 1 FROM direct_message_blocks digest_block
+            WHERE (digest_block.blocker_id = ${recipient.id} AND digest_block.blocked_id = exchange_listings.seller_id)
+               OR (digest_block.blocker_id = exchange_listings.seller_id AND digest_block.blocked_id = ${recipient.id})
+          )
           AND latitude BETWEEN ${recipient.lat - latDelta} AND ${recipient.lat + latDelta}
           AND longitude BETWEEN ${recipient.lng - lngDelta} AND ${recipient.lng + lngDelta}
         ORDER BY updated_at DESC, id DESC
@@ -366,6 +376,11 @@ async function findExchangeDigestListings(
       FROM exchange_listings
       WHERE status = 'active'
         AND moderation_status = 'approved'
+          AND NOT EXISTS (
+            SELECT 1 FROM direct_message_blocks digest_block
+            WHERE (digest_block.blocker_id = ${recipient.id} AND digest_block.blocked_id = exchange_listings.seller_id)
+               OR (digest_block.blocker_id = exchange_listings.seller_id AND digest_block.blocked_id = ${recipient.id})
+          )
         AND neighborhood = ${recipient.area.trim()}
       ORDER BY updated_at DESC, id DESC
       LIMIT 50

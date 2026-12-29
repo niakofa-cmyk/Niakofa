@@ -209,6 +209,12 @@ async function notifyExchangeActivity(listing: typeof exchangeListingsTable.$inf
       eq(usersTable.is_suspended, false),
       eq(usersTable.deletion_status, "active"),
       ne(usersTable.id, listing.seller_id),
+      // Blocked pairs must not be alerted to each other's new listings.
+      sql`NOT EXISTS (
+        SELECT 1 FROM direct_message_blocks activity_block
+        WHERE (activity_block.blocker_id = ${usersTable.id} AND activity_block.blocked_id = ${listing.seller_id})
+           OR (activity_block.blocker_id = ${listing.seller_id} AND activity_block.blocked_id = ${usersTable.id})
+      )`,
     ));
   // No row limit above: the selector filters by distance/area first, then
   // caps recipients, so nearby members are never cut off by distant ones.
@@ -733,6 +739,14 @@ router.get("/community/exchange/listings", requireAuth, requireApproved, general
     .innerJoin(usersTable, eq(usersTable.id, exchangeListingsTable.seller_id))
     .where(and(
       conditions,
+      // Blocked pairs must not discover each other's listings (seller,
+      // neighborhood, pickup notes, media), mirroring the Sparks feed.
+      // Own listings (mine) are exempt.
+      mine ? undefined : sql`NOT EXISTS (
+        SELECT 1 FROM direct_message_blocks listing_block
+        WHERE (listing_block.blocker_id = ${userId} AND listing_block.blocked_id = ${exchangeListingsTable.seller_id})
+           OR (listing_block.blocker_id = ${exchangeListingsTable.seller_id} AND listing_block.blocked_id = ${userId})
+      )`,
       listingType ? eq(exchangeListingsTable.listing_type, listingType) : undefined,
       resourceType ? eq(exchangeListingsTable.resource_type, resourceType) : undefined,
       locationCondition,
@@ -775,6 +789,7 @@ router.get("/community/exchange/listings/:id", requireAuth, requireApproved, gen
   const isOwner = listing?.seller_id === req.authenticatedUserId;
   if (!listing || (!isOwner && (
     listing.status !== "active" || listing.moderation_status !== "approved"
+    || await isBlockedBetween(req.authenticatedUserId!, listing.seller_id)
   ))) {
     return res.status(404).json({ error: "Listing not found" });
   }
