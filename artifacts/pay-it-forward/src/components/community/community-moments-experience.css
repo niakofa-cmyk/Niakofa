@@ -777,3 +777,136 @@
   height: auto;
   max-height: none;
 }
+
+
+/* Redesign slice 2 — Moments joins the river system (nav + Home were slice 1).
+   Eight approved colors + Error only, via the --river-* tokens; Fraunces
+   headings, Inter body; pattern banding at header/empty state; Clay is
+   Need-only and River Green Offer/success-only, so generic Moments actions
+   use Deep Flow. Mist/Cyan are never small text on Warm Cream. */
+.nia-moments {
+  font-family: var(--river-body);
+  color: var(--river-navy);
+}
+.nia-moments__river-header {
+  border-color: color-mix(in srgb, var(--river-deep) 18%, transparent);
+  background:
+    radial-gradient(ellipse at 92% 0%, color-mix(in srgb, var(--river-mist) 32%, transparent), transparent 42%),
+    var(--river-cream);
+  color: var(--river-navy);
+}
+.nia-moments__river-header h1 {
+  font-family: var(--river-display);
+  color: var(--river-navy);
+}
+.nia-moments__river-header > div > p:first-child { color: var(--river-deep); }
+.nia-moments__river-header > div > p:last-child { color: var(--river-deep); }
+.nk-river-pattern-band--moments-header {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+.nk-river-pattern-band--moments-empty {
+  width: min(12rem, 100%);
+  margin: 0 auto 1rem;
+  border-radius: 9999px;
+}
+.nia-moments__river-empty {
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--river-mist) 26%, transparent), transparent 65%),
+    var(--river-cream);
+  color: var(--river-navy);
+}
+.nia-moments__river-empty h2 { font-family: var(--river-display); }
+.nia-moments__river-empty p { color: var(--river-deep); }
+.nia-moments__river-empty svg { color: var(--river-teal); }
+.nia-moments [data-testid="card-weekly-moment-prompt"],
+.nia-moments [aria-label="Creator analytics"] {
+  border-color: color-mix(in srgb, var(--river-deep) 18%, transparent);
+  background: var(--river-cream);
+  color: var(--river-navy);
+}
+.nia-moments [data-testid="card-weekly-moment-prompt"] h2 { font-family: var(--river-display); }
+.nia-moments__feed-panel {
+  border-color: color-mix(in srgb, var(--river-deep) 22%, transparent);
+  background: var(--river-cream);
+}
+.nia-moments__feed-header {
+  border-bottom-color: color-mix(in srgb, var(--river-deep) 18%, transparent);
+  background: var(--river-cream);
+  color: var(--river-navy);
+}
+.nia-moments__feed-heading > p { font-family: var(--river-display); }
+.nia-moments--fullbleed { background: var(--river-navy); }
+.nia-moments--fullbleed .nia-moments__context {
+  border-color: color-mix(in srgb, var(--river-mist) 24%, transparent);
+  background: var(--river-cream);
+  color: var(--river-navy);
+}
+.nia-moments--fullbleed .nia-moments__create-button {
+  background: var(--river-deep);
+  color: var(--river-cream);
+}
+.nia-moments [data-testid="list-moments-feed"],
+.nia-moments [data-moment-index],
+.nia-moments [data-moment-index] > img,
+.nia-moments [data-moment-index] > video {
+  background-color: var(--river-navy);
+}
+.nia-moments [data-testid="list-moments-feed"] {
+  background:
+    radial-gradient(ellipse at 50% 18%, color-mix(in srgb, var(--river-cyan) 16%, transparent), transparent 70%),
+    var(--river-navy);
+}
+.nia-moments [data-moment-caption] {
+  background: linear-gradient(to top, color-mix(in srgb, var(--river-navy) 96%, transparent), color-mix(in srgb, var(--river-navy) 55%, transparent) 52%, transparent);
+  color: var(--river-cream);
+}
+.nia-moments [data-moment-actions],
+.nia-moments [data-testid^="button-moment-sound-"],
+.nia-moments [data-testid^="button-moment-media-"] {
+  border-color: color-mix(in srgb, var(--river-mist) 28%, transparent);
+  background: color-mix(in srgb, var(--river-deep) 88%, transparent);
+  color: var(--river-cream);
+}
+.nia-moments [data-moment-actions] button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--river-cyan) 30%, transparent);
+  color: var(--river-cream);
+}
+.nia-moments [data-moment-filters] {
+  background: color-mix(in srgb, var(--river-mist) 22%, var(--river-cream));
+}
+.nia-moments [data-moment-filters] input,
+.nia-moments [data-moment-filters] select {
+  border-color: color-mix(in srgb, var(--river-deep) 28%, transparent);
+  background: var(--river-cream);
+  color: var(--river-navy);
+}
+.nia-moments [data-moment-filters] button {
+  background: var(--river-deep);
+  color: var(--river-cream);
+}
+.nia-moments :is(button, a, input, select):focus-visible {
+  outline: 3px solid var(--river-deep);
+  outline-offset: 2px;
+}
+.nia-moments [data-testid="list-moments-feed"] :is(button, a):focus-visible {
+  outline-color: var(--river-mist);
+}
+.dark .nia-moments { color: var(--river-cream); }
+.dark .nia-moments__river-header,
+.dark .nia-moments__river-empty,
+.dark .nia-moments [data-testid="card-weekly-moment-prompt"],
+.dark .nia-moments [aria-label="Creator analytics"],
+.dark .nia-moments__feed-header,
+.dark .nia-moments--fullbleed .nia-moments__context {
+  border-color: color-mix(in srgb, var(--river-mist) 24%, transparent);
+  background: var(--river-navy);
+  color: var(--river-cream);
+}
+.dark .nia-moments__river-header h1,
+.dark .nia-moments__river-empty { color: var(--river-cream); }
+.dark .nia-moments__river-header > div > p:first-child,
+.dark .nia-moments__river-header > div > p:last-child,
+.dark .nia-moments__river-empty p { color: var(--river-mist); }

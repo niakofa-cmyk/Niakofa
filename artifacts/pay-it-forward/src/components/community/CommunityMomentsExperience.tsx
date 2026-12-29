@@ -2,6 +2,8 @@ import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { reportClientSideEffectFailure } from "@/lib/client-error-reporting";
 
 import "./community-moments-experience.css";
+import "./river-community-slice.css";
+import { RiverPatternBand } from "./RiverPatternBand";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -1049,7 +1051,7 @@ export function CommunityMomentsExperience({
         aria-label={ui("Community Moments tools")}
       >
         {!compact && (
-          <header className="rounded-2xl border border-border bg-card p-4 sm:p-6">
+          <header className="nia-moments__river-header relative overflow-hidden rounded-2xl border border-border bg-card p-4 sm:p-6">
             <div>
                <p className="text-xs font-black uppercase tracking-[0.16em] text-primary">{ui("Community")}</p>
                <h1 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">{ui("Moments")}</h1>
@@ -1066,6 +1068,7 @@ export function CommunityMomentsExperience({
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             )}
+            <RiverPatternBand className="nk-river-pattern-band nk-river-pattern-band--moments-header" />
           </header>
         )}
 
@@ -1275,8 +1278,8 @@ export function CommunityMomentsExperience({
         ) : sparks.length === 0 && error ? (
            <div className="grid min-h-48 place-items-center p-8 text-center text-sm text-muted-foreground" role="status">{ui("Moments could not be loaded. Retry the request to try again.")}</div>
         ) : sparks.length === 0 ? (
-          <div className="grid min-h-64 place-items-center p-8 text-center" data-testid="status-empty-moments">
-             <div><Play className="mx-auto h-8 w-8 text-primary" aria-hidden="true" /><h2 className="mt-3 font-black">{ui("No Sparks to show yet")}</h2><p className="mt-1 max-w-sm text-sm text-muted-foreground">{ui("New community Moments shared with you will appear here.")}</p></div>
+          <div className="nia-moments__river-empty grid min-h-64 place-items-center p-8 text-center" data-testid="status-empty-moments">
+             <div><RiverPatternBand className="nk-river-pattern-band nk-river-pattern-band--moments-empty" /><Play className="mx-auto h-8 w-8 text-primary" aria-hidden="true" /><h2 className="mt-3 font-black">{ui("No Sparks to show yet")}</h2><p className="mt-1 max-w-sm text-sm text-muted-foreground">{ui("New community Moments shared with you will appear here.")}</p></div>
           </div>
         ) : (
           <>

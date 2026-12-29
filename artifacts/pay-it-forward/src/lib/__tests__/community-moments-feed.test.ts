@@ -56,6 +56,16 @@ describe("authorized Community Moments browsing feed", () => {
     assert.match(momentsStyles, /\.nia-moments--fullbleed\s*\{[^}]*height:\s*100dvh/s);
   });
 
+  test("Moments carries redesign slice 2 river styling", () => {
+    assert.match(moments, /RiverPatternBand className="nk-river-pattern-band nk-river-pattern-band--moments-header"/);
+    assert.match(moments, /RiverPatternBand className="nk-river-pattern-band nk-river-pattern-band--moments-empty"/);
+    assert.match(momentsStyles, /Redesign slice 2/);
+    assert.match(momentsStyles, /\.nia-moments \{[^}]*font-family: var\(--river-body\)/s);
+    assert.match(momentsStyles, /\.nia-moments__river-header h1 \{[^}]*font-family: var\(--river-display\)/s);
+    assert.match(momentsStyles, /\.nia-moments--fullbleed \.nia-moments__create-button \{[^}]*background: var\(--river-deep\)/s);
+    assert.match(momentsStyles, /\.nia-moments \[data-testid="list-moments-feed"\] :is\(button, a\):focus-visible \{[^}]*outline-color: var\(--river-mist\)/s);
+  });
+
   test("each Moment and Hub post exposes its own shareable link", () => {
     assert.match(storyShareSheet, /buildMomentsSparkHref\(storyId, audience, hubId\)/);
     assert.match(storyShareSheet, /navigator\.clipboard\.writeText\(sparkUrl\)/);
