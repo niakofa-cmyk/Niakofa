@@ -253,6 +253,22 @@ describe("POST /api/requests/:id/claim", () => {
     expect(res.body.error).toMatch(/not available/i);
   });
 
+  it("returns 403 when the requester is no longer approved", async () => {
+    // Request stayed open after the requester was suspended/banned:
+    // existingFull -> no block -> requester standing (suspended).
+    (db.limit as jest.Mock)
+      .mockResolvedValueOnce([{ requester_id: 10, urgency: "normal", lat: 32.7767, lng: -96.797, category: "errands", status: "open", helper_id: null }])
+      .mockResolvedValueOnce([]) // no block between helper and requester
+      .mockResolvedValueOnce([{ approval_status: "approved", is_suspended: true, trust_score: -1, deletion_status: "active" }]);
+    const res = await request(app)
+      .post("/api/requests/1/claim")
+      .set("Authorization", bearerToken(20))
+      .send({});
+    expect(res.status).toBe(403);
+    expect(res.body.error).toMatch(/not available/i);
+    expect(db.transaction).not.toHaveBeenCalled();
+  });
+
   it("returns 200 when a different user claims an open request", async () => {
     // Call order: existingFull -> pool_enabled setting -> userSettings ->
     // helperUser -> [update+returning] -> final helper-name lookup.
@@ -261,6 +277,7 @@ describe("POST /api/requests/:id/claim", () => {
     (db.limit as jest.Mock)
       .mockResolvedValueOnce([existingFull])
       .mockResolvedValueOnce([]) // no block between helper and requester
+      .mockResolvedValueOnce([{ approval_status: "approved", is_suspended: false, trust_score: 50, deletion_status: "active" }]) // requester standing
       .mockResolvedValueOnce([{ value: "false" }]) // disable pool scope lookup for this fixture
       .mockResolvedValueOnce([]) // no userSettings row
       .mockResolvedValueOnce([{ id: 20, lat: 32.78, lng: -96.8 }])

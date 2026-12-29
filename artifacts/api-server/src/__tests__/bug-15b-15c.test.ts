@@ -231,6 +231,7 @@ describe("BUG-15b: POST /api/requests/:id/claim — max_travel_miles enforcement
     (db.limit as jest.Mock)
       .mockResolvedValueOnce([mockRequest])                   // existingFull
       .mockResolvedValueOnce([])                              // no block between helper and requester
+      .mockResolvedValueOnce([{ approval_status: "approved", is_suspended: false, trust_score: 50, deletion_status: "active" }]) // requester standing
       .mockResolvedValueOnce([helperSettings])                // userSettings
       .mockResolvedValueOnce([helper]);                       // helper location
 
@@ -255,6 +256,7 @@ describe("BUG-15b: POST /api/requests/:id/claim — max_travel_miles enforcement
     (db.limit as jest.Mock)
       .mockResolvedValueOnce([mockRequest])                   // existingFull (emergency)
       .mockResolvedValueOnce([])                              // no block between helper and requester
+      .mockResolvedValueOnce([{ approval_status: "approved", is_suspended: false, trust_score: 50, deletion_status: "active" }]) // requester standing
       .mockResolvedValueOnce([{ name: "Helper" }]);           // final helper-name lookup
 
     (db.returning as jest.Mock).mockResolvedValueOnce([claimedReq]);
@@ -278,6 +280,7 @@ describe("BUG-15b: POST /api/requests/:id/claim — max_travel_miles enforcement
     (db.limit as jest.Mock)
       .mockResolvedValueOnce([mockRequest])                   // existingFull
       .mockResolvedValueOnce([])                              // no block between helper and requester
+      .mockResolvedValueOnce([{ approval_status: "approved", is_suspended: false, trust_score: 50, deletion_status: "active" }]) // requester standing
       .mockResolvedValueOnce([])                              // no userSettings row
       .mockResolvedValueOnce([helper])                        // helper location
       .mockResolvedValueOnce([{ name: "Helper" }]);           // final helper-name lookup
@@ -304,6 +307,7 @@ describe("BUG-15b: POST /api/requests/:id/claim — max_travel_miles enforcement
     (db.limit as jest.Mock)
       .mockResolvedValueOnce([mockRequest])                   // existingFull
       .mockResolvedValueOnce([])                              // no block between helper and requester
+      .mockResolvedValueOnce([{ approval_status: "approved", is_suspended: false, trust_score: 50, deletion_status: "active" }]) // requester standing
       .mockResolvedValueOnce([helperSettings])                // userSettings
       .mockResolvedValueOnce([helper])                        // helper location
       .mockResolvedValueOnce([{ name: "Helper" }]);           // final helper-name lookup
@@ -327,6 +331,7 @@ describe("BUG-15b: POST /api/requests/:id/claim — max_travel_miles enforcement
     (db.limit as jest.Mock)
       .mockResolvedValueOnce([mockRequest])
       .mockResolvedValueOnce([])                              // no block between helper and requester
+      .mockResolvedValueOnce([{ approval_status: "approved", is_suspended: false, trust_score: 50, deletion_status: "active" }]) // requester standing
       .mockResolvedValueOnce([helperSettings])
       .mockResolvedValueOnce([helperWithoutLocation]);
 
@@ -348,6 +353,7 @@ describe("BUG-15b: POST /api/requests/:id/claim — max_travel_miles enforcement
     (db.limit as jest.Mock)
       .mockResolvedValueOnce([mockRequest])
       .mockResolvedValueOnce([])                              // no block between helper and requester
+      .mockResolvedValueOnce([{ approval_status: "approved", is_suspended: false, trust_score: 50, deletion_status: "active" }]) // requester standing
       .mockResolvedValueOnce([helperSettings])
       .mockResolvedValueOnce([helper]);
 

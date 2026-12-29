@@ -42,6 +42,7 @@ import { fuzzRequestCoordinates } from "../lib/request-location";
 import { toNonParticipantRequest, toPublicNearbyRequest } from "../lib/request-nearby-public";
 import { toParticipantRequest } from "../lib/request-participant-public";
 import { canReadRequestDetail, requestListScope } from "../lib/request-read-access";
+import { isApprovedWsActor } from "../lib/ws-actor-standing";
 import type { TrustTier } from "@workspace/trust-tiers";
 import { stripTags } from "../lib/sanitize";
 import { logger } from "../lib/logger";
@@ -71,6 +72,34 @@ const _stripe = _STRIPE_SK
   : null;
 
 const router = Router();
+
+/**
+ * A request stays "open" when its requester is later denied, suspended, or
+ * banned — moderation flips the account, not the request row. Claiming (or
+ * joining the help chain) grants participant contact and matched-location
+ * access, so re-check the requester's standing at match time, the same
+ * approved-only bar Exchange pickup applies to both accounts. Generic
+ * "not available" at call sites so the response never reveals the
+ * requester's standing. Fail closed on lookup error.
+ */
+async function requesterStandingAllowsMatch(requesterId: number): Promise<boolean> {
+  try {
+    const [requester] = await db
+      .select({
+        approval_status: usersTable.approval_status,
+        is_suspended: usersTable.is_suspended,
+        trust_score: usersTable.trust_score,
+        deletion_status: usersTable.deletion_status,
+      })
+      .from(usersTable)
+      .where(eq(usersTable.id, requesterId))
+      .limit(1);
+    return isApprovedWsActor(requester);
+  } catch (err) {
+    logger.warn({ err, requester_id: requesterId }, "requester standing lookup failed — match barred");
+    return false;
+  }
+}
 
 // Arrival GPS is retained internally for cancellation evidence. Emergency
 // destinations also default to fuzzed coordinates unless the authenticated
@@ -1285,6 +1314,10 @@ router.post("/requests/:id/claim", requireAuth, requireApproved, requestClaimLim
   // is exactly what blocking is meant to prevent. Generic error so the
   // response does not confirm who blocked whom.
   if (existingFull && await isBlockedBetween(helperId, existingFull.requester_id)) {
+    return res.status(403).json({ error: "This request is not available." });
+  }
+
+  if (existingFull && !(await requesterStandingAllowsMatch(existingFull.requester_id))) {
     return res.status(403).json({ error: "This request is not available." });
   }
 
@@ -2791,6 +2824,10 @@ router.post("/requests/:id/helpers/join", requireAuth, requireApproved, async (r
     .where(and(eq(requestHelpersTable.request_id, requestId), eq(requestHelpersTable.helper_id, helperId)))
     .limit(1);
   if (existing.length > 0) return res.json({ ok: true, already_member: true });
+
+  if (!(await requesterStandingAllowsMatch(request.requester_id))) {
+    return res.status(403).json({ error: "This request is not available." });
+  }
 
   const [row] = await db.insert(requestHelpersTable)
     .values({ request_id: requestId, helper_id: helperId })
