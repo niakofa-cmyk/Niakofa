@@ -117,14 +117,14 @@
 
 /* Niakofa's functional palette. Alpha blends below are derived from these nine colors. */
 :root {
-  --river-navy: #0B1F33;
-  --river-teal: #0E7C7B;
-  --river-cyan: #1AB6C9;
-  --river-mist: #9FD6EE;
-  --river-cream: #F7F1E3;
-  --river-clay: #C98A4B;
-  --river-deep: #0A4A5A;
-  --river-green: #2F5D4A;
+  --river-navy: #0A1C2E;
+  --river-teal: #0C6B6A;
+  --river-cyan: #14A8BC;
+  --river-mist: #7EBFD9;
+  --river-cream: #F8F3E9;
+  --river-clay: #C17F3E;
+  --river-deep: #083D4C;
+  --river-green: #2A6B4A;
   --river-error: #B3392F;
   --error: var(--river-error);
   --error-foreground: var(--river-cream);
@@ -173,64 +173,64 @@
   --elevate-1: color-mix(in srgb, var(--river-cream) 3%, transparent);
   --elevate-2: color-mix(in srgb, var(--river-cream) 8%, transparent);
 
-  --background: 42 55.6% 92.9%;
-  --foreground: 210 64.5% 12.2%;
+  --background: 40 51.7% 94.3%;
+  --foreground: 210 64.3% 11%;
 
-  --border: 192 80% 19.6% / 0.2;
-  --input: 192 80% 19.6%;
-  --ring: 192 80% 19.6%;
+  --border: 193.2 81% 16.5% / 0.2;
+  --input: 193.2 81% 16.5%;
+  --ring: 193.2 81% 16.5%;
 
-  --card: 42 55.6% 92.9%;
-  --card-foreground: 210 64.5% 12.2%;
-  --card-border: 192 80% 19.6% / 0.2;
+  --card: 40 51.7% 94.3%;
+  --card-foreground: 210 64.3% 11%;
+  --card-border: 193.2 81% 16.5% / 0.2;
 
-  --sidebar: 42 55.6% 92.9%;
-  --sidebar-foreground: 210 64.5% 12.2%;
-  --sidebar-border: 192 80% 19.6% / 0.2;
-  --sidebar-primary: 192 80% 19.6%;
-  --sidebar-primary-foreground: 42 55.6% 92.9%;
-  --sidebar-accent: 198.2 69.9% 77.8%;
-  --sidebar-accent-foreground: 192 80% 19.6%;
-  --sidebar-ring: 192 80% 19.6%;
+  --sidebar: 40 51.7% 94.3%;
+  --sidebar-foreground: 210 64.3% 11%;
+  --sidebar-border: 193.2 81% 16.5% / 0.2;
+  --sidebar-primary: 193.2 81% 16.5%;
+  --sidebar-primary-foreground: 40 51.7% 94.3%;
+  --sidebar-accent: 197.1 54.5% 67.3%;
+  --sidebar-accent-foreground: 193.2 81% 16.5%;
+  --sidebar-ring: 193.2 81% 16.5%;
 
-  --popover: 42 55.6% 92.9%;
-  --popover-foreground: 210 64.5% 12.2%;
-  --popover-border: 192 80% 19.6% / 0.2;
+  --popover: 40 51.7% 94.3%;
+  --popover-foreground: 210 64.3% 11%;
+  --popover-border: 193.2 81% 16.5% / 0.2;
 
-  --primary: 192 80% 19.6%;
-  --primary-foreground: 42 55.6% 92.9%;
+  --primary: 193.2 81% 16.5%;
+  --primary-foreground: 40 51.7% 94.3%;
 
-  --secondary: 198.2 69.9% 77.8%;
-  --secondary-foreground: 192 80% 19.6%;
+  --secondary: 197.1 54.5% 67.3%;
+  --secondary-foreground: 193.2 81% 16.5%;
 
-  --muted: 198.2 69.9% 77.8%;
-  --muted-foreground: 192 80% 19.6%;
+  --muted: 197.1 54.5% 67.3%;
+  --muted-foreground: 193.2 81% 16.5%;
 
-  --accent: 198.2 69.9% 77.8%;
-  --accent-foreground: 192 80% 19.6%;
+  --accent: 197.1 54.5% 67.3%;
+  --accent-foreground: 193.2 81% 16.5%;
 
   --destructive: 4.5 58.4% 44.3%;
-  --destructive-foreground: 42 55.6% 92.9%;
+  --destructive-foreground: 40 51.7% 94.3%;
 
-  --chart-1: 179.5 79.7% 27.1%;
-  --chart-2: 186.5 77.1% 44.5%;
-  --chart-3: 30 53.8% 54.1%;
-  --chart-4: 198.2 69.9% 77.8%;
-  --chart-5: 210 64.5% 12.2%;
+  --chart-1: 179.4 79.8% 23.3%;
+  --chart-2: 187.1 80.8% 40.8%;
+  --chart-3: 29.8 51.4% 50%;
+  --chart-4: 197.1 54.5% 67.3%;
+  --chart-5: 210 64.3% 11%;
 
   --app-font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
   --app-font-serif: "Fraunces", ui-serif, Georgia, serif;
   --app-font-mono: 'SFMono-Regular', Consolas, monospace;
   --radius: .5rem;
   
-  --shadow-2xs: 0px 2px 0px 0px hsl(224 71% 4% / 0.00);
-  --shadow-xs: 0px 2px 0px 0px hsl(224 71% 4% / 0.00);
-  --shadow-sm: 0px 2px 0px 0px hsl(224 71% 4% / 0.00), 0px 1px 2px -1px hsl(224 71% 4% / 0.00);
-  --shadow: 0px 2px 0px 0px hsl(224 71% 4% / 0.00), 0px 1px 2px -1px hsl(224 71% 4% / 0.00);
-  --shadow-md: 0px 2px 0px 0px hsl(224 71% 4% / 0.00), 0px 2px 4px -1px hsl(224 71% 4% / 0.00);
-  --shadow-lg: 0px 2px 0px 0px hsl(224 71% 4% / 0.00), 0px 4px 6px -1px hsl(224 71% 4% / 0.00);
-  --shadow-xl: 0px 2px 0px 0px hsl(224 71% 4% / 0.00), 0px 8px 10px -1px hsl(224 71% 4% / 0.00);
-  --shadow-2xl: 0px 2px 0px 0px hsl(224 71% 4% / 0.00);
+  --shadow-2xs: 0px 2px 0px 0px hsl(210 64.3% 11% / 0.00);
+  --shadow-xs: 0px 2px 0px 0px hsl(210 64.3% 11% / 0.00);
+  --shadow-sm: 0px 2px 0px 0px hsl(210 64.3% 11% / 0.00), 0px 1px 2px -1px hsl(210 64.3% 11% / 0.00);
+  --shadow: 0px 2px 0px 0px hsl(210 64.3% 11% / 0.00), 0px 1px 2px -1px hsl(210 64.3% 11% / 0.00);
+  --shadow-md: 0px 2px 0px 0px hsl(210 64.3% 11% / 0.00), 0px 2px 4px -1px hsl(210 64.3% 11% / 0.00);
+  --shadow-lg: 0px 2px 0px 0px hsl(210 64.3% 11% / 0.00), 0px 4px 6px -1px hsl(210 64.3% 11% / 0.00);
+  --shadow-xl: 0px 2px 0px 0px hsl(210 64.3% 11% / 0.00), 0px 8px 10px -1px hsl(210 64.3% 11% / 0.00);
+  --shadow-2xl: 0px 2px 0px 0px hsl(210 64.3% 11% / 0.00);
   
   --tracking-normal: 0em;
   --spacing: 0.25rem;
@@ -273,50 +273,50 @@
 
   --nk-line: color-mix(in srgb, var(--river-mist) 22%, transparent);
 
-  --background: 210 64.5% 12.2%;
-  --foreground: 42 55.6% 92.9%;
+  --background: 210 64.3% 11%;
+  --foreground: 40 51.7% 94.3%;
 
-  --border: 198.2 69.9% 77.8% / 0.24;
-  --input: 198.2 69.9% 77.8%;
-  --ring: 198.2 69.9% 77.8%;
+  --border: 197.1 54.5% 67.3% / 0.24;
+  --input: 197.1 54.5% 67.3%;
+  --ring: 197.1 54.5% 67.3%;
 
-  --card: 192 80% 19.6%;
-  --card-foreground: 42 55.6% 92.9%;
-  --card-border: 198.2 69.9% 77.8% / 0.24;
+  --card: 193.2 81% 16.5%;
+  --card-foreground: 40 51.7% 94.3%;
+  --card-border: 197.1 54.5% 67.3% / 0.24;
 
-  --sidebar: 210 64.5% 12.2%;
-  --sidebar-foreground: 42 55.6% 92.9%;
-  --sidebar-border: 198.2 69.9% 77.8% / 0.24;
-  --sidebar-primary: 186.5 77.1% 44.5%;
-  --sidebar-primary-foreground: 210 64.5% 12.2%;
-  --sidebar-accent: 192 80% 19.6%;
-  --sidebar-accent-foreground: 42 55.6% 92.9%;
-  --sidebar-ring: 198.2 69.9% 77.8%;
+  --sidebar: 210 64.3% 11%;
+  --sidebar-foreground: 40 51.7% 94.3%;
+  --sidebar-border: 197.1 54.5% 67.3% / 0.24;
+  --sidebar-primary: 187.1 80.8% 40.8%;
+  --sidebar-primary-foreground: 210 64.3% 11%;
+  --sidebar-accent: 193.2 81% 16.5%;
+  --sidebar-accent-foreground: 40 51.7% 94.3%;
+  --sidebar-ring: 197.1 54.5% 67.3%;
 
-  --popover: 192 80% 19.6%;
-  --popover-foreground: 42 55.6% 92.9%;
-  --popover-border: 198.2 69.9% 77.8% / 0.24;
+  --popover: 193.2 81% 16.5%;
+  --popover-foreground: 40 51.7% 94.3%;
+  --popover-border: 197.1 54.5% 67.3% / 0.24;
 
-  --primary: 186.5 77.1% 44.5%;
-  --primary-foreground: 210 64.5% 12.2%;
+  --primary: 187.1 80.8% 40.8%;
+  --primary-foreground: 210 64.3% 11%;
 
-  --secondary: 192 80% 19.6%;
-  --secondary-foreground: 42 55.6% 92.9%;
+  --secondary: 193.2 81% 16.5%;
+  --secondary-foreground: 40 51.7% 94.3%;
 
-  --muted: 192 80% 19.6%;
-  --muted-foreground: 198.2 69.9% 77.8%;
+  --muted: 193.2 81% 16.5%;
+  --muted-foreground: 197.1 54.5% 67.3%;
 
-  --accent: 198.2 69.9% 77.8%;
-  --accent-foreground: 210 64.5% 12.2%;
+  --accent: 197.1 54.5% 67.3%;
+  --accent-foreground: 210 64.3% 11%;
 
   --destructive: 4.5 58.4% 44.3%;
-  --destructive-foreground: 42 55.6% 92.9%;
+  --destructive-foreground: 40 51.7% 94.3%;
 
-  --chart-1: 186.5 77.1% 44.5%;
-  --chart-2: 179.5 79.7% 27.1%;
-  --chart-3: 30 53.8% 54.1%;
-  --chart-4: 198.2 69.9% 77.8%;
-  --chart-5: 42 55.6% 92.9%;
+  --chart-1: 187.1 80.8% 40.8%;
+  --chart-2: 179.4 79.8% 23.3%;
+  --chart-3: 29.8 51.4% 50%;
+  --chart-4: 197.1 54.5% 67.3%;
+  --chart-5: 40 51.7% 94.3%;
 }
 
 .dark :is(input, textarea, select)[aria-invalid="true"] {

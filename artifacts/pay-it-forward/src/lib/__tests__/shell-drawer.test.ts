@@ -74,8 +74,8 @@ test("locked color-pop master drives shell, favicon, and PWA raster icons", () =
     generator,
     deploymentVerifier,
   ].join("\n");
-  assert.equal(manifest.background_color, "#F7F1E3");
-  assert.equal(manifest.theme_color, "#0A4A5A");
+  assert.equal(manifest.background_color, "#F8F3E9");
+  assert.equal(manifest.theme_color, "#083D4C");
   assert.equal(
     createHash("sha256").update(masterAsset).digest("hex"),
     "b76af8ac968975bd4e8737ca1bda4914424c58e995306083bb83a618d796784b",
@@ -107,7 +107,7 @@ test("locked color-pop master drives shell, favicon, and PWA raster icons", () =
   assert.match(html, /href="\/brand\/niakofa-logo-master-favicon-32\.png"/);
   assert.match(html, /href="\/brand\/niakofa-logo-master-favicon-16\.png"/);
   assert.match(html, /href="\/brand\/niakofa-logo-master-apple-touch-180\.png"/);
-  assert.match(html, /name="theme-color" content="#0A4A5A"/);
+  assert.match(html, /name="theme-color" content="#083D4C"/);
   assert.ok(manifest.icons.every((icon: { src: string }) => icon.src.startsWith("/brand/niakofa-logo-master-")));
   assert.ok(manifest.icons.some((icon: { src: string }) => icon.src === "/brand/niakofa-logo-master-app-512.png"));
   assert.ok(manifest.icons.some((icon: { src: string }) => icon.src === "/brand/niakofa-logo-master-maskable-512.png"));

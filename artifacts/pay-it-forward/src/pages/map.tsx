@@ -74,13 +74,13 @@ const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN as string | undefined;
 // Mapbox paint expressions cannot resolve CSS custom properties, so these
 // exact token values mirror index.css and are guarded by the palette tests.
 const RIVER_MAP_COLORS = {
-  navy: "#0B1F33",
-  teal: "#0E7C7B",
-  cyan: "#1AB6C9",
-  mist: "#9FD6EE",
-  cream: "#F7F1E3",
-  clay: "#C98A4B",
-  deep: "#0A4A5A",
+  navy: "#0A1C2E",
+  teal: "#0C6B6A",
+  cyan: "#14A8BC",
+  mist: "#7EBFD9",
+  cream: "#F8F3E9",
+  clay: "#C17F3E",
+  deep: "#083D4C",
 } as const;
 function mapColorWithAlpha(hex: string, opacity: number): string {
   const rgb = hex.slice(1).match(/../g)?.map((channel) => Number.parseInt(channel, 16));

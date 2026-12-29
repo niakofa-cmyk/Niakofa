@@ -21,7 +21,7 @@
     <link rel="icon" type="image/png" sizes="16x16" href="/brand/niakofa-logo-master-favicon-16.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/brand/niakofa-logo-master-apple-touch-180.png" />
     <link rel="manifest" href="/manifest.json" />
-    <meta name="theme-color" content="#0A4A5A" />
+    <meta name="theme-color" content="#083D4C" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Niakofa" />
@@ -42,10 +42,10 @@
         var lightMode = colorMode === 'light';
         document.documentElement.classList.toggle('dark', !lightMode);
         document.documentElement.style.colorScheme = lightMode ? 'light' : 'dark';
-        document.documentElement.style.background = lightMode ? '#f8fafc' : '#08182b';
-        document.documentElement.style.color = lightMode ? '#08182b' : '#ffffff';
+        document.documentElement.style.background = lightMode ? '#F8F3E9' : '#0A1C2E';
+        document.documentElement.style.color = lightMode ? '#0A1C2E' : '#F8F3E9';
         var themeMeta = document.querySelector('meta[name="theme-color"]');
-        if (themeMeta) themeMeta.setAttribute('content', lightMode ? '#f8fafc' : '#08182b');
+        if (themeMeta) themeMeta.setAttribute('content', lightMode ? '#F8F3E9' : '#0A1C2E');
         if (localStorage.getItem('niakofa_bird_anim') === 'enabled') {
           document.documentElement.setAttribute('data-bird-anim', 'enabled');
         }

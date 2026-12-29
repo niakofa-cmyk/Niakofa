@@ -213,14 +213,14 @@ describe("Community Social V4 view boundaries", () => {
 
   test("shared design tokens contain only the approved nine-color palette", () => {
     const tokens = [
-      ["--river-navy", "#0B1F33"],
-      ["--river-teal", "#0E7C7B"],
-      ["--river-cyan", "#1AB6C9"],
-      ["--river-mist", "#9FD6EE"],
-      ["--river-cream", "#F7F1E3"],
-      ["--river-clay", "#C98A4B"],
-      ["--river-deep", "#0A4A5A"],
-      ["--river-green", "#2F5D4A"],
+      ["--river-navy", "#0A1C2E"],
+      ["--river-teal", "#0C6B6A"],
+      ["--river-cyan", "#14A8BC"],
+      ["--river-mist", "#7EBFD9"],
+      ["--river-cream", "#F8F3E9"],
+      ["--river-clay", "#C17F3E"],
+      ["--river-deep", "#083D4C"],
+      ["--river-green", "#2A6B4A"],
       ["--river-error", "#B3392F"],
     ];
     for (const [token, value] of tokens) {
@@ -287,7 +287,7 @@ describe("Community Social V4 view boundaries", () => {
     assert.match(emergencyStyleSources[1] ?? "", /emergency: \{ badge: "bg-warning text-warning-foreground border-warning-foreground"/);
     assert.match(emergencyStyleSources[8] ?? "", /case 'emergency': return \{ fill: 'fill-warning', pulse: 'bg-warning'/);
     assert.match(emergencyStyleSources[10] ?? "", /bg-warning text-warning-foreground/);
-    assert.match(emergencyStyleSources[5] ?? "", /RIVER_MAP_COLORS = \{[\s\S]*teal: "#0E7C7B"[\s\S]*clay: "#C98A4B"/);
+    assert.match(emergencyStyleSources[5] ?? "", /RIVER_MAP_COLORS = \{[\s\S]*teal: "#0C6B6A"[\s\S]*clay: "#C17F3E"/);
     assert.match(emergencyStyleSources[5] ?? "", /has_emergency[\s\S]*RIVER_MAP_COLORS\.clay/);
     assert.match(emergencyStyleSources[5] ?? "", /r\.urgency === "emergency"[\s\S]{0,180}bg-warning\/10[\s\S]{0,140}border-l-\[var\(--river-clay\)\]/);
     assert.doesNotMatch(emergencyStyleSources[5] ?? "", /(?:text|bg|border)-(?:emerald|amber|yellow|orange|red|green)-/);
@@ -297,14 +297,14 @@ describe("Community Social V4 view boundaries", () => {
   });
 
   test("shell, Home, and error pairings meet WCAG contrast thresholds", () => {
-    const navy = "#0B1F33";
-    const teal = "#0E7C7B";
-    const cyan = "#1AB6C9";
-    const mist = "#9FD6EE";
-    const cream = "#F7F1E3";
-    const clay = "#C98A4B";
-    const deep = "#0A4A5A";
-    const green = "#2F5D4A";
+    const navy = "#0A1C2E";
+    const teal = "#0C6B6A";
+    const cyan = "#14A8BC";
+    const mist = "#7EBFD9";
+    const cream = "#F8F3E9";
+    const clay = "#C17F3E";
+    const deep = "#083D4C";
+    const green = "#2A6B4A";
     const error = "#B3392F";
 
     for (const [foreground, background] of [
@@ -349,7 +349,7 @@ describe("Community Social V4 view boundaries", () => {
     assert.ok(contrastRatio(clay, deep) < 4.5, "Earth Clay is not small text on Deep Flow");
     assert.ok(contrastRatio(mist, teal) >= 3, "Mist focus indicator on the open map navigation button");
     assert.ok(contrastRatio(cream, teal) >= 3, "Cream icon on the open map navigation button");
-    assert.ok(contrastRatio(teal, cream) < 4.5);
+    assert.ok(contrastRatio(teal, cream) >= 4.5, "Deep Teal text on Warm Cream meets WCAG AA");
     assert.ok(contrastRatio(mist, cream) < 4.5);
     assert.ok(contrastRatio(cyan, cream) < 4.5);
     assert.match(riverSliceStyles, /\.nk-river-home \.gv-home-panel__accent \{ color: var\(--river-deep\); \}/);
