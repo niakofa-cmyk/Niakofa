@@ -17,6 +17,7 @@ import { KidsHomePage, WarForMarsLandingPage } from "@/pages/kids";
 import { DeferredFeaturePage } from "@/pages/deferred-feature";
 import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { captureReturnToFromLocation } from "@/lib/return-to";
+import { PUBLIC_PAGE_SLUGS } from "@/lib/public-paths";
 import { DirectMessageAlias } from "@/pages/direct-message-alias";
 import { RiverPatternBand } from "@/components/community/RiverPatternBand";
 import "@/components/community/river-community-slice.css";
@@ -199,7 +200,7 @@ function AppContent() {
   if (normalizedPathname === "/status" || normalizedPathname.endsWith("/status")) return <Suspense fallback={<PageFallback />}><StatusPage /></Suspense>;
   if (normalizedPathname === "/cancellation-terms") return <Suspense fallback={<PageFallback />}><CancellationTermsPage /></Suspense>;
   const publicSlug = normalizedPathname.replace(/^\//, "");
-  if (["about", "how-it-works", "help", "safety", "support", "terms", "privacy"].includes(publicSlug)) return <Suspense fallback={<PageFallback />}><PublicPage slug={publicSlug as "about" | "how-it-works" | "help" | "safety" | "support" | "terms" | "privacy"} /></Suspense>;
+  if (PUBLIC_PAGE_SLUGS.includes(publicSlug)) return <Suspense fallback={<PageFallback />}><PublicPage slug={publicSlug as "about" | "how-it-works" | "help" | "safety" | "support" | "terms" | "privacy"} /></Suspense>;
   if (normalizedPathname === "/impact" || normalizedPathname.startsWith("/impact/")) return <Suspense fallback={<PageFallback />}><CountyImpactPage /></Suspense>;
   return <><FocusRefresh /><AppShell /><NiaGlobal /></>;
 }

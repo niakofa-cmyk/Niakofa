@@ -8,15 +8,7 @@
 import { Link } from "wouter";
 import { PrivacyContent, TermsContent } from "@/components/LegalContent";
 
-export const PUBLIC_PAGE_PATHS = [
-  "/about",
-  "/how-it-works",
-  "/help",
-  "/safety",
-  "/support",
-  "/terms",
-  "/privacy",
-] as const;
+export { PUBLIC_PAGE_PATHS } from "@/lib/public-paths";
 
 export type PublicPageSlug = "about" | "how-it-works" | "help" | "safety" | "support" | "terms" | "privacy";
 

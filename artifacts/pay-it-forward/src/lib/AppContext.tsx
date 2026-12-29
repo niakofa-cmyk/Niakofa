@@ -14,6 +14,7 @@ import { safeStorage } from "./safeStorage";
 import { getIpLocation } from "./locale-utils";
 import { toast } from "../hooks/use-toast";
 import { publishMapLocation } from "./spiralLocationStore";
+import { PUBLIC_PAGE_PATHS } from "./public-paths";
 import i18n, { clearSessionLanguage } from "../i18n";
 
 export interface Location {
@@ -332,6 +333,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   //   /status    — public unauthenticated status page
   //   /bird-test — SankofaBird visual QA harness, intentionally public (dev tool)
   //   /impact    — public county-impact dashboard
+  //   PUBLIC_PAGE_PATHS — signed-out public pages (/about, /terms, …);
+  //              shared with App.tsx routing so the lists cannot drift
     const NO_REDIRECT_PATHS = [
   "/login",
   "/admin",
@@ -340,6 +343,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   "/cancellation-terms",
   "/bird-test",
   "/impact",
+  ...PUBLIC_PAGE_PATHS,
       ];
   useEffect(() => {
     if (!currentUser && !NO_REDIRECT_PATHS.some(p => location === p || location.startsWith(p + "/"))) {
