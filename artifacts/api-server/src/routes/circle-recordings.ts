@@ -21,6 +21,7 @@ import {
   recordParticipantConsent,
 } from "../lib/circleRecordingPolicy";
 import { sendToCircleParticipants } from "../lib/ws-hub";
+import { blockedUserIdsAgainst } from "../lib/user-blocks";
 
 const router = Router();
 const activeStatuses = [
@@ -76,6 +77,33 @@ async function broadcastRecording(
     .from(audioCircleParticipantsTable)
     .where(eq(audioCircleParticipantsTable.session_id, sessionId));
   sendToCircleParticipants(participants.map((row) => row.user_id), { type, payload });
+}
+
+/**
+ * A recording carries every participant's voice and cannot be redacted per
+ * listener, so a non-host viewer in a blocked pair with the host or any
+ * other session participant (blocking after the session included) must not
+ * play it back. Host and approved admin are exempted by the caller. Fails
+ * closed on lookup error.
+ */
+async function viewerBlockedWithSessionParticipant(
+  sessionId: number,
+  viewerId: number,
+  hostId: number | null,
+): Promise<boolean> {
+  try {
+    const participants = await db
+      .select({ user_id: audioCircleParticipantsTable.user_id })
+      .from(audioCircleParticipantsTable)
+      .where(eq(audioCircleParticipantsTable.session_id, sessionId));
+    const blockedIds = await blockedUserIdsAgainst(
+      [...participants.map((row) => row.user_id), ...(hostId ? [hostId] : [])],
+      [viewerId],
+    );
+    return blockedIds.size > 0;
+  } catch {
+    return true;
+  }
 }
 
 router.post(
@@ -285,7 +313,12 @@ router.get(
         eq(audioCircleParticipantsTable.user_id, req.authenticatedUserId!),
       ))
       .limit(1);
-    if (!participant.length && recording.host_id !== req.authenticatedUserId && !(await approvedAdmin(req.authenticatedUserId!))) {
+    const isHost = recording.host_id === req.authenticatedUserId;
+    const isAdmin = !isHost && await approvedAdmin(req.authenticatedUserId!);
+    if (!participant.length && !isHost && !isAdmin) {
+      return res.status(403).json({ error: "Only Circle participants can play this recording" });
+    }
+    if (!isHost && !isAdmin && await viewerBlockedWithSessionParticipant(sessionId, req.authenticatedUserId!, recording.host_id)) {
       return res.status(403).json({ error: "Only Circle participants can play this recording" });
     }
     res.setHeader("Cache-Control", "no-store");
@@ -310,7 +343,12 @@ router.get("/audio-circle-recording-assets", requireAuth, requireApproved, gener
     .from(audioCircleParticipantsTable)
     .where(and(eq(audioCircleParticipantsTable.session_id, recording.session_id), eq(audioCircleParticipantsTable.user_id, req.authenticatedUserId!)))
     .limit(1);
-  if (!participant.length && recording.host_id !== req.authenticatedUserId && !(await approvedAdmin(req.authenticatedUserId!))) {
+  const isHost = recording.host_id === req.authenticatedUserId;
+  const isAdmin = !isHost && await approvedAdmin(req.authenticatedUserId!);
+  if (!participant.length && !isHost && !isAdmin) {
+    return res.status(403).json({ error: "Forbidden" });
+  }
+  if (!isHost && !isAdmin && await viewerBlockedWithSessionParticipant(recording.session_id, req.authenticatedUserId!, recording.host_id)) {
     return res.status(403).json({ error: "Forbidden" });
   }
   return streamOrRedirectPrivateAsset(key, res);

@@ -12,6 +12,10 @@ const circleHeartbeat = readFileSync(
   new URL("../routes/circle-heartbeat.ts", import.meta.url),
   "utf8",
 );
+const circleRecordings = readFileSync(
+  new URL("../routes/circle-recordings.ts", import.meta.url),
+  "utf8",
+);
 
 describe("audio circle blocked-host privacy", () => {
   it("hides a blocked host's live room from discovery and detail", () => {
@@ -130,5 +134,20 @@ describe("audio circle blocked-host privacy", () => {
     expect(signalBlock.indexOf("if (blockedPair) return;")).toBeLessThan(
       signalBlock.indexOf("sendCircleSignal(to_user_id"),
     );
+  });
+
+  it("bars recording playback for a viewer blocked with any participant", () => {
+    // A recording carries every voice and cannot be redacted per listener,
+    // so the recordings list hides it (host name/title/summary/URL) and
+    // both playback surfaces deny it when the non-host, non-admin viewer
+    // is in a blocked pair with the host or another participant.
+    expect(audioCircles).toContain("const blockedRecordingIds = await blockedUserIdsAgainst(");
+    expect(audioCircles).toContain("blockedRecordingIds.has(recording.host_id)");
+    expect(circleRecordings).toContain("async function viewerBlockedWithSessionParticipant(");
+    expect(
+      circleRecordings.split("await viewerBlockedWithSessionParticipant(").length - 1,
+    ).toBe(2);
+    expect(circleRecordings).toContain("if (!isHost && !isAdmin && await viewerBlockedWithSessionParticipant(sessionId,");
+    expect(circleRecordings).toContain("if (!isHost && !isAdmin && await viewerBlockedWithSessionParticipant(recording.session_id,");
   });
 });

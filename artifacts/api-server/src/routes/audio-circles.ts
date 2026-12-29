@@ -1637,8 +1637,36 @@ router.get("/audio-circles/:id/recordings", requireAuth, requireApproved, genera
       inArray(audioCircleParticipantsTable.session_id, sessionIds),
     ));
   const allowedSessions = new Set(participantSessions.map((row) => row.session_id));
+  // A recording carries every participant's voice and cannot be redacted
+  // per listener, so hide it from a non-host viewer in a blocked pair with
+  // the host or any other session participant (blocking after the session
+  // included) — the list also carries host name, title, and summary.
+  const sessionParticipants = await db
+    .select({
+      session_id: audioCircleParticipantsTable.session_id,
+      user_id: audioCircleParticipantsTable.user_id,
+    })
+    .from(audioCircleParticipantsTable)
+    .where(inArray(audioCircleParticipantsTable.session_id, sessionIds));
+  const participantsBySession = new Map<number, number[]>();
+  for (const row of sessionParticipants) {
+    const list = participantsBySession.get(row.session_id) ?? [];
+    list.push(row.user_id);
+    participantsBySession.set(row.session_id, list);
+  }
+  const blockedRecordingIds = await blockedUserIdsAgainst(
+    [
+      ...sessionParticipants.map((row) => row.user_id),
+      ...freshRecordings.flatMap((recording) => recording.host_id ? [recording.host_id] : []),
+    ],
+    [req.authenticatedUserId!],
+  );
   const visibleRecordings = freshRecordings.filter((recording) =>
-    allowedSessions.has(recording.id) || recording.host_id === req.authenticatedUserId,
+    (allowedSessions.has(recording.id) || recording.host_id === req.authenticatedUserId)
+    && (recording.host_id === req.authenticatedUserId
+      || ((recording.host_id === null || !blockedRecordingIds.has(recording.host_id))
+        && !(participantsBySession.get(recording.id) ?? [])
+          .some((userId) => blockedRecordingIds.has(userId)))),
   );
   if (visibleRecordings.length === 0) {
     return res.status(403).json({ error: "Only Circle participants can view recordings" });
