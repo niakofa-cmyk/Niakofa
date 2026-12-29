@@ -77,4 +77,23 @@ describe("blocked-pair request discovery", () => {
     expect(messages.indexOf("isBlockedBetween(callerId, counterpartId)"))
       .toBeLessThan(messages.indexOf("insert(chatMessagesTable)"));
   });
+
+  it("hides blocked helpers from the online-helpers live-location list", async () => {
+    const route = await fs.readFile(new URL("../routes/helpers.ts", import.meta.url), "utf8");
+    const online = route.slice(
+      route.indexOf('router.get("/helpers/online"'),
+      route.indexOf('router.get("/helpers/:id"'),
+    );
+    // Either-direction block lookup against the caller, self exempt via
+    // the counterpart rule in blockedUserIdsAgainst.
+    expect(online).toContain("blockedUserIdsAgainst(");
+    expect(online).toContain("helpers.map(h => h.id)");
+    expect(online).toContain("[req.authenticatedUserId!]");
+    expect(online).toContain("helpers.filter(h => !blockedHelperIds.has(h.id))");
+    // Blocked helpers are removed before any coordinates are fuzzed or
+    // distances computed for the response.
+    expect(online.indexOf("blockedHelperIds"))
+      .toBeLessThan(online.indexOf("fuzzHelperCoords("));
+    expect(online).toContain("const result = visibleHelpers");
+  });
 });

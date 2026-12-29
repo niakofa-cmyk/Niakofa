@@ -9,6 +9,7 @@ import { GetOnlineHelpersQueryParams } from "@workspace/api-zod";
 import { computeMatchScore } from "../lib/matching";
 import { isProfileLookupHidden } from "../lib/profile-visibility";
 import { fuzzHelperCoords, helperNearbyCandidateBounds } from "../lib/helper-tracking";
+import { blockedUserIdsAgainst } from "../lib/user-blocks";
 
 const router = Router();
 
@@ -83,7 +84,18 @@ router.get("/helpers/online", requireAuth, requireApproved, async (req, res) => 
   }
   const helpers = await query.where(and(...conditions));
 
-  const result = helpers
+  // A blocked pair must not see each other here either: this list carries
+  // name, avatar, and fuzzed live position, and claim/join plus request
+  // discovery already bar blocked pairs. Either block direction excludes
+  // the helper; the caller themself stays (counterpart exemption). A
+  // lookup failure throws, failing closed with no locations returned.
+  const blockedHelperIds = await blockedUserIdsAgainst(
+    helpers.map(h => h.id),
+    [req.authenticatedUserId!],
+  );
+  const visibleHelpers = helpers.filter(h => !blockedHelperIds.has(h.id));
+
+  const result = visibleHelpers
     .filter(h => h.lat !== null && h.lng !== null)
     // Language/heritage filter: if ?language= is provided, only include helpers who speak
     // at least one of the requested languages. Uses the helper_languages text[] column.
