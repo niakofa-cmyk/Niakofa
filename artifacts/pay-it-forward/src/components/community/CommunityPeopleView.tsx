@@ -7,6 +7,8 @@ import { resolvePeopleCity } from "@/lib/people-city";
 import { MessageAvatar } from "@/components/messages/MessageAvatar";
 import { k, useBasics } from "@/lib/basics";
 import "@/components/community/CommunityHomeView.css";
+import "./river-community-slice.css";
+import { RiverPatternBand } from "./RiverPatternBand";
 
 type Person = {
   id: number;
@@ -108,6 +110,7 @@ export function CommunityPeopleView() {
           )}
         </label>
         <p className="nia-people__privacy"><LockKeyhole className="h-3.5 w-3.5" aria-hidden="true" /> {tx(k("Only approved neighbors appear here. Email addresses stay private."))}</p>
+        <RiverPatternBand className="nk-river-pattern-band nk-river-pattern-band--people-header" />
       </header>
 
       <div className="mt-3" aria-live="polite">
@@ -135,7 +138,8 @@ export function CommunityPeopleView() {
             </div>
           )}
           {!loading && !error && people.length === 0 && (
-            <div className="nia-people__result-box">
+            <div className="nia-people__result-box nia-people__river-empty">
+              <RiverPatternBand className="nk-river-pattern-band nk-river-pattern-band--people-empty" />
               {searching
                 ? tx(k("No approved neighbors in {{city}} found for that search. Try another name."), { city: peopleCity })
                 : tx(k("No approved neighbors in {{city}} yet. As neighbors join and are approved, they will appear here."), { city: peopleCity })}

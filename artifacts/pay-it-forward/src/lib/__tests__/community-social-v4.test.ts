@@ -52,6 +52,7 @@ const emergencyStyleSources = [
 ].map((file) => fs.readFileSync(path.join(__dirname, `../../${file}`), "utf8"));
 const profile = fs.readFileSync(path.join(__dirname, "../../pages/profile.tsx"), "utf8");
 const people = fs.readFileSync(path.join(__dirname, "../../components/community/CommunityPeopleView.tsx"), "utf8");
+const peopleStyles = fs.readFileSync(path.join(__dirname, "../../components/community/CommunityHomeView.css"), "utf8");
 const localeUtils = fs.readFileSync(path.join(__dirname, "../locale-utils.ts"), "utf8");
 const app = fs.readFileSync(path.join(__dirname, "../../App.tsx"), "utf8");
 
@@ -101,6 +102,16 @@ describe("Community Social V4 view boundaries", () => {
     assert.match(page, /<CommunityHubsView/);
     assert.match(page, /<CommunityMomentsView/);
     assert.match(page, /<CommunityRequestsView/);
+  });
+
+  test("People carries redesign slice 3 river styling", () => {
+    assert.match(people, /RiverPatternBand className="nk-river-pattern-band nk-river-pattern-band--people-header"/);
+    assert.match(people, /RiverPatternBand className="nk-river-pattern-band nk-river-pattern-band--people-empty"/);
+    assert.match(peopleStyles, /Redesign slice 3/);
+    assert.match(peopleStyles, /\.nia-people \{[^}]*font-family: var\(--river-body\)/s);
+    assert.match(peopleStyles, /\.nia-people \.nia-people__title \{[^}]*font-family: var\(--river-display\)/s);
+    assert.match(peopleStyles, /\.nia-people \.nia-people__message \{[^}]*background: var\(--river-deep\)/s);
+    assert.match(peopleStyles, /html\.dark \.nia-people \.nia-people__message \{[^}]*background: var\(--river-mist\)/s);
   });
 
   test("Global Village Home actions and cards use live endpoints and existing routes", () => {

@@ -630,3 +630,167 @@ html:not(.dark) .nia-people__person {
   border-color: #e2e8f0 !important;
   color: #08182b;
 }
+/* Redesign slice 3 — People joins the river system (nav + Home slice 1,
+   Moments slice 2). Eight approved colors + Error only, via the --river-*
+   tokens; Fraunces headings, Inter body; pattern banding at hero/empty
+   state; Clay is Need-only and River Green Offer/success-only, so the
+   generic Message action uses Deep Flow. Mist/Cyan are never small text
+   on Warm Cream. */
+.nia-people {
+  font-family: var(--river-body);
+  padding-inline: .75rem;
+}
+html:not(.dark) .nia-people {
+  background:
+    radial-gradient(ellipse at 92% 0%, color-mix(in srgb, var(--river-mist) 26%, transparent), transparent 24rem),
+    var(--river-cream);
+  color: var(--river-navy);
+}
+.nia-people .nia-people__hero {
+  margin-top: .75rem;
+  padding-bottom: 1.6rem;
+  border-radius: 1.3rem .8rem 1.3rem .8rem;
+}
+html:not(.dark) .nia-people .nia-people__hero {
+  border: 1px solid color-mix(in srgb, var(--river-deep) 18%, transparent) !important;
+  border-top: 3px solid var(--river-teal) !important;
+  background:
+    radial-gradient(ellipse at 96% 0%, color-mix(in srgb, var(--river-mist) 32%, transparent), transparent 42%),
+    var(--river-cream) !important;
+  color: var(--river-navy);
+  box-shadow: 0 14px 28px color-mix(in srgb, var(--river-navy) 8%, transparent);
+}
+.nia-people .nia-people__eyebrow { color: var(--river-deep); }
+.nia-people .nia-people__title {
+  font-family: var(--river-display);
+  color: var(--river-navy);
+  letter-spacing: -.04em;
+}
+.nia-people .nia-people__lede,
+.nia-people .nia-people__privacy,
+.nia-people .nia-people__status { color: var(--river-deep); }
+.nia-people .nia-people__privacy svg { color: var(--river-teal); }
+.nk-river-pattern-band--people-header {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+.nk-river-pattern-band--people-empty {
+  width: min(12rem, 100%);
+  margin: 0 auto 1rem;
+  border-radius: 9999px;
+}
+.nia-people .nia-people__search input {
+  border-color: color-mix(in srgb, var(--river-deep) 28%, transparent);
+  background: var(--river-cream);
+  color: var(--river-navy);
+}
+.nia-people .nia-people__search input::placeholder {
+  color: color-mix(in srgb, var(--river-deep) 72%, transparent);
+}
+.nia-people .nia-people__search input:focus {
+  border-color: var(--river-deep);
+  background: var(--river-cream);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--river-cyan) 28%, transparent);
+}
+.nia-people .nia-people__search-icon { color: var(--river-deep); }
+.nia-people .nia-people__clear { color: var(--river-deep); }
+.nia-people .nia-people__clear:hover { background: color-mix(in srgb, var(--river-mist) 38%, transparent); }
+.nia-people .nia-people__person {
+  border-radius: 1rem .7rem 1rem .7rem;
+}
+html:not(.dark) .nia-people .nia-people__person {
+  border: 1px solid color-mix(in srgb, var(--river-deep) 18%, transparent) !important;
+  background: var(--river-cream) !important;
+  color: var(--river-navy);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--river-navy) 6%, transparent);
+}
+html:not(.dark) .nia-people .nia-people__person:hover {
+  border-color: var(--river-teal) !important;
+  box-shadow: 0 12px 24px color-mix(in srgb, var(--river-navy) 10%, transparent);
+}
+.nia-people .nia-people__person-name { color: var(--river-navy); }
+.nia-people .nia-people__person .text-muted-foreground { color: var(--river-deep); }
+.nia-people .nia-people__person .animate-pulse {
+  background: color-mix(in srgb, var(--river-mist) 42%, transparent);
+}
+.nia-people .nia-people__message {
+  border-color: var(--river-deep);
+  background: var(--river-deep);
+  color: var(--river-cream);
+}
+.nia-people .nia-people__message:hover {
+  border-color: var(--river-teal);
+  background: var(--river-teal);
+  color: var(--river-cream);
+}
+.nia-people .nia-people__result-box {
+  border: 1px dashed color-mix(in srgb, var(--river-deep) 32%, transparent);
+  border-radius: 1rem .7rem 1rem .7rem;
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--river-mist) 24%, transparent), transparent 65%),
+    var(--river-cream);
+  color: var(--river-deep);
+}
+.nia-people .nia-people__result-box[role="alert"] {
+  border-color: var(--river-error);
+  background: color-mix(in srgb, var(--river-error) 8%, var(--river-cream));
+  color: var(--river-error);
+}
+.nia-people [data-testid="button-retry-people-search"] {
+  border-color: var(--river-deep);
+  background: var(--river-deep);
+  color: var(--river-cream);
+}
+.nia-people [data-testid="button-retry-people-search"]:hover { background: var(--river-teal); }
+.nia-people :is(a, button, input):focus-visible {
+  outline: 3px solid var(--river-deep);
+  outline-offset: 2px;
+}
+html.dark .nia-people {
+  background:
+    radial-gradient(ellipse at 92% 0%, color-mix(in srgb, var(--river-cyan) 14%, transparent), transparent 24rem),
+    var(--river-navy);
+  color: var(--river-cream);
+}
+html.dark .nia-people .nia-people__hero,
+html.dark .nia-people .nia-people__person,
+html.dark .nia-people .nia-people__result-box {
+  border-color: color-mix(in srgb, var(--river-mist) 24%, transparent);
+  background: var(--river-navy);
+  color: var(--river-cream);
+}
+html.dark .nia-people .nia-people__hero { border-top: 3px solid var(--river-teal); }
+html.dark .nia-people .nia-people__title,
+html.dark .nia-people .nia-people__person-name { color: var(--river-cream); }
+html.dark .nia-people .nia-people__eyebrow,
+html.dark .nia-people .nia-people__lede,
+html.dark .nia-people .nia-people__privacy,
+html.dark .nia-people .nia-people__status,
+html.dark .nia-people .nia-people__person .text-muted-foreground,
+html.dark .nia-people .nia-people__result-box { color: var(--river-mist); }
+html.dark .nia-people .nia-people__search input {
+  border-color: color-mix(in srgb, var(--river-mist) 32%, transparent);
+  background: var(--river-deep);
+  color: var(--river-cream);
+}
+html.dark .nia-people .nia-people__search input::placeholder { color: var(--river-mist); }
+html.dark .nia-people .nia-people__search-icon,
+html.dark .nia-people .nia-people__clear { color: var(--river-mist); }
+html.dark .nia-people .nia-people__message {
+  border-color: var(--river-mist);
+  background: var(--river-mist);
+  color: var(--river-navy);
+}
+html.dark .nia-people .nia-people__message:hover {
+  border-color: var(--river-cyan);
+  background: var(--river-cyan);
+  color: var(--river-navy);
+}
+html.dark .nia-people .nia-people__result-box[role="alert"] {
+  border-color: var(--river-error);
+  background: color-mix(in srgb, var(--river-error) 18%, var(--river-navy));
+  color: var(--river-cream);
+}
+html.dark .nia-people :is(a, button, input):focus-visible { outline-color: var(--river-mist); }
