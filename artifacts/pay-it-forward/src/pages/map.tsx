@@ -1254,7 +1254,7 @@ export default function MapScreen() {
   const [communityPanelOpen, setCommunityPanelOpen] = useState(false);
 
   return (
-    <div className="relative w-full h-[100dvh] overflow-hidden bg-background">
+    <div className="relative w-full h-[calc(100dvh-var(--nk-pattern-frame-height))] overflow-hidden bg-background">
       {/* TopBar overlays the map — must be absolute so map fills full 100dvh */}
       <div className="absolute inset-x-0 top-0" style={{ zIndex: Z_TOPBAR }}>
         <TopBar

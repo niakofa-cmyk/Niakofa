@@ -134,6 +134,7 @@
   --warning-foreground: var(--river-navy);
   --info: var(--river-deep);
   --info-foreground: var(--river-cream);
+  --nk-pattern-frame-height: calc(14px + env(safe-area-inset-top, 0px));
   --river-body: "Inter", ui-sans-serif, system-ui, sans-serif;
   --river-display: "Fraunces", ui-serif, Georgia, serif;
   /* Legacy names remain aliases so older screens resolve to this same palette. */

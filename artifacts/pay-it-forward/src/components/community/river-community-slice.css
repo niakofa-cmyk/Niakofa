@@ -3,18 +3,30 @@
 .nk-river-home {
   font-family: var(--river-body);
 }
-.nk-river-header { font-family: var(--river-body); }
+.nk-river-header { font-family: var(--river-body); top: var(--nk-pattern-frame-height); }
 .nk-river-pattern-band {
   display: block;
   width: 100%;
-  height: 7px;
+  height: 10px;
   overflow: hidden;
-  opacity: .42;
+  opacity: 1;
   pointer-events: none;
   user-select: none;
 }
 .nk-river-pattern-band svg { display: block; }
-.nk-river-pattern-band--shell-header { flex: 0 0 7px; }
+.nk-river-pattern-band--shell-header { flex: 0 0 10px; }
+/* Master-board top frame: a visible pattern border at the very top of
+   every screen, sticky so it keeps framing while content scrolls. */
+.nk-river-pattern-band--app-top {
+  position: sticky;
+  top: 0;
+  z-index: 95;
+  height: var(--nk-pattern-frame-height);
+  flex: 0 0 var(--nk-pattern-frame-height);
+}
+/* Page sticky headers stick below the frame, not under it. */
+#root .sticky.top-0 { top: var(--nk-pattern-frame-height); }
+#root [role="dialog"] .sticky.top-0 { top: 0; }
 .nk-river-pattern-band--community-footer,
 .nk-river-pattern-band--mobile-footer {
   position: absolute;

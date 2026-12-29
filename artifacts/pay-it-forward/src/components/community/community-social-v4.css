@@ -307,7 +307,8 @@
 }
 
 @media (max-width: 640px) {
-  .nk-community-v4-header-wrap { padding-top: env(safe-area-inset-top); }
+  /* Safe-area inset is carried by the global pattern top frame. */
+  .nk-community-v4-header-wrap { padding-top: 0; }
   .nk-community-v4-header {
     gap: .35rem;
     height: 3.75rem;

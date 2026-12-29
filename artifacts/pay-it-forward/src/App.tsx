@@ -18,6 +18,8 @@ import { DeferredFeaturePage } from "@/pages/deferred-feature";
 import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { captureReturnToFromLocation } from "@/lib/return-to";
 import { DirectMessageAlias } from "@/pages/direct-message-alias";
+import { RiverPatternBand } from "@/components/community/RiverPatternBand";
+import "@/components/community/river-community-slice.css";
 
 import MapScreen from "@/pages/map";
 
@@ -260,6 +262,8 @@ function App() {
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
+          {/* Master-board pattern border framing the top of every screen. */}
+          <RiverPatternBand className="nk-river-pattern-band nk-river-pattern-band--app-top" />
           <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
             <RoutedApp />
           </WouterRouter>

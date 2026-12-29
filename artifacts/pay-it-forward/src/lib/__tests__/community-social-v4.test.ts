@@ -397,20 +397,27 @@ describe("Community Social V4 view boundaries", () => {
     assert.doesNotMatch(homeLaunch, /1284|1500|Grace House|Renée C\./);
   });
 
-  test("reusable clay pattern bands frame shell and Home edges without covering content", () => {
+  test("master-board pattern bands frame every screen top and shell/Home edges", () => {
     assert.equal((patternBand.match(/aria-hidden="true"/g) ?? []).length, 2);
     assert.match(patternBand, /focusable="false"/);
-    assert.match(patternBand, /var\(--river-cream\)/);
-    assert.match(patternBand, /var\(--river-clay\)/);
-    assert.match(patternBand, /var\(--river-navy\)/);
-    assert.doesNotMatch(patternBand, /#[\da-f]{3,8}\b|river-green|river-cyan|river-mist|amber|gold/i);
+    // Board geometric tile: navy field, teal/cyan lattice, clay/cream accents.
+    for (const token of ["cream", "clay", "navy", "teal", "cyan"]) {
+      assert.match(patternBand, new RegExp(`var\\(--river-${token}\\)`));
+    }
+    assert.doesNotMatch(patternBand, /#[\da-f]{3,8}\b|river-green|river-error|amber|gold/i);
+    // Global top frame rendered once in App so every screen is framed.
+    assert.match(app, /RiverPatternBand className="nk-river-pattern-band nk-river-pattern-band--app-top"/);
+    assert.match(sharedTheme, /--nk-pattern-frame-height:\s*calc\(14px \+ env\(safe-area-inset-top, 0px\)\);/);
+    assert.match(riverSliceStyles, /\.nk-river-pattern-band--app-top\s*\{[\s\S]*?position:\s*sticky;[\s\S]*?top:\s*0;[\s\S]*?height:\s*var\(--nk-pattern-frame-height\);/);
+    assert.match(riverSliceStyles, /\.nk-river-header\s*\{[^}]*top:\s*var\(--nk-pattern-frame-height\);/);
+    assert.match(riverSliceStyles, /#root \.sticky\.top-0\s*\{\s*top:\s*var\(--nk-pattern-frame-height\);\s*\}/);
     assert.match(shell, /nk-river-pattern-band--shell-header/);
     assert.match(shell, /nk-river-pattern-band--community-footer/);
     assert.match(bottomNav, /nk-river-pattern-band--mobile-footer/);
     assert.match(homeLaunch, /nk-river-pattern-band--home-header/);
     assert.match(homeLaunch, /nk-river-pattern-band--home-footer/);
     assert.equal((homeLaunch.match(/nk-river-pattern-band--empty/g) ?? []).length, 2);
-    assert.match(riverSliceStyles, /\.nk-river-pattern-band\s*\{[\s\S]*?height:\s*7px;[\s\S]*?pointer-events:\s*none;/);
+    assert.match(riverSliceStyles, /\.nk-river-pattern-band\s*\{[\s\S]*?height:\s*10px;[\s\S]*?opacity:\s*1;[\s\S]*?pointer-events:\s*none;/);
     assert.match(riverSliceStyles, /\.nk-river-pattern-band--home-header\s*\{[\s\S]*?bottom:\s*0;/);
     assert.match(riverSliceStyles, /\.nk-river-pattern-band--community-footer,[\s\S]*?position:\s*absolute;/);
     assert.match(riverSliceStyles, /\.nk-river-home-empty\s*\{[\s\S]*?overflow:\s*hidden;/);
