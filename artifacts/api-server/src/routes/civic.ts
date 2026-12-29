@@ -14,7 +14,7 @@ import { GetCivicResourcesNearbyQueryParams, GetCivicNeedsNearbyQueryParams } fr
 import { isCivicFinalCostWithinEstimate, isNonNegativeExactCentAmount } from "../lib/money-amounts";
 import { parseCivicPortalRequestBody } from "../lib/civic-portal-request";
 import { roundCoordinate, serializeCivicNeedLocation } from "../lib/civic-need-location";
-import { isBlockedBetween } from "../lib/user-blocks";
+import { blockedCivicNeedExclusion, blockedRequestDiscoveryExclusion, isBlockedBetween } from "../lib/user-blocks";
 
 // Matches the per-receipt cap in civic-funding: a civic need's estimated /
 // final cost becomes a NET30 invoice to the sponsor, so it is bounded like
@@ -899,6 +899,11 @@ router.get("/civic/portal/open-requests", requireAuth, requireApproved, generalA
   const communityIdPlaceholders = sql.join(communityIds.map(id => sql`${id}`), sql`, `);
   const baseConditions = [
     eq(requestsTable.status, "open"),
+    // A sponsor account in a blocked pair with the requester (or assigned
+    // helper) must not browse that request's title/description/neighborhood
+    // or coarse coordinates — claim/join and request discovery already bar
+    // blocked pairs, and the portal list is the same discovery surface.
+    blockedRequestDiscoveryExclusion(userId, requestsTable.requester_id, requestsTable.helper_id),
     // County scope: requester's community must be in the matched community list
     sql`${requestsTable.requester_id} IN (
       SELECT id FROM users
@@ -1070,6 +1075,14 @@ router.get("/civic/needs", requireAuth, requireApproved, generalApiLimiter, asyn
       ...(statusParam === "open" ? [openNeedNotPastDue] : []),
       eq(governmentSponsorsTable.county, jurisdiction.county),
       eq(governmentSponsorsTable.state, jurisdiction.state),
+      // Claim bars blocked pairs; the browse list must not expose the
+      // need's title/description/sponsor to the blocked counterpart.
+      blockedCivicNeedExclusion(
+        req.authenticatedUserId!,
+        civicNeedsTable.posted_by_user_id,
+        governmentSponsorsTable.submitted_by_user_id,
+        civicNeedsTable.claimed_by_user_id,
+      ),
     ))
     .orderBy(desc(civicNeedsTable.created_at))
     .limit(limit)
@@ -1127,6 +1140,12 @@ router.get("/civic/needs/nearby", requireAuth, requireApproved, generalApiLimite
       openNeedNotPastDue,
       eq(governmentSponsorsTable.county, county),
       eq(governmentSponsorsTable.state, state),
+      blockedCivicNeedExclusion(
+        req.authenticatedUserId!,
+        civicNeedsTable.posted_by_user_id,
+        governmentSponsorsTable.submitted_by_user_id,
+        civicNeedsTable.claimed_by_user_id,
+      ),
     ))
     .limit(300);
 

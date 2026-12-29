@@ -71,6 +71,32 @@ export function blockedAuthorExclusion(
 }
 
 /**
+ * List-scope exclusion for civic needs: claim already bars a blocked pair
+ * (checked against both the poster and the sponsor account), so the browse
+ * and nearby dispatch lists must not expose that need's title, description,
+ * sponsor entity, or coarse coordinates to the blocked counterpart either.
+ * Participants keep their rows: the poster, the sponsor account, and the
+ * claimer (who may need the claimed/completed row to finish the work).
+ * Null poster/sponsor/claimer columns never match a block row.
+ */
+export function blockedCivicNeedExclusion(
+  callerId: number,
+  postedByIdColumn: SQL | unknown,
+  sponsorUserIdColumn: SQL | unknown,
+  claimedByIdColumn: SQL | unknown,
+): SQL {
+  return sql`(${postedByIdColumn} = ${callerId} OR ${sponsorUserIdColumn} = ${callerId} OR ${claimedByIdColumn} = ${callerId} OR NOT EXISTS (
+    SELECT 1 FROM ${directMessageBlocksTable}
+    WHERE (${directMessageBlocksTable.blocker_id} = ${callerId}
+      AND (${directMessageBlocksTable.blocked_id} = ${postedByIdColumn}
+        OR ${directMessageBlocksTable.blocked_id} = ${sponsorUserIdColumn}))
+      OR (${directMessageBlocksTable.blocked_id} = ${callerId}
+      AND (${directMessageBlocksTable.blocker_id} = ${postedByIdColumn}
+        OR ${directMessageBlocksTable.blocker_id} = ${sponsorUserIdColumn}))
+  ))`;
+}
+
+/**
  * Which of `userIds` are in a blocked pair (either direction) with any of
  * `counterpartIds`. Used to keep request alerts/broadcasts away from
  * blocked non-participants: claim/join and discovery already bar blocked
