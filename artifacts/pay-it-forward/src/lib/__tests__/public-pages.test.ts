@@ -4,6 +4,7 @@ import test from "node:test";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const app = read("../../App.tsx");
+const communityPage = read("../../pages/community.tsx");
 const appContext = read("../AppContext.tsx");
 const publicPaths = read("../public-paths.ts");
 const login = read("../../pages/login.tsx");
@@ -32,6 +33,23 @@ test("public pages bypass auth and are linked from login footer + sitemap", () =
   // This does not affect the authenticated community stories/Sparks API.
   assert.doesNotMatch(pages, /the-map-remembers|href: "\/stories"/);
   assert.doesNotMatch(app, /"stories"\]/);
+});
+
+test("unknown in-app URLs render the branded 404, not a default surface", () => {
+  // Top-level unknowns: the AppShell Switch ends in a pathless fallback
+  // route to the branded NotFound page (not the map at "/").
+  assert.match(app, /<Route component=\{NotFound\} \/>/, "AppShell Switch falls back to the branded 404");
+  assert.match(app, /const NotFound\s*=\s*lazy\(\(\) => import\("@\/pages\/not-found"\)\)/, "NotFound is the branded 404 page");
+  // /community/:section used to normalize ANY unknown section to "home" and
+  // render the community home feed. An explicit unknown path section must
+  // 404 instead; valid sections and legacy aliases are untouched.
+  assert.match(communityPage, /const isUnknownPathSection = Boolean\(/, "community page computes the unknown-section guard");
+  assert.match(communityPage, /params\.section !== "messages"/, "messages keeps its redirect to /messages");
+  assert.match(communityPage, /!COMMUNITY_SECTIONS\.has\(compatibleSection as CommunityNavKey\)/, "guard keys off the known-section set");
+  assert.match(communityPage, /if \(isUnknownPathSection\) return <NotFound \/>;/, "unknown community section renders the branded 404");
+  for (const section of ["home", "moments", "spirals", "people", "exchange", "stories", "circles"]) {
+    assert.match(communityPage, new RegExp(`"${section}",`), `valid section ${section} still routes`);
+  }
 });
 
 test("terms/privacy share one copy source between modal and public pages", () => {

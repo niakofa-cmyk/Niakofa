@@ -21,6 +21,7 @@ import {
   normalizeCommunitySection,
 } from "@/components/community/CommunityMomentsMigration";
 import { hasExplicitCommunityMomentsAudience } from "@/components/community/CommunityExperienceContract";
+import NotFound from "@/pages/not-found";
 
 const COMMUNITY_SECTIONS = new Set<CommunityNavKey>([
   "home",
@@ -51,6 +52,15 @@ export default function CommunityScreen() {
   const normalizedSection: CommunityNavKey = COMMUNITY_SECTIONS.has(compatibleSection as CommunityNavKey)
     ? compatibleSection as CommunityNavKey
     : "home";
+  // An explicit but unknown /community/:section path is a bad URL, not the
+  // home feed: render the branded 404 instead of silently normalizing it to
+  // "home". Query-driven tabs (?tab=/?section=) keep the home fallback, the
+  // legacy aliases (stories/circles) normalize into COMMUNITY_SECTIONS, and
+  // "messages" is exempt because the effect below redirects it to /messages.
+  const isUnknownPathSection = Boolean(
+    match && params?.section && params.section !== "messages" &&
+    !COMMUNITY_SECTIONS.has(compatibleSection as CommunityNavKey),
+  );
 
   useEffect(() => {
     if (requestedSection === "messages") {
@@ -130,6 +140,8 @@ export default function CommunityScreen() {
   }, [base, hubContextId]);
 
   const effectiveHubId = communityMomentsAudience ? null : hubContextId ?? defaultHubId;
+
+  if (isUnknownPathSection) return <NotFound />;
 
   return (
     <CommunitySocialShell
