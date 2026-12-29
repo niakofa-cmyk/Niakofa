@@ -29,9 +29,12 @@ const router = Router();
 /** Realtime recipients for a frame naming `subjectIds`, minus blocked pairs. */
 async function recipientsNotBlockedWith(
   userIds: number[],
-  subjectIds: number[],
+  subjectIds: Array<number | null>,
 ): Promise<number[]> {
-  const blockedIds = await blockedUserIdsAgainst(userIds, subjectIds);
+  const blockedIds = await blockedUserIdsAgainst(
+    userIds,
+    subjectIds.filter((id): id is number => id !== null),
+  );
   return userIds.filter((id) => !blockedIds.has(id));
 }
 
@@ -204,10 +207,13 @@ router.post("/audio-circle-sessions/:id/heartbeat", requireAuth, requireApproved
             eq(audioCircleParticipantsTable.session_id, sessionId),
             isNull(audioCircleParticipantsTable.left_at),
           ));
-        sendToCircleParticipants(remaining.map((p) => p.user_id), {
+        sendToCircleParticipants(
+          await recipientsNotBlockedWith(remaining.map((p) => p.user_id), [session.host_id]),
+          {
           type: "circle_host_disconnected",
           payload: { session_id: sessionId, grace_period_ms: HOST_GRACE_PERIOD_MS },
-        });
+          },
+        );
         logger.info({ session_id: sessionId }, "circle: host ghost — started 90s grace");
       }
 

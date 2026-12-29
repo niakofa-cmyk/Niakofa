@@ -791,7 +791,7 @@ router.post("/audio-circle-sessions/:id/join", requireAuth, requireApproved, gen
       .set({ host_disconnected_at: null })
       .where(eq(audioCircleSessionsTable.id, sessionId));
     const activeParticipants = await getActiveParticipants(sessionId);
-    sendToCircleParticipants(activeParticipants.map(p => p.user_id), {
+    sendToCircleParticipants(await recipientsNotBlockedWith(activeParticipants.map(p => p.user_id), userId), {
       type: "circle_host_reconnected",
       payload: { session_id: sessionId },
     });
@@ -831,7 +831,7 @@ router.post("/audio-circle-sessions/:id/leave", requireAuth, generalApiLimiter, 
       .where(eq(audioCircleSessionsTable.id, session.id));
 
     const remaining = await getActiveParticipants(sessionId);
-    sendToCircleParticipants(remaining.map(p => p.user_id), {
+    sendToCircleParticipants(await recipientsNotBlockedWith(remaining.map(p => p.user_id), userId), {
       type: "circle_host_disconnected",
       payload: { session_id: sessionId, grace_period_ms: HOST_GRACE_PERIOD_MS },
     });
@@ -1113,7 +1113,7 @@ router.post("/audio-circle-sessions/:id/mute-all", requireAuth, requireApproved,
   logModerationAction("mute_all", sessionId, req.authenticatedUserId!, null);
 
   const activeParticipants = await getActiveParticipants(sessionId);
-  sendToCircleParticipants(activeParticipants.map(p => p.user_id), {
+  sendToCircleParticipants(await recipientsNotBlockedWith(activeParticipants.map(p => p.user_id), req.authenticatedUserId!), {
     type: "circle_muted",
     payload: { session_id: sessionId, user_id: null, muted: true, all: true },
   });
@@ -1318,7 +1318,7 @@ router.post("/audio-circle-sessions/:id/lower-all-hands", requireAuth, requireAp
   logModerationAction("lower_all_hands", sessionId, req.authenticatedUserId!, null);
 
   const activeParticipants = await getActiveParticipants(sessionId);
-  sendToCircleParticipants(activeParticipants.map(p => p.user_id), {
+  sendToCircleParticipants(await recipientsNotBlockedWith(activeParticipants.map(p => p.user_id), req.authenticatedUserId!), {
     type: "circle_hands_lowered",
     payload: { session_id: sessionId },
   });
@@ -1739,7 +1739,10 @@ router.patch("/audio-circle-sessions/:id/settings", requireAuth, requireApproved
   await db.update(audioCircleSessionsTable).set(updates).where(eq(audioCircleSessionsTable.id, sessionId));
 
   const activeParticipants = await getActiveParticipants(sessionId);
-  sendToCircleParticipants(activeParticipants.map(p => p.user_id), {
+  // Settings carry the host's topic/description, so blocked pairs with
+  // the host must not receive them live (circle_session_ended stays
+  // deliverable to everyone: it is the exit notice, with no actor content).
+  sendToCircleParticipants(await recipientsNotBlockedWith(activeParticipants.map(p => p.user_id), req.authenticatedUserId!), {
     type: "circle_settings_updated",
     payload: {
       session_id: sessionId,

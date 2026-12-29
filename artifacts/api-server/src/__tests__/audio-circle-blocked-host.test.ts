@@ -161,4 +161,34 @@ describe("audio circle blocked-host privacy", () => {
     expect(audioCircles).toContain("function broadcastRecordingStatus(sessionId: number, status: string, hostId: number | null)");
     expect(audioCircles).toContain("if (hostId === null) return;");
   });
+
+  it("keeps session-state frames away from blocked-pair participants", () => {
+    // Settings carry the host's topic/description, host connected/
+    // disconnected frames reveal host presence timing, and mute-all /
+    // hands-lowered are moderator actions — none may reach a participant
+    // in a blocked pair with the actor. circle_session_ended stays
+    // deliverable to everyone as the exit notice.
+    for (const frame of [
+      "circle_host_reconnected",
+      "circle_host_disconnected",
+      "circle_hands_lowered",
+      "circle_settings_updated",
+    ]) {
+      const at = audioCircles.indexOf(`type: "${frame}"`);
+      expect(at).toBeGreaterThan(-1);
+      expect(audioCircles.slice(Math.max(0, at - 200), at)).toContain(
+        "recipientsNotBlockedWith(",
+      );
+    }
+    expect(audioCircles).toContain("user_id: null, muted: true, all: true");
+    const muteAll = audioCircles.indexOf("user_id: null, muted: true, all: true");
+    expect(audioCircles.slice(Math.max(0, muteAll - 200), muteAll)).toContain(
+      "recipientsNotBlockedWith(",
+    );
+    const hb = circleHeartbeat.indexOf('type: "circle_host_disconnected"');
+    expect(hb).toBeGreaterThan(-1);
+    expect(circleHeartbeat.slice(Math.max(0, hb - 200), hb)).toContain(
+      "recipientsNotBlockedWith(remaining.map((p) => p.user_id), [session.host_id])",
+    );
+  });
 });
