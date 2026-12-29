@@ -53,6 +53,20 @@ async function findCommunityId(county: string, state: string): Promise<number | 
 router.post("/gov-sponsors", requireAuth, generalApiLimiter, async (req, res) => {
   const submittedBy = req.authenticatedUserId!;
 
+  // Open to pending accounts, but a denied account must not keep submitting
+  // sponsor applications into the admin queue. requireAuth bars
+  // suspended/banned/deletion-pending; denial flips approval_status only,
+  // so it needs this explicit check (same as POST /businesses).
+  const [applicant] = await db
+    .select({ approval_status: usersTable.approval_status })
+    .from(usersTable)
+    .where(eq(usersTable.id, submittedBy))
+    .limit(1);
+  if (!applicant) return res.status(401).json({ error: "User not found" });
+  if (applicant.approval_status === "denied") {
+    return res.status(403).json({ error: "Your account is not approved to submit a sponsor application." });
+  }
+
   // Type-checked, length-bounded fields: this application endpoint stays
   // open to pending accounts, so unbounded/non-string values must not reach
   // the admin review queue (or crash on .trim()).

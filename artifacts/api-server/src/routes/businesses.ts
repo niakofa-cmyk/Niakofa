@@ -88,6 +88,20 @@ async function requireBusinessMember(
 router.post("/businesses", requireAuth, generalApiLimiter, async (req, res) => {
   const userId = req.authenticatedUserId!;
 
+  // Open to pending accounts (above), but a denied account must not keep
+  // submitting applications into the admin queue or flip its account_type
+  // to business. requireAuth bars suspended/banned/deletion-pending; denial
+  // flips approval_status only, so it needs this explicit check.
+  const [applicant] = await db
+    .select({ approval_status: usersTable.approval_status })
+    .from(usersTable)
+    .where(eq(usersTable.id, userId))
+    .limit(1);
+  if (!applicant) return res.status(401).json({ error: "User not found" });
+  if (applicant.approval_status === "denied") {
+    return res.status(403).json({ error: "Your account is not approved to submit a business application." });
+  }
+
   // Feature flag check — honour the global businesses_enabled killswitch.
   const [setting] = await db
     .select({ value: systemSettingsTable.value })
