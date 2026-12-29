@@ -39,6 +39,7 @@ import { workerRan } from "./worker-registry";
 import { deleteAssetStrict } from "./storage";
 import { broadcast } from "./ws-hub";
 import { createMessageNotification } from "./message-notifications";
+import { isBlockedBetween } from "./user-blocks";
 import { mediaStorageKeys } from "./media-cleanup";
 import { buildExchangeSparkAuditEvent } from "./exchange-spark-audit";
 import { deleteMomentAfterStrictMediaCleanup } from "./moment-media-cleanup";
@@ -251,9 +252,25 @@ async function notifyExpiredExchangePickups(): Promise<number> {
       exchange_pickup_request_id: pickup.id,
       action: "coordination_expired",
     };
+    // A pair that blocked each other after acceptance must not receive
+    // expiry notices naming the other side's listing/coordination: tag
+    // each stored notification with the other participant as actor (the
+    // central blocked-pair guard then suppresses it) and skip the direct
+    // pushes. A failed lookup fails closed for this notice only; the
+    // expiry marker below is still set so it does not retry hourly.
+    let pairBlocked = false;
+    if (pickup.buyer_id !== pickup.seller_id) {
+      try {
+        pairBlocked = await isBlockedBetween(pickup.buyer_id, pickup.seller_id);
+      } catch (err) {
+        logger.warn({ err, pickup_id: pickup.id }, "exchange-maintenance: expiry block check failed; notice skipped");
+        pairBlocked = true;
+      }
+    }
     await Promise.all([
       createMessageNotification({
         userId: pickup.buyer_id,
+        actorUserId: pickup.seller_id,
         type: "exchange",
         title: "Exchange coordination expired",
         body,
@@ -262,6 +279,7 @@ async function notifyExpiredExchangePickups(): Promise<number> {
       }),
       createMessageNotification({
         userId: pickup.seller_id,
+        actorUserId: pickup.buyer_id,
         type: "exchange",
         title: "Exchange coordination expired",
         body,
@@ -276,10 +294,12 @@ async function notifyExpiredExchangePickups(): Promise<number> {
         eq(exchangePickupRequestsTable.status, "expired"),
         isNull(exchangePickupRequestsTable.expiry_notified_at),
       ));
-    await Promise.allSettled([
-      sendPushToUser(pickup.buyer_id, { title: "Exchange coordination expired", body, notifType: "task_accepted" }),
-      sendPushToUser(pickup.seller_id, { title: "Exchange coordination expired", body, notifType: "task_accepted" }),
-    ]);
+    if (!pairBlocked) {
+      await Promise.allSettled([
+        sendPushToUser(pickup.buyer_id, { title: "Exchange coordination expired", body, notifType: "task_accepted" }),
+        sendPushToUser(pickup.seller_id, { title: "Exchange coordination expired", body, notifType: "task_accepted" }),
+      ]);
+    }
   }));
   for (const result of results) {
     if (result.status === "rejected") logger.warn({ err: result.reason }, "exchange-maintenance: expiry notification will retry");

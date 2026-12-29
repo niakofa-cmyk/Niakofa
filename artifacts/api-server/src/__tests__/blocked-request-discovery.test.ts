@@ -214,6 +214,23 @@ describe("blocked-pair request discovery", () => {
     expect(exchange).toContain("activity_block.blocker_id");
   });
 
+  it("keeps Exchange expiry notices away from blocked pairs", async () => {
+    const scheduler = await fs.readFile(new URL("../lib/scheduler.ts", import.meta.url), "utf8");
+    const expiry = scheduler.slice(
+      scheduler.indexOf("async function notifyExpiredExchangePickups"),
+      scheduler.indexOf("function haversineMiles"),
+    );
+    // Stored notices carry the other participant as actor so the central
+    // guard suppresses them; direct pushes are skipped for a blocked pair
+    // (fail closed on lookup error) while the expiry marker still sets.
+    expect(expiry).toContain("pairBlocked = await isBlockedBetween(pickup.buyer_id, pickup.seller_id)");
+    expect(expiry).toContain("actorUserId: pickup.seller_id");
+    expect(expiry).toContain("actorUserId: pickup.buyer_id");
+    expect(expiry).toContain("if (!pairBlocked) {");
+    expect(expiry.indexOf("isBlockedBetween")).toBeLessThan(expiry.indexOf("sendPushToUser(pickup.buyer_id"));
+    expect(expiry).toContain("expiry_notified_at: new Date()");
+  });
+
   it("hides Story comments from blocked-pair authors", async () => {
     const lib = await fs.readFile(new URL("../lib/user-blocks.ts", import.meta.url), "utf8");
     expect(lib).toContain("export function blockedAuthorExclusion");
