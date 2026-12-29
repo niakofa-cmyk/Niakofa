@@ -29,6 +29,25 @@ describe("blocked-pair civic discovery", () => {
     expect(civic).toContain("civicNeedsTable.claimed_by_user_id");
   });
 
+  it("hides civic need detail by ID from a blocked counterpart, participants exempt", async () => {
+    const civic = await fs.readFile(new URL("../routes/civic.ts", import.meta.url), "utf8");
+    const detail = civic.slice(
+      civic.indexOf('router.get("/civic/needs/:id"'),
+      civic.indexOf('router.get("/civic/needs/:id/invoices"'),
+    );
+    // Sponsor account is selected for the check but stripped from the body.
+    expect(detail).toContain("sponsor_user_id: governmentSponsorsTable.submitted_by_user_id");
+    expect(detail).toContain("const { sponsor_user_id, ...publicNeed } = need;");
+    // Poster, sponsor account, and claimer keep access (list semantics).
+    expect(detail).toContain("need.posted_by_user_id === viewerId");
+    expect(detail).toContain("sponsor_user_id === viewerId");
+    expect(detail).toContain("need.claimed_by_user_id === viewerId");
+    // Both counterparties checked, same 404 as a missing need, before serialize.
+    expect(detail).toContain("isBlockedBetween(viewerId, need.posted_by_user_id)");
+    expect(detail).toContain("isBlockedBetween(viewerId, sponsor_user_id)");
+    expect(detail.indexOf("isBlockedBetween")).toBeLessThan(detail.indexOf("serializeCivicNeedLocation"));
+  });
+
   it("excludes blocked requesters/helpers from the sponsor open-requests browse", async () => {
     const civic = await fs.readFile(new URL("../routes/civic.ts", import.meta.url), "utf8");
     const openRequests = civic.slice(

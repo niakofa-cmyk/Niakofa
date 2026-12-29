@@ -1513,6 +1513,7 @@ router.get("/civic/needs/:id", requireAuth, requireApproved, generalApiLimiter, 
       completed_at: civicNeedsTable.completed_at,
       created_at: civicNeedsTable.created_at,
       sponsor_entity_name: governmentSponsorsTable.entity_name,
+      sponsor_user_id: governmentSponsorsTable.submitted_by_user_id,
     })
     .from(civicNeedsTable)
     .innerJoin(governmentSponsorsTable, eq(civicNeedsTable.government_sponsor_id, governmentSponsorsTable.id))
@@ -1520,7 +1521,26 @@ router.get("/civic/needs/:id", requireAuth, requireApproved, generalApiLimiter, 
     .limit(1);
 
   if (!need) return res.status(404).json({ error: "Civic need not found" });
-  return res.json(serializeCivicNeedLocation(need, req.authenticatedUserId!));
+  // The browse/nearby lists hide a need from a blocked counterpart and
+  // claim bars the pair, so a direct detail read by ID must not reopen
+  // the title/description/sponsor/coarse location either. Participants
+  // (poster, sponsor account, claimer) keep access, mirroring the list
+  // exclusion; everyone else in a blocked pair gets the same 404 as a
+  // missing need. A lookup failure throws, failing closed.
+  const viewerId = req.authenticatedUserId!;
+  const { sponsor_user_id, ...publicNeed } = need;
+  const isParticipant = need.posted_by_user_id === viewerId
+    || sponsor_user_id === viewerId
+    || need.claimed_by_user_id === viewerId;
+  if (!isParticipant && (
+    (need.posted_by_user_id != null && await isBlockedBetween(viewerId, need.posted_by_user_id))
+    || (sponsor_user_id != null
+      && sponsor_user_id !== need.posted_by_user_id
+      && await isBlockedBetween(viewerId, sponsor_user_id))
+  )) {
+    return res.status(404).json({ error: "Civic need not found" });
+  }
+  return res.json(serializeCivicNeedLocation(publicNeed, viewerId));
 });
 
 // GET /civic/needs/:id/invoices — sponsor or claimant views invoices for a need
