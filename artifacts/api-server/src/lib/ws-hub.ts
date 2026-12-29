@@ -27,7 +27,7 @@ import { ADMIN_ONLY_BROADCAST_WS_EVENT_TYPES, APPROVED_ONLY_BROADCAST_WS_EVENT_T
 import { isActiveApprovedAdmin } from "./admin-standing";
 import { buildWsOriginAllowlist, isWsOriginAllowed } from "./ws-origin";
 import { sanitizeRealtimeBroadcastPayload, sanitizeTargetedRealtimePayload } from "./helper-tracking";
-import { blockedUserIdsAgainst } from "./user-blocks";
+import { blockedUserIdsAgainst, isBlockedBetween } from "./user-blocks";
 import {
   createUnifiedEvent,
   persistUnifiedEvent,
@@ -1214,6 +1214,17 @@ export function initWebSocketServer(server: HttpServer): WebSocketServer {
           // after joining stops WebRTC signaling (SDP/ICE) both ways.
           const approvedActors = await approvedWsActorIds([registeredUserId, to_user_id]);
           if (!approvedActors.has(registeredUserId) || !approvedActors.has(to_user_id)) return;
+          // A blocked pair can share a third party's room (or block
+          // mid-session): never relay SDP/ICE between them, or the mesh
+          // peer connection (direct audio and IP exposure via ICE
+          // candidates) defeats the block. Fail closed on lookup error.
+          let blockedPair = true;
+          try {
+            blockedPair = await isBlockedBetween(registeredUserId, to_user_id);
+          } catch {
+            blockedPair = true;
+          }
+          if (blockedPair) return;
           sendCircleSignal(to_user_id, { session_id, from_user_id: registeredUserId, signal });
           return;
         }

@@ -4,6 +4,10 @@ const audioCircles = readFileSync(
   new URL("../routes/audio-circles.ts", import.meta.url),
   "utf8",
 );
+const wsHub = readFileSync(
+  new URL("../lib/ws-hub.ts", import.meta.url),
+  "utf8",
+);
 const circleHeartbeat = readFileSync(
   new URL("../routes/circle-heartbeat.ts", import.meta.url),
   "utf8",
@@ -108,6 +112,23 @@ describe("audio circle blocked-host privacy", () => {
     );
     expect(circleHeartbeat).toContain(
       "await recipientsNotBlockedWith(remaining.map((p) => p.user_id), [ghost.user_id])",
+    );
+  });
+
+  it("never relays WebRTC signaling between a blocked pair in a shared room", () => {
+    // circle_signal is the SDP/ICE relay: participant + approved checks
+    // alone let a blocked pair in a third party's room (or blocking
+    // mid-session) open a direct mesh peer connection. The relay must
+    // check the block and fail closed before sending.
+    const signalStart = wsHub.indexOf('type === "circle_signal"');
+    expect(signalStart).toBeGreaterThan(-1);
+    const signalBlock = wsHub.slice(signalStart, signalStart + 3000);
+    expect(signalBlock).toContain(
+      "blockedPair = await isBlockedBetween(registeredUserId, to_user_id);",
+    );
+    expect(signalBlock).toContain("if (blockedPair) return;");
+    expect(signalBlock.indexOf("if (blockedPair) return;")).toBeLessThan(
+      signalBlock.indexOf("sendCircleSignal(to_user_id"),
     );
   });
 });
