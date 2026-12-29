@@ -450,6 +450,24 @@ router.get("/messages/direct/conversations", requireAuth, requireApproved, gener
     .orderBy(desc(directConversationsTable.updated_at))
     .limit(100);
 
+  // A blocked pair's conversation leaves the inbox list (name, avatar, and
+  // last-message preview), matching search/notifications/profile hiding.
+  // Fetching the thread by id stays open so either side keeps evidence and
+  // can still report; sending is already barred for blocked pairs.
+  const blockedRows = await db
+    .select({
+      blocker_id: directMessageBlocksTable.blocker_id,
+      blocked_id: directMessageBlocksTable.blocked_id,
+    })
+    .from(directMessageBlocksTable)
+    .where(or(
+      eq(directMessageBlocksTable.blocker_id, userId),
+      eq(directMessageBlocksTable.blocked_id, userId),
+    ));
+  const blockedUserIds = new Set(
+    blockedRows.map((row) => row.blocker_id === userId ? row.blocked_id : row.blocker_id),
+  );
+
   const conversations = [];
   for (const membership of memberships) {
     const [otherMember] = await db
@@ -465,7 +483,7 @@ router.get("/messages/direct/conversations", requireAuth, requireApproved, gener
         ne(directConversationMembersTable.user_id, userId),
       ))
       .limit(1);
-    if (!otherMember) continue;
+    if (!otherMember || blockedUserIds.has(otherMember.id)) continue;
 
     const [lastMessage] = await db
       .select({

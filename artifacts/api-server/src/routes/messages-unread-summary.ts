@@ -9,7 +9,9 @@ const router = Router();
 /**
  * Authoritative unread summary for the unified Messages inbox.
  *
- * Direct keeps its existing message-level read_at semantics. Request and Hub
+ * Direct keeps its existing message-level read_at semantics, excluding
+ * blocked-pair senders whose conversations leave the inbox list, so the
+ * badge never counts a conversation the list will not show. Request and Hub
  * use message_read_states cursors so unread state survives refreshes, tabs,
  * reconnects, and devices without pretending that a conversation has only
  * one reader.
@@ -29,6 +31,11 @@ router.get("/messages/unread-summary", requireAuth, requireApproved, generalApiL
     WHERE m.sender_id <> ${userId}
       AND m.moderation_status = 'approved'
       AND m.read_at IS NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM direct_message_blocks dm_block
+        WHERE (dm_block.blocker_id = ${userId} AND dm_block.blocked_id = m.sender_id)
+           OR (dm_block.blocked_id = ${userId} AND dm_block.blocker_id = m.sender_id)
+      )
   `);
 
   const requestResult = await db.execute<{ c: number | string }>(sql`
