@@ -26,6 +26,23 @@ describe("civic need claim/complete guards", () => {
     expect(civic).toMatch(/You cannot claim a civic need you posted/);
   });
 
+  it("bars a blocked pair from claiming, before the claim is recorded", async () => {
+    const civic = await fs.readFile(civicPath, "utf8");
+    const claim = civic.slice(
+      civic.indexOf('router.patch("/civic/needs/:id/claim"'),
+      civic.indexOf("notifySponsorOfClaim(claimed.id"),
+    );
+    // Checked against both the poster and the sponsor account that gets
+    // the claim alert naming the claimer; generic error, and the guard
+    // runs before the atomic claim update.
+    expect(claim).toContain("isBlockedBetween(userId, target.posted_by_user_id)");
+    expect(claim).toContain("isBlockedBetween(userId, target.submitted_by_user_id)");
+    expect(claim).toContain("This civic need is not available.");
+    expect(claim.indexOf("isBlockedBetween")).toBeLessThan(
+      claim.indexOf('.set({ status: "claimed"'),
+    );
+  });
+
   it("caps the completion invoice at the sponsor's estimate", async () => {
     const civic = await fs.readFile(civicPath, "utf8");
     expect(civic).toMatch(/isCivicFinalCostWithinEstimate\(final_cost, claimedNeed\.estimated_cost\)/);

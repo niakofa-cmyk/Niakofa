@@ -14,6 +14,7 @@ import { GetCivicResourcesNearbyQueryParams, GetCivicNeedsNearbyQueryParams } fr
 import { isCivicFinalCostWithinEstimate, isNonNegativeExactCentAmount } from "../lib/money-amounts";
 import { parseCivicPortalRequestBody } from "../lib/civic-portal-request";
 import { roundCoordinate, serializeCivicNeedLocation } from "../lib/civic-need-location";
+import { isBlockedBetween } from "../lib/user-blocks";
 
 // Matches the per-receipt cap in civic-funding: a civic need's estimated /
 // final cost becomes a NET30 invoice to the sponsor, so it is bounded like
@@ -1180,6 +1181,7 @@ router.patch("/civic/needs/:id/claim", requireAuth, requireApproved, generalApiL
       county: governmentSponsorsTable.county,
       state: governmentSponsorsTable.state,
       posted_by_user_id: civicNeedsTable.posted_by_user_id,
+      submitted_by_user_id: governmentSponsorsTable.submitted_by_user_id,
     })
     .from(civicNeedsTable)
     .innerJoin(governmentSponsorsTable, eq(civicNeedsTable.government_sponsor_id, governmentSponsorsTable.id))
@@ -1190,6 +1192,22 @@ router.patch("/civic/needs/:id/claim", requireAuth, requireApproved, generalApiL
   // own need — same requester/helper separation as help requests.
   if (target.posted_by_user_id === userId) {
     return res.status(403).json({ error: "You cannot claim a civic need you posted." });
+  }
+  // Same block bar as help-request claiming: claiming matches the pair into
+  // paid work, names the claimer in the sponsor's push/email alert, and
+  // completion invoices the sponsor — a blocked pair must not be matched
+  // through the civic route either. Checked against both the poster and
+  // the sponsor account that receives the alerts. Generic error so the
+  // response does not confirm who blocked whom; a lookup failure throws,
+  // failing closed before any claim is recorded.
+  if (
+    (target.posted_by_user_id != null
+      && await isBlockedBetween(userId, target.posted_by_user_id))
+    || (target.submitted_by_user_id != null
+      && target.submitted_by_user_id !== target.posted_by_user_id
+      && await isBlockedBetween(userId, target.submitted_by_user_id))
+  ) {
+    return res.status(403).json({ error: "This civic need is not available." });
   }
   const jurisdiction = await getVerifiedCallerJurisdiction(userId);
   if (
