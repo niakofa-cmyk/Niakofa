@@ -30,6 +30,18 @@ describe("no leaderboard or rewards", () => {
     expect(source("../lib/community-pool.ts")).toContain('isFeatureEnabled("REWARDS") ? getTierWageMultiplier(tier) : 1');
   });
 
+  it("ranks only helpers in good standing, in entries and cities alike", () => {
+    const leaderboard = source("../routes/leaderboard.ts");
+    // Denied/pending, suspended, banned, or pending-deletion helpers must not
+    // keep a public rank (name/avatar/city) when REWARDS returns, nor leak
+    // their city through /leaderboard/cities meanwhile.
+    expect(leaderboard).toContain('eq(usersTable.approval_status, "approved")');
+    expect(leaderboard).toContain("eq(usersTable.is_suspended, false)");
+    expect(leaderboard).toContain('eq(usersTable.deletion_status, "active")');
+    expect(leaderboard).toContain("trust_score} > -1");
+    expect(leaderboard.match(/\.where\(rankableHelper\)/g)).toHaveLength(2);
+  });
+
   it("nulls trust scores in helper lists and help-chain responses", () => {
     for (const path of ["../routes/helpers.ts", "../routes/requests.ts", "../routes/recurring.ts"]) {
       expect(source(path)).toContain('isFeatureEnabled("REWARDS")');

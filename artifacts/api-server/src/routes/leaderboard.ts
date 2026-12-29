@@ -15,6 +15,19 @@ const LEADERBOARD_TTL = 60; // 60 seconds
 
 const router = Router();
 
+// Target-side standing for ranking: a helper who was denied, suspended,
+// banned (trust_score <= -1), or is pending deletion must not keep a public
+// rank with name/avatar/city — mirrors requireApproved / isApprovedWsActor.
+// REWARDS is launch-gated today, but the admin audit read and any future
+// re-enable must rank only helpers in good standing.
+const rankableHelper = and(
+  eq(usersTable.is_helper, true),
+  eq(usersTable.approval_status, "approved"),
+  eq(usersTable.is_suspended, false),
+  eq(usersTable.deletion_status, "active"),
+  sql`(${usersTable.trust_score} IS NULL OR ${usersTable.trust_score} > -1)`
+);
+
 // ── Tier helper — re-exports the canonical @workspace/trust-tiers logic.
 // Previously this was a hand-copied "mirror" of TrustTierBadge.tsx that had
 // drifted from the real shared thresholds (missing the anti-gaming
@@ -59,7 +72,7 @@ async function fetchLeaderboard(city?: string) {
     db
       .select()
       .from(usersTable)
-      .where(eq(usersTable.is_helper, true))
+      .where(rankableHelper)
       .orderBy(sql`${usersTable.help_count} * 10 + COALESCE(${usersTable.trust_score}, 0) DESC`)
       .limit(50),
     fetchMonthlyContributions(),
@@ -207,7 +220,7 @@ router.get("/leaderboard/cities", requireAuth, async (_req, res) => {
   const helpers = await db
     .select({ neighborhood: usersTable.neighborhood, city: usersTable.city })
     .from(usersTable)
-    .where(eq(usersTable.is_helper, true));
+    .where(rankableHelper);
 
   const cities = new Set<string>();
   for (const h of helpers) {
