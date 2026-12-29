@@ -9,6 +9,7 @@ import { logger } from "../lib/logger";
 import { adminLimiter, generalApiLimiter } from "../middlewares/rate-limit";
 import { sendPushToUser } from "./push";
 import { toPublicBusiness, toBusinessMemberView } from "../lib/business-public";
+import { blockedAuthorExclusion, blockedUserIdsAgainst, isBlockedBetween } from "../lib/user-blocks";
 
 const router = Router();
 
@@ -272,7 +273,13 @@ router.get("/businesses/:id/members", requireAuth, requireApproved, generalApiLi
     })
     .from(businessMembersTable)
     .innerJoin(usersTable, eq(usersTable.id, businessMembersTable.user_id))
-    .where(eq(businessMembersTable.business_id, businessId));
+    // A member in a blocked pair with the caller stays hidden: the list
+    // carries name/avatar (and email + spending cap for owners), so showing
+    // a blocked counterpart would defeat the block. Own row always stays.
+    .where(and(
+      eq(businessMembersTable.business_id, businessId),
+      blockedAuthorExclusion(userId, businessMembersTable.user_id),
+    ));
 
   return res.json(
     members.map(m => toBusinessMemberView(m, { userId, role: guard.role })),
@@ -315,6 +322,12 @@ router.post("/businesses/:id/members", requireAuth, requireApproved, generalApiL
     .limit(1);
   if (!invitee) return res.status(404).json({ error: "No user found with that email." });
   if (invitee.id === userId) return res.status(400).json({ error: "You are already a member." });
+  // A blocked pair cannot be recruited into the business: the pending row
+  // would surface the invitee's name/email/avatar in the owner's member
+  // list. Same generic 404 as an unknown email, so no block is revealed.
+  if (await isBlockedBetween(userId, invitee.id)) {
+    return res.status(404).json({ error: "No user found with that email." });
+  }
 
   // Upsert — re-activates previously removed members instead of silently no-op'ing.
   // onConflictDoNothing would prevent re-inviting a user whose membership was revoked.
@@ -374,6 +387,25 @@ router.post("/businesses/:id/members/:memberId/accept", requireAuth, requireAppr
   const targetUserId = parseInt(req.params.memberId as string, 10);
   if (isNaN(businessId) || isNaN(targetUserId)) return res.status(400).json({ error: "Invalid id" });
   if (userId !== targetUserId) return res.status(403).json({ error: "You can only accept your own invite." });
+
+  // A block created after the invite was sent bars acceptance too: joining
+  // would put the accepter under a blocked owner's member list and powers.
+  // Same generic 404 as no pending invite, so no block is revealed.
+  const owners = await db
+    .select({ user_id: businessMembersTable.user_id })
+    .from(businessMembersTable)
+    .where(and(
+      eq(businessMembersTable.business_id, businessId),
+      eq(businessMembersTable.role, "owner"),
+      eq(businessMembersTable.status, "active"),
+    ));
+  const blockedOwners = await blockedUserIdsAgainst(
+    owners.map((o) => o.user_id),
+    [userId],
+  );
+  if (blockedOwners.size > 0) {
+    return res.status(404).json({ error: "No pending invite found." });
+  }
 
   const [updated] = await db
     .update(businessMembersTable)
