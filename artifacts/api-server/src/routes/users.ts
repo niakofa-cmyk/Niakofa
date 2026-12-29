@@ -43,7 +43,7 @@ import {
 } from "../lib/settings-validation";
 import { normalizeHelperSkills } from "../lib/helper-skills";
 import { isProfileLookupHidden } from "../lib/profile-visibility";
-import { isBlockedBetween } from "../lib/user-blocks";
+import { blockedUserIdsAgainst, isBlockedBetween } from "../lib/user-blocks";
 import { isExactCentAmount, isValidPledgePaymentAmount } from "../lib/money-amounts";
 import { toParticipantRequest } from "../lib/request-participant-public";
 import { CURRENT_TOS_VERSION, validateTosAcceptance } from "../lib/tos-waiver";
@@ -888,7 +888,24 @@ router.patch("/users/:id/location", requireAuth, resolveMeParam, requireOwnershi
         eq(requestsTable.helper_id, user.id),
         inArray(requestsTable.status, [...TRACKING_ACTIVE_STATUSES]),
       ));
-    const targets = exactLocationTargets(user, matched);
+    let targets = exactLocationTargets(user, matched);
+    // A pair matched before either side blocked the other must not keep
+    // receiving the helper's exact position: either-direction blocked
+    // requesters are barred, and a lookup failure fails closed (no exact
+    // location to anyone) rather than risking delivery to a blocked pair.
+    try {
+      const blockedRequesterIds = await blockedUserIdsAgainst(
+        targets.map((target) => target.requester_id),
+        [user.id],
+      );
+      targets = targets.filter((target) => !blockedRequesterIds.has(target.requester_id));
+    } catch (err) {
+      logger.warn(
+        { err, user_id: user.id },
+        "blocked-pair lookup unavailable — withholding exact helper location",
+      );
+      targets = [];
+    }
     for (const target of targets) {
       await sendToUsers([target.requester_id], {
         type: "helper_location",

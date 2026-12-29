@@ -131,11 +131,31 @@ export async function blockedUserIdsAgainst(
         inArray(directMessageBlocksTable.blocker_id, counterparts),
       ),
     ));
-  const userSet = new Set(users);
+  return blockedIdsFromBlockRows(rows, users, counterparts);
+}
+
+/**
+ * Pure either-direction interpretation of block rows: a user is blocked
+ * against a counterpart whether the user blocked the counterpart or the
+ * counterpart blocked the user. Counterparts themselves are never
+ * returned. Exported so runtime tests can seed both directions and
+ * catch a one-direction filtering regression.
+ */
+export function blockedIdsFromBlockRows(
+  rows: { blocker_id: number; blocked_id: number }[],
+  userIds: number[],
+  counterpartIds: number[],
+): Set<number> {
+  const counterpartSet = new Set(counterpartIds);
+  const userSet = new Set(userIds.filter((id) => !counterpartSet.has(id)));
   const blocked = new Set<number>();
   for (const row of rows) {
-    if (userSet.has(row.blocker_id)) blocked.add(row.blocker_id);
-    if (userSet.has(row.blocked_id)) blocked.add(row.blocked_id);
+    if (userSet.has(row.blocker_id) && counterpartSet.has(row.blocked_id)) {
+      blocked.add(row.blocker_id);
+    }
+    if (userSet.has(row.blocked_id) && counterpartSet.has(row.blocker_id)) {
+      blocked.add(row.blocked_id);
+    }
   }
   return blocked;
 }

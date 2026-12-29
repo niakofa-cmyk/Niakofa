@@ -121,6 +121,7 @@ jest.unstable_mockModule("../lib/profile-visibility.js", () => ({
 const mockIsBlockedBetween = jest.fn<() => Promise<boolean>>().mockResolvedValue(false);
 jest.unstable_mockModule("../lib/user-blocks.js", () => ({
   isBlockedBetween: mockIsBlockedBetween,
+  blockedUserIdsAgainst: jest.fn(async () => new Set<number>()),
 }));
 jest.unstable_mockModule("../lib/leader-tier.js", () => ({
   tierHistoryWithoutLeaderBonus: jest.fn((_userId: number, tier: string | null) => tier),
