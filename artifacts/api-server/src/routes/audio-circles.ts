@@ -1386,11 +1386,17 @@ router.post("/audio-circle-sessions/:id/recording", requireAuth, requireApproved
   }).where(eq(audioCircleSessionsTable.id, sessionId));
 
   const activeParticipants = await getActiveParticipants(sessionId);
-  sendToCircleParticipants(activeParticipants.map(p => p.user_id), {
+  // Recording frames must not reach a participant in a blocked pair with
+  // the host; playback is already barred between blocked pairs.
+  const recordingRecipients = await recipientsNotBlockedWith(
+    activeParticipants.map(p => p.user_id),
+    req.authenticatedUserId!,
+  );
+  sendToCircleParticipants(recordingRecipients, {
     type: "circle_recording_changed",
     payload: { session_id: sessionId, is_recording: parsed.data.is_recording },
   });
-  sendToCircleParticipants(activeParticipants.map(p => p.user_id), {
+  sendToCircleParticipants(recordingRecipients, {
     type: "circle_recording_status_updated",
     payload: { session_id: sessionId, recording_status: newStatus },
   });
@@ -1458,11 +1464,15 @@ router.post("/audio-circle-sessions/:id/recording-upload", requireAuth, requireA
       .select({ user_id: audioCircleParticipantsTable.user_id })
       .from(audioCircleParticipantsTable)
       .where(eq(audioCircleParticipantsTable.session_id, sessionId));
-    sendToCircleParticipants(allParticipants.map(p => p.user_id), {
+    const recordingRecipients = await recipientsNotBlockedWith(
+      allParticipants.map(p => p.user_id),
+      userId,
+    );
+    sendToCircleParticipants(recordingRecipients, {
       type: "circle_recording_available",
       payload: { session_id: sessionId, circle_id: session.circle_id, recording_id: archived.id },
     });
-    sendToCircleParticipants(allParticipants.map(p => p.user_id), {
+    sendToCircleParticipants(recordingRecipients, {
       type: "circle_recording_status_updated",
       payload: { session_id: sessionId, recording_status: "processing" },
     });
@@ -1480,9 +1490,11 @@ router.post("/audio-circle-sessions/:id/recording-upload", requireAuth, requireA
 });
 
 async function generateAiSummaryInBackground(sessionId: number) {
+  let hostId: number | null = null;
   try {
     const [session] = await db.select().from(audioCircleSessionsTable).where(eq(audioCircleSessionsTable.id, sessionId)).limit(1);
     if (!session) return;
+    hostId = session.host_id;
 
     const resp = await requestCircleSummary({
       title: session.title,
@@ -1494,7 +1506,7 @@ async function generateAiSummaryInBackground(sessionId: number) {
     if (!resp || resp.status === 503) {
       await db.update(audioCircleSessionsTable).set({ recording_status: "ready" })
         .where(eq(audioCircleSessionsTable.id, sessionId));
-      broadcastRecordingStatus(sessionId, "ready");
+      broadcastRecordingStatus(sessionId, "ready", session.host_id);
       return;
     }
     if (!resp.ok) throw new Error(`nia-service circle-summary returned ${resp.status}`);
@@ -1508,23 +1520,30 @@ async function generateAiSummaryInBackground(sessionId: number) {
         chapter_markers: chapterMarkers,
       })
       .where(eq(audioCircleSessionsTable.id, sessionId));
-    broadcastRecordingStatus(sessionId, "ready");
+    broadcastRecordingStatus(sessionId, "ready", session.host_id);
   } catch (err) {
     logger.warn({ err, sessionId }, "audio-circles: AI summary generation failed");
     await db.update(audioCircleSessionsTable)
       .set({ recording_status: "failed" })
       .where(eq(audioCircleSessionsTable.id, sessionId));
-    broadcastRecordingStatus(sessionId, "failed");
+    broadcastRecordingStatus(sessionId, "failed", hostId);
   }
 }
 
-function broadcastRecordingStatus(sessionId: number, status: string) {
+function broadcastRecordingStatus(sessionId: number, status: string, hostId: number | null) {
   db
     .select({ user_id: audioCircleParticipantsTable.user_id })
     .from(audioCircleParticipantsTable)
     .where(eq(audioCircleParticipantsTable.session_id, sessionId))
-    .then((participants) => {
-      sendToCircleParticipants(participants.map(p => p.user_id), {
+    .then(async (participants) => {
+      // Fail closed when the host is unknown: recording status must not
+      // reach a participant in a blocked pair with the host.
+      if (hostId === null) return;
+      const recipientIds = await recipientsNotBlockedWith(
+        participants.map(p => p.user_id),
+        hostId,
+      );
+      sendToCircleParticipants(recipientIds, {
         type: "circle_recording_status_updated",
         payload: { session_id: sessionId, recording_status: status },
       });

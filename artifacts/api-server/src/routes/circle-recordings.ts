@@ -71,12 +71,25 @@ async function broadcastRecording(
   sessionId: number,
   type: "circle_recording_authorized" | "circle_recording_consent_updated" | "circle_recording_changed" | "circle_recording_available",
   payload: Record<string, unknown>,
+  actorId: number,
 ) {
   const participants = await db
     .select({ user_id: audioCircleParticipantsTable.user_id })
     .from(audioCircleParticipantsTable)
     .where(eq(audioCircleParticipantsTable.session_id, sessionId));
-  sendToCircleParticipants(participants.map((row) => row.user_id), { type, payload });
+  const recipientIds = participants.map((row) => row.user_id);
+  // Recording frames reveal that a recording exists (and its id/status)
+  // even though playback is barred between blocked pairs, so a participant
+  // in a blocked pair with the actor (host, or the consenting participant)
+  // must not receive them. Fails closed to the actor only.
+  let allowedIds: number[];
+  try {
+    const blockedIds = await blockedUserIdsAgainst(recipientIds, [actorId]);
+    allowedIds = recipientIds.filter((recipientId) => !blockedIds.has(recipientId));
+  } catch {
+    allowedIds = [actorId];
+  }
+  sendToCircleParticipants(allowedIds, { type, payload });
 }
 
 /**
@@ -140,7 +153,7 @@ router.post(
       session_id: sessionId,
       recording_id: recording.id,
       recording_status: recording.status,
-    });
+    }, userId);
     return res.json({ ok: true, recording_id: recording.id, recording_status: recording.status });
   },
 );
@@ -204,7 +217,7 @@ router.post(
       session_id: sessionId,
       recording_id: recordingId,
       missing_consent_count: (await getMissingRecordingConsent(recordingId)).length,
-    });
+    }, req.authenticatedUserId!);
     return res.json({ ok: true });
   },
 );
@@ -244,7 +257,7 @@ router.post(
       session_id: sessionId,
       recording_id: recordingId,
       is_recording: true,
-    });
+    }, req.authenticatedUserId!);
     return res.json({ ok: true, recording_id: recordingId });
   },
 );
@@ -286,7 +299,7 @@ router.post(
       await broadcastRecording(sessionId, "circle_recording_available", {
         session_id: sessionId,
         recording_id: recordingId,
-      });
+      }, req.authenticatedUserId!);
       return res.json({ ok: true, recording_id: archived?.id, recording_status: archived?.status });
     } catch (err) {
       return res.status(422).json({ error: err instanceof Error ? err.message : "Recording finalization failed" });

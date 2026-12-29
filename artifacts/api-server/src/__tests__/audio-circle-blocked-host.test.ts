@@ -150,4 +150,15 @@ describe("audio circle blocked-host privacy", () => {
     expect(circleRecordings).toContain("if (!isHost && !isAdmin && await viewerBlockedWithSessionParticipant(sessionId,");
     expect(circleRecordings).toContain("if (!isHost && !isAdmin && await viewerBlockedWithSessionParticipant(recording.session_id,");
   });
+
+  it("keeps recording frames away from blocked-pair participants", () => {
+    // Playback is barred between blocked pairs, but the recording frames
+    // (authorized/consent/changed/available/status) still went to every
+    // participant, revealing a recording exists and its id/status.
+    expect(circleRecordings).toContain("const blockedIds = await blockedUserIdsAgainst(recipientIds, [actorId]);");
+    expect(circleRecordings).toContain("allowedIds = [actorId];");
+    expect(audioCircles).toContain("const recordingRecipients = await recipientsNotBlockedWith(");
+    expect(audioCircles).toContain("function broadcastRecordingStatus(sessionId: number, status: string, hostId: number | null)");
+    expect(audioCircles).toContain("if (hostId === null) return;");
+  });
 });
