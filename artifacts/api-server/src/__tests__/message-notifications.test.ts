@@ -11,6 +11,9 @@ jest.unstable_mockModule("@workspace/db", () => ({
   usersTable: {},
 }));
 jest.unstable_mockModule("../lib/ws-hub.js", () => ({ sendToUser: jest.fn() }));
+jest.unstable_mockModule("../lib/user-blocks.js", () => ({
+  isBlockedBetween: jest.fn(async () => false),
+}));
 jest.unstable_mockModule("../lib/logger.js", () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
 }));
@@ -99,5 +102,23 @@ describe("messageNotificationRequiresApprovedRecipient", () => {
     // the lookup fails closed.
     expect(src).toMatch(/isApprovedWsActor\(recipient\)/);
     expect(src).toMatch(/standing lookup failed — preview notification skipped/);
+  });
+});
+
+// The list hides blocked-pair actors, but creation must too: the row,
+// live socket frame, and web push carry the actor's title/body.
+describe("blocked-pair notification creation guard", () => {
+  it("checks the block before storing or sending, system actor exempt, fail closed", async () => {
+    const src = await fs.readFile(
+      new URL("../lib/message-notifications.ts", import.meta.url),
+      "utf8",
+    );
+    const gate = src.indexOf("actorBlockedWithRecipient(input.userId, input.actorUserId)");
+    const insert = src.indexOf("db.insert(messageNotificationsTable)");
+    expect(gate).toBeGreaterThan(-1);
+    expect(insert).toBeGreaterThan(gate);
+    expect(src).toMatch(/if \(actorUserId == null\) return false/);
+    expect(src).toMatch(/isBlockedBetween\(userId, actorUserId\)/);
+    expect(src).toMatch(/block lookup failed — notification skipped/);
   });
 });

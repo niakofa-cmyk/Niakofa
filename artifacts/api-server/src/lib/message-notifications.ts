@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db, messageNotificationsTable, usersTable } from "@workspace/db";
 import { logger } from "./logger";
+import { isBlockedBetween } from "./user-blocks";
 import { isApprovedWsActor } from "./ws-actor-standing";
 import { sendToUser } from "./ws-hub";
 
@@ -84,6 +85,30 @@ async function recipientMayReceivePreview(userId: number): Promise<boolean> {
   }
 }
 
+/**
+ * The notification list already hides rows from a blocked-pair actor,
+ * but creation had no block check: the stored row, the live
+ * message_notification socket frame, and (for chat/hub/call) web push
+ * still delivered the actor's title/body/action link — e.g. a Hub
+ * message preview pushed to a member in a blocked pair with the
+ * sender. Guard centrally so every creation path is covered, not
+ * just callers that pre-filter. System notifications (null actor)
+ * are exempt. Fail closed on lookup error, like the preview gate:
+ * only this notification is skipped, never the underlying action.
+ */
+async function actorBlockedWithRecipient(
+  userId: number,
+  actorUserId: number | null | undefined,
+): Promise<boolean> {
+  if (actorUserId == null) return false;
+  try {
+    return await isBlockedBetween(userId, actorUserId);
+  } catch (err) {
+    logger.warn({ err, user_id: userId, actor_user_id: actorUserId }, "message notification block lookup failed — notification skipped");
+    return true;
+  }
+}
+
 export async function createMessageNotification(input: {
   userId: number;
   actorUserId?: number | null;
@@ -94,6 +119,7 @@ export async function createMessageNotification(input: {
   metadata?: Record<string, unknown>;
 }): Promise<void> {
   if (input.userId === input.actorUserId) return;
+  if (await actorBlockedWithRecipient(input.userId, input.actorUserId)) return;
   if (
     messageNotificationRequiresApprovedRecipient(input.type) &&
     !(await recipientMayReceivePreview(input.userId))
