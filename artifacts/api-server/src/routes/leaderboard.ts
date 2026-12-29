@@ -2,14 +2,14 @@ import { isFeatureEnabled } from "../lib/launch-flags";
 import { Router } from "express";
 import { db, usersTable, requestsTable, userSettingsTable } from "@workspace/db";
 import { eq, sql, and, gte, inArray } from "drizzle-orm";
-import { broadcastToAuthenticated } from "../lib/ws-hub";
+import { getConnectedUserIds, sendToUser } from "../lib/ws-hub";
 import { cacheGet, cacheSet, cacheDel } from "../lib/cache";
 import { requireAuth } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/authz";
 import { adminLimiter } from "../middlewares/rate-limit";
 import { logger } from "../lib/logger";
 import { getTrustTier } from "@workspace/trust-tiers";
-import { blockedUserIdsAgainst } from "../lib/user-blocks";
+import { blockedUserIdsAgainst, blockedUserIdsPerCounterpart } from "../lib/user-blocks";
 
 const LEADERBOARD_CACHE_KEY = "leaderboard:all";
 const LEADERBOARD_TTL = 60; // 60 seconds
@@ -152,6 +152,45 @@ export async function invalidateLeaderboardCache(): Promise<void> {
   await cacheDel(LEADERBOARD_CACHE_KEY);
 }
 
+type LeaderboardEntry = Awaited<ReturnType<typeof fetchLeaderboard>>[number];
+
+/**
+ * Deliver a leaderboard_update per recipient with that recipient's blocked
+ * entries removed — the realtime mirror of the GET /leaderboard filter.
+ * broadcastToAuthenticated sent one shared frame to every socket, so a
+ * blocked counterpart's name/avatar/city/id and tier-change banner still
+ * arrived live even though HTTP hides them. Anonymous placeholder entries
+ * (negative ids, no identity) and the recipient's own entry stay. The
+ * block lookup fails closed: on error the update is withheld entirely
+ * rather than broadcast unfiltered. sendToUser still applies the
+ * approved-only standing filter for leaderboard_update.
+ */
+async function deliverLeaderboardUpdate(
+  entries: LeaderboardEntry[],
+  extraForRecipient: (blockedIds: Set<number>) => Record<string, unknown>,
+): Promise<void> {
+  const recipientIds = getConnectedUserIds();
+  if (recipientIds.length === 0) return;
+  const entryIds = entries.map((entry) => entry.id).filter((id) => id > 0);
+  let blockedByRecipient: Map<number, Set<number>>;
+  try {
+    blockedByRecipient = await blockedUserIdsPerCounterpart(entryIds, recipientIds);
+  } catch (err) {
+    logger.error({ err }, "leaderboard: blocked-pair lookup failed — realtime update withheld");
+    return;
+  }
+  await Promise.all(recipientIds.map((recipientId) => {
+    const blockedIds = blockedByRecipient.get(recipientId) ?? new Set<number>();
+    return sendToUser(recipientId, {
+      type: "leaderboard_update",
+      payload: {
+        entries: entries.filter((entry) => !blockedIds.has(entry.id)),
+        ...extraForRecipient(blockedIds),
+      },
+    });
+  }));
+}
+
 // ── Broadcast helper (called by requests.ts after completion) ─────────────────
 export async function broadcastLeaderboardUpdate(
   changedUserId: number,
@@ -179,25 +218,24 @@ export async function broadcastLeaderboardUpdate(
 
   // Send only to authenticated sockets — leaderboard data contains real user
   // names and cities that should not be visible to unauthenticated WS clients.
-  broadcastToAuthenticated({
-    type: "leaderboard_update",
-    payload: {
-      entries,
-      changed_user_id: publicChangedId,
-      tier_change:
-        newTier && newTier !== oldTier && updatedUser
-          ? {
-              user_id: publicChangedId,
-              // Respect anonymous giving in the tier-up banner too.
-              name: hideIdentity
-                ? "Anonymous"
-                : updatedUser.name,
-              from_tier: oldTier,
-              to_tier: newTier,
-            }
-          : null,
-    },
-  });
+  // Per-recipient delivery: a recipient in a blocked pair with the changed
+  // user gets neither their entry nor their tier-change name/id.
+  const tierChange =
+    newTier && newTier !== oldTier && updatedUser
+      ? {
+          user_id: publicChangedId,
+          // Respect anonymous giving in the tier-up banner too.
+          name: hideIdentity
+            ? "Anonymous"
+            : updatedUser.name,
+          from_tier: oldTier,
+          to_tier: newTier,
+        }
+      : null;
+  await deliverLeaderboardUpdate(entries, (blockedIds) => ({
+    changed_user_id: blockedIds.has(changedUserId) ? 0 : publicChangedId,
+    tier_change: blockedIds.has(changedUserId) ? null : tierChange,
+  }));
 }
 
 // ── GET /leaderboard — initial HTTP fetch (cached 60s) ────────────────────────
@@ -282,14 +320,10 @@ router.post("/leaderboard/recalculate", requireAuth, requireAdmin(), adminLimite
     // Fetch fresh leaderboard after recalculation
     const entries = await fetchLeaderboard();
     
-    broadcastToAuthenticated({
-      type: "leaderboard_update",
-      payload: {
-        entries,
-        recalculated,
-        message: `Leaderboard recalculated: ${recalculated} helpers updated`,
-      },
-    });
+    await deliverLeaderboardUpdate(entries, () => ({
+      recalculated,
+      message: `Leaderboard recalculated: ${recalculated} helpers updated`,
+    }));
     
     return res.json({
       ok: true,

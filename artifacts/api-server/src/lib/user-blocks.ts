@@ -161,6 +161,61 @@ export function blockedIdsFromBlockRows(
 }
 
 /**
+ * Per-counterpart view of blockedIdsFromBlockRows: for each counterpart,
+ * which of `userIds` are in a blocked pair with them. Used when one shared
+ * payload must be filtered differently per recipient (e.g. the leaderboard
+ * broadcast), where a single union set would over-hide for everyone.
+ * Counterparts never appear in their own set. Pure; exported for tests.
+ */
+export function blockedIdsPerCounterpartFromRows(
+  rows: { blocker_id: number; blocked_id: number }[],
+  userIds: number[],
+  counterpartIds: number[],
+): Map<number, Set<number>> {
+  const perCounterpart = new Map<number, Set<number>>();
+  for (const counterpartId of new Set(counterpartIds)) {
+    perCounterpart.set(counterpartId, blockedIdsFromBlockRows(rows, userIds, [counterpartId]));
+  }
+  return perCounterpart;
+}
+
+/**
+ * One-query version of blockedIdsPerCounterpartFromRows: fetches every
+ * block row between `userIds` and `counterpartIds` (either direction) and
+ * groups the blocked user ids by counterpart. Throws on lookup failure so
+ * callers can fail closed.
+ */
+export async function blockedUserIdsPerCounterpart(
+  userIds: number[],
+  counterpartIds: number[],
+): Promise<Map<number, Set<number>>> {
+  const counterparts = [...new Set(counterpartIds.filter((id) => Number.isSafeInteger(id) && id > 0))];
+  const counterpartSet = new Set(counterparts);
+  const users = [...new Set(userIds.filter(
+    (id) => Number.isSafeInteger(id) && id > 0 && !counterpartSet.has(id),
+  ))];
+  const perCounterpart = new Map<number, Set<number>>(counterparts.map((id) => [id, new Set<number>()]));
+  if (users.length === 0 || counterparts.length === 0) return perCounterpart;
+  const rows = await db
+    .select({
+      blocker_id: directMessageBlocksTable.blocker_id,
+      blocked_id: directMessageBlocksTable.blocked_id,
+    })
+    .from(directMessageBlocksTable)
+    .where(or(
+      and(
+        inArray(directMessageBlocksTable.blocker_id, users),
+        inArray(directMessageBlocksTable.blocked_id, counterparts),
+      ),
+      and(
+        inArray(directMessageBlocksTable.blocked_id, users),
+        inArray(directMessageBlocksTable.blocker_id, counterparts),
+      ),
+    ));
+  return blockedIdsPerCounterpartFromRows(rows, users, counterparts);
+}
+
+/**
  * The other participant in a request thread, or null when the caller is not
  * a participant (admin oversight) or no helper is assigned yet. Request-chat
  * sends use this for the blocked-pair check: claim/join bar blocked pairs
