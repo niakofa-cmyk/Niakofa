@@ -20,6 +20,7 @@ import { recordContentModerationEvent, type ModeratedContentType } from "../lib/
 import { sendToCircleParticipants, sendToUsers, sendToUser } from "../lib/ws-hub";
 import { createMessageNotification } from "../lib/message-notifications";
 import { logger } from "../lib/logger";
+import { blockedUserIdsAgainst } from "../lib/user-blocks";
 
 const router = Router();
 const reviewableContentTypes = new Set<ModeratedContentType>([
@@ -147,6 +148,26 @@ router.get("/admin/content-moderation/queue", requireAuth, requireAdmin(), admin
   });
 });
 
+/**
+ * Realtime/notification recipients for a moderation-approved message,
+ * minus anyone in a blocked pair with the sender. Approval releases held
+ * content, but it must not defeat the block the live send paths enforce
+ * (DM, request chat, circle chat): a pair that blocked each other while
+ * the message sat in review never receives its body or a notification.
+ * The sender keeps their own frame. Lookup failure throws, failing
+ * closed with no delivery.
+ */
+async function recipientsNotBlockedWithSender(
+  userIds: number[],
+  senderId: number | null,
+): Promise<number[]> {
+  // A null sender (legacy/system row) has no account to be in a blocked
+  // pair with, so there is no recipient to filter.
+  if (senderId === null) return userIds;
+  const blockedIds = await blockedUserIdsAgainst(userIds, [senderId]);
+  return userIds.filter((id) => !blockedIds.has(id));
+}
+
 async function deliverApprovedMessage(contentType: ModeratedContentType, contentId: number) {
   if (contentType === "direct_message") {
     const [message] = await db.select().from(directMessagesTable).where(sql`${directMessagesTable.id} = ${contentId}`).limit(1);
@@ -162,7 +183,10 @@ async function deliverApprovedMessage(contentType: ModeratedContentType, content
         sql`${usersTable.is_suspended} = false`,
         sql`${usersTable.deletion_status} = 'active'`,
       ));
-    const recipients = members.map((member) => member.user_id);
+    const recipients = await recipientsNotBlockedWithSender(
+      members.map((member) => member.user_id),
+      message.sender_id,
+    );
     sendToUsers(recipients, {
       type: "direct_message",
       payload: { conversation_id: message.conversation_id, message: { ...message, moderation_reason: null } },
@@ -198,7 +222,10 @@ async function deliverApprovedMessage(contentType: ModeratedContentType, content
         sql`${usersTable.is_suspended} = false`,
         sql`${usersTable.deletion_status} = 'active'`,
       )) : [];
-    const eligibleIds = eligibleRows.map((row) => row.id);
+    const eligibleIds = await recipientsNotBlockedWithSender(
+      eligibleRows.map((row) => row.id),
+      message.sender_id,
+    );
     sendToUsers(eligibleIds, {
       type: "chat_message",
       payload: {
@@ -230,7 +257,10 @@ async function deliverApprovedMessage(contentType: ModeratedContentType, content
         AND u.is_suspended = false
         AND u.deletion_status = 'active'
     `);
-    const recipients = recipientRows.rows.map((row) => Number(row.user_id)).filter((id) => id > 0);
+    const recipients = await recipientsNotBlockedWithSender(
+      recipientRows.rows.map((row) => Number(row.user_id)).filter((id) => id > 0),
+      message.sender_user_id,
+    );
     const [sender] = await db.select({
       name: usersTable.name,
     }).from(usersTable).where(sql`${usersTable.id} = ${message.sender_user_id}`).limit(1);
@@ -266,7 +296,12 @@ async function deliverApprovedMessage(contentType: ModeratedContentType, content
         sql`${usersTable.is_suspended} = false`,
         sql`${usersTable.deletion_status} = 'active'`,
       ));
-    sendToCircleParticipants(activeRows.map((row) => row.user_id), {
+    sendToCircleParticipants(
+      await recipientsNotBlockedWithSender(
+        activeRows.map((row) => row.user_id),
+        message.sender_id,
+      ),
+      {
       type: "circle_chat_message",
       payload: {
         session_id: message.session_id,
@@ -276,7 +311,8 @@ async function deliverApprovedMessage(contentType: ModeratedContentType, content
         moderation_status: "approved",
         created_at: message.sent_at.toISOString(),
       },
-    });
+      },
+    );
   } else if (contentType === "gratitude") {
     const [post] = await db.select().from(gratitudePostsTable)
       .where(sql`${gratitudePostsTable.id} = ${contentId}`).limit(1);
@@ -288,6 +324,11 @@ async function deliverApprovedMessage(contentType: ModeratedContentType, content
       sql`${usersTable.deletion_status} = 'active'`,
     )).limit(1);
     if (!helper) return;
+    const [helperRecipient] = await recipientsNotBlockedWithSender(
+      [post.helper_id],
+      post.author_id,
+    );
+    if (helperRecipient === undefined) return;
     sendToUser(post.helper_id, {
       type: "new_gratitude",
       payload: {

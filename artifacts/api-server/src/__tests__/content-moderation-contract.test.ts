@@ -49,6 +49,23 @@ describe("content moderation release contract", () => {
     expect(moderationRoutes).toContain("created_at::timestamptz AS created_at");
   });
 
+  it("keeps moderation-approved delivery away from blocked pairs with the sender", () => {
+    // Approval releases held content, but every delivery branch must
+    // filter recipients in a blocked pair with the sender (either
+    // direction), matching the live DM/request-chat/circle-chat sends.
+    expect(moderationRoutes).toContain('import { blockedUserIdsAgainst } from "../lib/user-blocks"');
+    expect(moderationRoutes).toContain("async function recipientsNotBlockedWithSender(");
+    expect(moderationRoutes).toContain("await blockedUserIdsAgainst(userIds, [senderId])");
+    // direct_message, request_message, hub_message, circle_message, gratitude
+    expect(moderationRoutes.match(/recipientsNotBlockedWithSender\(/g)).toHaveLength(6);
+    expect(moderationRoutes).toContain("message.sender_user_id,");
+    expect(moderationRoutes).toContain("post.author_id,");
+    expect(moderationRoutes).toContain("if (helperRecipient === undefined) return;");
+    // No unfiltered delivery of an approved message body remains.
+    expect(moderationRoutes).not.toContain("sendToCircleParticipants(activeRows.map");
+    expect(moderationRoutes).not.toContain("const recipients = members.map");
+  });
+
   it("shows the approved safety, moderation, appeal, and location disclosures", () => {
     for (const text of [
       "2026-12",
