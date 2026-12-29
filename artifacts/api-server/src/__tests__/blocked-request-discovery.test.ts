@@ -205,4 +205,17 @@ describe("blocked-pair request discovery", () => {
     const candidates = interactions.slice(interactions.indexOf('"/community/stories/mention-candidates"'));
     expect(candidates).toContain("blockedAuthorExclusion(userId, usersTable.id)");
   });
+  it("does not resolve a blocked pair's helper profile by id", async () => {
+    const helpers = await fs.readFile(new URL("../routes/helpers.ts", import.meta.url), "utf8");
+    const profile = helpers.slice(
+      helpers.indexOf('router.get("/helpers/:id"'),
+      helpers.indexOf('router.post("/helpers/auto-assign/:requestId"'),
+    );
+    expect(profile).toContain("isBlockedBetween(callerId, helper.id)");
+    expect(profile).toContain('return res.status(404).json({ error: "Helper not found" });');
+    // Owner exempt, and the bar runs before the profile payload is built.
+    expect(profile).toContain("callerId !== helper.id");
+    expect(profile.indexOf("isBlockedBetween"))
+      .toBeLessThan(profile.indexOf("showRewardMetrics"));
+  });
 });

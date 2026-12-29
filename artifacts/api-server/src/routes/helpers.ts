@@ -9,7 +9,7 @@ import { GetOnlineHelpersQueryParams } from "@workspace/api-zod";
 import { computeMatchScore } from "../lib/matching";
 import { isProfileLookupHidden } from "../lib/profile-visibility";
 import { fuzzHelperCoords, helperNearbyCandidateBounds } from "../lib/helper-tracking";
-import { blockedUserIdsAgainst } from "../lib/user-blocks";
+import { blockedUserIdsAgainst, isBlockedBetween } from "../lib/user-blocks";
 
 const router = Router();
 
@@ -178,6 +178,16 @@ router.get("/helpers/:id", requireAuth, async (req, res) => {
       callerId: req.authenticatedUserId,
     })
   ) {
+    return res.status(404).json({ error: "Helper not found" });
+  }
+
+  // Blocked pairs (either direction) must not resolve each other's helper
+  // profile by id either — online helpers, People, and the public profile /
+  // handle lookups already hide blocked pairs, but this route still returned
+  // name, avatar, bio, skills, and online state. Same generic 404 as a
+  // missing helper; the owner always resolves their own profile.
+  const callerId = req.authenticatedUserId;
+  if (callerId !== undefined && callerId !== helper.id && await isBlockedBetween(callerId, helper.id)) {
     return res.status(404).json({ error: "Helper not found" });
   }
 
