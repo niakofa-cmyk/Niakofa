@@ -167,4 +167,26 @@ describe("blocked-pair request discovery", () => {
     const webhook = stripe.slice(stripe.indexOf('router.post("/stripe/webhook"'), stripe.indexOf('router.post("/stripe/payment-intent"'));
     expect(webhook).not.toContain("isBlockedBetween");
   });
+
+  it("rechecks the block before accepting an Exchange pickup request", async () => {
+    const exchange = await fs.readFile(new URL("../routes/community-exchange.ts", import.meta.url), "utf8");
+    const accept = exchange.slice(
+      exchange.indexOf('router.post("/community/exchange/pickup-requests/:id/accept"'),
+      exchange.indexOf('router.post("/community/exchange/pickup-requests/:id/decline"'),
+    );
+    // Both block directions are checked against the buyer, inside the
+    // transaction and before the accepted/reserved writes or notifications.
+    expect(accept).toContain("eq(directMessageBlocksTable.blocker_id, userId), eq(directMessageBlocksTable.blocked_id, pickup.buyer_id)");
+    expect(accept).toContain("eq(directMessageBlocksTable.blocker_id, pickup.buyer_id), eq(directMessageBlocksTable.blocked_id, userId)");
+    expect(accept.indexOf("directMessageBlocksTable"))
+      .toBeLessThan(accept.indexOf('status: "accepted"'));
+    expect(accept.indexOf("directMessageBlocksTable"))
+      .toBeLessThan(accept.indexOf("notifyExchangeParticipant"));
+    // Decline/cancel stay open so either side can end a blocked request.
+    const decline = exchange.slice(
+      exchange.indexOf('router.post("/community/exchange/pickup-requests/:id/decline"'),
+      exchange.indexOf('router.post("/community/exchange/pickup-requests/:id/confirm-complete"'),
+    );
+    expect(decline).not.toContain("directMessageBlocksTable");
+  });
 });

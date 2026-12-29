@@ -1632,6 +1632,19 @@ router.post("/community/exchange/pickup-requests/:id/accept", requireAuth, requi
     if (pickup.status !== "requested" || currentListing.status !== "active" || currentListing.moderation_status !== "approved") {
       return { error: "This request is no longer available to accept.", status: 409 as const };
     }
+    // Creation already bars blocked pairs, but a block placed after the
+    // request was made must still stop acceptance: accepting reserves the
+    // listing and starts handoff coordination (and its notifications)
+    // between the pair. Checked inside the transaction, before any write;
+    // decline/cancel stay open so either side can end the request.
+    const [block] = await tx.select({ blocker_id: directMessageBlocksTable.blocker_id })
+      .from(directMessageBlocksTable)
+      .where(or(
+        and(eq(directMessageBlocksTable.blocker_id, userId), eq(directMessageBlocksTable.blocked_id, pickup.buyer_id)),
+        and(eq(directMessageBlocksTable.blocker_id, pickup.buyer_id), eq(directMessageBlocksTable.blocked_id, userId)),
+      ))
+      .limit(1);
+    if (block) return { error: "Messaging is blocked between these accounts.", status: 403 as const };
     const acceptedAt = new Date();
     const [updated] = await tx.update(exchangePickupRequestsTable)
       .set({
