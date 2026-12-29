@@ -9,6 +9,7 @@ import { requireAdmin } from "../middlewares/authz";
 import { adminLimiter } from "../middlewares/rate-limit";
 import { logger } from "../lib/logger";
 import { getTrustTier } from "@workspace/trust-tiers";
+import { blockedUserIdsAgainst } from "../lib/user-blocks";
 
 const LEADERBOARD_CACHE_KEY = "leaderboard:all";
 const LEADERBOARD_TTL = 60; // 60 seconds
@@ -208,11 +209,20 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
   const cacheKey = city ? `leaderboard:city:${city.toLowerCase()}` : LEADERBOARD_CACHE_KEY;
 
   const cached = await cacheGet(cacheKey);
-  if (cached) return res.json(cached);
+  const entries = (cached ?? await fetchLeaderboard(city)) as Awaited<ReturnType<typeof fetchLeaderboard>>;
+  if (!cached) await cacheSet(cacheKey, entries, LEADERBOARD_TTL);
 
-  const entries = await fetchLeaderboard(city);
-  await cacheSet(cacheKey, entries, LEADERBOARD_TTL);
-  return res.json(entries);
+  // The cached ranking is shared, but blocks are per-viewer: a blocked
+  // pair must not resolve each other's name/avatar/city/id here when
+  // /users/:id/public already hides them. Anonymous entries carry a
+  // negative placeholder id and no identity, so they stay; the caller's
+  // own entry stays. Lookup failure fails closed.
+  const callerId = req.authenticatedUserId!;
+  const blockedIds = await blockedUserIdsAgainst(
+    entries.map((entry) => entry.id).filter((id) => id > 0 && id !== callerId),
+    [callerId],
+  );
+  return res.json(entries.filter((entry) => !blockedIds.has(entry.id)));
 });
 
 // ── GET /leaderboard/cities — list of distinct cities/neighborhoods ────────────
