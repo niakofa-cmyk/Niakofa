@@ -6,6 +6,7 @@
  * confirmed yet, so contact copy stays factual.
  */
 import { Link } from "wouter";
+import TheMapRemembers from "./the-map-remembers";
 import { PrivacyContent, TermsContent } from "@/components/LegalContent";
 
 export const PUBLIC_PAGE_PATHS = [
@@ -16,12 +17,14 @@ export const PUBLIC_PAGE_PATHS = [
   "/support",
   "/terms",
   "/privacy",
+  "/stories",
 ] as const;
 
-export type PublicPageSlug = "about" | "how-it-works" | "help" | "safety" | "support" | "terms" | "privacy";
+export type PublicPageSlug = "about" | "how-it-works" | "help" | "safety" | "support" | "terms" | "privacy" | "stories";
 
 const NAV: Array<{ href: string; label: string }> = [
   { href: "/how-it-works", label: "How it works" },
+  { href: "/stories", label: "Stories" },
   { href: "/about", label: "About" },
   { href: "/help", label: "Help" },
   { href: "/safety", label: "Safety" },
@@ -165,6 +168,12 @@ const PAGES: Record<string, { title: string; intro: string; body: React.ReactNod
       </div>
     ),
   },
+};
+
+PAGES.stories = {
+  title: "The Map Remembers",
+  intro: "Long-form stories of neighbors helping neighbors — how a Moment becomes a Spark, a Spiral, a Story, and a Legacy. Help today. Pay it forward tomorrow.",
+  body: <TheMapRemembers />,
 };
 
 PAGES["how-it-works"] = { ...PAGES.about, title: "How Niakofa works" };
