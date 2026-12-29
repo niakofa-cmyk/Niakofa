@@ -119,19 +119,32 @@ router.get("/messages/activity-evidence", requireAuth, requireAdmin(), adminLimi
   });
 });
 
+// Notifications from a blocked-pair actor are hidden (list and unread
+// count alike): the row carries the actor's title/body/action link, so a
+// notification created before the block — or by any creation path that
+// missed the block check — would keep surfacing the blocked account.
+// System notifications (null actor) and the caller's own stay visible:
+// blockedAuthorExclusion's NOT EXISTS never matches a null actor.
 router.get("/messages/notifications", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const userId = req.authenticatedUserId!;
   const rows = await db
     .select()
     .from(messageNotificationsTable)
-    .where(eq(messageNotificationsTable.user_id, userId))
+    .where(and(
+      eq(messageNotificationsTable.user_id, userId),
+      blockedAuthorExclusion(userId, messageNotificationsTable.actor_user_id),
+    ))
     .orderBy(desc(messageNotificationsTable.created_at))
     .limit(50);
 
   const [{ count }] = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(messageNotificationsTable)
-    .where(and(eq(messageNotificationsTable.user_id, userId), isNull(messageNotificationsTable.read_at)));
+    .where(and(
+      eq(messageNotificationsTable.user_id, userId),
+      isNull(messageNotificationsTable.read_at),
+      blockedAuthorExclusion(userId, messageNotificationsTable.actor_user_id),
+    ));
 
   return res.json({
     unread_count: Number(count ?? 0),
