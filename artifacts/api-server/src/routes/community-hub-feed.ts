@@ -37,6 +37,7 @@ import { enqueueMediaAssetProcessing } from "../lib/mediaProcessingQueue";
 import { mediaStorageKeys } from "../lib/media-cleanup";
 import { mediaProcessingQueue } from "../lib/queue";
 import { logger } from "../lib/logger";
+import { blockedAuthorExclusion } from "../lib/user-blocks";
 
 const router = Router();
 
@@ -134,6 +135,7 @@ async function visibleCommunityMediaForViewer(mediaId: number, userId: number): 
         eq(hubCommunityPostsTable.author_id, userId),
       ),
       approvedVisibleUser,
+      blockedAuthorExclusion(userId, hubCommunityPostsTable.author_id),
     ))
     .limit(1);
   if (!media || !(await canonicalHubExists(media.hub_id))) return null;
@@ -212,6 +214,7 @@ router.get("/community/hubs/:hubId/feed", requireAuth, requireApproved, async (r
       eq(requestsTable.hub_id, hubId),
     ),
     approvedVisibleUser,
+    blockedAuthorExclusion(req.authenticatedUserId!, requestsTable.requester_id),
   );
 
   const [openRequests, memberCountRows, requestCountRows, postCountRows] = await Promise.all([
@@ -250,6 +253,7 @@ router.get("/community/hubs/:hubId/feed", requireAuth, requireApproved, async (r
         eq(hubCommunityPostsTable.hub_id, hubId),
         eq(hubCommunityPostsTable.moderation_status, "approved"),
         approvedVisibleUser,
+        blockedAuthorExclusion(req.authenticatedUserId!, hubCommunityPostsTable.author_id),
       )),
   ]);
 
@@ -272,6 +276,7 @@ router.get("/community/hubs/:hubId/feed", requireAuth, requireApproved, async (r
         eq(hubCommunityPostsTable.author_id, req.authenticatedUserId!),
       ),
       approvedVisibleUser,
+      blockedAuthorExclusion(req.authenticatedUserId!, hubCommunityPostsTable.author_id),
     ))
     .orderBy(desc(hubCommunityPostsTable.created_at))
     .limit(30);
@@ -319,6 +324,7 @@ router.get("/community/hubs/:hubId/feed", requireAuth, requireApproved, async (r
             eq(hubCommunityPostCommentsTable.author_id, req.authenticatedUserId!),
           ),
           approvedVisibleUser,
+          blockedAuthorExclusion(req.authenticatedUserId!, hubCommunityPostCommentsTable.author_id),
         ))
         .orderBy(desc(hubCommunityPostCommentsTable.created_at)),
       db.select({
@@ -446,6 +452,7 @@ router.get("/community/hubs/:hubId/media", requireAuth, requireApproved, general
     eq(hubCommunityPostsTable.hub_id, hubId),
     eq(hubCommunityPostsTable.moderation_status, "approved"),
     approvedVisibleUser,
+    blockedAuthorExclusion(req.authenticatedUserId!, hubCommunityPostsTable.author_id),
     ...(cursor ? [lt(hubCommunityPostMediaTable.id, cursor)] : []),
     ...(query ? [ilike(hubCommunityPostsTable.body, `%${query}%`)] : []),
     ...(kindPattern ? [sql`${hubCommunityPostMediaTable.mime_type} LIKE ${kindPattern}`] : []),
@@ -557,6 +564,7 @@ router.get("/community/hubs/:hubId/saved-media", requireAuth, requireApproved, g
     eq(hubCommunityPostsTable.hub_id, hubId),
     eq(hubCommunityPostsTable.moderation_status, "approved"),
     approvedVisibleUser,
+    blockedAuthorExclusion(req.authenticatedUserId!, hubCommunityPostsTable.author_id),
     ...(cursor ? [lt(communityMediaSavesTable.id, cursor)] : []),
     ...(query ? [ilike(hubCommunityPostsTable.body, `%${query}%`)] : []),
     ...(kindPattern ? [sql`${hubCommunityPostMediaTable.mime_type} LIKE ${kindPattern}`] : []),
