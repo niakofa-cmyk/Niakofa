@@ -14,7 +14,7 @@ import { safeStorage } from "./safeStorage";
 import { getIpLocation } from "./locale-utils";
 import { toast } from "../hooks/use-toast";
 import { publishMapLocation } from "./spiralLocationStore";
-import { PUBLIC_PAGE_PATHS } from "./public-paths";
+import { PUBLIC_PAGE_PATHS, normalizePublicPathname } from "./public-paths";
 import i18n, { clearSessionLanguage } from "../i18n";
 
 export interface Location {
@@ -346,7 +346,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   ...PUBLIC_PAGE_PATHS,
       ];
   useEffect(() => {
-    if (!currentUser && !NO_REDIRECT_PATHS.some(p => location === p || location.startsWith(p + "/"))) {
+    const normalizedLocation = normalizePublicPathname(location);
+    if (!currentUser && !NO_REDIRECT_PATHS.some(p => normalizedLocation === p || normalizedLocation.startsWith(p + "/"))) {
       setLocation("/login");
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps

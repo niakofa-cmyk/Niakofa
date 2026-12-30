@@ -76,3 +76,14 @@ test("branded 404 links public pages", () => {
   assert.match(notFound, /\/how-it-works/);
   assert.match(notFound, /<PublicFooterNav \/>/);
 });
+
+test("public page variants normalize trailing slash and case", () => {
+  // /about/ and /About rendered sign-in signed out while /about worked:
+  // App slug lookup and AppContext exemption both compared raw paths.
+  assert.match(publicPaths, /export function normalizePublicPathname/);
+  assert.match(publicPaths, /export function publicPageSlugForPathname/);
+  assert.match(publicPaths, /toLowerCase\(\)\.replace\(\/\\\/\+\$\/, ""\)/);
+  assert.match(app, /publicPageSlugForPathname\(normalizedPathname\)/);
+  assert.match(appContext, /normalizePublicPathname\(location\)/);
+  assert.match(appContext, /normalizedLocation === p/);
+});

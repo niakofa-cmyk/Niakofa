@@ -18,3 +18,20 @@ export const PUBLIC_PAGE_PATHS = [
 ] as const;
 
 export const PUBLIC_PAGE_SLUGS: readonly string[] = PUBLIC_PAGE_PATHS.map((p) => p.slice(1));
+
+/**
+ * Normalize a pathname for public-page matching: shared links and
+ * search results arrive as /about/ or /About, which must render the
+ * same public page as /about instead of falling through to sign-in.
+ * Lowercases and strips trailing slashes; root stays "/".
+ */
+export function normalizePublicPathname(pathname: string): string {
+  const normalized = pathname.toLowerCase().replace(/\/+$/, "");
+  return normalized === "" ? "/" : normalized;
+}
+
+/** Public slug for a pathname variant, or null when not a public page. */
+export function publicPageSlugForPathname(pathname: string): string | null {
+  const slug = normalizePublicPathname(pathname).replace(/^\//, "");
+  return PUBLIC_PAGE_SLUGS.includes(slug) ? slug : null;
+}
