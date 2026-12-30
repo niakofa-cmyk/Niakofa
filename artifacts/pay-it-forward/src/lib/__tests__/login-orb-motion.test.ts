@@ -57,8 +57,8 @@ test("the village itself is the login screen — full-viewport backdrop, no fram
   // DeAndre's correction (2026-12-30): the merged redesign framed the
   // artwork inside the hero section. The village-only artwork (no orb, no
   // animals, no moon) now IS the screen — a fixed full-viewport backdrop
-  // behind the main login and both password flows, in three compressed
-  // sizes.
+  // behind the main login and the forgot-password flow, in three
+  // compressed sizes.
   assert.match(login, /function LoginVillageBackdrop\(\)/, "village backdrop component exists");
   assert.match(login, /src="\/brand\/login-village-1200\.webp"/, "backdrop defaults to the 1200w variant");
   assert.match(login, /srcSet="\/brand\/login-village-800\.webp 800w, \/brand\/login-village-1200\.webp 1200w, \/brand\/login-village-1600\.webp 1600w"/, "backdrop srcSet offers 800/1200/1600 variants");
@@ -72,7 +72,7 @@ test("the village itself is the login screen — full-viewport backdrop, no fram
   assert.doesNotMatch(login, /login-redesign-800\.webp/, "framed hero image no longer renders");
   assert.doesNotMatch(login, /aspect-\[4\/5\]/, "no framed 4/5 hero panel remains");
   // Every login surface renders over the village.
-  assert.equal(login.split("<LoginVillageBackdrop />").length - 1, 3, "backdrop renders on the main login and both password flows");
+  assert.equal(login.split("<LoginVillageBackdrop />").length - 1, 2, "backdrop renders on the main login and the forgot-password flow");
 });
 
 test("the reflection orb is back dead center — a living sphere, not a still picture", () => {

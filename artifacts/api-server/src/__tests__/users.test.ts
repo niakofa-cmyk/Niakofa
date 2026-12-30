@@ -305,7 +305,7 @@ describe("POST /api/users/login", () => {
     expect(res.body.error).toMatch(/invalid email or password/i);
   });
 
-  it("returns 403 with LEGACY_PASSWORD_REQUIRED for legacy accounts", async () => {
+  it("returns the same generic 401 for legacy accounts as for unknown emails (no enumeration)", async () => {
     mockDb.limit.mockResolvedValueOnce([{
       id: 5, name: "Legacy", email: "legacy@example.com",
       password_hash: null, is_helper: false,
@@ -315,8 +315,24 @@ describe("POST /api/users/login", () => {
       .post("/api/users/login")
       .send({ email: "legacy@example.com", password: "anything" });
 
-    expect(res.status).toBe(403);
-    expect(res.body.error_code).toBe("LEGACY_PASSWORD_REQUIRED");
+    expect(res.status).toBe(401);
+    expect(res.body.error).toMatch(/invalid email or password/i);
+    expect(res.body.error_code).toBeUndefined();
+  });
+
+  it("returns the same generic 401 for Google-only accounts (no account-type leak)", async () => {
+    mockDb.limit.mockResolvedValueOnce([{
+      id: 6, name: "Google User", email: "google@example.com",
+      password_hash: null, oauth_provider: "google", is_helper: false,
+    }]);
+
+    const res = await request(app)
+      .post("/api/users/login")
+      .send({ email: "google@example.com", password: "anything" });
+
+    expect(res.status).toBe(401);
+    expect(res.body.error).toMatch(/invalid email or password/i);
+    expect(res.body.error_code).toBeUndefined();
   });
 });
 

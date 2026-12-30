@@ -764,10 +764,6 @@ export default function LoginScreen() {
     return { level: 3, label: "Fair", color: "bg-yellow-400" };
   };
 
-  // Legacy account set-password flow
-  const [pendingLegacyUser, setPendingLegacyUser] = useState<{ email: string } | null>(null);
-  const [resetCode, setResetCode] = useState("");
-  const [codeSentMessage, setCodeSentMessage] = useState("");
   const [forgotPasswordMode, setForgotPasswordMode] = useState(false);
   const [forgotStep, setForgotStep] = useState<"email" | "code">("email");
   const [forgotEmail, setForgotEmail] = useState("");
@@ -778,12 +774,6 @@ export default function LoginScreen() {
   const [forgotPasswordSaved, setForgotPasswordSaved] = useState(false);
   const [showForgotNewPass, setShowForgotNewPass] = useState(false);
   const [showForgotConfirmPass, setShowForgotConfirmPass] = useState(false);
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [showNewPass, setShowNewPass] = useState(false);
-  const [passwordSaved, setPasswordSaved] = useState(false);
-  const [savingPassword, setSavingPassword] = useState(false);
-
   // Nia cultural greetings rotation
   const CULTURAL_GREETINGS = [
     { text: "Sawubona", sub: "I see you — we see each other", lang: "isiZulu" },
@@ -911,37 +901,6 @@ export default function LoginScreen() {
         });
         const data = await res.json().catch(() => ({})) as ApiAuthResponse;
 
-        // Google-only account trying email+password — guide them back to Google button
-        if (!res.ok && res.status === 403 && data.error_code === "GOOGLE_ACCOUNT_USE_OAUTH") {
-          toast({
-            title: "Please use Google Sign-In",
-            description: GOOGLE_CLIENT_ID
-              ? "This account was created with Google. Use the \"Continue with Google\" button above."
-              : "This account requires Google Sign-In, which isn't configured here yet.",
-            variant: "destructive",
-          });
-          return;
-        }
-
-        if (!res.ok && res.status === 403 && data.error_code === "LEGACY_PASSWORD_REQUIRED") {
-          // The backend intentionally no longer echoes user_id/user_email/user_name
-          // back from this anonymous endpoint (security hardening — see users.ts).
-          // We don't need it: the user just typed their own email into this form,
-          // and /set-initial-password already supports an email-only lookup,
-          // with identity verified by the emailed 6-digit code, not by an ID
-          // round-tripped through the client.
-          const typedEmail = email.trim();
-          setPendingLegacyUser({ email: typedEmail });
-          // Fire the emailed verification code immediately — no extra tap needed
-          fetch("/api/users/forgot-password", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email: typedEmail }),
-          }).then(() => setCodeSentMessage(`We sent a 6-digit code to ${typedEmail}`))
-            .catch(() => setCodeSentMessage("Enter the 6-digit code sent to your email"));
-          return;
-        }
-
         // Per-account lockout (429) — too many wrong passwords from one account.
         // Proactively open the forgot-password flow so the user can bypass the
         // lockout immediately instead of staring at a confusing error message.
@@ -964,7 +923,7 @@ export default function LoginScreen() {
           // Generic credential error: never reveal whether the email exists,
           // the password was wrong, or the account is unapproved/suspended.
           if (res.status === 401) {
-            setLoginError("Invalid email or password. Check both and try again, or use Forgot password below.");
+            setLoginError("Invalid email or password. Check both and try again — if you signed up with Google, use Continue with Google above, or use Forgot password below to set a password.");
             return;
           }
           throw new Error(data.error ?? t("common.error"));
@@ -987,48 +946,6 @@ export default function LoginScreen() {
     }
   };
 
-  const handleSetPassword = async () => {
-    if (!pendingLegacyUser) return;
-    if (newPassword.length < 8) {
-      toast({ title: "Password must be at least 8 characters", variant: "destructive" });
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      toast({ title: "Passwords do not match", variant: "destructive" });
-      return;
-    }
-    if (resetCode.trim().length !== 6) {
-      toast({ title: "Enter the 6-digit code sent to your email", variant: "destructive" });
-      return;
-    }
-    setSavingPassword(true);
-    try {
-      const res = await fetch("/api/users/set-initial-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: pendingLegacyUser.email,
-          code: resetCode.trim(),
-          new_password: newPassword,
-        }),
-      });
-      const data = await res.json().catch(() => ({})) as ApiAuthResponse;
-      if (!res.ok || !data.user) throw new Error(data.error ?? "Failed to save password");
-      if (data.token) setToken(data.token);
-      setCurrentUser(data.user);
-      localStorage.setItem("niakofa_user", JSON.stringify(data.user));
-      setPasswordSaved(true);
-      setTimeout(() => {
-        toast({ title: "Password set — welcome, " + data.user!.name + "!" });
-        const approval = (data.user as { approval_status?: string }).approval_status;
-        setLocation(approval === "pending" || approval === "denied" ? "/pending-approval" : (consumeReturnTo() ?? "/"));
-      }, 1400);
-    } catch (err) {
-      toast({ title: err instanceof Error ? err.message : t("common.error"), variant: "destructive" });
-    } finally {
-      setSavingPassword(false);
-    }
-  };
 
   // ── Google Sign-In handler ────────────────────────────────────────────────────
   // Called by GoogleLogin's onSuccess with the ID token string.
@@ -1324,102 +1241,6 @@ export default function LoginScreen() {
               )}
             </AnimatePresence>
           </motion.div>
-        </div>
-      </div>
-    );
-  }
-
-  // ── Legacy account "Set Password" screen ────────────────────────────────────
-  if (pendingLegacyUser) {
-    return (
-      <div className="dark relative min-h-[100dvh] bg-[#0A1C2E] flex flex-col">
-        <LoginVillageBackdrop />
-        <div className="relative flex-1 flex flex-col items-center justify-center px-6 py-12">
-          <motion.div
-            initial={{ scale: 0.85, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ type: "spring", stiffness: 200, damping: 20 }}
-            className="w-full max-w-sm"
-          >
-            <div className="flex flex-col items-center mb-8">
-              <div className="w-16 h-16 rounded-full bg-primary/10 border-2 border-primary/30 flex items-center justify-center mb-4 shadow-[0_0_40px_rgba(0,212,255,0.15)]">
-                <KeyRound className="w-8 h-8 text-primary" />
-              </div>
-              <h2 className="text-2xl font-black tracking-tight text-foreground">{t("auth.set_password")}</h2>
-              <p className="text-sm text-muted-foreground mt-2 text-center leading-relaxed">{t("auth.password_setup_prompt")}</p>
-            </div>
-            <AnimatePresence mode="wait">
-              {passwordSaved ? (
-                <motion.div key="saved" initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="flex flex-col items-center gap-3 py-8 text-center">
-                  <CheckCircle2 className="w-14 h-14 text-green-400" />
-                  <div className="font-black text-lg text-foreground">Password saved!</div>
-                  <div className="text-sm text-muted-foreground">Taking you to the app…</div>
-                </motion.div>
-              ) : (
-                <motion.div key="form" className="space-y-3">
-                  {codeSentMessage && (
-                    <p className="text-xs text-muted-foreground text-center px-1 mb-1">{codeSentMessage}</p>
-                  )}
-                  <div className="relative">
-                    <KeyRound className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={6}
-                      placeholder="6-digit code from your email"
-                      value={resetCode}
-                      onChange={e => setResetCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                      className="w-full bg-card border border-border rounded-2xl pl-11 pr-4 py-3.5 text-sm outline-none focus:ring-1 focus:ring-primary transition-all placeholder:text-muted-foreground tracking-widest"
-                      style={{ fontSize: "16px" }}
-                      autoComplete="one-time-code"
-                    />
-                  </div>
-                  <div className="relative">
-                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                    <input
-                      type={showNewPass ? "text" : "password"}
-                      placeholder="New password (min 8 characters)"
-                      value={newPassword}
-                      onChange={e => setNewPassword(e.target.value)}
-                      className="w-full bg-card border border-border rounded-2xl pl-11 pr-12 py-3.5 text-sm outline-none focus:ring-1 focus:ring-primary transition-all placeholder:text-muted-foreground"
-                      style={{ fontSize: "16px" }}
-                      autoComplete="new-password"
-                    />
-                    <button type="button" aria-label={showNewPass ? "Hide new password" : "Show new password"} aria-pressed={showNewPass} onClick={() => setShowNewPass(p => !p)} className="absolute right-1 top-1/2 -translate-y-1/2 min-w-11 min-h-11 flex items-center justify-center text-muted-foreground active:text-foreground transition-colors">
-                      {showNewPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                  <div className="relative">
-                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                    <input
-                      type="password"
-                      placeholder="Confirm password"
-                      value={confirmPassword}
-                      onChange={e => setConfirmPassword(e.target.value)}
-                      onKeyDown={e => e.key === "Enter" && handleSetPassword()}
-                      className="w-full bg-card border border-border rounded-2xl pl-11 pr-4 py-3.5 text-sm outline-none focus:ring-1 focus:ring-primary transition-all placeholder:text-muted-foreground"
-                      style={{ fontSize: "16px" }}
-                      autoComplete="new-password"
-                    />
-                  </div>
-                  {newPassword.length > 0 && confirmPassword.length > 0 && newPassword !== confirmPassword && (
-                    <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="text-xs text-destructive px-1">
-                      Passwords do not match
-                    </motion.p>
-                  )}
-                  <Button className="w-full h-13 font-black text-base mt-2" onClick={handleSetPassword} disabled={savingPassword || resetCode.length !== 6 || newPassword.length < 8 || newPassword !== confirmPassword}>
-                    {savingPassword ? <span className="flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" />Saving…</span> : t("auth.set_password")}
-                  </Button>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </motion.div>
-        </div>
-        <div className="relative px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] text-center">
-          <p className="text-xs text-muted-foreground flex items-center justify-center gap-1">
-            <Shield className="w-3 h-3" />
-            No tracking, no ads, community-owned
-          </p>
         </div>
       </div>
     );

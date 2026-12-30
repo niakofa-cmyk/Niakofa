@@ -50,6 +50,7 @@ import {
   resetCodeAttemptsExhausted,
   clearResetCodeAttempts,
 } from "../lib/password-reset-code";
+import { accountHasPasswordHash, invalidLoginFailure, INVALID_LOGIN_STATUS } from "../lib/login-failure";
 import { isProfileLookupHidden } from "../lib/profile-visibility";
 import { blockedUserIdsAgainst, isBlockedBetween } from "../lib/user-blocks";
 import { isExactCentAmount, isValidPledgePaymentAmount } from "../lib/money-amounts";
@@ -166,30 +167,20 @@ router.post("/users/login", authLimiter, async (req, res) => {
     .from(usersTable)
     .where(sql`lower(${usersTable.email}) = ${email.trim().toLowerCase()}`)
     .limit(1);
-  if (!user) return res.status(401).json({ error: "Invalid email or password." });
+  if (!user) return res.status(INVALID_LOGIN_STATUS).json(invalidLoginFailure());
 
-  // Legacy accounts created before password auth was added have no
-  // password_hash at all — distinct from "wrong password" so the client
-  // can route them through a password-setup flow instead of a dead end.
-  // Include user_email and user_name so the frontend can pre-populate the
-  // reset form without a separate lookup.
-  // Google-only accounts have no password_hash. If the user registered via
-  // Google and now tries email+password, guide them back to Google sign-in
-  // rather than routing through the legacy-password setup flow.
-  if (!user.password_hash && user.oauth_provider === "google") {
-    return res.status(403).json({
-      error: "This account was created with Google Sign-In. Please use the \"Continue with Google\" button to sign in.",
-      error_code: "GOOGLE_ACCOUNT_USE_OAUTH",
-    });
-  }
-
-  // Legacy accounts created before password auth was added have no
-  // password_hash — distinct from "wrong password" so the client can
-  // route them through the password-setup flow instead of a dead end.
-  if (!user.password_hash) {
-    return res.status(403).json({
-      error_code: "LEGACY_PASSWORD_REQUIRED",
-    });
+  // Accounts with no password_hash — legacy accounts created before
+  // password auth, and Google-only (OAuth) accounts — cannot verify a
+  // password at all. They used to get two distinct 403 error_codes here,
+  // before any proof of possession, which told anyone who knew an email
+  // address that an account existed and how it signs in (account
+  // enumeration). They now get the exact same generic 401 as an unknown
+  // email or a wrong password (see lib/login-failure). The owners are
+  // not locked out: Continue with Google still works for OAuth
+  // accounts, and Forgot password → set-initial-password works for both
+  // shapes, with identity proven by the emailed code.
+  if (!accountHasPasswordHash(user)) {
+    return res.status(INVALID_LOGIN_STATUS).json(invalidLoginFailure());
   }
 
   // Per-account lockout: checked BEFORE bcrypt.compare (expensive hash) so
@@ -365,18 +356,18 @@ router.post("/users/register", authLimiter, async (req, res) => {
 });
 
 // POST /users/request-password-reset — emails a 6-digit code, used both for
-// the legacy-account "set your first password" flow (login.tsx redirects
-// here when POST /users/login returns LEGACY_PASSWORD_REQUIRED) and as a
-// general forgot-password flow. BUG-CRIT-02: this endpoint was called by the
+// the legacy-account "set your first password" flow (accounts with no
+// password_hash reach it via "Forgot password?" — /users/login no longer
+// identifies them, see lib/login-failure) and as a general
+// forgot-password flow. BUG-CRIT-02: this endpoint was called by the
 // frontend but never existed server-side at all — every "returning user"
 // whose account predates password auth got a 404 here and never received an
 // email, with no way to ever log in again. Always returns 200 regardless of
 // whether the email exists, to avoid leaking which emails are registered.
-// Registered under two paths: /users/request-password-reset is used by the
-// LEGACY_PASSWORD_REQUIRED auto-redirect (see /users/login above);
-// /users/forgot-password is what login.tsx's general "Forgot password?"
-// link calls. Both need the exact same behavior, so one handler serves both
-// instead of drifting into two copies.
+// Registered under two paths: /users/request-password-reset is the
+// original path name; /users/forgot-password is what login.tsx's general
+// "Forgot password?" link calls. Both need the exact same behavior, so
+// one handler serves both instead of drifting into two copies.
 router.post(["/users/request-password-reset", "/users/forgot-password"], authLimiter, async (req, res) => {
   const { email } = req.body as { email?: string };
   if (!email) return res.status(400).json({ error: "Email required" });
@@ -446,9 +437,10 @@ router.post(["/users/set-initial-password", "/users/reset-password"], authLimite
     return res.status(400).json({ error: "Password must be at least 8 characters" });
   }
 
-  // user_id is only ever sent by the LEGACY_PASSWORD_REQUIRED flow (login.tsx
-  // has it from the /users/login response). The general "Forgot password?"
-  // flow only has email — fall back to an email-only lookup in that case.
+  // user_id was only ever sent by the old LEGACY_PASSWORD_REQUIRED login
+  // flow (login.tsx no longer receives it from /users/login). The general
+  // "Forgot password?" flow only has email — fall back to an email-only
+  // lookup in that case.
   // Identity is still verified by the random code + expiry check below either way.
   // sql`lower()` for case-insensitive matching throughout — consistent with login()
   const [user] = user_id
