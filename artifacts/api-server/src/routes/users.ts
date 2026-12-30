@@ -31,6 +31,7 @@ import { logger } from "../lib/logger";
 import { isIanaTimeZone } from "../lib/timezone";
 import { requestSelect } from "../lib/request-select";
 import {
+  canAutoCreateCommunityFromLocation,
   decideVerifiedCommunityAssignment,
   getDefaultCommunityId,
   resolveCommunityFromFreshLocation,
@@ -297,11 +298,15 @@ router.post("/users/register", authLimiter, async (req, res) => {
   let registrationCity: string | null = null;
   if (lat != null && lng != null) {
     try {
+      // New accounts are "pending" until an admin approves them, so a
+      // registration fix may resolve to an EXISTING community but must not
+      // auto-create a pool row pre-approval; creation happens on the first
+      // location ping after approval.
       community_id = await resolveCommunityFromFreshLocation({
         currentCommunityId: defaultCommunityId,
         lat,
         lng,
-      });
+      }, { createIfMissing: false });
     } catch (err) {
       logger.warn({ err }, "registration community geocoding unavailable — using global bucket");
       community_id = null;
@@ -876,7 +881,7 @@ router.patch("/users/:id/location", requireAuth, resolveMeParam, requireOwnershi
       currentCommunityId: user.community_id ?? null,
       lat,
       lng,
-    });
+    }, { createIfMissing: canAutoCreateCommunityFromLocation(user) });
     if (resolvedCommunityId != null) {
       [user] = await db.update(usersTable)
         .set({ community_id: resolvedCommunityId, updated_at: new Date(), ...cityUpdate })
@@ -1388,7 +1393,7 @@ router.put("/users/me/community", requireAuth, async (req, res) => {
   }
 
   const [user] = await db
-    .select({ id: usersTable.id, lat: usersTable.lat, lng: usersTable.lng, community_id: usersTable.community_id })
+    .select({ id: usersTable.id, lat: usersTable.lat, lng: usersTable.lng, community_id: usersTable.community_id, approval_status: usersTable.approval_status, is_suspended: usersTable.is_suspended, deletion_status: usersTable.deletion_status })
     .from(usersTable)
     .where(eq(usersTable.id, userId))
     .limit(1);
@@ -1402,7 +1407,7 @@ router.put("/users/me/community", requireAuth, async (req, res) => {
         currentCommunityId: user.community_id ?? null,
         lat: user.lat,
         lng: user.lng,
-      });
+      }, { createIfMissing: canAutoCreateCommunityFromLocation(user) });
     } catch (err) {
       // Geocoding unavailable: fail closed and keep the existing assignment,
       // exactly like the location ping (L2).

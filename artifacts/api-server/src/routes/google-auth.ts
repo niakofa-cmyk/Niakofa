@@ -178,11 +178,14 @@ router.post("/auth/google", authLimiter, async (req: Request, res: Response) => 
         let registrationCity: string | null = null;
         if (freshLat != null && freshLng != null) {
           try {
+            // Brand-new Google accounts are also "pending" until admin
+            // approval: resolve to an existing community only, never
+            // auto-create a pool row pre-approval.
             community_id = await resolveCommunityFromFreshLocation({
               currentCommunityId: defaultCommunityId,
               lat: freshLat,
               lng: freshLng,
-            });
+            }, { createIfMissing: false });
           } catch (err) {
             logger.warn({ err }, "Google registration community geocoding unavailable — using global bucket");
             community_id = null;

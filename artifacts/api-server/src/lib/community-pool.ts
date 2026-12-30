@@ -154,6 +154,45 @@ export async function getDefaultCommunityId(): Promise<number | null> {
   }
 }
 
+/** True only for a finite latitude in [-90, 90] and longitude in [-180, 180]. */
+export function isValidCoordinatePair(lat: unknown, lng: unknown): boolean {
+  return (
+    typeof lat === "number" &&
+    typeof lng === "number" &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lng >= -180 &&
+    lng <= 180
+  );
+}
+
+export interface CommunityCreationStanding {
+  approval_status?: string | null;
+  is_suspended?: boolean | null;
+  deletion_status?: string | null;
+}
+
+/**
+ * Only an approved account in good standing may cause a fresh location to
+ * auto-create a Community Pool row. Every account starts "pending", so
+ * without this gate a never-approved (or suspended/deleting) account could
+ * teleport county to county and mint unapproved pool rows — each with a
+ * default $10,000 target reserve — before any admin review. Pending
+ * accounts still resolve to an EXISTING community; creation waits until
+ * approval, after which the next location ping creates/resolves as usual.
+ */
+export function canAutoCreateCommunityFromLocation(
+  user: CommunityCreationStanding | null | undefined,
+): boolean {
+  return (
+    user?.approval_status === "approved" &&
+    user.is_suspended === false &&
+    user.deletion_status === "active"
+  );
+}
+
 /**
  * Resolve a community from stored coordinates without changing any data.
  * Claim-time callers persist the result only after a successful match, which
@@ -164,6 +203,9 @@ export async function resolveCommunityIdForCoords(
   lng: number,
   options: { createIfMissing?: boolean } = {},
 ): Promise<number | null> {
+  // Out-of-range or non-finite coordinates are not a place: never geocode
+  // them and never let them create a community.
+  if (!isValidCoordinatePair(lat, lng)) return null;
   // Keep this route dependency lazy: community-pool is imported by many
   // isolated API modules and should not eagerly load the whole civic router.
   const { reverseGeocode } = await import("../routes/civic");
@@ -268,14 +310,20 @@ export async function resolveHelperClaimScope(params: {
  * distinguish "nothing to do" from "resolved to community X" without a
  * separate lookup.
  */
-export async function resolveCommunityFromFreshLocation(params: {
-  currentCommunityId: number | null;
-  lat: number | null;
-  lng: number | null;
-}): Promise<number | null> {
+export async function resolveCommunityFromFreshLocation(
+  params: {
+    currentCommunityId: number | null;
+    lat: number | null;
+    lng: number | null;
+  },
+  options: { createIfMissing?: boolean } = {},
+): Promise<number | null> {
   const { lat, lng } = params;
   if (lat == null || lng == null) return null;
-  return resolveCommunityIdForCoords(lat, lng, { createIfMissing: true });
+  if (!isValidCoordinatePair(lat, lng)) return null;
+  return resolveCommunityIdForCoords(lat, lng, {
+    createIfMissing: options.createIfMissing ?? true,
+  });
 }
 
 export type CommunityAssignmentDecision =

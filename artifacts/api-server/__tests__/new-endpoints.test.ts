@@ -188,6 +188,8 @@ jest.unstable_mockModule("../src/lib/community-pool.js", () => ({
   resolveHelperClaimScope:   jest.fn().mockResolvedValue({ ok: true }),
   isUnresolvedCommunityAssignment: jest.fn().mockReturnValue(true),
   resolveCommunityFromFreshLocation: jest.fn().mockResolvedValue(null),
+  canAutoCreateCommunityFromLocation: jest.fn((u: { approval_status?: string | null; is_suspended?: boolean | null; deletion_status?: string | null }) =>
+    u?.approval_status === "approved" && u.is_suspended === false && u.deletion_status === "active"),
   decideVerifiedCommunityAssignment: jest.fn((p: { requestedCommunityId?: number | null; resolvedCommunityId: number | null; hasStoredLocation: boolean }) =>
     p.requestedCommunityId == null
       ? { ok: false, reason: "clear_not_allowed" }
