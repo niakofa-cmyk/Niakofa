@@ -21,17 +21,36 @@ test("orb shimmer keyframe no longer collides with the community skeleton shimme
   assert.match(communityCss, /animation: nia-shimmer 1\.5s/, "community skeleton still uses nia-shimmer");
 });
 
-test("login hero is a static redesign image — no infinite hero animation", () => {
-  // The bespoke animated orb hero (pulsing glow + two orbit rotators) was
-  // replaced by the full redesign artwork. The image itself never animates,
-  // so the hero is reduced-motion safe by construction; the remaining
-  // motion on the screen is the gated entrance springs.
-  assert.doesNotMatch(login, /repeat: Infinity/, "no infinitely repeating animation remains on the login screen");
+test("login hero replaces the bespoke orb with the redesign artwork", () => {
   assert.doesNotMatch(login, /from-cyan-300 via-cyan-500 to-sky-700/, "old orb sphere markup is gone");
   assert.match(login, /useReducedMotion/, "login reads the reduced-motion preference");
   assert.match(login, /initial=\{reduceMotion \? false : \{ scale: 0\.8, opacity: 0 \}\}/, "hero entrance is instant under reduced motion");
   // The dormant ghost moon's entrance spring is gated too.
   assert.match(login, /initial=\{reduceMotion \? false : \{ opacity: 0, scale: 0\.4, rotate: -30 \}\}/, "ghost moon entrance is instant under reduced motion");
+});
+
+test("spirit animals orbit the hero, alive, and vanish under reduced motion", () => {
+  // The flat artwork has the animals baked in, so the login layers its own
+  // animated silhouettes over the image: six spirit animals (eagle,
+  // elephant, sea turtle, crane, whale, lion) on a slow 48s elliptical
+  // orbit, depth faked with scale/opacity, trailing echoes as light-wakes,
+  // and a gentle bob so they feel alive.
+  assert.match(login, /function LoginSpiritAnimals\(\)/, "spirit-animal layer component exists");
+  for (const name of ["eagle", "elephant", "sea turtle", "crane", "whale", "lion"]) {
+    assert.match(login, new RegExp(`name: "${name}"`), `spirit animal cast includes the ${name}`);
+  }
+  assert.match(login, /const SPIRIT_ORBIT_DURATION_S = 48/, "full orbit loop is slow (48s)");
+  assert.match(login, /function spiritOrbitKeyframes\(/, "orbit keyframes are computed per animal");
+  assert.match(login, /scale\.push\(0\.7 \+ 0\.4 \* depth\)/, "far leg shrinks, near leg grows (depth cue)");
+  assert.match(login, /opacity\.push\(\(0\.15 \+ 0\.85 \* depth\) \* fade\)/, "far leg dims, near leg brightens (depth cue)");
+  assert.match(login, /trail \* 16/, "echoes trail the animal along the orbit (light-wake)");
+  assert.match(login, /animate=\{\{ y: \[0, -4, 0\] \}\}/, "animals bob gently so they feel alive");
+  assert.match(login, /text-\[#7EBFD9\]/, "silhouettes render in Mist, the artwork's light-animal tone");
+  assert.match(login, /visibilitychange/, "orbit pauses while the document is hidden");
+  // Suppression: the layer is only rendered for regular-motion, full-power
+  // devices — reduced motion or low-end hardware gets the static image.
+  assert.match(login, /\{!reduceMotion && !isLowEnd && <LoginSpiritAnimals \/>\}/, "animal layer is suppressed under reduced motion and on low-end devices");
+  assert.match(login, /useIsLowEndDevice/, "login uses the shared low-end heuristic for the gate");
 });
 
 test("login hero panel serves the redesign image responsively over a River Navy overlay", () => {
