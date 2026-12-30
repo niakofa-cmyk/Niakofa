@@ -15,6 +15,7 @@ import { isCivicFinalCostWithinEstimate, isNonNegativeExactCentAmount } from "..
 import { parseCivicPortalRequestBody } from "../lib/civic-portal-request";
 import { roundCoordinate, serializeCivicNeedLocation } from "../lib/civic-need-location";
 import { blockedCivicNeedExclusion, blockedRequestDiscoveryExclusion, isBlockedBetween } from "../lib/user-blocks";
+import { civicPosterStandingAllowsDiscovery, discoverableCivicPosterCondition } from "../lib/civic-need-discovery-standing";
 
 // Matches the per-receipt cap in civic-funding: a civic need's estimated /
 // final cost becomes a NET30 invoice to the sponsor, so it is bounded like
@@ -1083,6 +1084,13 @@ router.get("/civic/needs", requireAuth, requireApproved, generalApiLimiter, asyn
         governmentSponsorsTable.submitted_by_user_id,
         civicNeedsTable.claimed_by_user_id,
       ),
+      // A need stays "open" when its poster is later denied, suspended,
+      // banned, or queued for deletion — moderation flips the account,
+      // not the need. Discovery must not keep advertising a removed
+      // sponsor's needs (claim now re-checks poster standing too). The
+      // claimer keeps their claimed rows, mirroring the blocked-pair
+      // participant exemption.
+      sql`(${civicNeedsTable.claimed_by_user_id} = ${req.authenticatedUserId!} OR ${discoverableCivicPosterCondition(civicNeedsTable.posted_by_user_id)})`,
     ))
     .orderBy(desc(civicNeedsTable.created_at))
     .limit(limit)
@@ -1146,6 +1154,9 @@ router.get("/civic/needs/nearby", requireAuth, requireApproved, generalApiLimite
         governmentSponsorsTable.submitted_by_user_id,
         civicNeedsTable.claimed_by_user_id,
       ),
+      // Nearby is open-needs only (no claimer yet), so no participant
+      // exemption: a removed poster's needs must not plot on the map.
+      discoverableCivicPosterCondition(civicNeedsTable.posted_by_user_id),
     ))
     .limit(300);
 
@@ -1227,6 +1238,34 @@ router.patch("/civic/needs/:id/claim", requireAuth, requireApproved, generalApiL
       && await isBlockedBetween(userId, target.submitted_by_user_id))
   ) {
     return res.status(403).json({ error: "This civic need is not available." });
+  }
+  // Same standing re-check as help-request claiming: moderation flips the
+  // poster's account, not the need row, so a need posted while approved
+  // stays "open" after its poster (or the sponsor account that receives
+  // the claim alert and the completion invoice) is denied, suspended,
+  // banned, or queued for deletion. Claiming would match the pair into
+  // paid work with a removed account — bar it with the same generic
+  // error; a missing account row fails closed.
+  const standingIds = [...new Set(
+    [target.posted_by_user_id, target.submitted_by_user_id].filter(
+      (v): v is number => v != null,
+    ),
+  )];
+  if (standingIds.length > 0) {
+    const standingRows = await db
+      .select({
+        id: usersTable.id,
+        approval_status: usersTable.approval_status,
+        is_suspended: usersTable.is_suspended,
+        trust_score: usersTable.trust_score,
+        deletion_status: usersTable.deletion_status,
+      })
+      .from(usersTable)
+      .where(sql`${usersTable.id} = ANY(ARRAY[${sql.join(standingIds.map((sid) => sql`${sid}`), sql`, `)}]::int[])`);
+    const standingById = new Map(standingRows.map((r) => [r.id, r]));
+    if (standingIds.some((sid) => !civicPosterStandingAllowsDiscovery(standingById.get(sid)))) {
+      return res.status(403).json({ error: "This civic need is not available." });
+    }
   }
   const jurisdiction = await getVerifiedCallerJurisdiction(userId);
   if (
@@ -1539,6 +1578,27 @@ router.get("/civic/needs/:id", requireAuth, requireApproved, generalApiLimiter, 
       && await isBlockedBetween(viewerId, sponsor_user_id))
   )) {
     return res.status(404).json({ error: "Civic need not found" });
+  }
+  // Same standing bar as the lists: a need whose poster was later denied,
+  // suspended, banned, or queued for deletion is not discoverable by ID
+  // either. Participants keep access so claimed work can still complete.
+  // A missing poster row fails closed (civicPosterStandingAllowsDiscovery).
+  if (!isParticipant) {
+    const [poster] = need.posted_by_user_id != null
+      ? await db
+        .select({
+          approval_status: usersTable.approval_status,
+          is_suspended: usersTable.is_suspended,
+          trust_score: usersTable.trust_score,
+          deletion_status: usersTable.deletion_status,
+        })
+        .from(usersTable)
+        .where(eq(usersTable.id, need.posted_by_user_id))
+        .limit(1)
+      : [undefined];
+    if (!civicPosterStandingAllowsDiscovery(poster)) {
+      return res.status(404).json({ error: "Civic need not found" });
+    }
   }
   return res.json(serializeCivicNeedLocation(publicNeed, viewerId));
 });
