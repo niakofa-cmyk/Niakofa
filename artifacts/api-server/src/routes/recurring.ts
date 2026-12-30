@@ -14,6 +14,7 @@ import { eq, and, desc, lte, inArray, ne, sql } from "drizzle-orm";
 import { logger } from "../lib/logger";
 import { getUnrestrictedPoolBalance, isPoolEnabled } from "../lib/community-pool";
 import { checkPifReserve } from "../lib/pool-reserve";
+import { resolvePifAmounts } from "../lib/request-pif-amounts";
 import { withPifReserveLock } from "../lib/pif-reserve-lock";
 import { isSensitiveCategory } from "@workspace/trust-tiers";
 import { computeNextFireAt, TIME_OF_DAY_PATTERN } from "../lib/recurring-schedule";
@@ -646,6 +647,10 @@ export async function processRecurringRequests(): Promise<void> {
         lng: sub.lng,
         neighborhood: sub.neighborhood ?? undefined,
         pay_it_forward_amount: sub.pay_it_forward_amount ?? undefined,
+        // PIF split-brain guard (same as POST /requests): a recurring PIF
+        // occurrence must carry its repayment pledge too, or the pledge
+        // lifecycle never engages for money the pool fronted at completion.
+        pledge_amount: resolvePifAmounts(sub.payment_type as "immediate" | "pay_it_forward" | "goodwill", sub.pay_it_forward_amount, null).pledge_amount ?? undefined,
       }).returning();
 
       const inserted = !needsPifReserve

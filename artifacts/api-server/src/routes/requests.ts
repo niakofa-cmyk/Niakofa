@@ -58,6 +58,7 @@ import { moderatePostText, moderateRequestText, moderationStorage, isHeldRequest
 import { recordContentModerationEvent } from "../lib/content-moderation-audit";
 import { blockedRequestDiscoveryExclusion, isBlockedBetween, requestChatCounterpartId } from "../lib/user-blocks";
 import { validateRequestCreateFields } from "../lib/request-create-validation";
+import { resolvePifAmounts } from "../lib/request-pif-amounts";
 import Stripe from "stripe";
 import type { repaymentPlansTable as RepaymentPlansTable } from "@workspace/db";
 import { deleteAsset, putAsset, streamOrRedirectAsset } from "../lib/storage";
@@ -651,6 +652,17 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
   // effects so invalid values never reach caps/pool/pay math.
   const fieldError = validateRequestCreateFields(parsed.data);
   if (fieldError) return res.status(400).json({ error: fieldError, code: "invalid_request_fields" });
+  // PIF split-brain guard: for pay_it_forward the pool-front amount and the
+  // requester's repayment pledge are one fact. The form collects it only as
+  // pledge_amount, so normalize once here and use pifAmounts for every
+  // downstream PIF decision (reserve gate, insert, wage-floor copy) — a
+  // pledge-only PIF request must still pass the funded-reserve gate and
+  // front the pledged amount at completion. No-op for other payment types.
+  const pifAmounts = resolvePifAmounts(
+    parsed.data.payment_type,
+    parsed.data.pay_it_forward_amount,
+    parsed.data.pledge_amount,
+  );
   if (parsed.data.cancellation_policy_version !== CANCELLATION_POLICY_VERSION) {
     return res.status(400).json({
       error: "Review and accept the current cancellation and refund terms before posting.",
@@ -947,7 +959,7 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
   // requester-repays-helper-later path.
   const needsPifReserve =
     parsed.data.payment_type === "pay_it_forward" &&
-    (parsed.data.pay_it_forward_amount ?? 0) > 0 &&
+    (pifAmounts.pay_it_forward_amount ?? 0) > 0 &&
     parsed.data.urgency !== "emergency" &&
     (await isPoolEnabled());
 
@@ -1007,8 +1019,8 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
     lat: parsed.data.lat,
     lng: parsed.data.lng,
     neighborhood: parsed.data.neighborhood ?? null,
-    pay_it_forward_amount: parsed.data.pay_it_forward_amount ?? null,
-    pledge_amount: parsed.data.pledge_amount ?? null,
+    pay_it_forward_amount: pifAmounts.pay_it_forward_amount,
+    pledge_amount: pifAmounts.pledge_amount,
     business_id: businessId ?? null,
     moderation_status: modStatus,
     moderation_reason: modReason,
@@ -1042,7 +1054,7 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
             )
           );
         const reserve = checkPifReserve({
-          pledge: parsed.data.pay_it_forward_amount!,
+          pledge: pifAmounts.pay_it_forward_amount!,
           unrestrictedBalance: await getUnrestrictedPoolBalance(),
           outstandingPledges: outstanding?.total ?? 0,
           outstandingAllowances: outstanding?.allowance ?? 0,
@@ -1079,7 +1091,7 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
     try {
       const hourlyRate = await getHourlyMinimumRate();
       const floor = Math.round(estimatedHours * hourlyRate * 100) / 100;
-      const offeredAmount = (parsed.data.pledge_amount ?? parsed.data.pay_it_forward_amount) ?? 0;
+      const offeredAmount = pifAmounts.pay_it_forward_amount ?? 0;
       livableWageInfo = { floor, hourly_rate: hourlyRate, subsidy_expected: offeredAmount < floor };
     } catch (error) {
       logHandledFailure("requests.optional-wage-info", error);
