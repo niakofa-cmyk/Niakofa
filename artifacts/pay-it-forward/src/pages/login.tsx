@@ -311,12 +311,15 @@ function HelperProfileForm({
 // light, traveling a slow elliptical orbit (48s loop) around the living
 // center orb (LoginCenterOrb) — the same role the original logo's satellite
 // dots played, at village scale. Depth is faked with scale/opacity — small
-// and dim on the far leg, large and bright on the near leg — and each
-// animal trails two fading echoes as light-wakes. Only transform/opacity
-// animate (the glow is a static drop-shadow), so the layer stays cheap. It
-// is rendered only when the user has not requested reduced motion and the
-// device is not low-end, and it pauses while the document is hidden. The
-// layer fills the orb stage, so orbiters are centered on the orb itself
+// and dim on the far leg, large and bright on the near leg. Each animal
+// streams a comet wake: a short luminous arc of light directly behind it
+// that dissolves within a quarter circuit, shedding sparse stardust motes
+// that twinkle and fade. There is exactly ONE silhouette per animal — the
+// wake is light, never a repeated copy of the animal. Only transform/
+// opacity/color animate, so the layer stays cheap. It is rendered only
+// when the user has not requested reduced motion and the device is not
+// low-end, and it pauses while the document is hidden. The layer fills
+// the orb stage, so orbiters are centered on the orb itself
 // (left 50% / top 50%).
 
 const SPIRIT_ORBIT_DURATION_S = 48;
@@ -449,12 +452,9 @@ function spiritOrbitKeyframes(phaseDeg: number, fade: number) {
   return { x, y, scale, opacity };
 }
 
-function SpiritOrbiter({ animal, trail }: { animal: SpiritAnimalDef; trail: 0 | 1 | 2 }) {
-  // Echoes trail the animal by a few degrees of orbit and fade out — the
-  // light-wake. trail 0 is the animal itself.
-  const phase = animal.phaseDeg - trail * 16;
-  const fade = trail === 0 ? 1 : trail === 1 ? 0.3 : 0.14;
-  const frames = spiritOrbitKeyframes(phase, fade);
+function SpiritOrbiter({ animal }: { animal: SpiritAnimalDef }) {
+  // The animal itself — the only silhouette of this animal on the orbit.
+  const frames = spiritOrbitKeyframes(animal.phaseDeg, 1);
   return (
     <motion.div
       className="absolute text-[#7EBFD9]"
@@ -469,18 +469,221 @@ function SpiritOrbiter({ animal, trail }: { animal: SpiritAnimalDef; trail: 0 | 
       animate={{ x: frames.x, y: frames.y, scale: frames.scale, opacity: frames.opacity }}
       transition={{ duration: SPIRIT_ORBIT_DURATION_S, repeat: Infinity, ease: "linear" }}
     >
-      {trail === 0 ? (
-        <motion.div
-          className="h-full w-full"
-          animate={{ y: [0, -4, 0] }}
-          transition={{ duration: 3.6, repeat: Infinity, ease: "easeInOut" }}
-        >
-          {animal.shapes}
-        </motion.div>
-      ) : (
-        animal.shapes
-      )}
+      <motion.div
+        className="h-full w-full"
+        animate={{ y: [0, -4, 0] }}
+        transition={{ duration: 3.6, repeat: Infinity, ease: "easeInOut" }}
+      >
+        {animal.shapes}
+      </motion.div>
     </motion.div>
+  );
+}
+
+// ── Comet wake — a short arc of light streaming behind each animal ────────
+// The wake is an SVG arc segment drawn in a local frame anchored on the
+// animal: the frame rides the same orbit keyframes and rotates to the
+// ellipse tangent, so the arc always streams directly behind the animal,
+// brightest at the animal and dissolving to nothing within ~70° of arc —
+// a wake, never a ring or track (no full ellipse is ever drawn). The arc
+// bends toward the orb (local +y is the center side of the tangent frame).
+// Depth applies to the wake exactly as to the animal: smaller and dimmer
+// on the far leg, larger and brighter on the near leg.
+
+function spiritWakeKeyframes(phaseDeg: number) {
+  const x: number[] = [];
+  const y: number[] = [];
+  const scale: number[] = [];
+  const opacity: number[] = [];
+  const rotate: number[] = [];
+  let prevRotate = 0;
+  for (let i = 0; i <= SPIRIT_ORBIT_POINTS; i++) {
+    const a = ((phaseDeg + (i / SPIRIT_ORBIT_POINTS) * 360) * Math.PI) / 180;
+    const depth = (Math.sin(a) + 1) / 2;
+    x.push(Math.cos(a) * SPIRIT_ORBIT_RX);
+    y.push(Math.sin(a) * SPIRIT_ORBIT_RY);
+    scale.push(0.7 + 0.4 * depth);
+    opacity.push(0.1 + 0.5 * depth);
+    // Tangent of the ellipse at a — the wake's local +x axis, aligned with
+    // the direction of travel. Unwrapped so framer never spins the long
+    // way around at the ±180° seam.
+    let angle =
+      (Math.atan2(SPIRIT_ORBIT_RY * Math.cos(a), -SPIRIT_ORBIT_RX * Math.sin(a)) * 180) / Math.PI;
+    if (i > 0) {
+      while (angle - prevRotate > 180) angle -= 360;
+      while (angle - prevRotate < -180) angle += 360;
+    }
+    rotate.push(angle);
+    prevRotate = angle;
+  }
+  return { x, y, scale, opacity, rotate };
+}
+
+function SpiritCometWake({ animal }: { animal: SpiritAnimalDef }) {
+  const frames = spiritWakeKeyframes(animal.phaseDeg);
+  const gradientId = `spirit-wake-${animal.name}`;
+  return (
+    <motion.div
+      className="absolute"
+      style={{ left: "50%", top: "50%", width: 0, height: 0 }}
+      animate={{
+        x: frames.x,
+        y: frames.y,
+        scale: frames.scale,
+        opacity: frames.opacity,
+        rotate: frames.rotate,
+      }}
+      transition={{ duration: SPIRIT_ORBIT_DURATION_S, repeat: Infinity, ease: "linear" }}
+    >
+      <svg
+        width="168"
+        height="72"
+        viewBox="0 0 168 72"
+        aria-hidden="true"
+        className="absolute"
+        style={{ left: -160, top: -36, overflow: "visible" }}
+      >
+        <defs>
+          <linearGradient
+            id={gradientId}
+            gradientUnits="userSpaceOnUse"
+            x1="160"
+            y1="36"
+            x2="10"
+            y2="46"
+          >
+            <stop offset="0%" stopColor="#D9F0FA" stopOpacity="0.9" />
+            <stop offset="35%" stopColor="#7EBFD9" stopOpacity="0.45" />
+            <stop offset="100%" stopColor="#14A8BC" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <g style={{ filter: "blur(1.2px)" }}>
+          <path
+            d="M160 36 Q84 54 10 44"
+            fill="none"
+            stroke={`url(#${gradientId})`}
+            strokeWidth="7"
+            strokeLinecap="round"
+          />
+        </g>
+        <path
+          d="M160 36 Q88 50 30 42"
+          fill="none"
+          stroke={`url(#${gradientId})`}
+          strokeWidth="2"
+          strokeLinecap="round"
+          opacity="0.8"
+        />
+      </svg>
+    </motion.div>
+  );
+}
+
+// ── Stardust — sparse motes shed along the wake ────────────────────────────
+// A fixed set of tiny motes per animal rides the orbit at staggered lags
+// behind the animal, each twinkling (fade + shrink) on its own short
+// 1.6–2.5s cycle, so the wake appears to shed light that lingers and dies.
+// Motes are Mist on the far leg and warm to gold on the near (front) pass,
+// and dim with the same depth curve as the animal and its wake. Offsets
+// and timings are deterministic per animal/mote — no JS particle loop.
+
+const SPIRIT_MOTES_PER_ANIMAL = 8;
+const SPIRIT_MOTE_MIST: [number, number, number] = [126, 191, 217];
+const SPIRIT_MOTE_GOLD: [number, number, number] = [232, 201, 100];
+
+function spiritMoteSeed(n: number) {
+  const v = Math.sin(n * 12.9898) * 43758.5453;
+  return v - Math.floor(v);
+}
+
+type SpiritMoteDef = {
+  lagDeg: number;
+  jitterX: number;
+  jitterY: number;
+  size: number;
+  twinkleDuration: number;
+  twinkleDelay: number;
+};
+
+function spiritMoteDef(animalIndex: number, moteIndex: number): SpiritMoteDef {
+  const rand = (salt: number) => spiritMoteSeed(animalIndex * 131 + moteIndex * 17 + salt);
+  return {
+    lagDeg: 14 + moteIndex * 12 + rand(1) * 6,
+    jitterX: (rand(2) - 0.5) * 16,
+    jitterY: (rand(3) - 0.5) * 16,
+    size: 1.6 + rand(4) * 1.4,
+    twinkleDuration: 1.6 + rand(5) * 0.9,
+    twinkleDelay: -rand(6) * 2.4,
+  };
+}
+
+function spiritMoteKeyframes(phaseDeg: number, mote: SpiritMoteDef) {
+  const x: number[] = [];
+  const y: number[] = [];
+  const backgroundColor: string[] = [];
+  for (let i = 0; i <= SPIRIT_ORBIT_POINTS; i++) {
+    const a = ((phaseDeg - mote.lagDeg + (i / SPIRIT_ORBIT_POINTS) * 360) * Math.PI) / 180;
+    const depth = (Math.sin(a) + 1) / 2;
+    x.push(Math.cos(a) * SPIRIT_ORBIT_RX + mote.jitterX);
+    y.push(Math.sin(a) * SPIRIT_ORBIT_RY + mote.jitterY);
+    const t = Math.pow(depth, 1.2);
+    const r = Math.round(SPIRIT_MOTE_MIST[0] + (SPIRIT_MOTE_GOLD[0] - SPIRIT_MOTE_MIST[0]) * t);
+    const g = Math.round(SPIRIT_MOTE_MIST[1] + (SPIRIT_MOTE_GOLD[1] - SPIRIT_MOTE_MIST[1]) * t);
+    const b = Math.round(SPIRIT_MOTE_MIST[2] + (SPIRIT_MOTE_GOLD[2] - SPIRIT_MOTE_MIST[2]) * t);
+    const alpha = 0.2 + 0.75 * depth;
+    backgroundColor.push(`rgba(${r}, ${g}, ${b}, ${alpha.toFixed(3)})`);
+  }
+  return { x, y, backgroundColor };
+}
+
+function SpiritMote({
+  animal,
+  animalIndex,
+  moteIndex,
+}: {
+  animal: SpiritAnimalDef;
+  animalIndex: number;
+  moteIndex: number;
+}) {
+  const mote = spiritMoteDef(animalIndex, moteIndex);
+  const frames = spiritMoteKeyframes(animal.phaseDeg, mote);
+  const orbitTransition = {
+    duration: SPIRIT_ORBIT_DURATION_S,
+    repeat: Infinity,
+    ease: "linear" as const,
+  };
+  const twinkleTransition = {
+    duration: mote.twinkleDuration,
+    repeat: Infinity,
+    ease: "easeInOut" as const,
+    delay: mote.twinkleDelay,
+  };
+  return (
+    <motion.div
+      className="absolute rounded-full"
+      style={{
+        left: "50%",
+        top: "50%",
+        width: mote.size,
+        height: mote.size,
+        marginLeft: -mote.size / 2,
+        marginTop: -mote.size / 2,
+      }}
+      animate={{
+        x: frames.x,
+        y: frames.y,
+        backgroundColor: frames.backgroundColor,
+        opacity: [0, 1, 0],
+        scale: [0.55, 1, 0.45],
+      }}
+      transition={{
+        x: orbitTransition,
+        y: orbitTransition,
+        backgroundColor: orbitTransition,
+        opacity: twinkleTransition,
+        scale: twinkleTransition,
+      }}
+    />
   );
 }
 
@@ -494,11 +697,18 @@ function LoginSpiritAnimals() {
   if (!pageVisible) return null;
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-      {SPIRIT_ANIMALS.map(animal => (
+      {SPIRIT_ANIMALS.map((animal, animalIndex) => (
         <span key={animal.name}>
-          <SpiritOrbiter animal={animal} trail={2} />
-          <SpiritOrbiter animal={animal} trail={1} />
-          <SpiritOrbiter animal={animal} trail={0} />
+          <SpiritCometWake animal={animal} />
+          {Array.from({ length: SPIRIT_MOTES_PER_ANIMAL }, (_, moteIndex) => (
+            <SpiritMote
+              key={moteIndex}
+              animal={animal}
+              animalIndex={animalIndex}
+              moteIndex={moteIndex}
+            />
+          ))}
+          <SpiritOrbiter animal={animal} />
         </span>
       ))}
     </div>

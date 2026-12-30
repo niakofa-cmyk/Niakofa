@@ -33,8 +33,8 @@ test("spirit animals orbit the center orb, alive, and vanish under reduced motio
   // The flat artwork has the animals baked in, so the login layers its own
   // animated silhouettes around the living center orb: six spirit animals
   // (eagle, elephant, sea turtle, crane, whale, lion) on a slow 48s
-  // elliptical orbit, depth faked with scale/opacity, trailing echoes as
-  // light-wakes, and a gentle bob so they feel alive.
+  // elliptical orbit, depth faked with scale/opacity, and a gentle bob so
+  // they feel alive.
   assert.match(login, /function LoginSpiritAnimals\(\)/, "spirit-animal layer component exists");
   for (const name of ["eagle", "elephant", "sea turtle", "crane", "whale", "lion"]) {
     assert.match(login, new RegExp(`name: "${name}"`), `spirit animal cast includes the ${name}`);
@@ -43,7 +43,6 @@ test("spirit animals orbit the center orb, alive, and vanish under reduced motio
   assert.match(login, /function spiritOrbitKeyframes\(/, "orbit keyframes are computed per animal");
   assert.match(login, /scale\.push\(0\.7 \+ 0\.4 \* depth\)/, "far leg shrinks, near leg grows (depth cue)");
   assert.match(login, /opacity\.push\(\(0\.15 \+ 0\.85 \* depth\) \* fade\)/, "far leg dims, near leg brightens (depth cue)");
-  assert.match(login, /trail \* 16/, "echoes trail the animal along the orbit (light-wake)");
   assert.match(login, /animate=\{\{ y: \[0, -4, 0\] \}\}/, "animals bob gently so they feel alive");
   assert.match(login, /text-\[#7EBFD9\]/, "silhouettes render in Mist, the artwork's light-animal tone");
   assert.match(login, /visibilitychange/, "orbit pauses while the document is hidden");
@@ -51,6 +50,44 @@ test("spirit animals orbit the center orb, alive, and vanish under reduced motio
   // devices — reduced motion or low-end hardware gets the static image.
   assert.match(login, /\{!reduceMotion && !isLowEnd && <LoginSpiritAnimals \/>\}/, "animal layer is suppressed under reduced motion and on low-end devices");
   assert.match(login, /useIsLowEndDevice/, "login uses the shared low-end heuristic for the gate");
+});
+
+test("each animal is a single silhouette trailing a comet wake and stardust, never ghost copies", () => {
+  // DeAndre's correction (2026-12-30): the old light-wake rendered two
+  // fading echo copies of each silhouette behind the animal, which read
+  // as three or four duplicate whales/turtles per animal. The echoes are
+  // gone — exactly one SpiritOrbiter per animal — replaced by a comet
+  // wake (a short gradient arc of light, not an animal shape) and sparse
+  // stardust motes.
+  assert.equal(login.split("<SpiritOrbiter").length - 1, 1, "orbiter renders exactly once (one silhouette per animal)");
+  assert.match(login, /<SpiritOrbiter animal=\{animal\} \/>/, "the single orbiter is the animal itself");
+  assert.doesNotMatch(login, /trail \* 16/, "ghost echo phase offsets are gone");
+  assert.doesNotMatch(login, /trail=\{/, "no trail/echo orbiter variants remain");
+  assert.doesNotMatch(login, /trail: 0 \| 1 \| 2/, "the echo trail prop type is gone");
+  // Comet wake: one per animal, an SVG arc segment with a gradient stroke
+  // that is brightest at the animal and fully transparent within ~70° of
+  // arc — a wake, never a continuous ring or track.
+  assert.equal(login.split("<SpiritCometWake").length - 1, 1, "comet wake renders once per animal in the layer map");
+  assert.match(login, /function SpiritCometWake\(/, "comet wake component exists");
+  assert.match(login, /function spiritWakeKeyframes\(/, "wake keyframes are computed per animal");
+  assert.match(login, /spirit-wake-\$\{animal\.name\}/, "each wake carries its own gradient");
+  assert.match(login, /<linearGradient/, "wake is a gradient-stroked arc");
+  assert.match(login, /stopColor="#7EBFD9"/, "wake fades through Mist");
+  assert.match(login, /stopColor="#14A8BC" stopOpacity="0"/, "wake dissolves to fully transparent River Cyan");
+  assert.match(login, /d="M160 36 Q84 54 10 44"/, "wake is a short arc segment behind the animal, not a full ellipse");
+  assert.match(login, /Math\.atan2\(SPIRIT_ORBIT_RY \* Math\.cos\(a\), -SPIRIT_ORBIT_RX \* Math\.sin\(a\)\)/, "wake frame aligns to the ellipse tangent (streams behind the direction of travel)");
+  assert.match(login, /opacity\.push\(0\.1 \+ 0\.5 \* depth\)/, "wake dims and shrinks with the far leg, like the animal");
+  // Stardust: a fixed sparse set of motes per animal, twinkling on short
+  // cycles, Mist on the far leg warming to gold on the near pass.
+  assert.equal(login.split("<SpiritMote").length - 1, 1, "stardust motes render once per animal in the layer map");
+  assert.match(login, /const SPIRIT_MOTES_PER_ANIMAL = 8/, "a fixed sparse set of motes per animal (no particle loop)");
+  assert.match(login, /function SpiritMote\(/, "stardust mote component exists");
+  assert.match(login, /const SPIRIT_MOTE_MIST: \[number, number, number\] = \[126, 191, 217\]/, "motes are Mist on the far leg");
+  assert.match(login, /const SPIRIT_MOTE_GOLD: \[number, number, number\] = \[232, 201, 100\]/, "motes warm to gold on the near pass");
+  assert.match(login, /opacity: \[0, 1, 0\]/, "motes twinkle in and out instead of persisting");
+  assert.match(login, /scale: \[0\.55, 1, 0\.45\]/, "motes shrink as they fade");
+  assert.match(login, /twinkleDuration: 1\.6 \+ rand\(5\) \* 0\.9/, "mote twinkle cycles stay in the 1.6–2.5s shed-light range");
+  assert.match(login, /phaseDeg - mote\.lagDeg/, "motes ride the orbit at lags behind their animal, along the wake");
 });
 
 test("the village itself is the login screen — full-viewport backdrop, no framed picture", () => {
