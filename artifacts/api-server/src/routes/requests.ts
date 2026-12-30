@@ -42,6 +42,7 @@ import { fuzzRequestCoordinates } from "../lib/request-location";
 import { toNonParticipantRequest, toPublicNearbyRequest } from "../lib/request-nearby-public";
 import { toParticipantRequest } from "../lib/request-participant-public";
 import { canReadRequestDetail, requestListScope } from "../lib/request-read-access";
+import { discoverableRequesterCondition } from "../lib/request-discovery-standing";
 import { isApprovedWsActor } from "../lib/ws-actor-standing";
 import type { TrustTier } from "@workspace/trust-tiers";
 import { stripTags } from "../lib/sanitize";
@@ -341,6 +342,14 @@ router.get("/requests/nearby", async (req, res) => {
       FROM help_requests hr
       WHERE hr.status = 'open'
         AND hr.moderation_status = 'approved'
+        AND EXISTS (
+          SELECT 1 FROM users u
+          WHERE u.id = hr.requester_id
+            AND u.approval_status = 'approved'
+            AND u.is_suspended = false
+            AND (u.trust_score IS NULL OR u.trust_score > -1)
+            AND (u.deletion_status IS NULL OR u.deletion_status = 'active')
+        )
         AND hr.geog IS NOT NULL
         AND ST_DWithin(
           ST_MakePoint(${lng}, ${lat})::geography,
@@ -368,6 +377,7 @@ router.get("/requests/nearby", async (req, res) => {
     const allOpen = (await db.select().from(requestsTable).where(and(
       eq(requestsTable.status, "open"),
       eq(requestsTable.moderation_status, "approved"),
+      discoverableRequesterCondition(requestsTable.requester_id),
     )));
     nearby = allOpen
       .filter(r => distanceMiles(lat, lng, r.lat, r.lng) <= candidateRadiusMeters / 1609.344)
@@ -502,6 +512,16 @@ router.get("/requests", requireAuth, async (req, res) => {
       eq(requestsTable.moderation_status, "approved"),
       eq(requestsTable.requester_id, callerId),
       eq(requestsTable.helper_id, callerId),
+    ));
+    // A request whose requester was later denied/suspended/banned or
+    // queued for deletion is not discoverable by non-participants:
+    // claim/join already re-check requester standing and bar the match,
+    // so discovery must not advertise it either. Participants keep
+    // their own rows (exit/safety paths); admins skip this scope.
+    conditions.push(or(
+      eq(requestsTable.requester_id, callerId),
+      eq(requestsTable.helper_id, callerId),
+      discoverableRequesterCondition(requestsTable.requester_id),
     ));
   } else if (listScope === "participant-only") {
     conditions.push(or(
@@ -1163,6 +1183,14 @@ router.get("/requests/:id", requireAuth, async (req, res) => {
     await isBlockedBetween(authenticatedUserId, request.requester_id)
     || (request.helper_id != null && await isBlockedBetween(authenticatedUserId, request.helper_id))
   )) {
+    return res.status(404).json({ error: "Not found" });
+  }
+  // Same 404 when the requester is no longer in good standing: the
+  // request is undiscoverable (list/nearby filter it) and claim/join
+  // already bar the match, so a direct link must not expose it either.
+  // Participants and admins keep access. Fail closed on lookup error
+  // (requesterStandingAllowsMatch returns false).
+  if (!hasFullAccess && !(await requesterStandingAllowsMatch(request.requester_id))) {
     return res.status(404).json({ error: "Not found" });
   }
 
