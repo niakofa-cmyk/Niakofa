@@ -641,6 +641,60 @@ html.dark .nk-river-shell .nk-history-skeleton b { background: color-mix(in srgb
 .nk-river-home .nia-home__empty a { border-color: var(--river-deep); background: var(--river-deep); color: var(--river-cream); }
 .nk-river-home .nia-home__empty a[href*="emergency"] { background: var(--river-clay); color: var(--river-navy); }
 
+/* Dark mode: the home shell turns River Navy, so hero copy that sits directly
+   on the shell must switch to light tokens, and the pool card flips to a
+   Deep Flow surface so its Reserve figure stays readable. Cards that carry
+   their own Warm Cream background (actions, request cards, chips) keep the
+   light-surface treatment above in both modes. */
+html.dark .nk-river-home .gv-home-panel { color: var(--river-cream); }
+html.dark .nk-river-home .gv-home-panel__intro { border-bottom-color: color-mix(in srgb, var(--river-mist) 24%, transparent); }
+html.dark .nk-river-home .gv-home-panel__eyebrow { color: var(--river-mist); }
+html.dark .nk-river-home .gv-home-panel__title { color: var(--river-cream); }
+html.dark .nk-river-home .gv-home-panel__accent { color: var(--river-mist); }
+html.dark .nk-river-home .gv-home-panel__lede { color: var(--river-mist); }
+html.dark .nk-river-home .gv-home-panel__mission { color: var(--river-cream); }
+html.dark .nk-river-home .gv-home-panel__meta,
+html.dark .nk-river-home .gv-home-panel__meta span { color: var(--river-mist); }
+html.dark .nk-river-home .gv-home-panel__live-dot { background: var(--river-cyan); box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--river-cyan) 18%, transparent); }
+html.dark .nk-river-home .gv-pool-card {
+  border-color: color-mix(in srgb, var(--river-mist) 32%, transparent);
+  background:
+    radial-gradient(ellipse at 100% 100%, color-mix(in srgb, var(--river-mist) 20%, transparent), transparent 48%),
+    var(--river-deep);
+  box-shadow: 0 14px 28px color-mix(in srgb, var(--river-navy) 40%, transparent);
+}
+html.dark .nk-river-home .gv-pool-card__title { color: var(--river-cream); }
+html.dark .nk-river-home .gv-pool-card__copy,
+html.dark .nk-river-home .gv-pool-card__label,
+html.dark .nk-river-home .gv-pool-card__coverage-label { color: var(--river-mist); }
+html.dark .nk-river-home .gv-pool-card__balance strong { color: var(--river-cream); }
+html.dark .nk-river-home .gv-pool-card__coverage-label strong { color: var(--river-cream); }
+html.dark .nk-river-home .gv-pool-card__progress { background: color-mix(in srgb, var(--river-mist) 28%, transparent); }
+html.dark .nk-river-home .gv-pool-card__progress span { background: var(--river-cyan); }
+html.dark .nk-river-home .gv-pool-card__status {
+  border-color: color-mix(in srgb, var(--river-mist) 32%, transparent);
+  background: color-mix(in srgb, var(--river-mist) 14%, transparent);
+  color: var(--river-mist);
+}
+html.dark .nk-river-home .gv-pool-card__status.is-paused {
+  border-color: color-mix(in srgb, var(--river-clay) 45%, transparent);
+  background: color-mix(in srgb, var(--river-clay) 18%, transparent);
+  color: var(--river-mist);
+}
+html.dark .nk-river-home .gv-pool-card__loading,
+html.dark .nk-river-home .gv-pool-card__paused { color: var(--river-mist); }
+html.dark .nk-river-home .gv-pool-card__actions { border-color: color-mix(in srgb, var(--river-mist) 24%, transparent); }
+html.dark .nk-river-home .gv-pool-card__link,
+html.dark .nk-river-home .gv-text-link,
+html.dark .nk-river-home .gv-retry-link { color: var(--river-mist); }
+html.dark .nk-river-home .gv-icon-action { color: var(--river-mist); }
+html.dark .nk-river-home .gv-icon-action:hover { background: color-mix(in srgb, var(--river-mist) 16%, transparent); }
+html.dark .nk-river-home .gv-open-requests__heading h2 { color: var(--river-cream); }
+html.dark .nk-river-home .gv-request-state { border-color: color-mix(in srgb, var(--river-mist) 28%, transparent); background: color-mix(in srgb, var(--river-deep) 72%, transparent); color: var(--river-mist); }
+html.dark .nk-river-home .gv-request-stale { color: var(--river-mist); }
+html.dark .nk-river-home .nia-home__empty { color: var(--river-mist); }
+html.dark .nk-river-home .nia-home__empty h2 { color: var(--river-cream); }
+
 @media (max-width: 639px) {
   .nk-river-home .gv-home-actions { grid-template-columns: minmax(0,1fr); }
   .nk-river-home .gv-home-action--emergency { grid-column: auto; }
