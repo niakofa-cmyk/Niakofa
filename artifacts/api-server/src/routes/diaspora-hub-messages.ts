@@ -14,6 +14,8 @@ import { sendToUsers } from "../lib/ws-hub";
 import { createMessageNotification } from "../lib/message-notifications";
 import { moderatePostText, moderationStorage } from "../lib/post-moderation";
 import { recordContentModerationEvent } from "../lib/content-moderation-audit";
+import { blockedUserIdsAgainst } from "../lib/user-blocks";
+import { logger } from "../lib/logger";
 
 const router = Router();
 
@@ -333,7 +335,21 @@ router.post("/diaspora/hub-messages/conversations/:id/messages", requireAuth, ge
       AND u.approval_status = 'approved'
       AND u.is_suspended = false
   `);
-  const recipientUserIds = recipientRows.rows.map((row) => Number(row.user_id)).filter((id) => id > 0);
+  const memberUserIds = recipientRows.rows.map((row) => Number(row.user_id)).filter((id) => id > 0);
+  // Blocked pairs: a member in a blocked pair with the sender (either
+  // direction) must not receive the live frame or notification — hub
+  // membership alone would otherwise deliver sender name/body past a
+  // block that direct messages enforce. The sender's own echo stays.
+  // Lookup failure fails closed: live delivery is withheld from
+  // everyone except the sender rather than broadcast unfiltered; the
+  // saved message remains readable through history.
+  let recipientUserIds = [userId];
+  try {
+    const blockedIds = await blockedUserIdsAgainst(memberUserIds, [userId]);
+    recipientUserIds = memberUserIds.filter((id) => !blockedIds.has(id));
+  } catch (err) {
+    logger.error({ err }, "hub-message: blocked-pair lookup failed — live delivery withheld");
+  }
   const [sender] = await db.select({
     id: diasporaHubMessagesTable.id,
     conversation_id: diasporaHubMessagesTable.conversation_id,
