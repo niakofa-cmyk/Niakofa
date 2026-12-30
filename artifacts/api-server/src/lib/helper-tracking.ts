@@ -212,6 +212,12 @@ export function sanitizeHelperBroadcastPayload(payload: unknown): unknown {
 const REQUEST_PRIVATE_FIELDS = new Set([
   "arrival_lat",
   "arrival_lng",
+  // Arrival-gate evidence (P1) is participant/admin HTTP data, never a
+  // platform-wide broadcast: the verdict and its fix-derived numbers stay
+  // off realtime payloads.
+  "arrival_evidence_status",
+  "arrival_distance_m",
+  "arrival_fix_age_seconds",
   "lat",
   "lng",
   "geog",
@@ -277,7 +283,7 @@ export function sanitizeRequestHttpPayload(
   const source = payload as Record<string, unknown>;
   const sanitized = Object.fromEntries(
     Object.entries(payload as Record<string, unknown>)
-      .filter(([key]) => key !== "arrival_lat" && key !== "arrival_lng")
+      .filter(([key]) => key !== "arrival_lat" && key !== "arrival_lng" && key !== "arrival_distance_m" && key !== "arrival_fix_age_seconds")
       .map(([key, value]) => [key, sanitizeRequestHttpPayload(value, viewer, options)]),
   );
 

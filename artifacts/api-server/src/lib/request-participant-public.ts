@@ -22,6 +22,11 @@ const ALWAYS_PRIVATE = new Set([
   "geog",
   "arrival_lat",
   "arrival_lng",
+  // Arrival-gate internals derived from the helper's exact fix (P1): the
+  // coarse arrival_evidence_status verdict stays visible to participants,
+  // the precise distance / fix age do not.
+  "arrival_distance_m",
+  "arrival_fix_age_seconds",
   "travel_authorization_intent_id",
   "client_request_id",
   "completion_operation_key",

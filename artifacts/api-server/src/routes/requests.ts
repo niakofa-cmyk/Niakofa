@@ -54,6 +54,7 @@ import { CANCELLATION_POLICY_VERSION, checkNoShowEvidence } from "../lib/cancell
 import { isCompletedActivityHidden } from "../lib/activity-sharing";
 import { TipWalletBody, isExactCentAmount } from "../lib/money-amounts";
 import { CURRENT_TOS_VERSION } from "../lib/tos-waiver";
+import { evaluateArrivalEvidence } from "../lib/arrival-gate";
 import { sendReceipt } from "../lib/mailer";
 import { moderatePostText, moderateRequestText, moderationStorage, isHeldRequestModeration } from "../lib/post-moderation";
 import { recordContentModerationEvent } from "../lib/content-moderation-audit";
@@ -1541,6 +1542,30 @@ router.post("/requests/:id/arrived", requireAuth, requireApproved, async (req, r
   if (!pParsed.success) return res.status(400).json({ error: "Invalid" });
   const [current] = await db.select().from(requestsTable).where(eq(requestsTable.id, pParsed.data.id)).limit(1);
   if ((current?.status === "arrived" || current?.status === "completed") && current.helper_id === helperId) return res.json(toParticipantRequest({ ...current }, "helper"));
+  // Payout P1 arrival gate: evaluate the helper's stored fix server-side
+  // (freshness ≤5 min, distance to the request location, accuracy when the
+  // fix carries it) and record the verdict with the transition. Recording,
+  // not blocking: the adopted photo/requester-code fallback for a failed
+  // GPS gate does not exist yet, so blocking would strand helpers on a
+  // merely stale ping. The P3 release machine consumes the verdict.
+  const [helperFix] = await db.select({
+    lat: usersTable.lat,
+    lng: usersTable.lng,
+    location_updated_at: usersTable.location_updated_at,
+  }).from(usersTable).where(eq(usersTable.id, helperId)).limit(1);
+  const arrivalEvidence = current
+    ? evaluateArrivalEvidence({
+        fix: { lat: helperFix?.lat, lng: helperFix?.lng, updatedAt: helperFix?.location_updated_at },
+        destinationLat: current.lat,
+        destinationLng: current.lng,
+      })
+    : null;
+  if (arrivalEvidence && arrivalEvidence.status !== "verified") {
+    logger.warn(
+      { requestId: pParsed.data.id, helperId, arrival_evidence: arrivalEvidence },
+      "Arrival recorded with unverified GPS evidence",
+    );
+  }
   // Include status = 'en_route' to make the transition atomic — same pattern
   // as en-route above. A concurrent cancellation between check and write is
   // caught by the missing row, returning 409 not 404.
@@ -1551,6 +1576,9 @@ router.post("/requests/:id/arrived", requireAuth, requireApproved, async (req, r
       // Arrival evidence: the helper's last stored location at this moment.
       arrival_lat: sql`(SELECT lat FROM users WHERE id = ${helperId})`,
       arrival_lng: sql`(SELECT lng FROM users WHERE id = ${helperId})`,
+      arrival_evidence_status: arrivalEvidence?.status ?? null,
+      arrival_distance_m: arrivalEvidence?.distance_m ?? null,
+      arrival_fix_age_seconds: arrivalEvidence?.fix_age_seconds ?? null,
     })
     .where(and(
       eq(requestsTable.id, pParsed.data.id),
@@ -1734,6 +1762,9 @@ router.post("/requests/:id/cancel-choice", requireAuth, requireApproved, async (
     arrived_at: null,
     arrival_lat: null,
     arrival_lng: null,
+    arrival_evidence_status: null,
+    arrival_distance_m: null,
+    arrival_fix_age_seconds: null,
     no_show_notified_at: null,
     work_started_at: null,
     cancel_choice_deadline: null,
@@ -1919,6 +1950,11 @@ router.post("/requests/:id/cancel", requireAuth, async (req, res) => {
         claimed_at: null,
         en_route_at: null,
         arrived_at: null,
+        arrival_lat: null,
+        arrival_lng: null,
+        arrival_evidence_status: null,
+        arrival_distance_m: null,
+        arrival_fix_age_seconds: null,
         work_started_at: null,
         no_show_notified_at: null,
         cancelled_at: new Date(),

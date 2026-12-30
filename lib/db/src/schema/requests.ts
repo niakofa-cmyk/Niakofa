@@ -31,6 +31,12 @@ export const requestsTable = pgTable("help_requests", {
   work_started_at: timestamp("work_started_at"),
   arrival_lat: real("arrival_lat"),
   arrival_lng: real("arrival_lng"),
+  // Payout P1 arrival gate (migration 0210) — server-side evidence verdict
+  // recorded at the /arrived transition: verified | unverified_* (see
+  // api-server lib/arrival-gate). Null = arrived before the gate existed.
+  arrival_evidence_status: text("arrival_evidence_status"),
+  arrival_distance_m: real("arrival_distance_m"),
+  arrival_fix_age_seconds: integer("arrival_fix_age_seconds"),
   no_show_notified_at: timestamp("no_show_notified_at"),
   completed_at: timestamp("completed_at"),
   cancelled_at: timestamp("cancelled_at"),
