@@ -55,6 +55,21 @@ describe("registration / ping wiring", () => {
     expect(ping).toContain("cityUpdate");
   });
 
+  it("L2: a geocoding failure in the ping keeps the existing community assignment", async () => {
+    const route = await fs.readFile(new URL("../routes/users.ts", import.meta.url), "utf8");
+    const ping = route.slice(route.indexOf('router.patch("/users/:id/location"'));
+    // The catch branch (provider unavailable) must not write community_id at
+    // all; the resolved branch still writes the authoritative result,
+    // including a valid no-match null.
+    const catchBranch = ping.slice(ping.indexOf("} catch (err) {"), ping.indexOf("if (user.helper_mode_active)"));
+    expect(catchBranch).toContain("keeping existing assignment");
+    // No assignment write in the catch branch: neither a null clear nor any
+    // `community_id:` set key (the explanatory comment may name the column).
+    expect(catchBranch).not.toContain("community_id:");
+    expect(catchBranch).not.toContain("community_id =");
+    expect(ping).toContain("community_id: resolvedCommunityId");
+  });
+
   it("the People directory browse is unscoped when the viewer has no city", async () => {
     const route = await fs.readFile(new URL("../routes/direct-messages.ts", import.meta.url), "utf8");
     const directory = route.slice(route.indexOf('router.get("/messages/direct/users"'), route.indexOf('router.get("/messages/direct/users/:id"'));

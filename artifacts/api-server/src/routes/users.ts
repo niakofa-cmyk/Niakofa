@@ -863,10 +863,11 @@ router.patch("/users/:id/location", requireAuth, resolveMeParam, requireOwnershi
   const derivedCity = await deriveCityFromCoords(lat, lng);
   const cityUpdate = derivedCity && derivedCity !== user.city ? { city: derivedCity } : {};
 
-  // Every GPS fix is authoritative. This is what moves a user from one county
-  // pool to another when they travel.  Do not retain the previous county when
-  // this fix cannot be resolved: doing so would let money and county feeds use
-  // a stale jurisdiction after a member has crossed a county boundary.
+  // Every RESOLVED GPS fix is authoritative. This is what moves a user from
+  // one county pool to another when they travel: a fix that resolves to a
+  // different community — or to no community at all (valid no-match) —
+  // replaces the previous assignment, so money and county feeds never use a
+  // stale jurisdiction after a member has crossed a county boundary.
   try {
     const resolvedCommunityId = await resolveCommunityFromFreshLocation({
       currentCommunityId: user.community_id ?? null,
@@ -878,12 +879,19 @@ router.patch("/users/:id/location", requireAuth, resolveMeParam, requireOwnershi
       .where(eq(usersTable.id, user.id))
       .returning();
   } catch (err) {
+    // L2: a geocoding FAILURE is not a resolved fix. reverseGeocode throws
+    // ReverseGeocodeUnavailableError precisely so a transient Mapbox outage
+    // (or a missing token) is distinguishable from a valid no-match —
+    // clearing community_id here would strip a member's pool/county
+    // assignment on every provider blip. Keep the existing assignment and
+    // retry resolution on the next ping; only the derived city (if any)
+    // is applied.
     logger.warn(
       { err, user_id: user.id },
-      "location community geocoding unavailable — clearing stale assignment",
+      "location community geocoding unavailable — keeping existing assignment",
     );
     [user] = await db.update(usersTable)
-      .set({ community_id: null, updated_at: new Date(), ...cityUpdate })
+      .set({ updated_at: new Date(), ...cityUpdate })
       .where(eq(usersTable.id, user.id))
       .returning();
   }
