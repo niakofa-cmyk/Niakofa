@@ -18,10 +18,12 @@ type Person = {
 };
 
 /**
- * People is scoped to the account's city (Fort Worth pilot fallback),
- * matching the shell/profile place label. It deliberately does not use
- * the member's Diaspora Hub: Hubs are deferred, and a hub city (e.g.
- * New York) is not the member's local community.
+ * People is scoped to the account's own server-derived city, matching
+ * the shell/profile place label. It deliberately does not use the
+ * member's Diaspora Hub: Hubs are deferred, and a hub city (e.g.
+ * New York) is not the member's local community. When the account has
+ * no city yet the list is unscoped — there is no hardcoded pilot-city
+ * fallback steering the viewer to the wrong city.
  */
 export function CommunityPeopleView() {
   const { currentUser } = useAppContext();
@@ -46,7 +48,8 @@ export function CommunityPeopleView() {
     const controller = new AbortController();
     requestRef.current = controller;
     setLoading(true);
-    const params = new URLSearchParams({ city: peopleCity });
+    const params = new URLSearchParams();
+    if (peopleCity) params.set("city", peopleCity);
     if (value.length >= 2) params.set("q", value);
     const timer = window.setTimeout(() => {
       void fetch(`/api/messages/direct/users?${params.toString()}`, {
@@ -83,9 +86,11 @@ export function CommunityPeopleView() {
     <section aria-label={tx(k("Community people"))} className="nia-people">
       <header className="nia-people__hero">
         <p className="nia-people__eyebrow">{tx(k("Niakofa · Community"))}</p>
-        <h1 className="nia-people__title">{tx(k("People in {{city}}"), { city: peopleCity })}</h1>
+        <h1 className="nia-people__title">{peopleCity ? tx(k("People in {{city}}"), { city: peopleCity }) : tx(k("People near you"))}</h1>
         <p className="nia-people__lede">
-          {tx(k("Find approved neighbors in {{city}} and begin a private conversation. No connection status—just a way to say hello."), { city: peopleCity })}
+          {peopleCity
+            ? tx(k("Find approved neighbors in {{city}} and begin a private conversation. No connection status—just a way to say hello."), { city: peopleCity })
+            : tx(k("Find approved neighbors near you and begin a private conversation. No connection status—just a way to say hello."))}
         </p>
         <label className="nia-people__search">
           <Search className="nia-people__search-icon h-4 w-4" aria-hidden="true" />
@@ -141,8 +146,12 @@ export function CommunityPeopleView() {
             <div className="nia-people__result-box nia-people__river-empty">
               <RiverPatternBand className="nk-river-pattern-band nk-river-pattern-band--people-empty" />
               {searching
-                ? tx(k("No approved neighbors in {{city}} found for that search. Try another name."), { city: peopleCity })
-                : tx(k("No approved neighbors in {{city}} yet. As neighbors join and are approved, they will appear here."), { city: peopleCity })}
+                ? (peopleCity
+                  ? tx(k("No approved neighbors in {{city}} found for that search. Try another name."), { city: peopleCity })
+                  : tx(k("No approved neighbors found for that search. Try another name.")))
+                : (peopleCity
+                  ? tx(k("No approved neighbors in {{city}} yet. As neighbors join and are approved, they will appear here."), { city: peopleCity })
+                  : tx(k("No approved neighbors yet. As neighbors join and are approved, they will appear here.")))}
             </div>
           )}
           {!loading && people.length > 0 && (

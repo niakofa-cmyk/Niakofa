@@ -33,6 +33,7 @@ import {
   getDefaultCommunityId,
   resolveCommunityFromFreshLocation,
 } from "../lib/community-pool";
+import { deriveCityFromCoords } from "../lib/registration-location";
 
 const router = Router();
 
@@ -174,6 +175,7 @@ router.post("/auth/google", authLimiter, async (req: Request, res: Response) => 
         const freshLat = typeof lat === "number" && Number.isFinite(lat) ? lat : null;
         const freshLng = typeof lng === "number" && Number.isFinite(lng) ? lng : null;
         let community_id = defaultCommunityId;
+        let registrationCity: string | null = null;
         if (freshLat != null && freshLng != null) {
           try {
             community_id = await resolveCommunityFromFreshLocation({
@@ -185,6 +187,9 @@ router.post("/auth/google", authLimiter, async (req: Request, res: Response) => 
             logger.warn({ err }, "Google registration community geocoding unavailable — using global bucket");
             community_id = null;
           }
+          // L1: persist the fix + derived city, same as email registration
+          // (geocode is cached from the community lookup above).
+          registrationCity = await deriveCityFromCoords(freshLat, freshLng);
         }
 
         const [created_user] = await db
@@ -201,6 +206,9 @@ router.post("/auth/google", authLimiter, async (req: Request, res: Response) => 
             approval_status: "pending",
             account_type:    "individual",
             community_id,
+            ...(freshLat != null && freshLng != null
+              ? { lat: freshLat, lng: freshLng, location_updated_at: new Date(), city: registrationCity }
+              : {}),
             // password_hash intentionally NULL — OAuth accounts never need a password
           })
           .returning();
