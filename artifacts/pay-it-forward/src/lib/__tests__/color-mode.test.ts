@@ -134,6 +134,17 @@ test("Profile text and filled accent controls meet readable contrast in both app
   assert.match(profileStyles, /html:not\(\.dark\) \.nia-profile \.nia-profile__hero \.text-primary \{ color: var\(--river-mist\); \}/);
   assert.match(profileStyles, /html:not\(\.dark\) \.nia-profile \.nia-profile__hero \.text-muted-foreground \{ color: var\(--river-mist\); \}/);
 
+  // Light-mode Profile surfaces: the base .nia-profile block sets the
+  // Tailwind semantic vars to the dark navy palette in both modes, so the
+  // light block must restore the light values or bg-background inputs
+  // (City/Neighborhood), bg-card cards and bg-muted tabs render navy
+  // under River Navy text (dark-on-navy, audit-lane failure on e9f6e40).
+  assert.ok(contrastRatio("#0A1C2E", "#F8F3E9") >= 4.5, "River Navy text on Warm Cream surfaces meets WCAG AA");
+  assert.ok(contrastRatio("#083D4C", "#7EBFD9") >= 4.5, "Deep Flow muted text on Mist tab fill meets WCAG AA");
+  assert.match(profileStyles, /html:not\(\.dark\) \.nia-profile \{\s*--background: 40 51\.7% 94\.3%;/);
+  assert.match(profileStyles, /--card: 40 51\.7% 94\.3%;\s*--card-foreground: 210 64\.3% 11%;/);
+  assert.match(profileStyles, /--muted: 197\.1 54\.5% 67\.3%;\s*--muted-foreground: 193\.2 81% 16\.5%;/);
+
   assert.match(profilePage, /data-testid="profile-appearance"/);
   assert.match(profilePage, /<ColorModeSwitch ariaLabel="Profile color mode" \/>/);
   assert.match(profilePage, /className="nia-profile__account-details space-y-3 p-4"/);

@@ -414,3 +414,32 @@ html:not(.dark) .nia-profile .nia-profile__hero .nia-profile__identity { color: 
 html:not(.dark) .nia-profile .nia-profile__hero .nia-profile__eyebrow,
 html:not(.dark) .nia-profile .nia-profile__hero .text-primary { color: var(--river-mist); }
 html:not(.dark) .nia-profile .nia-profile__hero .text-muted-foreground { color: var(--river-mist); }
+
+/* Light-mode semantic surface fix (audit-lane re-verification of e9f6e40):
+   the base .nia-profile block at the top of this file unconditionally
+   redefines the Tailwind semantic vars to the dark palette (--background,
+   --card, --muted all navy) in BOTH modes, and the light-mode blocks above
+   only overrode the --profile-* vars. So in light mode every bg-background
+   input (Name / @username / City / Neighborhood), bg-card card and
+   bg-muted tab on Profile stayed navy while the page text was River Navy —
+   dark-on-navy, with City/Neighborhood effectively invisible. Restore the
+   light semantic values (same values as the :root light theme in
+   index.css) scoped to light-mode Profile. The hero keeps its explicit
+   navy gradient and hero-scoped text rules above; dark mode keeps the
+   base navy vars, which are correct there. */
+html:not(.dark) .nia-profile {
+  --background: 40 51.7% 94.3%;
+  --foreground: 210 64.3% 11%;
+  --card: 40 51.7% 94.3%;
+  --card-foreground: 210 64.3% 11%;
+  --border: 193.2 81% 16.5% / 0.2;
+  --input: 193.2 81% 16.5%;
+  --muted: 197.1 54.5% 67.3%;
+  --muted-foreground: 193.2 81% 16.5%;
+  --primary: 193.2 81% 16.5%;
+  --primary-foreground: 40 51.7% 94.3%;
+  --secondary: 197.1 54.5% 67.3%;
+  --secondary-foreground: 193.2 81% 16.5%;
+  --accent: 197.1 54.5% 67.3%;
+  --accent-foreground: 193.2 81% 16.5%;
+}
