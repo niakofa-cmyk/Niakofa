@@ -525,11 +525,19 @@ describe("GET /civic/needs/:id", () => {
       id: 1, title: "Fix pothole", description: null, category: "infrastructure",
       estimated_cost: 500, due_date: null, status: "open",
       lat: 32.7767, lng: -96.7970, address: "123 Main St",
-      claimed_by_user_id: null, claimed_at: null, completed_at: null,
+      claimed_by_user_id: null, posted_by_user_id: 7, claimed_at: null, completed_at: null,
       created_at: new Date().toISOString(),
       sponsor_entity_name: "Dallas City",
+      sponsor_user_id: 7,
     };
     mockDb.limit.mockResolvedValueOnce([need]);
+    // Blocked-pair lookup between viewer 1 and poster 7: no block row.
+    mockDb.limit.mockResolvedValueOnce([]);
+    // Poster-standing lookup for the non-participant detail read: poster 7
+    // is an approved account in good standing, so the need stays visible.
+    mockDb.limit.mockResolvedValueOnce([{
+      approval_status: "approved", is_suspended: false, trust_score: 10, deletion_status: "active",
+    }]);
     const app = makeApp(civicRouter);
     const res = await request(app)
       .get("/civic/needs/1")
