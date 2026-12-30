@@ -42,7 +42,9 @@ import { fuzzRequestCoordinates } from "../lib/request-location";
 import { toNonParticipantRequest, toPublicNearbyRequest } from "../lib/request-nearby-public";
 import { toParticipantRequest } from "../lib/request-participant-public";
 import { canReadRequestDetail, requestListScope } from "../lib/request-read-access";
+import { discoverableRequesterCondition } from "../lib/request-discovery-standing";
 import { isApprovedWsActor } from "../lib/ws-actor-standing";
+import { helpChainLeaveRemovedMembership } from "../lib/help-chain-leave";
 import type { TrustTier } from "@workspace/trust-tiers";
 import { stripTags } from "../lib/sanitize";
 import { logger } from "../lib/logger";
@@ -57,6 +59,9 @@ import { moderatePostText, moderateRequestText, moderationStorage, isHeldRequest
 import { recordContentModerationEvent } from "../lib/content-moderation-audit";
 import { blockedRequestDiscoveryExclusion, isBlockedBetween, requestChatCounterpartId } from "../lib/user-blocks";
 import { validateRequestCreateFields } from "../lib/request-create-validation";
+import { resolvePifAmounts } from "../lib/request-pif-amounts";
+import { classifyTipKeyReuse, isValidTipOperationKey } from "../lib/tip-idempotency";
+import { classifyPledgeRepayKeyReuse } from "../lib/pledge-repay-idempotency";
 import Stripe from "stripe";
 import type { repaymentPlansTable as RepaymentPlansTable } from "@workspace/db";
 import { deleteAsset, putAsset, streamOrRedirectAsset } from "../lib/storage";
@@ -341,6 +346,14 @@ router.get("/requests/nearby", async (req, res) => {
       FROM help_requests hr
       WHERE hr.status = 'open'
         AND hr.moderation_status = 'approved'
+        AND EXISTS (
+          SELECT 1 FROM users u
+          WHERE u.id = hr.requester_id
+            AND u.approval_status = 'approved'
+            AND u.is_suspended = false
+            AND (u.trust_score IS NULL OR u.trust_score > -1)
+            AND (u.deletion_status IS NULL OR u.deletion_status = 'active')
+        )
         AND hr.geog IS NOT NULL
         AND ST_DWithin(
           ST_MakePoint(${lng}, ${lat})::geography,
@@ -368,6 +381,7 @@ router.get("/requests/nearby", async (req, res) => {
     const allOpen = (await db.select().from(requestsTable).where(and(
       eq(requestsTable.status, "open"),
       eq(requestsTable.moderation_status, "approved"),
+      discoverableRequesterCondition(requestsTable.requester_id),
     )));
     nearby = allOpen
       .filter(r => distanceMiles(lat, lng, r.lat, r.lng) <= candidateRadiusMeters / 1609.344)
@@ -503,6 +517,16 @@ router.get("/requests", requireAuth, async (req, res) => {
       eq(requestsTable.requester_id, callerId),
       eq(requestsTable.helper_id, callerId),
     ));
+    // A request whose requester was later denied/suspended/banned or
+    // queued for deletion is not discoverable by non-participants:
+    // claim/join already re-check requester standing and bar the match,
+    // so discovery must not advertise it either. Participants keep
+    // their own rows (exit/safety paths); admins skip this scope.
+    conditions.push(or(
+      eq(requestsTable.requester_id, callerId),
+      eq(requestsTable.helper_id, callerId),
+      discoverableRequesterCondition(requestsTable.requester_id),
+    ));
   } else if (listScope === "participant-only") {
     conditions.push(or(
       eq(requestsTable.requester_id, callerId),
@@ -631,6 +655,17 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
   // effects so invalid values never reach caps/pool/pay math.
   const fieldError = validateRequestCreateFields(parsed.data);
   if (fieldError) return res.status(400).json({ error: fieldError, code: "invalid_request_fields" });
+  // PIF split-brain guard: for pay_it_forward the pool-front amount and the
+  // requester's repayment pledge are one fact. The form collects it only as
+  // pledge_amount, so normalize once here and use pifAmounts for every
+  // downstream PIF decision (reserve gate, insert, wage-floor copy) — a
+  // pledge-only PIF request must still pass the funded-reserve gate and
+  // front the pledged amount at completion. No-op for other payment types.
+  const pifAmounts = resolvePifAmounts(
+    parsed.data.payment_type,
+    parsed.data.pay_it_forward_amount,
+    parsed.data.pledge_amount,
+  );
   if (parsed.data.cancellation_policy_version !== CANCELLATION_POLICY_VERSION) {
     return res.status(400).json({
       error: "Review and accept the current cancellation and refund terms before posting.",
@@ -927,7 +962,7 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
   // requester-repays-helper-later path.
   const needsPifReserve =
     parsed.data.payment_type === "pay_it_forward" &&
-    (parsed.data.pay_it_forward_amount ?? 0) > 0 &&
+    (pifAmounts.pay_it_forward_amount ?? 0) > 0 &&
     parsed.data.urgency !== "emergency" &&
     (await isPoolEnabled());
 
@@ -987,8 +1022,8 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
     lat: parsed.data.lat,
     lng: parsed.data.lng,
     neighborhood: parsed.data.neighborhood ?? null,
-    pay_it_forward_amount: parsed.data.pay_it_forward_amount ?? null,
-    pledge_amount: parsed.data.pledge_amount ?? null,
+    pay_it_forward_amount: pifAmounts.pay_it_forward_amount,
+    pledge_amount: pifAmounts.pledge_amount,
     business_id: businessId ?? null,
     moderation_status: modStatus,
     moderation_reason: modReason,
@@ -1022,7 +1057,7 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
             )
           );
         const reserve = checkPifReserve({
-          pledge: parsed.data.pay_it_forward_amount!,
+          pledge: pifAmounts.pay_it_forward_amount!,
           unrestrictedBalance: await getUnrestrictedPoolBalance(),
           outstandingPledges: outstanding?.total ?? 0,
           outstandingAllowances: outstanding?.allowance ?? 0,
@@ -1059,7 +1094,7 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
     try {
       const hourlyRate = await getHourlyMinimumRate();
       const floor = Math.round(estimatedHours * hourlyRate * 100) / 100;
-      const offeredAmount = (parsed.data.pledge_amount ?? parsed.data.pay_it_forward_amount) ?? 0;
+      const offeredAmount = pifAmounts.pay_it_forward_amount ?? 0;
       livableWageInfo = { floor, hourly_rate: hourlyRate, subsidy_expected: offeredAmount < floor };
     } catch (error) {
       logHandledFailure("requests.optional-wage-info", error);
@@ -1163,6 +1198,14 @@ router.get("/requests/:id", requireAuth, async (req, res) => {
     await isBlockedBetween(authenticatedUserId, request.requester_id)
     || (request.helper_id != null && await isBlockedBetween(authenticatedUserId, request.helper_id))
   )) {
+    return res.status(404).json({ error: "Not found" });
+  }
+  // Same 404 when the requester is no longer in good standing: the
+  // request is undiscoverable (list/nearby filter it) and claim/join
+  // already bar the match, so a direct link must not expose it either.
+  // Participants and admins keep access. Fail closed on lookup error
+  // (requesterStandingAllowsMatch returns false).
+  if (!hasFullAccess && !(await requesterStandingAllowsMatch(request.requester_id))) {
     return res.status(404).json({ error: "Not found" });
   }
 
@@ -2676,11 +2719,40 @@ router.post("/requests/:id/tip-wallet", requireAuth, requireApproved, async (req
   const callerId  = req.authenticatedUserId!;
   if (isNaN(requestId)) return res.status(400).json({ error: "Invalid id" });
 
+  // Retry safety: a wallet tip moves balance with no natural state guard, so
+  // an unkeyed client retry after a timeout would debit/credit twice. Clients
+  // may send an Idempotency-Key (same contract as /complete); the key is
+  // stored on the tip ledger rows, whose (user_id, idempotency_key) unique
+  // index backstops concurrent duplicates.
+  const tipOperationKey = String(req.header("Idempotency-Key") ?? "").trim();
+  if (!isValidTipOperationKey(tipOperationKey)) {
+    return res.status(400).json({ error: "Idempotency-Key must be 128 characters or fewer." });
+  }
+
   const tipParsed = TipWalletBody.safeParse(req.body);
   if (!tipParsed.success) {
     return res.status(400).json({ error: "tip_amount_cents must be a whole number of cents between 50 (¢) and 10 000 (= $100)" });
   }
   const { tip_amount_cents } = tipParsed.data;
+
+  if (tipOperationKey) {
+    const [storedTip] = await db
+      .select({ request_id: transactionsTable.request_id, amount: transactionsTable.amount })
+      .from(transactionsTable)
+      .where(and(
+        eq(transactionsTable.user_id, callerId),
+        eq(transactionsTable.type, "tip_sent"),
+        eq(transactionsTable.idempotency_key, tipOperationKey),
+      ))
+      .limit(1);
+    const decision = classifyTipKeyReuse(storedTip, requestId, tip_amount_cents);
+    if (decision === "replay") {
+      return res.json({ ok: true, tip_amount_cents, request_id: requestId, idempotent_replay: true });
+    }
+    if (decision === "conflict") {
+      return res.status(409).json({ error: "This tip key was already used for another tip." });
+    }
+  }
 
   const [request] = await db.select({
     requester_id: requestsTable.requester_id,
@@ -2728,13 +2800,21 @@ router.post("/requests/:id/tip-wallet", requireAuth, requireApproved, async (req
       .where(eq(usersTable.id, request.helper_id!));
 
     await tx.insert(transactionsTable).values([
-      { user_id: callerId,           type: "tip_sent",     amount: -tipDollars, description: `Tip to helper for request #${requestId}`, request_id: requestId },
-      { user_id: request.helper_id!, type: "tip_received", amount:  tipDollars, description: `Tip from requester for request #${requestId}`, request_id: requestId },
+      { user_id: callerId,           type: "tip_sent",     amount: -tipDollars, description: `Tip to helper for request #${requestId}`, request_id: requestId, idempotency_key: tipOperationKey || null },
+      { user_id: request.helper_id!, type: "tip_received", amount:  tipDollars, description: `Tip from requester for request #${requestId}`, request_id: requestId, idempotency_key: tipOperationKey || null },
     ]);
-  }).catch((err: Error & { code?: string; status?: number }) => {
+  }).catch((err: Error & { code?: string; status?: number; cause?: { code?: string } }) => {
     if (err.code === "insufficient_balance") {
       txFailed = true;
       return res.status(402).json({ error: err.message, code: err.code });
+    }
+    // A concurrent duplicate with the same key lost the unique-index race:
+    // the winning transaction already moved the money, so answer as a replay
+    // instead of surfacing a 500 the client would retry into a second tip.
+    const pgCode = err.code ?? err.cause?.code;
+    if (tipOperationKey && (pgCode === "23505" || err.message.includes("transactions_user_id_idempotency_key_idx"))) {
+      txFailed = true;
+      return res.json({ ok: true, tip_amount_cents, request_id: requestId, idempotent_replay: true });
     }
     throw err;
   });
@@ -2850,19 +2930,28 @@ router.delete("/requests/:id/helpers/leave", requireAuth, requireApproved, async
   const r = req as typeof req & { authenticatedUserId: number };
   const helperId = r.authenticatedUserId;
 
-  await db.delete(requestHelpersTable)
-    .where(and(eq(requestHelpersTable.request_id, requestId), eq(requestHelpersTable.helper_id, helperId)));
+  // Only an actual membership removal is a leave: a caller who was never
+  // in this chain (or already left) gets an idempotent ok, but no
+  // help_chain_left frame is sent to the participants — otherwise any
+  // approved account could spam false leave notices for arbitrary
+  // requests without ever joining them.
+  const deleted = await db.delete(requestHelpersTable)
+    .where(and(eq(requestHelpersTable.request_id, requestId), eq(requestHelpersTable.helper_id, helperId)))
+    .returning({ id: requestHelpersTable.id });
+  const wasMember = helpChainLeaveRemovedMembership(deleted);
 
-  const [request] = await db.select({ requester_id: requestsTable.requester_id, helper_id: requestsTable.helper_id })
-    .from(requestsTable).where(eq(requestsTable.id, requestId)).limit(1);
-  if (request) {
-    sendToRequestParticipants(request.requester_id, request.helper_id, {
-      type: "help_chain_left",
-      payload: { request_id: requestId, helper_id: helperId },
-    });
+  if (wasMember) {
+    const [request] = await db.select({ requester_id: requestsTable.requester_id, helper_id: requestsTable.helper_id })
+      .from(requestsTable).where(eq(requestsTable.id, requestId)).limit(1);
+    if (request) {
+      sendToRequestParticipants(request.requester_id, request.helper_id, {
+        type: "help_chain_left",
+        payload: { request_id: requestId, helper_id: helperId },
+      });
+    }
   }
 
-  return res.json({ ok: true });
+  return res.json({ ok: true, was_member: wasMember });
 });
 
 // ── Admin: Pledge write-off ───────────────────────────────────────────────────
@@ -3103,30 +3192,6 @@ router.post("/requests/:id/pledge-repay", requireAuth, async (req, res) => {
   if (isNaN(requestId)) return res.status(400).json({ error: "Invalid request id" });
   const idempotencyKey = String(req.header("Idempotency-Key") ?? "").trim();
   if (idempotencyKey.length > 128) return res.status(400).json({ error: "Idempotency-Key must be 128 characters or fewer." });
-  // Check the durable ledger before validating the current pledge state. A
-  // successful full repayment changes the pledge to `repaid`; a replay of
-  // that same operation must still return success rather than a misleading
-  // "already resolved" conflict.
-  if (idempotencyKey) {
-    const [priorTransaction] = await db
-      .select({ amount: transactionsTable.amount })
-      .from(transactionsTable)
-      .where(and(
-        eq(transactionsTable.user_id, requesterId),
-        eq(transactionsTable.idempotency_key, idempotencyKey),
-      ))
-      .limit(1);
-    if (priorTransaction) {
-      const [currentRequest] = await db.select().from(requestsTable).where(eq(requestsTable.id, requestId)).limit(1);
-      return res.status(200).json({
-        success: true,
-        amount_paid: Math.abs(priorTransaction.amount),
-        new_pledge_paid: currentRequest?.pledge_paid ?? null,
-        pledge_status: currentRequest?.pledge_status ?? "repaid",
-        message: "Repayment already recorded.",
-      });
-    }
-  }
 
   const { amount } = req.body as { amount?: unknown };
   const amountNum = typeof amount === "number" ? amount : parseFloat(String(amount ?? ""));
@@ -3135,6 +3200,47 @@ router.post("/requests/:id/pledge-repay", requireAuth, async (req, res) => {
   }
   if (!isExactCentAmount(amountNum)) {
     return res.status(400).json({ error: "amount must be a whole number of cents" });
+  }
+
+  // Check the durable ledger before validating the current pledge state. A
+  // successful full repayment changes the pledge to `repaid`; a replay of
+  // that same operation must still return success rather than a misleading
+  // "already resolved" conflict. The stored row only proves a replay when
+  // it is a pledge_repayment for THIS request at THIS amount — a key spent
+  // on a different request, a different amount, or another endpoint's
+  // ledger row (wallet tips share the key space) is a conflict, never a
+  // false "already recorded" success.
+  if (idempotencyKey) {
+    const [priorTransaction] = await db
+      .select({
+        amount: transactionsTable.amount,
+        request_id: transactionsTable.request_id,
+        type: transactionsTable.type,
+      })
+      .from(transactionsTable)
+      .where(and(
+        eq(transactionsTable.user_id, requesterId),
+        eq(transactionsTable.idempotency_key, idempotencyKey),
+      ))
+      .limit(1);
+    const decision = classifyPledgeRepayKeyReuse(
+      priorTransaction,
+      requestId,
+      Math.round(amountNum * 100),
+    );
+    if (decision === "conflict") {
+      return res.status(409).json({ error: "Idempotency-Key already used for a different repayment." });
+    }
+    if (decision === "replay") {
+      const [currentRequest] = await db.select().from(requestsTable).where(eq(requestsTable.id, requestId)).limit(1);
+      return res.status(200).json({
+        success: true,
+        amount_paid: Math.abs(priorTransaction!.amount),
+        new_pledge_paid: currentRequest?.pledge_paid ?? null,
+        pledge_status: currentRequest?.pledge_status ?? "repaid",
+        message: "Repayment already recorded.",
+      });
+    }
   }
 
   const [request] = await db
@@ -3318,10 +3424,30 @@ router.post("/requests/:id/pledge-repay", requireAuth, async (req, res) => {
     priorPledgeStatus = txResult.priorPledgeStatus;
   } catch (err) {
     if (err instanceof Error && err.message === "already_processed") {
+      // The reservation collided with a stored row carrying this key. It
+      // only proves this repayment landed when it is a pledge_repayment
+      // for this request at this amount (a concurrent retry); a key spent
+      // on anything else is a conflict, and the amount reported is the
+      // stored one — never the new attempt's amount, which did not move.
+      const [storedRow] = await db
+        .select({
+          amount: transactionsTable.amount,
+          request_id: transactionsTable.request_id,
+          type: transactionsTable.type,
+        })
+        .from(transactionsTable)
+        .where(and(
+          eq(transactionsTable.user_id, requesterId),
+          eq(transactionsTable.idempotency_key, idempotencyKey),
+        ))
+        .limit(1);
+      if (classifyPledgeRepayKeyReuse(storedRow, requestId, Math.round(safeAmount * 100)) === "conflict") {
+        return res.status(409).json({ error: "Idempotency-Key already used for a different repayment." });
+      }
       const [replayed] = await db.select().from(requestsTable).where(eq(requestsTable.id, requestId)).limit(1);
       return res.status(200).json({
         success: true,
-        amount_paid: safeAmount,
+        amount_paid: storedRow ? Math.abs(storedRow.amount) : safeAmount,
         new_pledge_paid: replayed?.pledge_paid ?? request.pledge_paid,
         pledge_status: replayed?.pledge_status ?? request.pledge_status,
         message: "Repayment already recorded.",

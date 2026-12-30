@@ -5,6 +5,8 @@ import {
   APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES,
   APPROVED_ONLY_WS_EVENT_TYPES,
   isApprovedWsActor,
+  hubBroadcastPostId,
+  isHubCrisisBroadcast,
   presenceBroadcastSubjectIds,
   requestBroadcastParticipantIds,
 } from "../lib/ws-actor-standing";
@@ -198,6 +200,25 @@ describe("realtime approved-actor standing", () => {
     expect(src).toMatch(/requestBroadcastParticipantIds\(event\.type, event\.payload\)/);
   });
 
+  it("classifies hub crisis_update broadcasts as approved-only, global crisis stays broadcast", async () => {
+    // Global crisis state (no hub_id) is admin-authored safety info and
+    // stays reachable by pending sockets — the type is not in the set.
+    expect(APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES.has("crisis_update")).toBe(false);
+    expect(isHubCrisisBroadcast("crisis_update", { active: true, message: "Emergency", level: "warning", resources: [] })).toBe(false);
+    expect(isHubCrisisBroadcast("crisis_update", { active: false })).toBe(false);
+    // Hub declare/clear and hub pledge frames carry hub_id (+ name,
+    // leader-authored crisis_message, or pledge amount/from_hub).
+    expect(isHubCrisisBroadcast("crisis_update", { hub_id: 3, name: "Hub", is_crisis: true, crisis_message: "Flooding" })).toBe(true);
+    expect(isHubCrisisBroadcast("crisis_update", { hub_id: 3, name: "Hub", is_crisis: false })).toBe(true);
+    expect(isHubCrisisBroadcast("crisis_update", { hub_id: 3, name: "Hub", pledge: { from_hub: "Other", amount: 25 } })).toBe(true);
+    expect(isHubCrisisBroadcast("crisis_update", { hub_id: "3" })).toBe(false);
+    expect(isHubCrisisBroadcast("crisis_update", { hub_id: 0 })).toBe(false);
+    expect(isHubCrisisBroadcast("crisis_update", null)).toBe(false);
+    expect(isHubCrisisBroadcast("pool_updated", { hub_id: 3 })).toBe(false);
+    const src = await fs.readFile(wsHubPath, "utf8");
+    expect(src).toMatch(/isHubCrisisBroadcast\(event\.type, event\.payload\)/);
+  });
+
   it("keeps presence and helper-availability broadcasts away from blocked pairs", async () => {
     // People directory / helpers-online hide blocked pairs over HTTP;
     // live presence timing, helper online/offline deltas, and the
@@ -213,5 +234,21 @@ describe("realtime approved-actor standing", () => {
     const src = await fs.readFile(wsHubPath, "utf8");
     expect(src).toMatch(/presenceBroadcastSubjectIds\(event\.type, event\.payload\)/);
     expect(src).toMatch(/blockedUserIdsAgainst\(\[\.\.\.approvedIds\], counterpartIds\)/);
+  });
+
+  it("keeps hub feed broadcasts away from the post author's blocked pairs", async () => {
+    // Hub feed reads exclude blocked-pair authors over HTTP; the live
+    // created/updated refresh must resolve the post author at dispatch
+    // and run the same blocked-pair filter (author keeps own frame).
+    expect(hubBroadcastPostId("hub_community_post_created", { hub_id: 3, post_id: 42, change: "created" })).toBe(42);
+    expect(hubBroadcastPostId("hub_community_post_updated", { hub_id: 3, post_id: 42, change: "comment" })).toBe(42);
+    expect(hubBroadcastPostId("hub_community_post_updated", { hub_id: 3, post_id: "42" })).toBe(null);
+    expect(hubBroadcastPostId("hub_community_post_updated", { hub_id: 3, post_id: -1 })).toBe(null);
+    expect(hubBroadcastPostId("hub_community_post_updated", { hub_id: 3 })).toBe(null);
+    expect(hubBroadcastPostId("presence_update", { post_id: 42 })).toBe(null);
+    expect(hubBroadcastPostId("hub_community_post_created", null)).toBe(null);
+    const src = await fs.readFile(wsHubPath, "utf8");
+    expect(src).toMatch(/hubBroadcastPostId\(event\.type, event\.payload\)/);
+    expect(src).toMatch(/hubPostAuthorIds\(hubPostId\)/);
   });
 });

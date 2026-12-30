@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Heart, X, DollarSign, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,19 @@ export function TipModal({ requestId, helperName, onClose }: TipModalProps) {
   const [custom, setCustom] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [, setLocation] = useLocation();
+  // One Idempotency-Key per (request, amount) attempt in this modal session:
+  // a retry after a timeout reuses the key so the server replays instead of
+  // tipping twice; picking a different amount starts a fresh key.
+  const tipKeyRef = useRef<{ cents: number; key: string } | null>(null);
+  const tipKeyFor = (cents: number) => {
+    if (!tipKeyRef.current || tipKeyRef.current.cents !== cents) {
+      const key = typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `tip-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      tipKeyRef.current = { cents, key };
+    }
+    return tipKeyRef.current.key;
+  };
 
   const amount = selected ?? (custom ? parseFloat(custom) : null);
 
@@ -29,10 +42,11 @@ export function TipModal({ requestId, helperName, onClose }: TipModalProps) {
     setSubmitting(true);
     try {
       // Tip via wallet balance deduction → helper credit
+      const tipCents = Math.round(amount * 100);
       const res = await fetch(`/api/requests/${requestId}/tip-wallet`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...authHeaders() },
-        body: JSON.stringify({ tip_amount_cents: Math.round(amount * 100) }),
+        headers: { "Content-Type": "application/json", "Idempotency-Key": tipKeyFor(tipCents), ...authHeaders() },
+        body: JSON.stringify({ tip_amount_cents: tipCents }),
       });
 
       if (res.ok) {

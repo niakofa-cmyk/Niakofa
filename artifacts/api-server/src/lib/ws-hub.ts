@@ -19,11 +19,11 @@ import type { IncomingMessage, Server as HttpServer } from "http";
 import { logger } from "./logger";
 import { logHandledFailure } from "./handled-failure";
 import { verifyToken } from "../middlewares/auth";
-import { db, chatMessagesTable, requestsTable, usersTable, directConversationMembersTable, directConversationsTable, directMessageBlocksTable } from "@workspace/db";
+import { db, chatMessagesTable, requestsTable, usersTable, directConversationMembersTable, directConversationsTable, directMessageBlocksTable, hubCommunityPostsTable } from "@workspace/db";
 import { moderatePostText, moderationStorage } from "./post-moderation";
 import { recordContentModerationEvent } from "./content-moderation-audit";
 import { and, eq, inArray, or } from "drizzle-orm";
-import { ADMIN_ONLY_BROADCAST_WS_EVENT_TYPES, APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES, APPROVED_ONLY_WS_EVENT_TYPES, isApprovedWsActor, presenceBroadcastSubjectIds, requestBroadcastParticipantIds } from "./ws-actor-standing";
+import { ADMIN_ONLY_BROADCAST_WS_EVENT_TYPES, APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES, APPROVED_ONLY_WS_EVENT_TYPES, hubBroadcastPostId, isApprovedWsActor, isHubCrisisBroadcast, presenceBroadcastSubjectIds, requestBroadcastParticipantIds } from "./ws-actor-standing";
 import { isActiveApprovedAdmin } from "./admin-standing";
 import { buildWsOriginAllowlist, isWsOriginAllowed } from "./ws-origin";
 import { sanitizeRealtimeBroadcastPayload, sanitizeTargetedRealtimePayload } from "./helper-tracking";
@@ -502,6 +502,27 @@ async function isApprovedWsActorId(userId: number): Promise<boolean> {
 }
 
 /**
+ * Author of a hub community post, for blocked-pair filtering of the
+ * post's live refresh broadcasts. Returns null on lookup failure so the
+ * caller can fail closed; a missing row (post already deleted — the
+ * "deleted" refresh is broadcast after the row is gone) returns an
+ * empty list and the frame keeps its approved-only audience.
+ */
+async function hubPostAuthorIds(postId: number): Promise<number[] | null> {
+  try {
+    const rows = await db
+      .select({ author_id: hubCommunityPostsTable.author_id })
+      .from(hubCommunityPostsTable)
+      .where(eq(hubCommunityPostsTable.id, postId))
+      .limit(1);
+    return rows.map((row) => row.author_id).filter((id) => Number.isSafeInteger(id) && id > 0);
+  } catch (err) {
+    logHandledFailure("ws.hub-post-author-lookup", err);
+    return null;
+  }
+}
+
+/**
  * Send an event to all active WebSocket connections for a specific user.
  * No-ops silently if the user has no open sockets.
  */
@@ -600,7 +621,7 @@ function dispatchBroadcast(
       for (const adminId of adminIds) {
         userSockets.get(adminId)?.forEach((sock) => audienceSockets!.add(sock));
       }
-    } else if (APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES.has(event.type)) {
+    } else if (APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES.has(event.type) || isHubCrisisBroadcast(event.type, event.payload)) {
       const approvedIds = await approvedWsActorIds([...userSockets.keys()]);
       // A request's own participants keep realtime updates for their
       // request even if their standing changed after joining it.
@@ -609,7 +630,18 @@ function dispatchBroadcast(
       // directory and helpers/online list hide blocked pairs over HTTP,
       // so the subject is a blocked-pair counterpart here too.
       const subjectIds = presenceBroadcastSubjectIds(event.type, event.payload);
-      const counterpartIds = [...new Set([...participantIds, ...subjectIds])];
+      // Hub feed broadcasts name a post, not its author; the HTTP feed
+      // hides blocked-pair authors, so resolve the author and treat
+      // them as a blocked-pair counterpart too. A failed author lookup
+      // fails closed: nobody receives the frame.
+      const hubPostId = hubBroadcastPostId(event.type, event.payload);
+      let hubAuthorIds: number[] = [];
+      if (hubPostId !== null) {
+        const resolved = await hubPostAuthorIds(hubPostId);
+        if (resolved === null) return false;
+        hubAuthorIds = resolved;
+      }
+      const counterpartIds = [...new Set([...participantIds, ...subjectIds, ...hubAuthorIds])];
       for (const counterpartId of counterpartIds) {
         approvedIds.add(counterpartId);
       }
@@ -617,7 +649,8 @@ function dispatchBroadcast(
       // claim/join and authenticated discovery already bar blocked
       // pairs, so the broadcast (title, description, fuzzed location)
       // would defeat the block. Participants keep their own request,
-      // and a presence subject keeps their own frame. Lookup failure
+      // a presence subject keeps their own frame, and a hub post author
+      // keeps their own post refresh. Lookup failure
       // fails closed to counterparts only.
       if (counterpartIds.length > 0) {
         try {

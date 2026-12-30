@@ -35,6 +35,10 @@ import { releaseHeldPayout } from "../lib/held-payout";
 import { refundImmediatePaymentForRequest } from "../lib/request-refund";
 import { logHandledFailure } from "../lib/handled-failure";
 import { isExactCentAmount } from "../lib/money-amounts";
+import {
+  isProcessedWebhookReplay,
+  priorWebhookStatusFromResult,
+} from "../lib/stripe-webhook-replay";
 import { isBlockedBetween } from "../lib/user-blocks";
 import {
   CANCELLATION_POLICY_VERSION,
@@ -158,6 +162,26 @@ router.post("/stripe/webhook", async (req, res) => {
   }
 
   logger.info({ type: event.type, eventId: event.id }, "Stripe webhook event received");
+
+  // Replay guard: Stripe delivers at-least-once. If this event id already
+  // reached the terminal 'processed' state, a duplicate delivery must not
+  // re-run any financial side effects — acknowledge it and stop. 'received'
+  // or 'failed' rows still process (that is Stripe's retry path after a
+  // 500). The read is diagnostic like the audit writes below: if it fails,
+  // fall through and process rather than drop a legitimate event.
+  try {
+    const prior = await db.execute(sql`
+      SELECT processing_status FROM stripe_webhook_events
+      WHERE stripe_event_id = ${event.id}
+      LIMIT 1
+    `);
+    if (isProcessedWebhookReplay(priorWebhookStatusFromResult(prior))) {
+      logger.info({ type: event.type, eventId: event.id }, "Stripe webhook duplicate delivery — already processed, skipping");
+      return res.json({ received: true, duplicate: true });
+    }
+  } catch (auditErr) {
+    logger.warn({ auditErr, eventId: event.id }, "Stripe webhook replay check failed");
+  }
 
   // Record receipt before business processing. This keeps delivery observability
   // independent from ledger posting and makes retry/failure gaps queryable.

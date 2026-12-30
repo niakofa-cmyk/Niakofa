@@ -133,6 +133,43 @@ export const APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES = new Set([
   ...REQUEST_BROADCAST_WS_EVENT_TYPES,
 ]);
 
+/**
+ * Hub-shaped crisis_update broadcasts. The crisis_update type is shared:
+ * the global crisis state (routes/crisis.ts — active/message/level/
+ * resources, admin-authored safety information with 911/211/988) must
+ * reach every authenticated socket, pending accounts included, so the
+ * type itself stays out of APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES. The
+ * hub variants (routes/griot.ts declare/clear, hub pledge in griot.ts
+ * and its Stripe webhook confirmation) instead carry a hub_id plus the
+ * hub's name, a leader-authored crisis_message, or pledge amounts —
+ * Diaspora hub activity whose HTTP reads (GET /griot/hubs, village
+ * pulse) are authenticated-member surfaces. Those frames are
+ * approved-only at dispatch, classified by payload shape here.
+ */
+export function isHubCrisisBroadcast(type: string, payload: unknown): boolean {
+  if (type !== "crisis_update") return false;
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return false;
+  const hubId = (payload as Record<string, unknown>).hub_id;
+  return Number.isSafeInteger(hubId) && (hubId as number) > 0;
+}
+
+/**
+ * Post id of a hub community feed broadcast. The hub feed reads over
+ * HTTP exclude blocked-pair authors (blockedAuthorExclusion on every
+ * hub feed/comment read), so a blocked pair must not receive the post
+ * author's live created/updated refresh either — it enumerates exactly
+ * the post activity the HTTP read hides, and the refetch it triggers
+ * would come back empty. The payload deliberately carries no author
+ * (refresh trigger only), so dispatch resolves the author from the
+ * post row and treats that author as the blocked-pair counterpart.
+ */
+export function hubBroadcastPostId(type: string, payload: unknown): number | null {
+  if (type !== "hub_community_post_created" && type !== "hub_community_post_updated") return null;
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
+  const id = (payload as Record<string, unknown>).post_id;
+  return Number.isSafeInteger(id) && (id as number) > 0 ? (id as number) : null;
+}
+
 /** Participant ids entitled to a request broadcast even if not approved. */
 export function requestBroadcastParticipantIds(type: string, payload: unknown): number[] {
   if (!REQUEST_BROADCAST_WS_EVENT_TYPES.has(type)) return [];
