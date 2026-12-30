@@ -6,9 +6,8 @@ import {
   hashPasswordResetCode,
   isHashedResetCode,
   passwordResetCodeMatches,
-  recordResetCodeFailure,
-  resetCodeAttemptsExhausted,
-  clearResetCodeAttempts,
+  incrementedResetCodeAttempts,
+  resetCodeAttemptsReached,
   MAX_RESET_CODE_ATTEMPTS,
 } from "../lib/password-reset-code.js";
 
@@ -100,25 +99,33 @@ describe("hashPasswordResetCode / passwordResetCodeMatches", () => {
   });
 });
 
-describe("reset-code attempt cap", () => {
-  it("exhausts exactly at MAX_RESET_CODE_ATTEMPTS and clears on reset", () => {
-    const userId = 987001;
-    clearResetCodeAttempts(userId);
+describe("reset-code attempt cap (persistent counter)", () => {
+  it("reaches the cap exactly at MAX_RESET_CODE_ATTEMPTS increments from zero", () => {
+    let attempts = 0;
     for (let i = 1; i < MAX_RESET_CODE_ATTEMPTS; i++) {
-      expect(recordResetCodeFailure(userId)).toBe(i);
-      expect(resetCodeAttemptsExhausted(userId)).toBe(false);
+      attempts = incrementedResetCodeAttempts(attempts);
+      expect(attempts).toBe(i);
+      expect(resetCodeAttemptsReached(attempts)).toBe(false);
     }
-    expect(recordResetCodeFailure(userId)).toBe(MAX_RESET_CODE_ATTEMPTS);
-    expect(resetCodeAttemptsExhausted(userId)).toBe(true);
-    clearResetCodeAttempts(userId);
-    expect(resetCodeAttemptsExhausted(userId)).toBe(false);
+    attempts = incrementedResetCodeAttempts(attempts);
+    expect(attempts).toBe(MAX_RESET_CODE_ATTEMPTS);
+    expect(resetCodeAttemptsReached(attempts)).toBe(true);
   });
 
-  it("tracks users independently", () => {
-    clearResetCodeAttempts(987002);
-    clearResetCodeAttempts(987003);
-    recordResetCodeFailure(987002);
-    expect(resetCodeAttemptsExhausted(987003)).toBe(false);
+  it("treats a missing/garbage stored count as zero, never negative", () => {
+    expect(incrementedResetCodeAttempts(0)).toBe(1);
+    expect(incrementedResetCodeAttempts(-3)).toBe(1);
+    expect(incrementedResetCodeAttempts(Number.NaN)).toBe(1);
+    expect(resetCodeAttemptsReached(0)).toBe(false);
+  });
+
+  it("the counter is persistent: schema, migration and route use the DB column, not process memory", () => {
+    const schema = fs.readFileSync(new URL("../../../../lib/db/src/schema/users.ts", import.meta.url), "utf8");
+    expect(schema).toContain('password_reset_attempts: integer("password_reset_attempts")');
+    const migration = fs.readFileSync(new URL("../../../../lib/db/migrations/0209_password_reset_attempts.sql", import.meta.url), "utf8");
+    expect(migration).toContain("ADD COLUMN IF NOT EXISTS password_reset_attempts");
+    const lib = fs.readFileSync(new URL("../lib/password-reset-code.ts", import.meta.url), "utf8");
+    expect(lib).not.toContain("new Map");
   });
 });
 
@@ -133,6 +140,17 @@ describe("users route wiring", () => {
 
   it("verifies through the digest-aware matcher and burns the code at the cap", () => {
     expect(src).toContain("passwordResetCodeMatches(user.password_reset_code, code)");
-    expect(src).toContain("resetCodeAttemptsExhausted(user.id)");
+    expect(src).toContain("resetCodeAttemptsReached(attemptRow.password_reset_attempts)");
+  });
+
+  it("counts attempts in the persistent column and resets it on issue/consume/burn", () => {
+    expect(src).toContain("password_reset_attempts: sql`${usersTable.password_reset_attempts} + 1`");
+    expect(src).toContain("password_reset_attempts: 0");
+    expect(src).not.toContain("recordResetCodeFailure");
+    expect(src).not.toContain("clearResetCodeAttempts");
+  });
+
+  it("never returns the attempt counter in user payloads", () => {
+    expect(src).toContain("password_reset_attempts: _passwordResetAttempts");
   });
 });
