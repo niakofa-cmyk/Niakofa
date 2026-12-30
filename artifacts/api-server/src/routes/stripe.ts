@@ -35,6 +35,7 @@ import { releaseHeldPayout } from "../lib/held-payout";
 import { refundImmediatePaymentForRequest } from "../lib/request-refund";
 import { logHandledFailure } from "../lib/handled-failure";
 import { isExactCentAmount } from "../lib/money-amounts";
+import { griotPledgeAmountBand } from "../lib/griot-pledge-public";
 import {
   isProcessedWebhookReplay,
   priorWebhookStatusFromResult,
@@ -400,7 +401,7 @@ router.post("/stripe/webhook", async (req, res) => {
             payload: {
               hub_id: pledgeRow.to_hub_id,
               name: toHub?.name,
-              pledge: { from_hub: fromHub?.name, amount: pledgeAmount, confirmed: true },
+              pledge: { from_hub: fromHub?.name, amount_band: griotPledgeAmountBand(pledgeAmount), confirmed: true },
             },
           });
 

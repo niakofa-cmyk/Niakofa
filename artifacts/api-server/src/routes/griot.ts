@@ -32,6 +32,7 @@ import { buildPresenceSnapshot, LIVE_PRESENCE_WINDOW_MS } from "../lib/diasporaP
 import { ProposeHubSchema } from "../lib/diasporaHubProposalSchema";
 import { HubPledgeBody } from "../lib/money-amounts";
 import { serializeGriotStoryForViewer, serializeGriotStoryPublic } from "../lib/griot-story-public";
+import { griotPledgeAggregate, griotPledgeAmountBand, serializeGriotPledgeForViewer, serializeGriotPledgePublic } from "../lib/griot-pledge-public";
 
 // Same graceful-degradation pattern as pool.ts / wallet.ts / stripe.ts —
 // pledges work in dev mode without a Stripe key, but real charges require it.
@@ -1328,7 +1329,7 @@ router.post("/griot/hubs/:id/pledges", requireAuth, paymentLimiter, async (req, 
 
   broadcast({
     type: "crisis_update",
-    payload: { hub_id: toHub.id, name: toHub.name, pledge: { from_hub: fromHub.name, amount: parsed.data.amount } },
+    payload: { hub_id: toHub.id, name: toHub.name, pledge: { from_hub: fromHub.name, amount_band: griotPledgeAmountBand(parsed.data.amount) } },
   });
 
   res.status(201).json({ mode: "recorded", pledge: outcome.pledge });
@@ -1338,7 +1339,11 @@ router.post("/griot/hubs/:id/pledges", requireAuth, paymentLimiter, async (req, 
 // the transparency ledger for cross-hub relief). Only confirmed (paid)
 // pledges are shown; 'pending_payment' rows haven't moved money yet and
 // 'cancelled' ones never will, so surfacing either would overstate what a
-// hub in crisis has actually received.
+// hub in crisis has actually received. Public rows carry no free-text
+// message and no exact amount (adopted tightening): the message is never
+// public, amounts appear only as a coarse band per pledge plus the
+// summed aggregate — exact rows stay with the receiving hub's leaders
+// via the authenticated summary.
 router.get("/griot/hubs/:id/pledges", generalApiLimiter, async (req, res) => {
   const hubId = Number(req.params.id);
   if (!Number.isFinite(hubId)) { res.status(400).json({ error: "Invalid hub id" }); return; }
@@ -1359,7 +1364,10 @@ router.get("/griot/hubs/:id/pledges", generalApiLimiter, async (req, res) => {
     ))
     .orderBy(desc(diasporaHubPledgesTable.created_at));
 
-  res.json({ pledges });
+  res.json({
+    pledges: pledges.map(serializeGriotPledgePublic),
+    aggregate: griotPledgeAggregate(pledges),
+  });
 });
 
 // GET /griot/hubs/:id/summary — single consolidated payload for the hub-leader
@@ -1438,7 +1446,13 @@ router.get("/griot/hubs/:id/summary", requireAuth, generalApiLimiter, async (req
     open_request_count: openRequestsRow[0]?.count ?? 0,
     open_requests: openRequests,
     leaders,
-    recent_pledges: recentPledges,
+    // Exact pledge amounts/messages belong to this hub's leaders/admins
+    // only; any other signed-in viewer gets the public shape (band, no
+    // message) plus the aggregate total the dashboard renders.
+    recent_pledges: recentPledges.map((pledge) =>
+      serializeGriotPledgeForViewer(pledge, canManage),
+    ),
+    recent_pledges_total: griotPledgeAggregate(recentPledges).total_amount,
     is_leader_or_admin: canManage,
   });
 });

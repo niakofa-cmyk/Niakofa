@@ -35,11 +35,22 @@ interface HubSummaryLeader {
 interface HubSummaryPledge {
   id: number;
   from_hub_id: number;
-  amount: string | number;
-  message: string | null;
+  // Exact amount/message are present only for this hub's leaders/admins;
+  // other signed-in viewers receive the public band shape.
+  amount?: string | number;
+  amount_band?: string | null;
+  message?: string | null;
   status: string;
   created_at: string;
 }
+
+const PLEDGE_BAND_LABELS: Record<string, string> = {
+  under_100: "Under $100",
+  "100_to_499": "$100–$499",
+  "500_to_999": "$500–$999",
+  "1000_to_4999": "$1,000–$4,999",
+  "5000_plus": "$5,000+",
+};
 
 interface HubSummaryRequest {
   id: number;
@@ -63,6 +74,7 @@ interface HubSummary {
   open_requests: HubSummaryRequest[];
   leaders: HubSummaryLeader[];
   recent_pledges: HubSummaryPledge[];
+  recent_pledges_total?: number;
   is_leader_or_admin: boolean;
 }
 
@@ -451,7 +463,11 @@ export default function HubLeaderDashboard() {
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
                       <ArrowUpRight className="w-3 h-3 text-primary" />
-                      <span className="font-bold text-primary">${Number(p.amount).toFixed(0)}</span>
+                      <span className="font-bold text-primary">
+                        {p.amount != null
+                          ? `$${Number(p.amount).toFixed(0)}`
+                          : (PLEDGE_BAND_LABELS[p.amount_band ?? ""] ?? "Support sent")}
+                      </span>
                     </div>
                   </div>
                 ))}
@@ -462,7 +478,7 @@ export default function HubLeaderDashboard() {
                 <div className="flex-1">
                   <span className="text-[10px] text-muted-foreground">Total received from other hubs: </span>
                   <span className="text-[11px] font-black text-primary">
-                    ${summary.recent_pledges.reduce((s, p) => s + Number(p.amount), 0).toFixed(0)}
+                    ${(summary.recent_pledges_total ?? summary.recent_pledges.reduce((s, p) => s + Number(p.amount ?? 0), 0)).toFixed(0)}
                   </span>
                 </div>
               </div>
