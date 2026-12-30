@@ -155,6 +155,33 @@ export async function invalidateLeaderboardCache(): Promise<void> {
 type LeaderboardEntry = Awaited<ReturnType<typeof fetchLeaderboard>>[number];
 
 /**
+ * Re-sequence ranks after per-viewer blocked-pair filtering. Entries
+ * arrive with their pre-filter rank (and anonymous placeholder ids
+ * derived from it), so a viewer who cannot see rank 2 would see ranks
+ * 1, 3, 4 — the gap itself hints a hidden entry's position. Visible
+ * entries are renumbered from 1 in order, anonymous placeholders are
+ * re-derived from the new rank, and the neighborhood-top badge is
+ * recomputed over visible entries so the next visible helper in a
+ * neighborhood is promoted instead of the badge vanishing.
+ */
+export function resequenceLeaderboardEntries(
+  entries: LeaderboardEntry[],
+): LeaderboardEntry[] {
+  const seenNeighborhoods = new Set<string>();
+  return entries.map((entry, i) => {
+    const hood = entry.neighborhood ?? entry.city ?? "";
+    const isNeighborhoodTop = hood ? !seenNeighborhoods.has(hood) : false;
+    if (hood) seenNeighborhoods.add(hood);
+    return {
+      ...entry,
+      id: entry.anonymous ? -(i + 1) : entry.id,
+      rank: i + 1,
+      is_neighborhood_top: isNeighborhoodTop,
+    };
+  });
+}
+
+/**
  * Deliver a leaderboard_update per recipient with that recipient's blocked
  * entries removed — the realtime mirror of the GET /leaderboard filter.
  * broadcastToAuthenticated sent one shared frame to every socket, so a
@@ -184,7 +211,9 @@ async function deliverLeaderboardUpdate(
     return sendToUser(recipientId, {
       type: "leaderboard_update",
       payload: {
-        entries: entries.filter((entry) => !blockedIds.has(entry.id)),
+        entries: resequenceLeaderboardEntries(
+          entries.filter((entry) => !blockedIds.has(entry.id)),
+        ),
         ...extraForRecipient(blockedIds),
       },
     });
@@ -260,7 +289,11 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
     entries.map((entry) => entry.id).filter((id) => id > 0 && id !== callerId),
     [callerId],
   );
-  return res.json(entries.filter((entry) => !blockedIds.has(entry.id)));
+  return res.json(
+    resequenceLeaderboardEntries(
+      entries.filter((entry) => !blockedIds.has(entry.id)),
+    ),
+  );
 });
 
 // ── GET /leaderboard/cities — list of distinct cities/neighborhoods ────────────
