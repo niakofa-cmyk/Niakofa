@@ -23,6 +23,12 @@ describe("validateRequestCreateFields", () => {
     expect(validateRequestCreateFields({ ...valid, lng: Number.POSITIVE_INFINITY })).toMatch(/pickup location/);
   });
 
+  it("rejects the 0,0 placeholder as a missing pickup location", () => {
+    expect(validateRequestCreateFields({ ...valid, lat: 0, lng: 0 })).toMatch(/pickup location/);
+    expect(validateRequestCreateFields({ ...valid, lat: 0 })).toBeNull();
+    expect(validateRequestCreateFields({ ...valid, lng: 0 })).toBeNull();
+  });
+
   it("rejects negative, zero, and huge amounts", () => {
     expect(validateRequestCreateFields({ ...valid, pay_it_forward_amount: -50 })).toMatch(/greater than \$0/);
     expect(validateRequestCreateFields({ ...valid, pay_it_forward_amount: 0 })).toMatch(/greater than \$0/);

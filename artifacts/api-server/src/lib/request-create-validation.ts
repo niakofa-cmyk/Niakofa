@@ -52,6 +52,12 @@ export function validateRequestCreateFields(fields: RequestCreateFields): string
   if (!Number.isFinite(fields.lng) || fields.lng < -180 || fields.lng > 180) {
     return "Please confirm your pickup location on the map.";
   }
+  // 0,0 is open ocean in the Gulf of Guinea, never a real pickup location;
+  // the request form once defaulted its pin there when no location was
+  // chosen, so a stored 0,0 request is a missing location, not a place.
+  if (fields.lat === 0 && fields.lng === 0) {
+    return "Please confirm your pickup location on the map.";
+  }
   return (
     amountError("Amount to pay", fields.pay_it_forward_amount) ??
     amountError("Pledge amount", fields.pledge_amount)

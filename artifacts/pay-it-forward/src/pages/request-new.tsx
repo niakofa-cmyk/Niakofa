@@ -23,6 +23,7 @@ import { useAppContext } from "@/lib/AppContext";
 import { k, useBasics } from "@/lib/basics";
 import { useQueryClient } from "@tanstack/react-query";
 import { resolveRequestCategory, resolveRequestUrgency } from "@/lib/request-category-handoff";
+import { parseUrlPin } from "@/lib/request-pin";
 import { StripePaymentModal, isStripeConfigured } from "@/components/StripePaymentModal";
 import { WaiverModal, WAIVER_CATEGORIES, CURRENT_TOS_VERSION, type WaiverCategory } from "@/components/WaiverModal";
 import { CANCELLATION_POLICY_VERSION } from "@/pages/cancellation-terms";
@@ -179,11 +180,9 @@ export default function NewRequestScreen() {
   // raw GPS fix. Explicit URL coordinates win over GPS since they represent
   // a deliberate choice the requester already made on the previous screen.
   const initialUrlParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
-  const urlLat = initialUrlParams ? Number(initialUrlParams.get("lat")) : NaN;
-  const urlLng = initialUrlParams ? Number(initialUrlParams.get("lng")) : NaN;
-  const hasUrlPin = Number.isFinite(urlLat) && Number.isFinite(urlLng);
+  const urlPin = parseUrlPin(initialUrlParams);
   const [pinLocation, setPinLocation] = useState<{ lat: number; lng: number } | null>(
-    hasUrlPin ? { lat: urlLat, lng: urlLng } : myLocation ? { lat: myLocation.lat, lng: myLocation.lng } : null
+    urlPin ?? (myLocation ? { lat: myLocation.lat, lng: myLocation.lng } : null)
   );
   // IP-based map center — shown when GPS is unavailable so the user can see the
   // map and drag the pin to their actual location instead of seeing "Waiting for GPS".
