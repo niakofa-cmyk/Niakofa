@@ -154,3 +154,11 @@ describe("users route wiring", () => {
     expect(src).toContain("password_reset_attempts: _passwordResetAttempts");
   });
 });
+
+describe("google-auth route wiring", () => {
+  const src = fs.readFileSync(new URL("../routes/google-auth.ts", import.meta.url), "utf8");
+
+  it("never returns the attempt counter in the Google sign-in user payload", () => {
+    expect(src).toContain("password_reset_attempts: _pra");
+  });
+});

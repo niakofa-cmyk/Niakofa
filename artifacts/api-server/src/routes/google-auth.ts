@@ -18,7 +18,8 @@
  *   - We verify the `aud` claim against our CLIENT_ID to prevent token reuse
  *     from other Google apps pointing at the same Google account.
  *   - google_id is NEVER returned to the client (stripped from safeUser).
- *   - password_reset_code / password_reset_expires_at are also stripped.
+ *   - password_reset_code / password_reset_expires_at / password_reset_attempts
+ *     are also stripped.
  */
 import { Router, type Request, type Response } from "express";
 import { OAuth2Client } from "google-auth-library";
@@ -300,6 +301,7 @@ router.post("/auth/google", authLimiter, async (req: Request, res: Response) => 
     password_hash: _ph,
     password_reset_code: _prc,
     password_reset_expires_at: _pre,
+    password_reset_attempts: _pra,
     is_disposable_test_account: _disposableTestAccount,
     google_id: _gid, // internal — never expose to clients
     ...safeUser
