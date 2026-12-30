@@ -253,12 +253,14 @@ router.get("/messages/direct/blocked-users", requireAuth, requireApproved, gener
 router.get("/messages/direct/users", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const userId = req.authenticatedUserId!;
   const query = String(req.query.q ?? "").trim();
-  // Optional city scope for the People surface: the account city (Fort
-  // Worth pilot fallback client-side), never a Diaspora Hub city. People
-  // with no listed city stay visible; a known different city is excluded.
-  // With a city and no query this lists approved neighbors in that city.
+  // Optional city scope for the People surface: the account's own
+  // server-derived city, never a Diaspora Hub city. People with no listed
+  // city stay visible; a known different city is excluded. With a city
+  // and no query this lists approved neighbors in that city. With NO
+  // city (the viewer's city has not resolved yet) the browse is unscoped
+  // instead of steering the viewer to a hardcoded pilot city — the same
+  // approved, profile-visible, block-filtered set a name search returns.
   const city = String(req.query.city ?? "").split(",")[0].trim().toLowerCase().replace(/\s+/g, " ");
-  if (query.length < 2 && !city) return res.json({ users: [] });
 
   const pattern = `%${query.replace(/[%_]/g, "\\$&")}%`;
   const candidates = await db

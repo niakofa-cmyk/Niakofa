@@ -51,6 +51,7 @@ import {
   clearResetCodeAttempts,
 } from "../lib/password-reset-code";
 import { accountHasPasswordHash, invalidLoginFailure, INVALID_LOGIN_STATUS } from "../lib/login-failure";
+import { deriveCityFromCoords } from "../lib/registration-location";
 import { isProfileLookupHidden } from "../lib/profile-visibility";
 import { blockedUserIdsAgainst, isBlockedBetween } from "../lib/user-blocks";
 import { isExactCentAmount, isValidPledgePaymentAmount } from "../lib/money-amounts";
@@ -292,6 +293,7 @@ router.post("/users/register", authLimiter, async (req, res) => {
   // verified county gets its own community row; an incomplete/unmatched
   // location stays unassigned instead of inheriting an admin default.
   let community_id = defaultCommunityId;
+  let registrationCity: string | null = null;
   if (lat != null && lng != null) {
     try {
       community_id = await resolveCommunityFromFreshLocation({
@@ -303,6 +305,10 @@ router.post("/users/register", authLimiter, async (req, res) => {
       logger.warn({ err }, "registration community geocoding unavailable — using global bucket");
       community_id = null;
     }
+    // L1: persist the fix and the city it resolves to (the geocode above
+    // is cached, so this is a cache hit). Previously both were discarded
+    // after community assignment, leaving located users "City not listed".
+    registrationCity = await deriveCityFromCoords(lat, lng);
   }
 
   const [user] = await db.insert(usersTable).values({
@@ -316,6 +322,9 @@ router.post("/users/register", authLimiter, async (req, res) => {
     organization_description: ["organization", "business", "sponsor"].includes(account_type) ? (organization_description ?? null) : null,
     approval_status,
     community_id,
+    ...(lat != null && lng != null
+      ? { lat, lng, location_updated_at: new Date(), city: registrationCity }
+      : {}),
   }).returning();
   const token = signTokenById(user.id, user.token_version);
   // Strip all sensitive fields (zip-file fix BUG-SEC-01 extended to register).
@@ -848,6 +857,12 @@ router.patch("/users/:id/location", requireAuth, resolveMeParam, requireOwnershi
     .returning();
   if (!user) return res.status(404).json({ error: "User not found" });
 
+  // L1: derive the stored city from the same fix (geocode is cached from
+  // the community lookup below). A resolved city replaces a missing or
+  // stale one; an unresolvable fix leaves the existing city untouched.
+  const derivedCity = await deriveCityFromCoords(lat, lng);
+  const cityUpdate = derivedCity && derivedCity !== user.city ? { city: derivedCity } : {};
+
   // Every GPS fix is authoritative. This is what moves a user from one county
   // pool to another when they travel.  Do not retain the previous county when
   // this fix cannot be resolved: doing so would let money and county feeds use
@@ -859,7 +874,7 @@ router.patch("/users/:id/location", requireAuth, resolveMeParam, requireOwnershi
       lng,
     });
     [user] = await db.update(usersTable)
-      .set({ community_id: resolvedCommunityId, updated_at: new Date() })
+      .set({ community_id: resolvedCommunityId, updated_at: new Date(), ...cityUpdate })
       .where(eq(usersTable.id, user.id))
       .returning();
   } catch (err) {
@@ -868,7 +883,7 @@ router.patch("/users/:id/location", requireAuth, resolveMeParam, requireOwnershi
       "location community geocoding unavailable — clearing stale assignment",
     );
     [user] = await db.update(usersTable)
-      .set({ community_id: null, updated_at: new Date() })
+      .set({ community_id: null, updated_at: new Date(), ...cityUpdate })
       .where(eq(usersTable.id, user.id))
       .returning();
   }
