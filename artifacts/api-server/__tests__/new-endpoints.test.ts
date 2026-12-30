@@ -227,6 +227,9 @@ jest.unstable_mockModule("../src/lib/cache.js", () => ({
 
 jest.unstable_mockModule("../src/lib/geo.js", () => ({
   distanceMiles: jest.fn().mockReturnValue(1.0),
+  // arrival-gate.ts (loaded via routes/requests) imports distanceMeters.
+  distanceMeters: jest.fn().mockReturnValue(0),
+  estimateEtaMinutes: jest.fn().mockReturnValue(1),
 }));
 
 jest.unstable_mockModule("../src/lib/sanitize.js", () => ({
