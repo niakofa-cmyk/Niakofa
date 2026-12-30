@@ -612,9 +612,9 @@ describe("POST /api/stripe/webhook", () => {
 
     expect(response.status).toBe(500);
     expect(response.body.received).toBe(false);
-    // Receipt, failed-status, and the later Stripe retry make this race
-    // recoverable rather than acknowledging and losing the settlement.
-    expect(db.execute).toHaveBeenCalledTimes(2);
+    // Replay-check, receipt, failed-status, and the later Stripe retry make
+    // this race recoverable rather than acknowledging and losing the settlement.
+    expect(db.execute).toHaveBeenCalledTimes(3);
   });
 
   it("skips a replayed success webhook after its payment transaction is complete", async () => {
@@ -642,6 +642,29 @@ describe("POST /api/stripe/webhook", () => {
     expect(response.status).toBe(200);
     expect(executeHelperPayout).not.toHaveBeenCalled();
     expect(db.returning).not.toHaveBeenCalled();
+  });
+
+  it("acknowledges a duplicate delivery of an already-processed event without reprocessing", async () => {
+    stripeConstructEvent.mockReturnValue({
+      id: "evt_processed_replay",
+      livemode: true,
+      type: "payment_intent.succeeded",
+      data: { object: { id: "pi_processed_replay", amount: 1000, metadata: { requestId: "12" } } },
+    });
+    // First (and only) db.execute is the replay check: prior row already processed.
+    db.execute.mockResolvedValueOnce({ rows: [{ processing_status: "processed" }] });
+
+    const response = await request(app)
+      .post("/api/stripe/webhook")
+      .set("stripe-signature", "offline-signature")
+      .set("content-type", "application/json")
+      .send(JSON.stringify({ id: "evt_processed_replay", type: "payment_intent.succeeded" }));
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ received: true, duplicate: true });
+    expect(db.execute).toHaveBeenCalledTimes(1);
+    expect(executeHelperPayout).not.toHaveBeenCalled();
+    expect(db.limit).not.toHaveBeenCalled();
   });
 
   it("releases a held payout when payment lands after the work was completed", async () => {
@@ -844,7 +867,8 @@ describe("POST /api/stripe/webhook", () => {
       received: false,
       error: "Webhook processing failed; Stripe should retry.",
     });
-    expect(db.execute).toHaveBeenCalledTimes(2);
+    // Replay-check SELECT, receipt INSERT, failed-status UPDATE.
+    expect(db.execute).toHaveBeenCalledTimes(3);
   });
 
   it("credits a municipal receipt only from a matching signed PaymentIntent event", async () => {
