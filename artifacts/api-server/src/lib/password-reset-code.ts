@@ -1,4 +1,4 @@
-import { createHash, randomInt, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomInt, timingSafeEqual } from "node:crypto";
 
 /**
  * Password-reset code hardening.
@@ -15,10 +15,18 @@ import { createHash, randomInt, timingSafeEqual } from "node:crypto";
  *  - codes come from crypto.randomInt over the full 000000–999999
  *    space (leading zeros included — same 6-digit shape the email and
  *    the login form already use),
- *  - only a SHA-256 digest is stored, prefixed `sha256:` so a stored
- *    value is self-describing and legacy plaintext rows issued before
- *    this change still verify for the remainder of their 15-minute
- *    life instead of breaking mid-flight at deploy,
+ *  - only a keyed digest is stored: HMAC-SHA256 under SESSION_SECRET
+ *    (the server refuses to start without a ≥32-char secret), prefixed
+ *    `hmac-sha256:` so a stored value is self-describing. An unsalted
+ *    SHA-256 digest over a 1M-code space is offline-reversible from a
+ *    leaked table alone; the HMAC is not — reversing it needs the
+ *    server secret, which never lives in the database. Rows stored by
+ *    the earlier `sha256:` scheme (and legacy plaintext rows before
+ *    that) still verify for the remainder of their 15-minute life
+ *    instead of breaking mid-flight at deploy. When no secret is
+ *    configured (unit tests / dev without SESSION_SECRET) hashing
+ *    falls back to the `sha256:` digest — production always has the
+ *    secret, because auth middleware throws at load without it,
  *  - verification is constant-time over the digests,
  *  - failed attempts are counted per user; at MAX_RESET_CODE_ATTEMPTS
  *    the route burns the stored code so guessing must start over with
@@ -30,18 +38,39 @@ import { createHash, randomInt, timingSafeEqual } from "node:crypto";
  */
 
 export const RESET_CODE_HASH_PREFIX = "sha256:";
+export const RESET_CODE_HMAC_PREFIX = "hmac-sha256:";
 export const MAX_RESET_CODE_ATTEMPTS = 5;
 
 export function generatePasswordResetCode(): string {
   return String(randomInt(0, 1_000_000)).padStart(6, "0");
 }
 
-export function hashPasswordResetCode(code: string): string {
-  return RESET_CODE_HASH_PREFIX + createHash("sha256").update(code.trim(), "utf8").digest("hex");
+function sha256ResetCodeDigest(code: string): string {
+  return createHash("sha256").update(code.trim(), "utf8").digest("hex");
+}
+
+function hmacResetCodeDigest(code: string, secret: string): string {
+  return createHmac("sha256", secret)
+    .update(`niakofa:password-reset-code:v2:${code.trim()}`, "utf8")
+    .digest("hex");
+}
+
+/** A usable server pepper: SESSION_SECRET is required ≥32 chars in prod. */
+function resetCodeSecret(secret: string | undefined): string | null {
+  return secret && secret.length >= 32 ? secret : null;
+}
+
+export function hashPasswordResetCode(
+  code: string,
+  secret: string | undefined = process.env.SESSION_SECRET,
+): string {
+  const key = resetCodeSecret(secret);
+  if (key) return RESET_CODE_HMAC_PREFIX + hmacResetCodeDigest(code, key);
+  return RESET_CODE_HASH_PREFIX + sha256ResetCodeDigest(code);
 }
 
 export function isHashedResetCode(stored: string): boolean {
-  return stored.startsWith(RESET_CODE_HASH_PREFIX);
+  return stored.startsWith(RESET_CODE_HASH_PREFIX) || stored.startsWith(RESET_CODE_HMAC_PREFIX);
 }
 
 function constantTimeEqual(a: string, b: string): boolean {
@@ -61,12 +90,22 @@ function constantTimeEqual(a: string, b: string): boolean {
  * hashing shipped, ≤15 min old) compare directly so in-flight resets
  * survive the deploy.
  */
-export function passwordResetCodeMatches(stored: string | null | undefined, submitted: string): boolean {
+export function passwordResetCodeMatches(
+  stored: string | null | undefined,
+  submitted: string,
+  secret: string | undefined = process.env.SESSION_SECRET,
+): boolean {
   if (!stored || typeof submitted !== "string") return false;
   const code = submitted.trim();
   if (code.length === 0) return false;
-  if (isHashedResetCode(stored)) {
-    return constantTimeEqual(stored, hashPasswordResetCode(code));
+  if (stored.startsWith(RESET_CODE_HMAC_PREFIX)) {
+    const key = resetCodeSecret(secret);
+    // Fail closed: an HMAC row can only be checked with the server secret.
+    if (!key) return false;
+    return constantTimeEqual(stored, RESET_CODE_HMAC_PREFIX + hmacResetCodeDigest(code, key));
+  }
+  if (stored.startsWith(RESET_CODE_HASH_PREFIX)) {
+    return constantTimeEqual(stored, RESET_CODE_HASH_PREFIX + sha256ResetCodeDigest(code));
   }
   return constantTimeEqual(stored, code);
 }

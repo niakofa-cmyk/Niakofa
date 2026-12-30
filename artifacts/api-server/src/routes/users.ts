@@ -384,7 +384,7 @@ router.post(["/users/request-password-reset", "/users/forgot-password"], authLim
   // sql`lower()` for case-insensitive matching — same as login() for consistency
   const [user] = await db.select().from(usersTable).where(sql`lower(${usersTable.email}) = ${email.trim().toLowerCase()}`).limit(1);
   if (user) {
-    // CSPRNG code; only its SHA-256 digest is stored (see
+    // CSPRNG code; only its keyed HMAC digest is stored (see
     // lib/password-reset-code) — the plaintext travels only in the email.
     const code = generatePasswordResetCode();
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
