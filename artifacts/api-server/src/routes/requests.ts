@@ -44,6 +44,7 @@ import { toParticipantRequest } from "../lib/request-participant-public";
 import { canReadRequestDetail, requestListScope } from "../lib/request-read-access";
 import { discoverableRequesterCondition } from "../lib/request-discovery-standing";
 import { isApprovedWsActor } from "../lib/ws-actor-standing";
+import { helpChainLeaveRemovedMembership } from "../lib/help-chain-leave";
 import type { TrustTier } from "@workspace/trust-tiers";
 import { stripTags } from "../lib/sanitize";
 import { logger } from "../lib/logger";
@@ -2928,19 +2929,28 @@ router.delete("/requests/:id/helpers/leave", requireAuth, requireApproved, async
   const r = req as typeof req & { authenticatedUserId: number };
   const helperId = r.authenticatedUserId;
 
-  await db.delete(requestHelpersTable)
-    .where(and(eq(requestHelpersTable.request_id, requestId), eq(requestHelpersTable.helper_id, helperId)));
+  // Only an actual membership removal is a leave: a caller who was never
+  // in this chain (or already left) gets an idempotent ok, but no
+  // help_chain_left frame is sent to the participants — otherwise any
+  // approved account could spam false leave notices for arbitrary
+  // requests without ever joining them.
+  const deleted = await db.delete(requestHelpersTable)
+    .where(and(eq(requestHelpersTable.request_id, requestId), eq(requestHelpersTable.helper_id, helperId)))
+    .returning({ id: requestHelpersTable.id });
+  const wasMember = helpChainLeaveRemovedMembership(deleted);
 
-  const [request] = await db.select({ requester_id: requestsTable.requester_id, helper_id: requestsTable.helper_id })
-    .from(requestsTable).where(eq(requestsTable.id, requestId)).limit(1);
-  if (request) {
-    sendToRequestParticipants(request.requester_id, request.helper_id, {
-      type: "help_chain_left",
-      payload: { request_id: requestId, helper_id: helperId },
-    });
+  if (wasMember) {
+    const [request] = await db.select({ requester_id: requestsTable.requester_id, helper_id: requestsTable.helper_id })
+      .from(requestsTable).where(eq(requestsTable.id, requestId)).limit(1);
+    if (request) {
+      sendToRequestParticipants(request.requester_id, request.helper_id, {
+        type: "help_chain_left",
+        payload: { request_id: requestId, helper_id: helperId },
+      });
+    }
   }
 
-  return res.json({ ok: true });
+  return res.json({ ok: true, was_member: wasMember });
 });
 
 // ── Admin: Pledge write-off ───────────────────────────────────────────────────
