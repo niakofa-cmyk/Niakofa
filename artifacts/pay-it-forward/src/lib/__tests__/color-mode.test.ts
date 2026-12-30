@@ -122,6 +122,18 @@ test("Profile text and filled accent controls meet readable contrast in both app
   assert.equal((themeStyles.match(/--destructive:\s*4\.5 58\.4% 44\.3%;/g) ?? []).length, 2);
   assert.equal((themeStyles.match(/--destructive-foreground:\s*40 51\.7% 94\.3%;/g) ?? []).length, 2);
   assert.doesNotMatch(themeStyles, /--chart-[1-5]:\s*4\.5 58\.4% 44\.3%/);
+  // Light-mode Profile hero is always the dark navy gradient: its identity
+  // must stay Warm Cream and its supporting text Mist — the global light-mode
+  // .text-primary/.text-muted-foreground overrides (Deep Flow, 1.46:1 on navy)
+  // must not win on specificity inside the hero.
+  assert.ok(contrastRatio("#7EBFD9", "#0A1C2E") >= 4.5, "Mist on River Navy meets WCAG AA");
+  assert.ok(contrastRatio("#7EBFD9", "#083D4C") >= 4.5, "Mist on Deep Flow meets WCAG AA");
+  assert.ok(contrastRatio("#F8F3E9", "#0A1C2E") >= 4.5, "Warm Cream on River Navy meets WCAG AA");
+  assert.ok(contrastRatio("#083D4C", "#0A1C2E") < 4.5, "Deep Flow on River Navy is the failure being guarded");
+  assert.match(profileStyles, /html:not\(\.dark\) \.nia-profile \.nia-profile__hero \.nia-profile__identity \{ color: var\(--river-cream\); \}/);
+  assert.match(profileStyles, /html:not\(\.dark\) \.nia-profile \.nia-profile__hero \.text-primary \{ color: var\(--river-mist\); \}/);
+  assert.match(profileStyles, /html:not\(\.dark\) \.nia-profile \.nia-profile__hero \.text-muted-foreground \{ color: var\(--river-mist\); \}/);
+
   assert.match(profilePage, /data-testid="profile-appearance"/);
   assert.match(profilePage, /<ColorModeSwitch ariaLabel="Profile color mode" \/>/);
   assert.match(profilePage, /className="nia-profile__account-details space-y-3 p-4"/);

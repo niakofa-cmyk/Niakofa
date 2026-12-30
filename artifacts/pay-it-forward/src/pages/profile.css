@@ -402,3 +402,15 @@ html.dark .nia-profile :is(.nia-profile__stat, .nia-profile__panel, .nia-profile
 html.dark .nia-profile .text-muted-foreground, html.dark .nia-profile .text-primary { color: var(--river-mist); }
 html.dark .nia-profile__tabs button[aria-current="page"] { background: var(--river-mist); color: var(--river-navy); }
 html.dark .nia-profile :is(button, a, input, [role="switch"]):focus-visible { outline-color: var(--river-mist); }
+
+/* Light-mode hero text fix (contrast sweep, pinned 28514ce): the global
+   light-mode .nia-profile overrides for .text-primary / .text-muted-foreground
+   / eyebrow outrank the hero-scoped rules above on specificity, so on the
+   always-dark navy hero they painted Deep Flow (#083D4C) small text on navy —
+   near-black on near-black. These hero-scoped light rules outrank them:
+   identity stays Warm Cream, supporting hero text uses Mist (never Deep
+   Flow) on the navy/deep hero gradient. Dark mode already resolves to Mist. */
+html:not(.dark) .nia-profile .nia-profile__hero .nia-profile__identity { color: var(--river-cream); }
+html:not(.dark) .nia-profile .nia-profile__hero .nia-profile__eyebrow,
+html:not(.dark) .nia-profile .nia-profile__hero .text-primary { color: var(--river-mist); }
+html:not(.dark) .nia-profile .nia-profile__hero .text-muted-foreground { color: var(--river-mist); }
