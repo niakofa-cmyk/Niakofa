@@ -60,7 +60,7 @@ import { moderatePostText, moderateRequestText, moderationStorage, isHeldRequest
 import { recordContentModerationEvent } from "../lib/content-moderation-audit";
 import { blockedRequestDiscoveryExclusion, isBlockedBetween, requestChatCounterpartId } from "../lib/user-blocks";
 import { validateRequestCreateFields } from "../lib/request-create-validation";
-import { computeGuaranteedMinimumTopUp } from "../lib/pool-topup-policy";
+import { computeGuaranteedMinimumTopUp, computeQueuedPendingMinimumOwed } from "../lib/pool-topup-policy";
 import { resolvePifAmounts } from "../lib/request-pif-amounts";
 import { classifyTipKeyReuse, isValidTipOperationKey } from "../lib/tip-idempotency";
 import { classifyPledgeRepayKeyReuse } from "../lib/pledge-repay-idempotency";
@@ -2484,10 +2484,18 @@ router.post("/requests/:id/complete", requireAuth, requireApproved, async (req, 
           logger.info({ request_id: request.id, helper_id: helperId, amount: topUp }, "Guaranteed minimum paid from community pool");
         } else if (minOutcome === "insufficient") {
           // Pool ran dry — queue the guarantee so the backfill worker pays it
-          // once the pool is replenished. For an un-fronted pay-it-forward
-          // request the pledge itself still arrives via Stripe later, so only
-          // the gap below the floor is owed.
-          const owed = request.payment_type === "pay_it_forward" ? minimum - pledge : topUp;
+          // once the pool is replenished. The queued amount is exactly the
+          // capped top-up that just failed to pay, for EVERY payment type:
+          // the old pay_it_forward branch queued `minimum - pledge`, which
+          // bypassed the 1x cap (an $8 pledge / $30 minimum queued $22 while
+          // the live path would only pay $8), and the backfill worker pays
+          // queued rows verbatim. See computeQueuedPendingMinimumOwed.
+          const owed = computeQueuedPendingMinimumOwed({
+            paymentType: request.payment_type,
+            requesterPaid: pledge,
+            effectivePaid,
+            minimum,
+          });
           await queuePendingMinimum({
             requestId: request.id,
             helperId,

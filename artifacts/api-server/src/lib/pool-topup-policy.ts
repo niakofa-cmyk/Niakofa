@@ -51,3 +51,19 @@ export function computeGuaranteedMinimumTopUp(input: PoolTopUpInput): number {
   // 1x cap: pool matches at most what the requester put in.
   return roundMoney(Math.min(gap, paid));
 }
+
+/**
+ * Amount to record in the insufficient-pool queue (pool_pending_minimums)
+ * when the capped top-up above cannot be paid because the pool ran dry.
+ *
+ * The queue stores EXACTLY the capped top-up that failed to pay — never a
+ * recomputed figure. The pre-P2 queue path derived the owed amount as
+ * `minimum - pledge` for pay_it_forward requests, which silently bypassed
+ * the 1x cap: a $8 pledge against a $30 minimum queued $22 owed, while the
+ * live payment path would only ever have paid $8. The backfill worker pays
+ * queued rows verbatim, so an over-cap queue row is an over-cap payment
+ * waiting for the pool to refill. (Audit-lane flag on PR #107, 2026-12-30.)
+ */
+export function computeQueuedPendingMinimumOwed(input: PoolTopUpInput): number {
+  return computeGuaranteedMinimumTopUp(input);
+}

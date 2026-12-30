@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
-import { computeGuaranteedMinimumTopUp } from "../pool-topup-policy";
+import { computeGuaranteedMinimumTopUp, computeQueuedPendingMinimumOwed } from "../pool-topup-policy";
 
 describe("computeGuaranteedMinimumTopUp (payout P2: 1x top-up, paid only)", () => {
   it("tops up the full gap when it is under 1x the requester's payment", () => {
@@ -32,5 +32,32 @@ describe("computeGuaranteedMinimumTopUp (payout P2: 1x top-up, paid only)", () =
 
   it("rounds to cents", () => {
     expect(computeGuaranteedMinimumTopUp({ paymentType: "immediate", requesterPaid: 7.77, effectivePaid: 7.77, minimum: 10 })).toBe(2.23);
+  });
+});
+
+describe("computeQueuedPendingMinimumOwed (insufficient-pool queue honors the same 1x cap)", () => {
+  it("queues the capped top-up, not minimum - pledge, when the PIF front failed", () => {
+    // Audit-lane regression case (PR #107): pledge $8, minimum $30, pool
+    // front never paid (effectivePaid 0). The old queue path stored
+    // minimum - pledge = $22 owed; the capped top-up is $8.
+    expect(computeQueuedPendingMinimumOwed({ paymentType: "pay_it_forward", requesterPaid: 8, effectivePaid: 0, minimum: 30 })).toBe(8);
+  });
+
+  it("queues the capped top-up when the PIF front did pay", () => {
+    // Front paid the $8 pledge toward the floor; old queue path still
+    // stored minimum - pledge = $22. The amount that failed to pay is the
+    // capped top-up ($8), so that is all the queue may hold.
+    expect(computeQueuedPendingMinimumOwed({ paymentType: "pay_it_forward", requesterPaid: 8, effectivePaid: 8, minimum: 30 })).toBe(8);
+  });
+
+  it("matches the live top-up for immediate requests", () => {
+    const input = { paymentType: "immediate", requesterPaid: 10, effectivePaid: 10, minimum: 25 };
+    expect(computeQueuedPendingMinimumOwed(input)).toBe(computeGuaranteedMinimumTopUp(input));
+    expect(computeQueuedPendingMinimumOwed(input)).toBe(10);
+  });
+
+  it("queues nothing for zero-pay requests", () => {
+    expect(computeQueuedPendingMinimumOwed({ paymentType: "goodwill", requesterPaid: 0, effectivePaid: 0, minimum: 30 })).toBe(0);
+    expect(computeQueuedPendingMinimumOwed({ paymentType: "pay_it_forward", requesterPaid: 0, effectivePaid: 0, minimum: 30 })).toBe(0);
   });
 });
