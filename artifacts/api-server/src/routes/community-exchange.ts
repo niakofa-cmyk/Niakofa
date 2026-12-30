@@ -37,6 +37,7 @@ import {
 } from "../lib/exchange-location";
 import { sanitizePublicPickupArea, serializeExchangeRecord as serializeListing } from "../lib/exchange-privacy";
 import { selectExchangeActivityRecipients } from "../lib/exchange-activity";
+import { discoverableSellerCondition, sellerStandingAllowsDiscovery } from "../lib/exchange-discovery-standing";
 import { exchangePickupDisputesTable } from "@workspace/db/schema";
 import { requireAdmin } from "../middlewares/authz";
 
@@ -648,6 +649,30 @@ router.get("/community/exchange/sparks", requireAuth, requireApproved, generalAp
   });
 });
 
+/**
+ * Detail-read seller standing: a listing whose seller was denied,
+ * suspended, banned, or queued for deletion after posting is
+ * undiscoverable to non-owners (same 404 as a missing listing). Fail
+ * closed — a lookup error hides the listing rather than exposing it.
+ */
+async function listingSellerInGoodStanding(sellerId: number): Promise<boolean> {
+  try {
+    const [seller] = await db
+      .select({
+        approval_status: usersTable.approval_status,
+        is_suspended: usersTable.is_suspended,
+        trust_score: usersTable.trust_score,
+        deletion_status: usersTable.deletion_status,
+      })
+      .from(usersTable)
+      .where(eq(usersTable.id, sellerId))
+      .limit(1);
+    return sellerStandingAllowsDiscovery(seller);
+  } catch {
+    return false;
+  }
+}
+
 async function isBlockedBetween(firstUserId: number, secondUserId: number): Promise<boolean> {
   const [block] = await db
     .select({ blocker_id: directMessageBlocksTable.blocker_id })
@@ -784,6 +809,12 @@ router.get("/community/exchange/listings", requireAuth, requireApproved, general
         WHERE (listing_block.blocker_id = ${userId} AND listing_block.blocked_id = ${exchangeListingsTable.seller_id})
            OR (listing_block.blocker_id = ${exchangeListingsTable.seller_id} AND listing_block.blocked_id = ${userId})
       )`,
+      // A listing stays "active" when its seller is later denied,
+      // suspended, banned, or queued for deletion — moderation flips the
+      // account, not the listing. Discovery must not keep advertising a
+      // removed seller's listings (pickup creation already re-checks both
+      // accounts and would 404). Own listings (mine) are exempt.
+      mine ? undefined : discoverableSellerCondition(exchangeListingsTable.seller_id),
       listingType ? eq(exchangeListingsTable.listing_type, listingType) : undefined,
       resourceType ? eq(exchangeListingsTable.resource_type, resourceType) : undefined,
       locationCondition,
@@ -827,6 +858,7 @@ router.get("/community/exchange/listings/:id", requireAuth, requireApproved, gen
   if (!listing || (!isOwner && (
     listing.status !== "active" || listing.moderation_status !== "approved"
     || await isBlockedBetween(req.authenticatedUserId!, listing.seller_id)
+    || !(await listingSellerInGoodStanding(listing.seller_id))
   ))) {
     return res.status(404).json({ error: "Listing not found" });
   }
