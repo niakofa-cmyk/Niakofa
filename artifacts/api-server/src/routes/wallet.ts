@@ -9,7 +9,9 @@
  *
  *   Phase 1 — Reserve (DB transaction with row lock):
  *     • SELECT … FOR UPDATE on the users row — serializes concurrent requests
- *     • Validate: is_helper, approved, balance ≥ amount, payouts_enabled
+ *     • Validate: is_helper, approved, balance ≥ amount, payouts_enabled,
+ *       and amount ≤ balance minus any active-dispute holdback (the disputed
+ *       completed job's amount stays held until the dispute is terminal)
  *     • Decrement benevolence_wallet immediately (the "reservation" — prevents a
  *       second concurrent request from seeing the same balance and over-spending)
  *     • INSERT wallet_cashouts with state='pending'
@@ -53,6 +55,11 @@ import { getStripeSecretKey } from "../lib/stripe-config";
 import { paymentLimiter } from "../middlewares/rate-limit";
 import { enqueueCashoutRetry } from "../lib/queue";
 import { buildCashoutTransferParams, cashoutIdempotencyKey } from "../lib/stripe-cashout";
+import {
+  ACTIVE_DISPUTE_STATUSES,
+  computeDisputeCashoutHoldCents,
+  evaluateCashoutAgainstHold,
+} from "../lib/dispute-cashout-hold";
 import { getSystemSetting } from "../lib/db-helpers";
 import { isExactCentAmount } from "../lib/money-amounts";
 
@@ -141,6 +148,46 @@ router.post(
             statusCode: 400,
             extra: { balance: walletBalanceBefore, requested: requestedAmount },
           });
+        }
+
+        // Dispute holdback: while an active dispute (open / under_review)
+        // names this helper on a completed job they were paid for, that
+        // job's amount stays in the wallet so a dispute resolved against
+        // them can actually be repaid. Only the disputed amount is held —
+        // cashouts above the hold remain allowed (disputed-only hold).
+        // Raw SQL (like the FOR UPDATE lock above) so this read stays inside
+        // the same transaction without widening the route's drizzle surface.
+        const disputedRaw = await tx.execute(
+          sql`SELECT r.pay_it_forward_amount AS amount
+              FROM disputes d
+              JOIN requests r ON r.id = d.request_id
+              WHERE d.against_user = ${userId}
+                AND d.status IN (${ACTIVE_DISPUTE_STATUSES[0]}, ${ACTIVE_DISPUTE_STATUSES[1]})
+                AND r.status = 'completed'
+                AND r.helper_id = ${userId}`
+        ) as unknown as Array<{ amount: number | null }>;
+        const disputedRows = Array.isArray(disputedRaw)
+          ? disputedRaw
+          : ((disputedRaw as { rows?: Array<{ amount: number | null }> })?.rows ?? []);
+        const holdEvaluation = evaluateCashoutAgainstHold({
+          balance: walletBalanceBefore,
+          requestedAmount,
+          holdCents: computeDisputeCashoutHoldCents(disputedRows.map((r) => r.amount)),
+        });
+        if (!holdEvaluation.allowed) {
+          throw Object.assign(
+            new Error("Part of your balance is held while a dispute on a completed job is reviewed. You can cash out the amount above the hold."),
+            {
+              statusCode: 409,
+              extra: {
+                code: "dispute_hold",
+                balance: walletBalanceBefore,
+                held: holdEvaluation.holdCents / 100,
+                available: holdEvaluation.availableCents / 100,
+                requested: requestedAmount,
+              },
+            },
+          );
         }
 
         // Verify Stripe Connect account (inside same tx for consistent read)
