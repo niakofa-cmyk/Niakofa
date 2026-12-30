@@ -5,6 +5,7 @@ import {
   APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES,
   APPROVED_ONLY_WS_EVENT_TYPES,
   isApprovedWsActor,
+  hubBroadcastPostId,
   isHubCrisisBroadcast,
   presenceBroadcastSubjectIds,
   requestBroadcastParticipantIds,
@@ -233,5 +234,21 @@ describe("realtime approved-actor standing", () => {
     const src = await fs.readFile(wsHubPath, "utf8");
     expect(src).toMatch(/presenceBroadcastSubjectIds\(event\.type, event\.payload\)/);
     expect(src).toMatch(/blockedUserIdsAgainst\(\[\.\.\.approvedIds\], counterpartIds\)/);
+  });
+
+  it("keeps hub feed broadcasts away from the post author's blocked pairs", async () => {
+    // Hub feed reads exclude blocked-pair authors over HTTP; the live
+    // created/updated refresh must resolve the post author at dispatch
+    // and run the same blocked-pair filter (author keeps own frame).
+    expect(hubBroadcastPostId("hub_community_post_created", { hub_id: 3, post_id: 42, change: "created" })).toBe(42);
+    expect(hubBroadcastPostId("hub_community_post_updated", { hub_id: 3, post_id: 42, change: "comment" })).toBe(42);
+    expect(hubBroadcastPostId("hub_community_post_updated", { hub_id: 3, post_id: "42" })).toBe(null);
+    expect(hubBroadcastPostId("hub_community_post_updated", { hub_id: 3, post_id: -1 })).toBe(null);
+    expect(hubBroadcastPostId("hub_community_post_updated", { hub_id: 3 })).toBe(null);
+    expect(hubBroadcastPostId("presence_update", { post_id: 42 })).toBe(null);
+    expect(hubBroadcastPostId("hub_community_post_created", null)).toBe(null);
+    const src = await fs.readFile(wsHubPath, "utf8");
+    expect(src).toMatch(/hubBroadcastPostId\(event\.type, event\.payload\)/);
+    expect(src).toMatch(/hubPostAuthorIds\(hubPostId\)/);
   });
 });

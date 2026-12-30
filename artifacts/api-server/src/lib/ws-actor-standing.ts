@@ -153,6 +153,23 @@ export function isHubCrisisBroadcast(type: string, payload: unknown): boolean {
   return Number.isSafeInteger(hubId) && (hubId as number) > 0;
 }
 
+/**
+ * Post id of a hub community feed broadcast. The hub feed reads over
+ * HTTP exclude blocked-pair authors (blockedAuthorExclusion on every
+ * hub feed/comment read), so a blocked pair must not receive the post
+ * author's live created/updated refresh either — it enumerates exactly
+ * the post activity the HTTP read hides, and the refetch it triggers
+ * would come back empty. The payload deliberately carries no author
+ * (refresh trigger only), so dispatch resolves the author from the
+ * post row and treats that author as the blocked-pair counterpart.
+ */
+export function hubBroadcastPostId(type: string, payload: unknown): number | null {
+  if (type !== "hub_community_post_created" && type !== "hub_community_post_updated") return null;
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
+  const id = (payload as Record<string, unknown>).post_id;
+  return Number.isSafeInteger(id) && (id as number) > 0 ? (id as number) : null;
+}
+
 /** Participant ids entitled to a request broadcast even if not approved. */
 export function requestBroadcastParticipantIds(type: string, payload: unknown): number[] {
   if (!REQUEST_BROADCAST_WS_EVENT_TYPES.has(type)) return [];

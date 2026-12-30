@@ -50,8 +50,9 @@ describe("blocked-pair request discovery", () => {
 
     const hub = await fs.readFile(new URL("../lib/ws-hub.ts", import.meta.url), "utf8");
     // Counterparts are the request participants plus any presence
-    // subject named by the frame; both stay exempt from the filter.
-    expect(hub).toContain("const counterpartIds = [...new Set([...participantIds, ...subjectIds])]");
+    // subject named by the frame and any hub post author resolved from
+    // the frame's post; all stay exempt from the filter.
+    expect(hub).toContain("const counterpartIds = [...new Set([...participantIds, ...subjectIds, ...hubAuthorIds])]");
     expect(hub).toContain("blockedUserIdsAgainst([...approvedIds], counterpartIds)");
     // Lookup failure fails closed to counterparts only.
     expect(hub).toContain('logHandledFailure("ws.blocked-pair-lookup", err)');
