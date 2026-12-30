@@ -60,6 +60,7 @@ import { moderatePostText, moderateRequestText, moderationStorage, isHeldRequest
 import { recordContentModerationEvent } from "../lib/content-moderation-audit";
 import { blockedRequestDiscoveryExclusion, isBlockedBetween, requestChatCounterpartId } from "../lib/user-blocks";
 import { validateRequestCreateFields } from "../lib/request-create-validation";
+import { computeGuaranteedMinimumTopUp } from "../lib/pool-topup-policy";
 import { resolvePifAmounts } from "../lib/request-pif-amounts";
 import { classifyTipKeyReuse, isValidTipOperationKey } from "../lib/tip-idempotency";
 import { classifyPledgeRepayKeyReuse } from "../lib/pledge-repay-idempotency";
@@ -2436,10 +2437,10 @@ router.post("/requests/:id/complete", requireAuth, requireApproved, async (req, 
         }
       }
 
-      // Guaranteed minimum floor: top up to the minimum when the pool front
-      // didn't happen or came in under the floor (goodwill tasks included).
-      // Pass estimated_hours so the floor scales with task duration (hours × rate),
-      // making the "livable wage" guarantee real math, not a flat number.
+      // Guaranteed minimum floor: top up toward the minimum when the pool
+      // front didn't happen or came in under the floor. Pass estimated_hours
+      // so the floor scales with task duration (hours × rate), making the
+      // "livable wage" guarantee real math, not a flat number.
       //
       // For immediate-pay tasks, count the requester's Stripe payment toward the
       // floor first — the pool only tops up the gap, never double-pays.
@@ -2450,8 +2451,18 @@ router.post("/requests/:id/complete", requireAuth, requireApproved, async (req, 
       // Pass helperId so the tenure-tier wage multiplier (1.0–1.2×) is applied.
       // anchor-tier helpers (50+ helps, 97+ trust) earn 20% more from the pool.
       const minimum = await getGuaranteedMinimum(request.estimated_hours, helperId);
-      if (minimum > 0 && effectivePaid < minimum) {
-        const topUp = Math.round((minimum - effectivePaid) * 100) / 100;
+      // Payout policy P2 (adopted 2026-12-30): the top-up is capped at 1x
+      // what the requester paid and attaches to paid requests only —
+      // goodwill / zero-pledge requests get no top-up from this path (the
+      // separate $0 hardship pool pathway serves them). See
+      // lib/pool-topup-policy.ts.
+      const topUp = computeGuaranteedMinimumTopUp({
+        paymentType: request.payment_type,
+        requesterPaid: pledge,
+        effectivePaid,
+        minimum,
+      });
+      if (topUp > 0) {
         const minOutcome = await payHelperFromPool({
           entryType: "guaranteed_minimum",
           amount: topUp,
