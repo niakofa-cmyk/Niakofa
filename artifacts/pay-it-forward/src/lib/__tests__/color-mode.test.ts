@@ -6,6 +6,7 @@ import { applyColorMode, COLOR_MODE_KEY, readColorMode } from "../color-mode.js"
 const themeStyles = readFileSync(new URL("../../index.css", import.meta.url), "utf8");
 const profileStyles = readFileSync(new URL("../../pages/profile.css", import.meta.url), "utf8");
 const profilePage = readFileSync(new URL("../../pages/profile.tsx", import.meta.url), "utf8");
+const riverShellStyles = readFileSync(new URL("../../components/community/river-community-slice.css", import.meta.url), "utf8");
 
 function relativeLuminance(hex: string): number {
   const channels = [1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16) / 255);
@@ -144,6 +145,21 @@ test("Profile text and filled accent controls meet readable contrast in both app
   assert.match(profileStyles, /html:not\(\.dark\) \.nia-profile \{\s*--background: 40 51\.7% 94\.3%;/);
   assert.match(profileStyles, /--card: 40 51\.7% 94\.3%;\s*--card-foreground: 210 64\.3% 11%;/);
   assert.match(profileStyles, /--muted: 197\.1 54\.5% 67\.3%;\s*--muted-foreground: 193\.2 81% 16\.5%;/);
+
+  // Dark-mode community shell header: the river header rules were authored
+  // on the light board only, so the dark header must override them with AA
+  // foregrounds — Cream brand/search text and full-strength Mist for the
+  // search placeholder, magnifier and bell/menu icon buttons (audit-lane
+  // contrast sweep, pinned 28514ce: placeholder/magnifier near-invisible,
+  // bell/menu low contrast in dark mode).
+  assert.ok(contrastRatio("#F8F3E9", "#083D4C") >= 4.5, "Warm Cream search text on Deep Flow field meets WCAG AA");
+  assert.match(riverShellStyles, /html\.dark \.nk-river-header \{[^}]*background: color-mix\(in srgb, var\(--river-navy\) 96%, transparent\);/s);
+  assert.match(riverShellStyles, /html\.dark \.nk-river-brand \{ color: var\(--river-cream\); \}/);
+  assert.match(riverShellStyles, /html\.dark \.nk-river-brand-line \{ color: var\(--river-mist\); \}/);
+  assert.match(riverShellStyles, /html\.dark \.nk-river-shell \.nk-community-v4-search input \{[^}]*background: var\(--river-deep\);[^}]*color: var\(--river-cream\);/s);
+  assert.match(riverShellStyles, /html\.dark \.nk-river-header input::placeholder \{ color: var\(--river-mist\); \}/);
+  assert.match(riverShellStyles, /html\.dark \.nk-river-header label > svg \{ color: var\(--river-mist\); \}/);
+  assert.match(riverShellStyles, /html\.dark \.nk-river-shell \.nk-community-v4-icon-button \{[^}]*color: var\(--river-mist\);/s);
 
   assert.match(profilePage, /data-testid="profile-appearance"/);
   assert.match(profilePage, /<ColorModeSwitch ariaLabel="Profile color mode" \/>/);
