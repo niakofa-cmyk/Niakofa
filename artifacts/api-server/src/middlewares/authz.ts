@@ -72,18 +72,37 @@ export function requireAdmin() {
       return res.status(401).json({ error: "Authentication required" });
     }
 
-    const [user] = await db
-      .select({
-        is_admin: usersTable.is_admin,
-        approval_status: usersTable.approval_status,
-        token_version: usersTable.token_version,
-        is_suspended: usersTable.is_suspended,
-        trust_score: usersTable.trust_score,
-        deletion_status: usersTable.deletion_status,
-      })
-      .from(usersTable)
-      .where(eq(usersTable.id, authenticatedUserId))
-      .limit(1);
+    let user:
+      | {
+          is_admin: boolean;
+          approval_status: string | null;
+          token_version: number;
+          is_suspended: boolean;
+          trust_score: number | null;
+          deletion_status: string;
+        }
+      | undefined;
+    try {
+      [user] = await db
+        .select({
+          is_admin: usersTable.is_admin,
+          approval_status: usersTable.approval_status,
+          token_version: usersTable.token_version,
+          is_suspended: usersTable.is_suspended,
+          trust_score: usersTable.trust_score,
+          deletion_status: usersTable.deletion_status,
+        })
+        .from(usersTable)
+        .where(eq(usersTable.id, authenticatedUserId))
+        .limit(1);
+    } catch {
+      // Never allow a database outage to turn an authenticated request into
+      // an admin request. Mirror requireAuth: a retryable 503 is explicit,
+      // but the check stays fail-closed and the handler is never reached.
+      return res
+        .status(503)
+        .json({ error: "Authentication service unavailable", error_code: "AUTH_BACKEND_UNAVAILABLE" });
+    }
 
     // Defense in depth: parseAuth only verifies signature/expiry, so a
     // route that mounts requireAdmin without requireAuth would otherwise
