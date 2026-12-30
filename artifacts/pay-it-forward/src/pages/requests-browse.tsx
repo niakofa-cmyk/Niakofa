@@ -30,8 +30,8 @@ const URGENCY_STYLES: Record<string, { badge: string; border: string }> = {
 };
 
 const PAYMENT_LABELS: Record<string, { label: string; color: string }> = {
-  immediate:      { label: "Paid", color: "text-success-foreground bg-success border-success" },
-  pay_it_forward: { label: "Pool pays", color: "text-info-foreground bg-info border-info" },
+  immediate:      { label: "Pay Now", color: "text-success-foreground bg-success border-success" },
+  pay_it_forward: { label: "Pay It Forward", color: "text-info-foreground bg-info border-info" },
   goodwill:       { label: "Goodwill", color: "text-info-foreground bg-info border-info" },
   in_kind:        { label: "In-Kind", color: "text-warning-foreground bg-warning border-warning-foreground" },
 };

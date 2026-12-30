@@ -34,7 +34,7 @@ export function PaymentBadge({ type }: { type: string }) {
     case 'immediate':
       return (
         <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-success-foreground bg-success border border-success px-2 py-0.5 rounded-full">
-          <DollarSign className="w-3 h-3" /> Paid
+          <DollarSign className="w-3 h-3" /> Pay Now
         </span>
       );
     case 'goodwill':
@@ -153,8 +153,9 @@ export function RequestCard({
           )}
           {/* Projected earnings line — visible to helpers so they know
               what this job is worth before committing. For immediate jobs
-              this is the offered amount; for PIF jobs we show the community
-              pool's guaranteed minimum based on estimated hours (if any). */}
+              this is the offered amount; for PIF jobs we show an estimate
+              based on estimated hours (if any). An estimate is not a
+              guarantee: pay is only secured once it is actually funded. */}
           {helperModeActive && (
             <span className="text-[10px] text-primary/80 font-bold">
               {(() => {
@@ -165,9 +166,9 @@ export function RequestCard({
                   return `Est. earnings: ${request.pay_it_forward_amount.toFixed(2)}`;
                 }
                 if (estHours != null && estHours > 0) {
-                  return `~${estHours}h · est. ${(estHours * 15).toFixed(2)}+ guaranteed`;
+                  return `~${estHours}h · est. $${(estHours * 15).toFixed(2)}`;
                 }
-                return "Goodwill + pool guarantee";
+                return "Goodwill / community support";
               })()}
             </span>
           )}
