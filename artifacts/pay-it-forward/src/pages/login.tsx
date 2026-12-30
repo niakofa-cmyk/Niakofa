@@ -702,7 +702,7 @@ export default function LoginScreen() {
   // (still under prefers-reduced-motion, stilled or suppressed on low-end
   // devices), and the entrance spring plus the ghost moon honor
   // useReducedMotion.
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useReducedMotion() ?? false;
   const isLowEnd = useIsLowEndDevice();
   const [mode, setMode] = useState<Mode>("login");
   // Reset ToS acceptance when switching between login and register modes so

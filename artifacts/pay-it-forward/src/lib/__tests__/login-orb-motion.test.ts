@@ -80,7 +80,7 @@ test("the reflection orb is back dead center — a living sphere, not a still pi
   // The sphere's surface is the orb region of the canonical artwork, cropped
   // by background math (orb center 49.9%/37.3%, diameter ~34.0% of the
   // square artwork → 305% size at 49.85%/30.95% position, slight overscan).
-  assert.match(login, /backgroundImage: "url\("\/brand\/login-redesign-1200\.webp"\)"/, "orb texture is the canonical artwork");
+  assert.match(login, /backgroundImage: "url\(\\"\/brand\/login-redesign-1200\.webp\\"\)"/, "orb texture is the canonical artwork");
   assert.match(login, /backgroundSize: "305%"/, "orb texture is scaled so the artwork's orb fills the circle");
   assert.match(login, /backgroundPosition: "49\.85% 30\.95%"/, "orb texture is positioned on the artwork's orb");
   assert.match(login, /overflow-hidden rounded-full/, "texture is clipped to a sphere");
