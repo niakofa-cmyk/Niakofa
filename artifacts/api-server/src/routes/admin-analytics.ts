@@ -16,6 +16,7 @@ import { getSystemSettings, setSystemSettings, getUserById } from "../lib/db-hel
 import { cacheGet, cacheSet } from "../lib/cache";
 import { requestNia } from "../lib/nia-client";
 import { isValidPoolGuaranteedMinimum, isValidPoolMinimumHourlyRate } from "../lib/money-amounts";
+import { approvalStatusRevokesSession } from "../lib/account-approval-revocation";
 
 const router = Router();
 
@@ -654,11 +655,23 @@ router.patch("/admin/accounts/:id/approval", requireAuth, requireAdmin(), adminL
   }
 
   const adminUserId = req.authenticatedUserId;
+  const revokesSession = approvalStatusRevokesSession(status);
   const [updated] = await db.update(usersTable)
     .set({
       approval_status: status,
       approval_reviewed_by: adminUserId ?? null,
       approval_reviewed_at: new Date(),
+      // Denial revokes live sessions like suspend/ban do — otherwise a
+      // denied account keeps every requireAuth-only route until its
+      // 30-day token expires (requireAuth lets non-approved accounts
+      // through so pending accounts can poll for this decision).
+      // Pending does not revoke: the account stays signed in to hear it.
+      ...(revokesSession
+        ? {
+            helper_mode_active: false,
+            token_version: sql`${usersTable.token_version} + 1`,
+          }
+        : {}),
     })
     .where(eq(usersTable.id, userId))
     .returning();
@@ -695,6 +708,14 @@ router.patch("/admin/accounts/:id/approval", requireAuth, requireAdmin(), adminL
       type: "account_approval_decided",
       payload: { user_id: updated.id, status },
     });
+  }
+
+  if (revokesSession) {
+    // After the decision push above: drop every live socket so the
+    // denied account stops receiving targeted realtime events now, not
+    // at the hub's next periodic revalidation sweep.
+    disconnectUserSockets(userId, "Account not approved");
+    broadcast({ type: "helper_offline", payload: { id: userId } });
   }
 
   const { password_hash: _ph, is_disposable_test_account: _disposableTestAccount, ...safe } = updated;
