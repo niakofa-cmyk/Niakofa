@@ -42,6 +42,14 @@ import {
   MAX_TRAVEL_MILES,
 } from "../lib/settings-validation";
 import { normalizeHelperSkills } from "../lib/helper-skills";
+import {
+  generatePasswordResetCode,
+  hashPasswordResetCode,
+  passwordResetCodeMatches,
+  recordResetCodeFailure,
+  resetCodeAttemptsExhausted,
+  clearResetCodeAttempts,
+} from "../lib/password-reset-code";
 import { isProfileLookupHidden } from "../lib/profile-visibility";
 import { blockedUserIdsAgainst, isBlockedBetween } from "../lib/user-blocks";
 import { isExactCentAmount, isValidPledgePaymentAmount } from "../lib/money-amounts";
@@ -89,19 +97,6 @@ const VALID_LOCATION_MARKER_STYLES = ["puck", "spirit"] as const;
 function isValidLocationMarkerStyle(value: unknown): value is typeof VALID_LOCATION_MARKER_STYLES[number] {
   return typeof value === "string" &&
     (VALID_LOCATION_MARKER_STYLES as readonly string[]).includes(value);
-}
-
-// Constant-time string comparison to prevent timing-based enumeration of
-// short reset codes. Compares character-by-character and always processes
-// the full length of the expected value, even on early mismatch.
-function timingSafeEqualStr(expected: string, actual: string): boolean {
-  const a = Buffer.from(expected);
-  const b = Buffer.from(actual);
-  if (a.length !== b.length) {
-    a.compare(a);
-    return false;
-  }
-  return a.compare(b) === 0;
 }
 
 // ── Per-account login attempt tracking ────────────────────────────────────────
@@ -389,10 +384,13 @@ router.post(["/users/request-password-reset", "/users/forgot-password"], authLim
   // sql`lower()` for case-insensitive matching — same as login() for consistency
   const [user] = await db.select().from(usersTable).where(sql`lower(${usersTable.email}) = ${email.trim().toLowerCase()}`).limit(1);
   if (user) {
-    const code = String(Math.floor(100000 + Math.random() * 900000));
+    // CSPRNG code; only its SHA-256 digest is stored (see
+    // lib/password-reset-code) — the plaintext travels only in the email.
+    const code = generatePasswordResetCode();
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
+    clearResetCodeAttempts(user.id); // a fresh code gets a fresh attempt budget
     await db.update(usersTable)
-      .set({ password_reset_code: code, password_reset_expires_at: expiresAt })
+      .set({ password_reset_code: hashPasswordResetCode(code), password_reset_expires_at: expiresAt })
       .where(eq(usersTable.id, user.id));
 
     const smtpConfigured = Boolean(process.env["SMTP_USER"]);
@@ -468,12 +466,26 @@ router.post(["/users/set-initial-password", "/users/reset-password"], authLimite
 
   if (!user) return res.status(RESET_FAIL.status).json(RESET_FAIL.body);
 
-  if (!user.password_reset_code || !timingSafeEqualStr(user.password_reset_code, code.trim())) {
+  if (!user.password_reset_code || !passwordResetCodeMatches(user.password_reset_code, code)) {
+    // Per-code attempt cap: after MAX_RESET_CODE_ATTEMPTS wrong guesses
+    // the stored code is burned, so a distributed attacker cannot grind
+    // the 6-digit space against one emailed code — they must trigger a
+    // new email (visible to the account owner) and start over.
+    if (user.password_reset_code) {
+      recordResetCodeFailure(user.id);
+    }
+    if (user.password_reset_code && resetCodeAttemptsExhausted(user.id)) {
+      clearResetCodeAttempts(user.id);
+      await db.update(usersTable)
+        .set({ password_reset_code: null, password_reset_expires_at: null })
+        .where(eq(usersTable.id, user.id));
+    }
     return res.status(RESET_FAIL.status).json(RESET_FAIL.body);
   }
   if (!user.password_reset_expires_at || user.password_reset_expires_at.getTime() < Date.now()) {
     return res.status(RESET_FAIL.status).json(RESET_FAIL.body);
   }
+  clearResetCodeAttempts(user.id); // verified — reset the guess budget
 
   // Standing check before any mutation or token issuance, mirroring login
   // and Google sign-in: this endpoint mints a fresh session token, so
