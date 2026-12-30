@@ -61,6 +61,7 @@ import { blockedRequestDiscoveryExclusion, isBlockedBetween, requestChatCounterp
 import { validateRequestCreateFields } from "../lib/request-create-validation";
 import { resolvePifAmounts } from "../lib/request-pif-amounts";
 import { classifyTipKeyReuse, isValidTipOperationKey } from "../lib/tip-idempotency";
+import { classifyPledgeRepayKeyReuse } from "../lib/pledge-repay-idempotency";
 import Stripe from "stripe";
 import type { repaymentPlansTable as RepaymentPlansTable } from "@workspace/db";
 import { deleteAsset, putAsset, streamOrRedirectAsset } from "../lib/storage";
@@ -3191,30 +3192,6 @@ router.post("/requests/:id/pledge-repay", requireAuth, async (req, res) => {
   if (isNaN(requestId)) return res.status(400).json({ error: "Invalid request id" });
   const idempotencyKey = String(req.header("Idempotency-Key") ?? "").trim();
   if (idempotencyKey.length > 128) return res.status(400).json({ error: "Idempotency-Key must be 128 characters or fewer." });
-  // Check the durable ledger before validating the current pledge state. A
-  // successful full repayment changes the pledge to `repaid`; a replay of
-  // that same operation must still return success rather than a misleading
-  // "already resolved" conflict.
-  if (idempotencyKey) {
-    const [priorTransaction] = await db
-      .select({ amount: transactionsTable.amount })
-      .from(transactionsTable)
-      .where(and(
-        eq(transactionsTable.user_id, requesterId),
-        eq(transactionsTable.idempotency_key, idempotencyKey),
-      ))
-      .limit(1);
-    if (priorTransaction) {
-      const [currentRequest] = await db.select().from(requestsTable).where(eq(requestsTable.id, requestId)).limit(1);
-      return res.status(200).json({
-        success: true,
-        amount_paid: Math.abs(priorTransaction.amount),
-        new_pledge_paid: currentRequest?.pledge_paid ?? null,
-        pledge_status: currentRequest?.pledge_status ?? "repaid",
-        message: "Repayment already recorded.",
-      });
-    }
-  }
 
   const { amount } = req.body as { amount?: unknown };
   const amountNum = typeof amount === "number" ? amount : parseFloat(String(amount ?? ""));
@@ -3223,6 +3200,47 @@ router.post("/requests/:id/pledge-repay", requireAuth, async (req, res) => {
   }
   if (!isExactCentAmount(amountNum)) {
     return res.status(400).json({ error: "amount must be a whole number of cents" });
+  }
+
+  // Check the durable ledger before validating the current pledge state. A
+  // successful full repayment changes the pledge to `repaid`; a replay of
+  // that same operation must still return success rather than a misleading
+  // "already resolved" conflict. The stored row only proves a replay when
+  // it is a pledge_repayment for THIS request at THIS amount — a key spent
+  // on a different request, a different amount, or another endpoint's
+  // ledger row (wallet tips share the key space) is a conflict, never a
+  // false "already recorded" success.
+  if (idempotencyKey) {
+    const [priorTransaction] = await db
+      .select({
+        amount: transactionsTable.amount,
+        request_id: transactionsTable.request_id,
+        type: transactionsTable.type,
+      })
+      .from(transactionsTable)
+      .where(and(
+        eq(transactionsTable.user_id, requesterId),
+        eq(transactionsTable.idempotency_key, idempotencyKey),
+      ))
+      .limit(1);
+    const decision = classifyPledgeRepayKeyReuse(
+      priorTransaction,
+      requestId,
+      Math.round(amountNum * 100),
+    );
+    if (decision === "conflict") {
+      return res.status(409).json({ error: "Idempotency-Key already used for a different repayment." });
+    }
+    if (decision === "replay") {
+      const [currentRequest] = await db.select().from(requestsTable).where(eq(requestsTable.id, requestId)).limit(1);
+      return res.status(200).json({
+        success: true,
+        amount_paid: Math.abs(priorTransaction!.amount),
+        new_pledge_paid: currentRequest?.pledge_paid ?? null,
+        pledge_status: currentRequest?.pledge_status ?? "repaid",
+        message: "Repayment already recorded.",
+      });
+    }
   }
 
   const [request] = await db
@@ -3406,10 +3424,30 @@ router.post("/requests/:id/pledge-repay", requireAuth, async (req, res) => {
     priorPledgeStatus = txResult.priorPledgeStatus;
   } catch (err) {
     if (err instanceof Error && err.message === "already_processed") {
+      // The reservation collided with a stored row carrying this key. It
+      // only proves this repayment landed when it is a pledge_repayment
+      // for this request at this amount (a concurrent retry); a key spent
+      // on anything else is a conflict, and the amount reported is the
+      // stored one — never the new attempt's amount, which did not move.
+      const [storedRow] = await db
+        .select({
+          amount: transactionsTable.amount,
+          request_id: transactionsTable.request_id,
+          type: transactionsTable.type,
+        })
+        .from(transactionsTable)
+        .where(and(
+          eq(transactionsTable.user_id, requesterId),
+          eq(transactionsTable.idempotency_key, idempotencyKey),
+        ))
+        .limit(1);
+      if (classifyPledgeRepayKeyReuse(storedRow, requestId, Math.round(safeAmount * 100)) === "conflict") {
+        return res.status(409).json({ error: "Idempotency-Key already used for a different repayment." });
+      }
       const [replayed] = await db.select().from(requestsTable).where(eq(requestsTable.id, requestId)).limit(1);
       return res.status(200).json({
         success: true,
-        amount_paid: safeAmount,
+        amount_paid: storedRow ? Math.abs(storedRow.amount) : safeAmount,
         new_pledge_paid: replayed?.pledge_paid ?? request.pledge_paid,
         pledge_status: replayed?.pledge_status ?? request.pledge_status,
         message: "Repayment already recorded.",
