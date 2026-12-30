@@ -28,6 +28,10 @@ import {
 } from "../lib/community-pool";
 import Stripe from "stripe";
 import { isExactCentAmount } from "../lib/money-amounts";
+import {
+  canViewExactPoolStats,
+  serializePoolStatsForViewer,
+} from "../lib/pool-stats-public";
 import { toPublicPoolLedgerEntry } from "../lib/pool-ledger-public";
 
 const _STRIPE_SK = getStripeSecretKey();
@@ -53,7 +57,7 @@ function getPoolIdempotencyKey(rawKey: string | undefined): string {
  * GET /pool/stats — public transparency stats for the Community Pool.
  * Explicitly rate-limited: this endpoint runs several aggregate SUM queries.
  */
-router.get("/pool/stats", generalApiLimiter, async (_req, res) => {
+router.get("/pool/stats", generalApiLimiter, async (req, res) => {
   try {
     const [totals] = await db
       .select({
@@ -133,7 +137,33 @@ router.get("/pool/stats", generalApiLimiter, async (_req, res) => {
     const pool_status: "healthy" | "low" | "critical" =
       pool_health_pct >= 100 ? "healthy" : pool_health_pct >= 40 ? "low" : "critical";
 
-    res.json({
+    // Exact solvency figures (required_reserve, spendable, pool_health_pct,
+    // coverage_helper_hours, runway_days, reserve_policy) go only to a
+    // signed-in approved viewer; everyone else gets the totals plus the
+    // coarse pool_status / pool_health_band — see lib/pool-stats-public.ts
+    // (adopted 2026-12-30). A lookup failure falls back to the public
+    // shape, never an error: the totals view stays public.
+    let canViewExact = false;
+    if (req.authenticatedUserId) {
+      try {
+        const [viewer] = await db
+          .select({
+            approval_status: usersTable.approval_status,
+            is_suspended: usersTable.is_suspended,
+            trust_score: usersTable.trust_score,
+            deletion_status: usersTable.deletion_status,
+            token_version: usersTable.token_version,
+          })
+          .from(usersTable)
+          .where(eq(usersTable.id, req.authenticatedUserId))
+          .limit(1);
+        canViewExact = canViewExactPoolStats(viewer, req.authenticatedTokenVersion);
+      } catch {
+        canViewExact = false;
+      }
+    }
+
+    res.json(serializePoolStatsForViewer({
       enabled,
       guaranteed_minimum,
       minimum_hourly_rate,
@@ -167,7 +197,7 @@ router.get("/pool/stats", generalApiLimiter, async (_req, res) => {
         guaranteed_hours: reservePolicy.guaranteedHours,
         safety_multiplier: reservePolicy.safetyMultiplier,
       },
-    });
+    }, canViewExact));
   } catch (err) {
     logger.error({ err }, "Failed to load pool stats");
     res.status(500).json({ error: "Failed to load pool stats" });
