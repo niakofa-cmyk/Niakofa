@@ -9,12 +9,19 @@ import { isExactCentAmount } from "./money-amounts";
 // for a single neighborhood help request.
 export const MAX_REQUEST_AMOUNT = 10_000;
 
+// Payout policy P2 (adopted 2026-12-30): a Pay Now ("immediate") request
+// carries at least $5 — below that, card fees leave the helper almost
+// nothing. Pay It Forward and Goodwill are the exempt $0 hardship pathway:
+// they never carry a Pay Now amount, so the floor never applies to them.
+export const PAID_REQUEST_MINIMUM = 5;
+
 export interface RequestCreateFields {
   title: string;
   description?: string | null;
   neighborhood?: string | null;
   lat: number;
   lng: number;
+  payment_type?: string | null;
   pay_it_forward_amount?: number | null;
   pledge_amount?: number | null;
 }
@@ -58,8 +65,22 @@ export function validateRequestCreateFields(fields: RequestCreateFields): string
   if (fields.lat === 0 && fields.lng === 0) {
     return "Please confirm your pickup location on the map.";
   }
-  return (
+  const amountErr =
     amountError("Amount to pay", fields.pay_it_forward_amount) ??
-    amountError("Pledge amount", fields.pledge_amount)
-  );
+    amountError("Pledge amount", fields.pledge_amount);
+  if (amountErr) return amountErr;
+  // $5 Pay Now floor (see PAID_REQUEST_MINIMUM). Only an amount actually
+  // being paid now is floored; a missing amount keeps its existing
+  // behavior, and PIF/Goodwill amounts are pledges, not payments.
+  if (
+    fields.payment_type === "immediate" &&
+    fields.pay_it_forward_amount != null &&
+    fields.pay_it_forward_amount < PAID_REQUEST_MINIMUM
+  ) {
+    return (
+      `Pay Now requests start at $${PAID_REQUEST_MINIMUM} — below that, card fees leave your helper almost nothing. ` +
+      "Raise the amount, or post as Pay It Forward or Goodwill if you can't pay right now."
+    );
+  }
+  return null;
 }

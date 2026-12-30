@@ -1394,12 +1394,13 @@ export default function NewRequestScreen() {
                         <Input
                           type="number"
                           placeholder="e.g. 15.00"
-                          min="0.01" max="10000" step="0.01" inputMode="decimal"
+                          min="5" max="10000" step="0.01" inputMode="decimal"
                           className="bg-card border-border"
                           {...field}
                           onChange={e => field.onChange(e.target.value ? parseFloat(e.target.value) : undefined)}
                         />
                       </FormControl>
+                      <p className="text-xs text-muted-foreground mt-1">Pay Now starts at $5 — below that, card fees leave your helper almost nothing. Can't pay right now? Choose Pay It Forward or Goodwill instead.</p>
                       {isStripeConfigured() ? (
                         <p className="text-xs text-green-400 mt-1">You'll confirm payment via Stripe after posting.</p>
                       ) : (

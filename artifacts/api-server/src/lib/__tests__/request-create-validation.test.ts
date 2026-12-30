@@ -42,6 +42,19 @@ describe("validateRequestCreateFields", () => {
     expect(validateRequestCreateFields({ ...valid, pay_it_forward_amount: 19.99 })).toBeNull();
   });
 
+  it("enforces the $5 Pay Now floor only on immediate payments", () => {
+    expect(validateRequestCreateFields({ ...valid, payment_type: "immediate", pay_it_forward_amount: 4.99 })).toMatch(/start at \$5/);
+    expect(validateRequestCreateFields({ ...valid, payment_type: "immediate", pay_it_forward_amount: 0.5 })).toMatch(/Pay It Forward or Goodwill/);
+    expect(validateRequestCreateFields({ ...valid, payment_type: "immediate", pay_it_forward_amount: 5 })).toBeNull();
+    expect(validateRequestCreateFields({ ...valid, payment_type: "immediate", pay_it_forward_amount: 25 })).toBeNull();
+    // Exempt pathways: PIF pledges and Goodwill carry no Pay Now floor.
+    expect(validateRequestCreateFields({ ...valid, payment_type: "pay_it_forward", pay_it_forward_amount: 2 })).toBeNull();
+    expect(validateRequestCreateFields({ ...valid, payment_type: "goodwill" })).toBeNull();
+    // No payment type (e.g. civic portal) and no amount stay unfloored.
+    expect(validateRequestCreateFields({ ...valid, pay_it_forward_amount: 2 })).toBeNull();
+    expect(validateRequestCreateFields({ ...valid, payment_type: "immediate" })).toBeNull();
+  });
+
   it("rejects overlong description and neighborhood", () => {
     expect(validateRequestCreateFields({ ...valid, description: "x".repeat(5_001) })).toMatch(/Description/);
     expect(validateRequestCreateFields({ ...valid, neighborhood: "x".repeat(121) })).toMatch(/Neighborhood/);
