@@ -1,10 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import { useLocation } from "wouter";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   Mail, User, Lock, Eye, EyeOff, Loader2, MapPin, Shield, Baby,
   KeyRound, CheckCircle2, ChevronDown, ChevronUp, Globe, Car, Wrench,
-  Clock, AlertCircle, Sparkles, MessageCircle,
+  Clock, AlertCircle, MessageCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAppContext } from "@/lib/AppContext";
@@ -305,6 +305,203 @@ function HelperProfileForm({
   );
 }
 
+// ── Spirit-animal orbit — living light animals circling the hero orb ────────
+// The redesign artwork is a flat image with the animals baked in, so the
+// login adds its own animated layer: simple elegant silhouettes in Mist
+// light, traveling a slow elliptical orbit (48s loop) around the orb zone.
+// Depth is faked with scale/opacity — small and dim on the far leg, large
+// and bright on the near leg — and each animal trails two fading echoes as
+// light-wakes. Only transform/opacity animate (the glow is a static
+// drop-shadow), so the layer stays cheap. It is rendered only when the
+// user has not requested reduced motion and the device is not low-end, and
+// it pauses while the document is hidden.
+
+const SPIRIT_ORBIT_DURATION_S = 48;
+const SPIRIT_ORBIT_RX = 132;
+const SPIRIT_ORBIT_RY = 146;
+const SPIRIT_ORBIT_POINTS = 16;
+
+type SpiritAnimalDef = {
+  name: string;
+  size: number;
+  phaseDeg: number;
+  shapes: ReactNode;
+};
+
+function SpiritSvg({ children }: { children: ReactNode }) {
+  return (
+    <svg
+      viewBox="0 0 64 64"
+      fill="currentColor"
+      className="h-full w-full"
+      style={{ filter: "drop-shadow(0 0 6px rgba(126,191,217,0.75))" }}
+    >
+      {children}
+    </svg>
+  );
+}
+
+const SPIRIT_ANIMALS: SpiritAnimalDef[] = [
+  {
+    name: "eagle",
+    size: 46,
+    phaseDeg: 0,
+    shapes: (
+      <SpiritSvg>
+        <path d="M2 30 Q18 21 30 33 Q32 35 34 33 Q46 21 62 30 Q48 45 36 47 Q32 48 28 47 Q16 45 2 30 Z" />
+        <circle cx="32" cy="32" r="3.4" />
+        <path d="M29.5 34.5 L34.5 34.5 L32 40 Z" />
+      </SpiritSvg>
+    ),
+  },
+  {
+    name: "elephant",
+    size: 44,
+    phaseDeg: 60,
+    shapes: (
+      <SpiritSvg>
+        <ellipse cx="27" cy="33" rx="16" ry="12" />
+        <circle cx="45" cy="29" r="9" />
+        <path d="M51 33 q7 9 3 19 q-1.5 4-5 2 q3-9 0-16 Z" />
+        <ellipse cx="41" cy="29" rx="4.5" ry="6.5" fill="#0A1C2E" opacity="0.22" />
+        <rect x="17" y="41" width="5.5" height="11" rx="2.5" />
+        <rect x="31" y="41" width="5.5" height="11" rx="2.5" />
+        <path d="M12 27 q-5 7-3 14" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+      </SpiritSvg>
+    ),
+  },
+  {
+    name: "sea turtle",
+    size: 38,
+    phaseDeg: 120,
+    shapes: (
+      <SpiritSvg>
+        <ellipse cx="13" cy="24" rx="7" ry="3.5" transform="rotate(-32 13 24)" />
+        <ellipse cx="51" cy="24" rx="7" ry="3.5" transform="rotate(32 51 24)" />
+        <ellipse cx="16" cy="48" rx="6" ry="3" transform="rotate(28 16 48)" />
+        <ellipse cx="48" cy="48" rx="6" ry="3" transform="rotate(-28 48 48)" />
+        <ellipse cx="32" cy="35" rx="14" ry="15" />
+        <ellipse cx="32" cy="35" rx="9" ry="10" fill="#0A1C2E" opacity="0.22" />
+        <circle cx="32" cy="13" r="5" />
+      </SpiritSvg>
+    ),
+  },
+  {
+    name: "crane",
+    size: 42,
+    phaseDeg: 180,
+    shapes: (
+      <SpiritSvg>
+        <path d="M12 40 Q28 31 46 36 Q30 46 12 40 Z" />
+        <path d="M24 35 Q28 16 44 18 Q36 28 33 38 Z" />
+        <path d="M44 36 Q53 29 57 19" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+        <circle cx="58" cy="17" r="3.2" />
+        <path d="M13 40 L3 46" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      </SpiritSvg>
+    ),
+  },
+  {
+    name: "whale",
+    size: 46,
+    phaseDeg: 240,
+    shapes: (
+      <SpiritSvg>
+        <path d="M4 36 Q10 22 30 21 Q48 20 54 30 L60 22 L61 34 Q62 42 54 41 Q38 50 20 46 Q8 43 4 36 Z" />
+        <path d="M28 45 Q31 53 38 51 Q34 44 32 42 Z" />
+      </SpiritSvg>
+    ),
+  },
+  {
+    name: "lion",
+    size: 36,
+    phaseDeg: 300,
+    shapes: (
+      <SpiritSvg>
+        <circle cx="32" cy="32" r="16" opacity="0.45" />
+        <circle cx="21" cy="20" r="4" />
+        <circle cx="43" cy="20" r="4" />
+        <circle cx="32" cy="32" r="11" />
+        <ellipse cx="32" cy="38" rx="5" ry="3.5" fill="#0A1C2E" opacity="0.25" />
+      </SpiritSvg>
+    ),
+  },
+];
+
+function spiritOrbitKeyframes(phaseDeg: number, fade: number) {
+  const x: number[] = [];
+  const y: number[] = [];
+  const scale: number[] = [];
+  const opacity: number[] = [];
+  for (let i = 0; i <= SPIRIT_ORBIT_POINTS; i++) {
+    const a = ((phaseDeg + (i / SPIRIT_ORBIT_POINTS) * 360) * Math.PI) / 180;
+    // sin(a) < 0 is the far leg (top of the ellipse): smaller and dimmer.
+    // sin(a) > 0 is the near leg: larger and brighter. With six animals
+    // spaced 60° apart, about three are prominent at any moment.
+    const depth = (Math.sin(a) + 1) / 2;
+    x.push(Math.cos(a) * SPIRIT_ORBIT_RX);
+    y.push(Math.sin(a) * SPIRIT_ORBIT_RY);
+    scale.push(0.7 + 0.4 * depth);
+    opacity.push((0.15 + 0.85 * depth) * fade);
+  }
+  return { x, y, scale, opacity };
+}
+
+function SpiritOrbiter({ animal, trail }: { animal: SpiritAnimalDef; trail: 0 | 1 | 2 }) {
+  // Echoes trail the animal by a few degrees of orbit and fade out — the
+  // light-wake. trail 0 is the animal itself.
+  const phase = animal.phaseDeg - trail * 16;
+  const fade = trail === 0 ? 1 : trail === 1 ? 0.3 : 0.14;
+  const frames = spiritOrbitKeyframes(phase, fade);
+  return (
+    <motion.div
+      className="absolute text-[#7EBFD9]"
+      style={{
+        left: "50%",
+        top: "38%",
+        width: animal.size,
+        height: animal.size,
+        marginLeft: -animal.size / 2,
+        marginTop: -animal.size / 2,
+      }}
+      animate={{ x: frames.x, y: frames.y, scale: frames.scale, opacity: frames.opacity }}
+      transition={{ duration: SPIRIT_ORBIT_DURATION_S, repeat: Infinity, ease: "linear" }}
+    >
+      {trail === 0 ? (
+        <motion.div
+          className="h-full w-full"
+          animate={{ y: [0, -4, 0] }}
+          transition={{ duration: 3.6, repeat: Infinity, ease: "easeInOut" }}
+        >
+          {animal.shapes}
+        </motion.div>
+      ) : (
+        animal.shapes
+      )}
+    </motion.div>
+  );
+}
+
+function LoginSpiritAnimals() {
+  const [pageVisible, setPageVisible] = useState(true);
+  useEffect(() => {
+    const onVisibility = () => setPageVisible(!document.hidden);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
+  if (!pageVisible) return null;
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+      {SPIRIT_ANIMALS.map(animal => (
+        <span key={animal.name}>
+          <SpiritOrbiter animal={animal} trail={2} />
+          <SpiritOrbiter animal={animal} trail={1} />
+          <SpiritOrbiter animal={animal} trail={0} />
+        </span>
+      ))}
+    </div>
+  );
+}
+
 // ── Floating ghost-moon FAB — always outside the main flow, always clickable ──
 
 function LoginGhostMoon() {
@@ -357,10 +554,11 @@ export default function LoginScreen() {
   const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const { setCurrentUser, niaEnabled, myLocation } = useAppContext();
-  // Hero orb accessibility/perf: honor prefers-reduced-motion (static orb,
-  // no infinite loops) and give low-end devices a static glow instead of an
-  // infinitely animated blur (per-frame repaint). Look is unchanged for
-  // regular-motion, full-power devices.
+  // Hero accessibility/perf: the redesign artwork itself is a static image;
+  // the living spirit-animal overlay is only rendered for regular-motion,
+  // full-power devices (suppressed under prefers-reduced-motion and on
+  // low-end devices), and the entrance spring plus the ghost moon honor
+  // useReducedMotion.
   const reduceMotion = useReducedMotion();
   const isLowEnd = useIsLowEndDevice();
   const [mode, setMode] = useState<Mode>("login");
@@ -1085,86 +1283,66 @@ export default function LoginScreen() {
   return (
     <div className="min-h-[100dvh] bg-background flex flex-col">
       <div className="flex-1 flex flex-col items-center justify-center px-6 pt-12 pb-8">
-        {/* ── NiaOrb Hero Element ─────────────────────────────────────────────── */}
+        {/* ── Login redesign hero — full village reflection artwork ─────────── */}
         <motion.div
           initial={reduceMotion ? false : { scale: 0.8, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 200, damping: 20 }}
-          className="flex flex-col items-center mb-6"
+          className="flex flex-col items-center mb-6 w-full max-w-sm"
         >
-          {/* NiaOrb — pulsing animated orb — center hero */}
-          <div className="relative mb-4">
-            {/* Ghost moon — Nia rests at top-right of the center logo */}
+          {/* Hero panel — the redesign image as the base, with the living
+              spirit-animal orbit layered over it (LoginSpiritAnimals). A
+              River Navy gradient overlay keeps the greeting and tagline
+              legible over the artwork, and the ghost moon stays perched at
+              the panel's top-right as the Nia affordance. */}
+          <div className="relative w-full">
+            {/* Ghost moon — Nia rests at top-right of the hero panel */}
             <LoginGhostMoon />
-            {isLowEnd ? (
-              // Low-end: static radial glow in the same cyan→blue→purple
-              // family/size — no blur filter, no per-frame repaint.
+            <div className="relative overflow-hidden rounded-3xl border border-white/15 shadow-[0_18px_50px_rgba(0,0,0,0.45)]">
+              <img
+                src="/brand/login-redesign-800.webp"
+                srcSet="/brand/login-redesign-480.webp 480w, /brand/login-redesign-800.webp 800w, /brand/login-redesign-1200.webp 1200w"
+                sizes="(max-width: 448px) calc(100vw - 3rem), 384px"
+                alt="The Niakofa orb reflecting the Global Village at night, encircled by spirit animals of light beneath Nia's golden moon"
+                className="block aspect-[4/5] w-full object-cover"
+                loading="eager"
+                decoding="async"
+              />
+              {/* River Navy overlay gradient — text legibility over the image */}
               <div
                 aria-hidden="true"
-                className="w-24 h-24 rounded-full absolute inset-0"
-                style={{
-                  background:
-                    "radial-gradient(circle, rgba(34,211,238,0.85) 0%, rgba(59,130,246,0.55) 55%, rgba(147,51,234,0.45) 80%, rgba(147,51,234,0) 100%)",
-                  opacity: 0.85,
-                }}
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0A1C2E] via-[#0A1C2E]/45 to-transparent"
               />
-            ) : (
-              <motion.div
-                animate={reduceMotion ? undefined : {
-                  scale: [1, 1.08, 1],
-                  opacity: [0.7, 1, 0.7],
-                }}
-                transition={{
-                  duration: 3,
-                  repeat: Infinity,
-                  ease: "easeInOut",
-                }}
-                className="w-24 h-24 rounded-full bg-gradient-to-br from-cyan-400 via-blue-500 to-purple-600 blur-md absolute inset-0"
-              />
-            )}
-            <div className="relative w-24 h-24 rounded-full bg-gradient-to-br from-cyan-300 via-cyan-500 to-sky-700 flex items-center justify-center shadow-[0_0_34px_rgba(0,207,255,0.22)] border border-white/20">
-              <Sparkles className="w-10 h-10 text-white drop-shadow-lg" />
+              {/* Living spirit-animal orbit over the artwork — suppressed
+                  under reduced motion and on low-end devices */}
+              {!reduceMotion && !isLowEnd && <LoginSpiritAnimals />}
+              {/* Animated greeting + tagline, over the artwork */}
+              <div className="absolute inset-x-0 bottom-0 px-5 pb-5 pt-16 text-center">
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={greetingIndex}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    transition={{ duration: 0.5 }}
+                    className="text-center"
+                  >
+                    <h1 className="text-2xl font-black tracking-tight text-[#F8F3E9]">
+                      {currentGreeting.text}
+                      <span className="text-primary"> — I see you</span>
+                    </h1>
+                    <p className="text-xs text-white/75 mt-1">
+                      {currentGreeting.sub} · <span className="text-primary">{currentGreeting.lang}</span>
+                    </p>
+                  </motion.div>
+                </AnimatePresence>
+
+                <p className="text-sm text-white/85 mt-2 text-center">
+                  Help Today. Pay It Forward Tomorrow.
+                </p>
+              </div>
             </div>
-            {/* Orbiting dots — static when the user prefers reduced motion */}
-            <motion.div
-              animate={reduceMotion ? undefined : { rotate: 360 }}
-              transition={{ duration: 8, repeat: Infinity, ease: "linear" }}
-              className="absolute inset-0"
-            >
-              <div className="w-2 h-2 rounded-full bg-cyan-300 absolute -top-1 left-1/2 -translate-x-1/2 shadow-[0_0_8px_rgba(0,255,255,0.8)]" />
-            </motion.div>
-            <motion.div
-              animate={reduceMotion ? undefined : { rotate: -360 }}
-              transition={{ duration: 12, repeat: Infinity, ease: "linear" }}
-              className="absolute inset-[-8px]"
-            >
-              <div className="w-1.5 h-1.5 rounded-full bg-cyan-200 absolute bottom-0 left-1/4 shadow-[0_0_6px_rgba(0,207,255,0.55)]" />
-            </motion.div>
           </div>
-
-          {/* Animated greeting */}
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={greetingIndex}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.5 }}
-              className="text-center"
-            >
-              <h1 className="text-2xl font-black tracking-tight text-foreground">
-                {currentGreeting.text}
-                <span className="text-primary"> — I see you</span>
-              </h1>
-              <p className="text-xs text-muted-foreground mt-1">
-                {currentGreeting.sub} · <span className="text-primary/70">{currentGreeting.lang}</span>
-              </p>
-            </motion.div>
-          </AnimatePresence>
-
-          <p className="text-sm text-muted-foreground mt-2 text-center max-w-xs">
-            Help Today. Pay It Forward Tomorrow.
-          </p>
         </motion.div>
 
         {/* Mode toggle */}
