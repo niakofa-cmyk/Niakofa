@@ -23,7 +23,7 @@ import { db, chatMessagesTable, requestsTable, usersTable, directConversationMem
 import { moderatePostText, moderationStorage } from "./post-moderation";
 import { recordContentModerationEvent } from "./content-moderation-audit";
 import { and, eq, inArray, or } from "drizzle-orm";
-import { ADMIN_ONLY_BROADCAST_WS_EVENT_TYPES, APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES, APPROVED_ONLY_WS_EVENT_TYPES, isApprovedWsActor, presenceBroadcastSubjectIds, requestBroadcastParticipantIds } from "./ws-actor-standing";
+import { ADMIN_ONLY_BROADCAST_WS_EVENT_TYPES, APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES, APPROVED_ONLY_WS_EVENT_TYPES, isApprovedWsActor, isHubCrisisBroadcast, presenceBroadcastSubjectIds, requestBroadcastParticipantIds } from "./ws-actor-standing";
 import { isActiveApprovedAdmin } from "./admin-standing";
 import { buildWsOriginAllowlist, isWsOriginAllowed } from "./ws-origin";
 import { sanitizeRealtimeBroadcastPayload, sanitizeTargetedRealtimePayload } from "./helper-tracking";
@@ -600,7 +600,7 @@ function dispatchBroadcast(
       for (const adminId of adminIds) {
         userSockets.get(adminId)?.forEach((sock) => audienceSockets!.add(sock));
       }
-    } else if (APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES.has(event.type)) {
+    } else if (APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES.has(event.type) || isHubCrisisBroadcast(event.type, event.payload)) {
       const approvedIds = await approvedWsActorIds([...userSockets.keys()]);
       // A request's own participants keep realtime updates for their
       // request even if their standing changed after joining it.

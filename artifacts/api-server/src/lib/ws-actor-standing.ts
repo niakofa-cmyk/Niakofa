@@ -133,6 +133,26 @@ export const APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES = new Set([
   ...REQUEST_BROADCAST_WS_EVENT_TYPES,
 ]);
 
+/**
+ * Hub-shaped crisis_update broadcasts. The crisis_update type is shared:
+ * the global crisis state (routes/crisis.ts — active/message/level/
+ * resources, admin-authored safety information with 911/211/988) must
+ * reach every authenticated socket, pending accounts included, so the
+ * type itself stays out of APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES. The
+ * hub variants (routes/griot.ts declare/clear, hub pledge in griot.ts
+ * and its Stripe webhook confirmation) instead carry a hub_id plus the
+ * hub's name, a leader-authored crisis_message, or pledge amounts —
+ * Diaspora hub activity whose HTTP reads (GET /griot/hubs, village
+ * pulse) are authenticated-member surfaces. Those frames are
+ * approved-only at dispatch, classified by payload shape here.
+ */
+export function isHubCrisisBroadcast(type: string, payload: unknown): boolean {
+  if (type !== "crisis_update") return false;
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return false;
+  const hubId = (payload as Record<string, unknown>).hub_id;
+  return Number.isSafeInteger(hubId) && (hubId as number) > 0;
+}
+
 /** Participant ids entitled to a request broadcast even if not approved. */
 export function requestBroadcastParticipantIds(type: string, payload: unknown): number[] {
   if (!REQUEST_BROADCAST_WS_EVENT_TYPES.has(type)) return [];
