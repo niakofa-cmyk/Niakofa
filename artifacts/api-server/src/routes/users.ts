@@ -863,21 +863,32 @@ router.patch("/users/:id/location", requireAuth, resolveMeParam, requireOwnershi
   const derivedCity = await deriveCityFromCoords(lat, lng);
   const cityUpdate = derivedCity && derivedCity !== user.city ? { city: derivedCity } : {};
 
-  // Every RESOLVED GPS fix is authoritative. This is what moves a user from
-  // one county pool to another when they travel: a fix that resolves to a
-  // different community — or to no community at all (valid no-match) —
-  // replaces the previous assignment, so money and county feeds never use a
-  // stale jurisdiction after a member has crossed a county boundary.
+  // Only a VERIFIED county resolution moves a user. This is what moves a
+  // member from one county pool to another when they travel: a fix that
+  // resolves to a community replaces the previous assignment. A valid
+  // no-match (resolved, but no US jurisdiction) does NOT clear the
+  // assignment — a member briefly pinging from outside a covered area
+  // (or from a place the geocoder cannot place in a county) must not lose
+  // their pool/county assignment; only a verified county change moves them.
   try {
     const resolvedCommunityId = await resolveCommunityFromFreshLocation({
       currentCommunityId: user.community_id ?? null,
       lat,
       lng,
     });
-    [user] = await db.update(usersTable)
-      .set({ community_id: resolvedCommunityId, updated_at: new Date(), ...cityUpdate })
-      .where(eq(usersTable.id, user.id))
-      .returning();
+    if (resolvedCommunityId != null) {
+      [user] = await db.update(usersTable)
+        .set({ community_id: resolvedCommunityId, updated_at: new Date(), ...cityUpdate })
+        .where(eq(usersTable.id, user.id))
+        .returning();
+    } else {
+      // L2 residual: null-on-ping = keep-existing. Apply only the derived
+      // city (if any); the assignment write is deliberately absent here.
+      [user] = await db.update(usersTable)
+        .set({ updated_at: new Date(), ...cityUpdate })
+        .where(eq(usersTable.id, user.id))
+        .returning();
+    }
   } catch (err) {
     // L2: a geocoding FAILURE is not a resolved fix. reverseGeocode throws
     // ReverseGeocodeUnavailableError precisely so a transient Mapbox outage

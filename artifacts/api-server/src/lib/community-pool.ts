@@ -258,9 +258,11 @@ export async function resolveHelperClaimScope(params: {
  * authoritative: the pool and civic surfaces must move with the user.
  *
  * A verified US county creates its own community row on first use. A verified
- * non-US or incomplete place returns null; a provider outage is thrown so
- * callers can explicitly clear a potentially stale assignment rather than
- * routing money through the county the member just left.
+ * non-US or incomplete place returns null; a provider outage is thrown.
+ * Callers decide what null/throw mean for their surface: registration falls
+ * back to the global bucket, while the location ping keeps the member's
+ * existing assignment on both null and throw (only a verified county
+ * change moves an already-assigned member).
  *
  * Returns null when no re-resolution was needed or possible, so callers can
  * distinguish "nothing to do" from "resolved to community X" without a

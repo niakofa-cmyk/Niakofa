@@ -59,8 +59,8 @@ describe("registration / ping wiring", () => {
     const route = await fs.readFile(new URL("../routes/users.ts", import.meta.url), "utf8");
     const ping = route.slice(route.indexOf('router.patch("/users/:id/location"'));
     // The catch branch (provider unavailable) must not write community_id at
-    // all; the resolved branch still writes the authoritative result,
-    // including a valid no-match null.
+    // all; the resolved branch writes the result only when it is a verified
+    // community (non-null) — see the L2-residual test below.
     const catchBranch = ping.slice(ping.indexOf("} catch (err) {"), ping.indexOf("if (user.helper_mode_active)"));
     expect(catchBranch).toContain("keeping existing assignment");
     // No assignment write in the catch branch: neither a null clear nor any
@@ -68,6 +68,24 @@ describe("registration / ping wiring", () => {
     expect(catchBranch).not.toContain("community_id:");
     expect(catchBranch).not.toContain("community_id =");
     expect(ping).toContain("community_id: resolvedCommunityId");
+  });
+
+  it("L2 residual: a valid no-match on ping keeps the existing community assignment", async () => {
+    const route = await fs.readFile(new URL("../routes/users.ts", import.meta.url), "utf8");
+    const ping = route.slice(route.indexOf('router.patch("/users/:id/location"'));
+    // The assignment write must be guarded by a verified (non-null)
+    // resolution, and the guard must precede the write.
+    expect(ping).toContain("resolvedCommunityId != null");
+    expect(ping.indexOf("resolvedCommunityId != null")).toBeLessThan(
+      ping.indexOf("community_id: resolvedCommunityId"),
+    );
+    // The no-match branch must not write community_id at all.
+    const noMatchBranch = ping.slice(
+      ping.indexOf("null-on-ping = keep-existing"),
+      ping.indexOf("} catch (err) {"),
+    );
+    expect(noMatchBranch).not.toContain("community_id:");
+    expect(noMatchBranch).not.toContain("community_id =");
   });
 
   it("the People directory browse is unscoped when the viewer has no city", async () => {
