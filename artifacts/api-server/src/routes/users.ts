@@ -3,7 +3,7 @@ import { Router, type Response } from "express";
 import { tierHistoryWithoutLeaderBonus } from "../lib/leader-tier";
 import { prepareExchangeAccountDeletion } from "../lib/exchange-account-lifecycle";
 import bcrypt from "bcryptjs";
-import { db, usersTable, requestsTable, transactionsTable, scheduledPaymentsTable, userSettingsTable, paymentTransactionsTable, helperAvailabilityTable, communitiesTable, diasporaHubPledgesTable, pushSubscriptionsTable, mediaAssetsTable, exchangeSparksTable, niaConversationsTable, niaMemoriesTable } from "@workspace/db";
+import { db, usersTable, requestsTable, transactionsTable, scheduledPaymentsTable, userSettingsTable, paymentTransactionsTable, helperAvailabilityTable, diasporaHubPledgesTable, pushSubscriptionsTable, mediaAssetsTable, exchangeSparksTable, niaConversationsTable, niaMemoriesTable } from "@workspace/db";
 import { eq, and, or, sql, inArray } from "drizzle-orm";
 import {
   GetUserParams,
@@ -31,6 +31,7 @@ import { logger } from "../lib/logger";
 import { isIanaTimeZone } from "../lib/timezone";
 import { requestSelect } from "../lib/request-select";
 import {
+  decideVerifiedCommunityAssignment,
   getDefaultCommunityId,
   resolveCommunityFromFreshLocation,
 } from "../lib/community-pool";
@@ -1366,30 +1367,62 @@ router.put("/users/:id/settings", requireAuth, resolveMeParam, requireOwnership(
 // frontend callers and zero test coverage; removed rather than left as dead
 // code that could silently drift from the real one.
 
-// Self-service community picker — lets a user choose which community pool will
-// back their future requests. Community is validated to exist; null clears the
-// assignment back to the global/unassigned bucket.
+// Community assignment follows the member's verified location — it is NOT
+// a free self-service picker. The community determines which Community Pool
+// backs a member's requests, so accepting an arbitrary client-supplied id
+// (or a null clear) would let any account move itself into any county's
+// pool and defeat the location-derived assignment (registration + GPS ping).
+// The request-new flow calls this after geocoding its pin; the server now
+// re-resolves the community from the member's OWN stored coordinates and
+// applies the assignment only when the request matches that resolution.
 router.put("/users/me/community", requireAuth, async (req, res) => {
   const userId = req.authenticatedUserId as number;
   if (!userId) return res.status(401).json({ error: "Unauthorized" });
 
   const { community_id } = req.body as { community_id?: number | null };
-  if (community_id !== null && community_id !== undefined && typeof community_id !== "number") {
-    return res.status(400).json({ error: "community_id must be a number or null" });
+  if (community_id !== null && community_id !== undefined && (typeof community_id !== "number" || !Number.isInteger(community_id) || community_id <= 0)) {
+    return res.status(400).json({ error: "community_id must be a positive integer" });
+  }
+  if (community_id == null) {
+    return res.status(400).json({ error: "community_id cannot be cleared; your community follows your verified location" });
   }
 
-  if (typeof community_id === "number") {
-    const [exists] = await db
-      .select({ id: communitiesTable.id })
-      .from(communitiesTable)
-      .where(eq(communitiesTable.id, community_id))
-      .limit(1);
-    if (!exists) return res.status(400).json({ error: "No community with that id" });
+  const [user] = await db
+    .select({ id: usersTable.id, lat: usersTable.lat, lng: usersTable.lng, community_id: usersTable.community_id })
+    .from(usersTable)
+    .where(eq(usersTable.id, userId))
+    .limit(1);
+  if (!user) return res.status(404).json({ error: "User not found" });
+
+  const hasStoredLocation = user.lat != null && user.lng != null;
+  let resolvedCommunityId: number | null = null;
+  if (hasStoredLocation) {
+    try {
+      resolvedCommunityId = await resolveCommunityFromFreshLocation({
+        currentCommunityId: user.community_id ?? null,
+        lat: user.lat,
+        lng: user.lng,
+      });
+    } catch (err) {
+      // Geocoding unavailable: fail closed and keep the existing assignment,
+      // exactly like the location ping (L2).
+      logger.warn({ err, user_id: userId }, "community assignment geocoding unavailable — keeping existing assignment");
+      return res.status(503).json({ error: "Community could not be verified from your location right now" });
+    }
+  }
+
+  const decision = decideVerifiedCommunityAssignment({
+    requestedCommunityId: community_id,
+    resolvedCommunityId,
+    hasStoredLocation,
+  });
+  if (!decision.ok) {
+    return res.status(403).json({ error: "community_id does not match your verified location" });
   }
 
   const [updated] = await db
     .update(usersTable)
-    .set({ community_id: community_id ?? null, updated_at: new Date() })
+    .set({ community_id: resolvedCommunityId, updated_at: new Date() })
     .where(eq(usersTable.id, userId))
     .returning({ id: usersTable.id, community_id: usersTable.community_id });
 

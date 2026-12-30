@@ -278,6 +278,35 @@ export async function resolveCommunityFromFreshLocation(params: {
   return resolveCommunityIdForCoords(lat, lng, { createIfMissing: true });
 }
 
+export type CommunityAssignmentDecision =
+  | { ok: true }
+  | { ok: false; reason: "clear_not_allowed" | "location_unverified" | "community_mismatch" };
+
+/**
+ * Decide whether a client-requested community assignment may be applied.
+ *
+ * A community determines which Community Pool backs a member's requests, so
+ * it must follow the member's verified location — never a free client pick.
+ * The only acceptable request is the community the server itself resolved
+ * from the member's stored coordinates. Clearing the assignment is not a
+ * client operation: like the location ping, a member keeps their assignment
+ * until a verified county change moves them.
+ */
+export function decideVerifiedCommunityAssignment(params: {
+  requestedCommunityId: number | null | undefined;
+  resolvedCommunityId: number | null;
+  hasStoredLocation: boolean;
+}): CommunityAssignmentDecision {
+  if (params.requestedCommunityId == null) return { ok: false, reason: "clear_not_allowed" };
+  if (!params.hasStoredLocation || params.resolvedCommunityId == null) {
+    return { ok: false, reason: "location_unverified" };
+  }
+  if (params.requestedCommunityId !== params.resolvedCommunityId) {
+    return { ok: false, reason: "community_mismatch" };
+  }
+  return { ok: true };
+}
+
 /**
  * Compute the guaranteed minimum for a completed task.
  *

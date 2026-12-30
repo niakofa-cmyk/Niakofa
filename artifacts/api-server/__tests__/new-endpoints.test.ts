@@ -188,6 +188,14 @@ jest.unstable_mockModule("../src/lib/community-pool.js", () => ({
   resolveHelperClaimScope:   jest.fn().mockResolvedValue({ ok: true }),
   isUnresolvedCommunityAssignment: jest.fn().mockReturnValue(true),
   resolveCommunityFromFreshLocation: jest.fn().mockResolvedValue(null),
+  decideVerifiedCommunityAssignment: jest.fn((p: { requestedCommunityId?: number | null; resolvedCommunityId: number | null; hasStoredLocation: boolean }) =>
+    p.requestedCommunityId == null
+      ? { ok: false, reason: "clear_not_allowed" }
+      : !p.hasStoredLocation || p.resolvedCommunityId == null
+        ? { ok: false, reason: "location_unverified" }
+        : p.requestedCommunityId !== p.resolvedCommunityId
+          ? { ok: false, reason: "community_mismatch" }
+          : { ok: true }),
   recordPoolContribution:    jest.fn().mockResolvedValue(undefined),
   processPendingMinimums:    jest.fn().mockResolvedValue(0),
   getLowBalanceThreshold:    jest.fn().mockResolvedValue(25),
