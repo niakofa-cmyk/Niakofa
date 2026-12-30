@@ -59,6 +59,7 @@ import { recordContentModerationEvent } from "../lib/content-moderation-audit";
 import { blockedRequestDiscoveryExclusion, isBlockedBetween, requestChatCounterpartId } from "../lib/user-blocks";
 import { validateRequestCreateFields } from "../lib/request-create-validation";
 import { resolvePifAmounts } from "../lib/request-pif-amounts";
+import { classifyTipKeyReuse, isValidTipOperationKey } from "../lib/tip-idempotency";
 import Stripe from "stripe";
 import type { repaymentPlansTable as RepaymentPlansTable } from "@workspace/db";
 import { deleteAsset, putAsset, streamOrRedirectAsset } from "../lib/storage";
@@ -2716,11 +2717,40 @@ router.post("/requests/:id/tip-wallet", requireAuth, requireApproved, async (req
   const callerId  = req.authenticatedUserId!;
   if (isNaN(requestId)) return res.status(400).json({ error: "Invalid id" });
 
+  // Retry safety: a wallet tip moves balance with no natural state guard, so
+  // an unkeyed client retry after a timeout would debit/credit twice. Clients
+  // may send an Idempotency-Key (same contract as /complete); the key is
+  // stored on the tip ledger rows, whose (user_id, idempotency_key) unique
+  // index backstops concurrent duplicates.
+  const tipOperationKey = String(req.header("Idempotency-Key") ?? "").trim();
+  if (!isValidTipOperationKey(tipOperationKey)) {
+    return res.status(400).json({ error: "Idempotency-Key must be 128 characters or fewer." });
+  }
+
   const tipParsed = TipWalletBody.safeParse(req.body);
   if (!tipParsed.success) {
     return res.status(400).json({ error: "tip_amount_cents must be a whole number of cents between 50 (¢) and 10 000 (= $100)" });
   }
   const { tip_amount_cents } = tipParsed.data;
+
+  if (tipOperationKey) {
+    const [storedTip] = await db
+      .select({ request_id: transactionsTable.request_id, amount: transactionsTable.amount })
+      .from(transactionsTable)
+      .where(and(
+        eq(transactionsTable.user_id, callerId),
+        eq(transactionsTable.type, "tip_sent"),
+        eq(transactionsTable.idempotency_key, tipOperationKey),
+      ))
+      .limit(1);
+    const decision = classifyTipKeyReuse(storedTip, requestId, tip_amount_cents);
+    if (decision === "replay") {
+      return res.json({ ok: true, tip_amount_cents, request_id: requestId, idempotent_replay: true });
+    }
+    if (decision === "conflict") {
+      return res.status(409).json({ error: "This tip key was already used for another tip." });
+    }
+  }
 
   const [request] = await db.select({
     requester_id: requestsTable.requester_id,
@@ -2768,13 +2798,21 @@ router.post("/requests/:id/tip-wallet", requireAuth, requireApproved, async (req
       .where(eq(usersTable.id, request.helper_id!));
 
     await tx.insert(transactionsTable).values([
-      { user_id: callerId,           type: "tip_sent",     amount: -tipDollars, description: `Tip to helper for request #${requestId}`, request_id: requestId },
-      { user_id: request.helper_id!, type: "tip_received", amount:  tipDollars, description: `Tip from requester for request #${requestId}`, request_id: requestId },
+      { user_id: callerId,           type: "tip_sent",     amount: -tipDollars, description: `Tip to helper for request #${requestId}`, request_id: requestId, idempotency_key: tipOperationKey || null },
+      { user_id: request.helper_id!, type: "tip_received", amount:  tipDollars, description: `Tip from requester for request #${requestId}`, request_id: requestId, idempotency_key: tipOperationKey || null },
     ]);
-  }).catch((err: Error & { code?: string; status?: number }) => {
+  }).catch((err: Error & { code?: string; status?: number; cause?: { code?: string } }) => {
     if (err.code === "insufficient_balance") {
       txFailed = true;
       return res.status(402).json({ error: err.message, code: err.code });
+    }
+    // A concurrent duplicate with the same key lost the unique-index race:
+    // the winning transaction already moved the money, so answer as a replay
+    // instead of surfacing a 500 the client would retry into a second tip.
+    const pgCode = err.code ?? err.cause?.code;
+    if (tipOperationKey && (pgCode === "23505" || err.message.includes("transactions_user_id_idempotency_key_idx"))) {
+      txFailed = true;
+      return res.json({ ok: true, tip_amount_cents, request_id: requestId, idempotent_replay: true });
     }
     throw err;
   });
