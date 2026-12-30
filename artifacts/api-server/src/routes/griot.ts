@@ -31,6 +31,7 @@ import { recordPoolContribution, processPendingMinimums, getHubReservedBalance }
 import { buildPresenceSnapshot, LIVE_PRESENCE_WINDOW_MS } from "../lib/diasporaPresence";
 import { ProposeHubSchema } from "../lib/diasporaHubProposalSchema";
 import { HubPledgeBody } from "../lib/money-amounts";
+import { serializeGriotStoryForViewer, serializeGriotStoryPublic } from "../lib/griot-story-public";
 
 // Same graceful-degradation pattern as pool.ts / wallet.ts / stripe.ts —
 // pledges work in dev mode without a Stripe key, but real charges require it.
@@ -115,7 +116,8 @@ router.get("/griot/stories", generalApiLimiter, async (req, res) => {
     .limit(limit)
     .offset(offset);
 
-  res.json({ stories, limit, offset });
+  // Unauthenticated feed: never expose exact author location or author_id.
+  res.json({ stories: stories.map((s) => serializeGriotStoryPublic(s)), limit, offset });
 });
 
 // ── GET /griot/stories/mine — caller's own stories ─────────────────────────
@@ -260,7 +262,7 @@ router.get("/griot/stories/:id", generalApiLimiter, async (req, res) => {
     .from(storyTranslationsTable)
     .where(eq(storyTranslationsTable.story_id, id));
 
-  res.json({ story, translations });
+  res.json({ story: serializeGriotStoryForViewer(story, callerId ?? null, isAdmin), translations });
 });
 
 // ── PATCH /griot/stories/:id — update (author only) ───────────────────────
