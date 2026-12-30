@@ -24,6 +24,26 @@ export interface PoolTopUpInput {
   effectivePaid: number;
   /** The guaranteed minimum for this request, in dollars. */
   minimum: number;
+  /**
+   * Immediate Pay Now only: dollars of funding actually CONFIRMED for
+   * this request — completed payment transactions (state "completed",
+   * set only by the signed payment_intent.succeeded webhook) plus
+   * approved government funding allocations, mirroring the funding gate
+   * in lib/payout-service.ts. When provided, both the requester's
+   * payment and the amount counted toward the minimum are clamped to
+   * it: a committed-but-unpaid amount is not money the pool may match.
+   *
+   * This matters because emergency Pay Now requests are exempt from the
+   * pending_payment hold and broadcast before checkout (life-safety
+   * never waits on payment) — without this clamp, completing an unpaid
+   * $15 emergency request against a $30 minimum paid/queued a $15 pool
+   * top-up of real money against $0 received (payment-panel finding,
+   * 2026-12-30). Omit (undefined) only in contexts that cannot know the
+   * funding state; the completion path always passes it for immediate
+   * requests. Pay It Forward ignores it: the pool fronting the pledge
+   * is that flow's design, repaid by the requester later.
+   */
+  confirmedFunded?: number | null;
 }
 
 function roundMoney(n: number): number {
@@ -36,8 +56,21 @@ function roundMoney(n: number): number {
  * the gap below the minimum, never more than 1x the requester's payment.
  */
 export function computeGuaranteedMinimumTopUp(input: PoolTopUpInput): number {
-  const { paymentType, requesterPaid, effectivePaid, minimum } = input;
+  const { paymentType, minimum } = input;
+  let { requesterPaid, effectivePaid } = input;
   if (!(minimum > 0)) return 0;
+  // Immediate Pay Now: only confirmed funding counts as paid — see
+  // confirmedFunded above. An unpaid emergency request therefore gets
+  // no top-up and queues nothing, exactly like a $0 request.
+  if (
+    paymentType === "immediate" &&
+    input.confirmedFunded !== undefined &&
+    input.confirmedFunded !== null
+  ) {
+    const funded = Math.max(0, input.confirmedFunded);
+    requesterPaid = Math.min(requesterPaid ?? 0, funded);
+    effectivePaid = Math.min(effectivePaid, funded);
+  }
   const gap = roundMoney(minimum - effectivePaid);
   if (gap <= 0) return 0;
   // Paid requests only: immediate Pay Now, or Pay It Forward with an

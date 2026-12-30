@@ -61,3 +61,38 @@ describe("computeQueuedPendingMinimumOwed (insufficient-pool queue honors the sa
     expect(computeQueuedPendingMinimumOwed({ paymentType: "pay_it_forward", requesterPaid: 0, effectivePaid: 0, minimum: 30 })).toBe(0);
   });
 });
+
+describe("immediate top-up requires confirmed funding (emergency Pay Now bypass)", () => {
+  // Payment-panel regression case (2026-12-30): emergency Pay Now
+  // requests skip the pending_payment hold and broadcast before
+  // checkout. A $15 emergency request that was never paid, completed
+  // against a $30 minimum, previously paid/queued a $15 pool top-up
+  // because the completion path counted the committed amount as paid.
+  it("pays and queues nothing when no payment was ever confirmed", () => {
+    const input = { paymentType: "immediate", requesterPaid: 15, effectivePaid: 15, minimum: 30, confirmedFunded: 0 };
+    expect(computeGuaranteedMinimumTopUp(input)).toBe(0);
+    expect(computeQueuedPendingMinimumOwed(input)).toBe(0);
+  });
+
+  it("pays the usual capped top-up once the full amount is confirmed", () => {
+    expect(computeGuaranteedMinimumTopUp({ paymentType: "immediate", requesterPaid: 15, effectivePaid: 15, minimum: 30, confirmedFunded: 15 })).toBe(15);
+  });
+
+  it("clamps both the counted payment and the 1x cap to partial confirmed funding", () => {
+    // $10 of a $15 commitment confirmed (e.g. partial government
+    // funding): only $10 counts toward the floor and the pool matches
+    // at most that $10, so the top-up is min($30 - $10, $10) = $10.
+    expect(computeGuaranteedMinimumTopUp({ paymentType: "immediate", requesterPaid: 15, effectivePaid: 15, minimum: 30, confirmedFunded: 10 })).toBe(10);
+  });
+
+  it("clamps confirmed funding above the commitment down to the commitment", () => {
+    // Funding confirmed beyond the committed amount (e.g. an extra
+    // government allocation) does not inflate the requester's payment:
+    // the top-up stays the usual min($30 - $15, $15) = $15.
+    expect(computeGuaranteedMinimumTopUp({ paymentType: "immediate", requesterPaid: 15, effectivePaid: 15, minimum: 30, confirmedFunded: 28 })).toBe(15);
+  });
+
+  it("ignores confirmedFunded for pay_it_forward (the pool front is that flow's design)", () => {
+    expect(computeGuaranteedMinimumTopUp({ paymentType: "pay_it_forward", requesterPaid: 8, effectivePaid: 8, minimum: 30, confirmedFunded: 0 })).toBe(8);
+  });
+});
