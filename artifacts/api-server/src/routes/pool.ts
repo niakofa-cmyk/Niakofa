@@ -176,7 +176,8 @@ router.get("/pool/stats", generalApiLimiter, async (_req, res) => {
 
 /**
  * GET /pool/ledger — recent pool activity (public transparency feed).
- * Sponsor first names shown for contributions; helpers stay anonymous.
+ * No person is named on this unauthenticated feed; sponsor first names
+ * appear only on the approved-member feed (/pool/my-ledger).
  * Explicitly rate-limited: public ledger feed can be expensive at high limit.
  */
 router.get("/pool/ledger", generalApiLimiter, async (req, res) => {
@@ -214,7 +215,9 @@ router.get("/pool/ledger", generalApiLimiter, async (req, res) => {
       .orderBy(desc(communityPoolLedgerTable.created_at))
       .limit(limit);
 
-    res.json({ entries: rows.map(toPublicPoolLedgerEntry) });
+    // Unauthenticated audience: never name a sponsor (see
+    // lib/pool-ledger-public.ts) — aggregate transparency only.
+    res.json({ entries: rows.map((row) => toPublicPoolLedgerEntry(row)) });
   } catch (err) {
     logger.error({ err }, "Failed to load pool ledger");
     res.status(500).json({ error: "Failed to load pool ledger" });
@@ -374,7 +377,11 @@ router.get("/pool/my-ledger", requireAuth, requireApproved, async (req, res) => 
       .where(eq(communityPoolLedgerTable.community_id, member.community_id))
       .orderBy(desc(communityPoolLedgerTable.created_at))
       .limit(limit);
-    return res.json({ entries: rows.map(toPublicPoolLedgerEntry) });
+    // Approved-member audience: sponsor first names stay, honoring the
+    // anonymous-giving toggle inside the serializer.
+    return res.json({
+      entries: rows.map((row) => toPublicPoolLedgerEntry(row, { includeSponsorName: true })),
+    });
   } catch (err) {
     logger.error({ err }, "Failed to load member Community Pool ledger");
     return res.status(500).json({ error: "Failed to load your Community Pool activity" });

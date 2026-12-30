@@ -35,13 +35,28 @@ describe("toPublicPoolLedgerEntry", () => {
   });
 
   it("names only sponsors, by first name, with a generic description", () => {
+    const entry = toPublicPoolLedgerEntry(
+      {
+        ...base,
+        entry_type: "sponsor_contribution",
+        amount: 25,
+        user_name: "Sam Sponsor",
+      },
+      { includeSponsorName: true },
+    );
+    expect(entry.display_name).toBe("Sam");
+    expect(entry.description).toBe("Community contribution received");
+  });
+
+  it("never names a sponsor on the unauthenticated public feed", () => {
     const entry = toPublicPoolLedgerEntry({
       ...base,
       entry_type: "sponsor_contribution",
       amount: 25,
       user_name: "Sam Sponsor",
-    });
-    expect(entry.display_name).toBe("Sam");
+    }) as Record<string, unknown>;
+    expect(entry.display_name).toBeNull();
+    expect(JSON.stringify(entry)).not.toContain("Sam");
     expect(entry.description).toBe("Community contribution received");
   });
 });
@@ -63,7 +78,7 @@ describe("toPublicPoolLedgerEntry anonymous giving", () => {
       settlement_status: null,
       available_on: null,
       paid_out_at: null,
-    });
+    }, { includeSponsorName: true });
     expect(entry.display_name).toBe("Anonymous");
     expect(JSON.stringify(entry)).not.toContain("Sam");
   });

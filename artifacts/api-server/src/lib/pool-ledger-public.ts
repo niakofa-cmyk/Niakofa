@@ -37,17 +37,35 @@ const ENTRY_LABELS: Record<string, string> = {
   adjustment: "Pool balance adjustment",
 };
 
-export function toPublicPoolLedgerEntry(row: PoolLedgerPublicRow) {
+export interface PublicPoolLedgerOptions {
+  /**
+   * Name sponsors (first name only) for an authenticated, approved-member
+   * audience. The unauthenticated public feed must never name a person:
+   * a sponsor's first name was exposed internet-wide even though the only
+   * opt-out was the "Anonymous giving" settings toggle, and no client of
+   * the public feed renders the name. Members of the sponsor's own
+   * community keep the first-name transparency the feed was built for.
+   */
+  includeSponsorName?: boolean;
+}
+
+export function toPublicPoolLedgerEntry(
+  row: PoolLedgerPublicRow,
+  options: PublicPoolLedgerOptions = {},
+) {
   return {
     id: row.id,
     entry_type: row.entry_type,
     amount: row.amount,
-    // Only sponsors are named (first name) — helper payouts stay anonymous.
-    // A sponsor who turned on "Anonymous giving" ("Niakofa contributions
-    // appear as anonymous") must not be named on this public feed either;
-    // the leaderboard already honors the toggle, this feed did not.
+    // Only sponsors are named (first name), and only to approved members —
+    // helper payouts stay anonymous. A sponsor who turned on "Anonymous
+    // giving" ("Niakofa contributions appear as anonymous") must not be
+    // named on the member feed either; the leaderboard already honors the
+    // toggle, this feed did not.
     display_name:
-      row.entry_type === "sponsor_contribution" && row.user_name
+      options.includeSponsorName &&
+      row.entry_type === "sponsor_contribution" &&
+      row.user_name
         ? row.anonymous_giving
           ? "Anonymous"
           : row.user_name.split(" ")[0]
