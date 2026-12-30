@@ -1293,6 +1293,7 @@ export default function LoginScreen() {
 
             <p className="text-sm text-white/85 mt-2 text-center">
               Help Today. Pay It Forward Tomorrow.
+              <span className="block text-xs text-white/75 mt-1">Neighbors who trust each other.</span>
             </p>
           </div>
         </motion.div>

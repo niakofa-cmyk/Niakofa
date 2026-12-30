@@ -51,7 +51,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 const PAGES: Record<string, { title: string; intro: string; body: React.ReactNode }> = {
   about: {
     title: "About Niakofa",
-    intro: "Help Today. Pay It Forward Tomorrow. Niakofa is a community mutual-aid platform where neighbors help neighbors — solidarity, not charity.",
+    intro: "Help Today. Pay It Forward Tomorrow. Niakofa is neighbors who trust each other — a community mutual-aid platform where neighbors help neighbors, solidarity, not charity.",
     body: (
       <>
         <Section title="How it works">

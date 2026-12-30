@@ -60,6 +60,14 @@ test("terms/privacy share one copy source between modal and public pages", () =>
   assert.match(legal, /Last updated: July 2026/);
 });
 
+test("canonical framing leads the login tagline and the How It Works intro", () => {
+  // Owner framing locked 2026-12-30: "neighbors who trust each other" is
+  // the plain-language framing, placed on the login tagline and as the
+  // lead of How It Works (which shares the About page intro/body).
+  assert.match(login, /Neighbors who trust each other\./, "login tagline carries the framing");
+  assert.match(pages, /Niakofa is neighbors who trust each other/, "How It Works lead carries the framing");
+});
+
 test("public copy makes no monitoring or response-time promises", () => {
   assert.doesNotMatch(pages, /within 24 hours|respond within|monitored|guarantee[sd]? (a )?response/i);
   assert.match(pages, /not an emergency service/);
