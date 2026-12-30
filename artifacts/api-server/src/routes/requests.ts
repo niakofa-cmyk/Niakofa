@@ -5,7 +5,7 @@ import { requireAuth, requireApproved } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/authz";
 import { isActiveApprovedAdmin } from "../lib/admin-standing";
 import { logHandledFailure } from "../lib/handled-failure";
-import { db, requestsTable, usersTable, transactionsTable, stripeAccountsTable, paymentTransactionsTable, requestHelpersTable, userSettingsTable, businessesTable, businessMembersTable, systemSettingsTable, communityPoolLedgerTable, ratingsTable, hubCommunityLeadersTable, chatMessagesTable, reportsTable } from "@workspace/db";
+import { db, requestsTable, usersTable, transactionsTable, stripeAccountsTable, paymentTransactionsTable, governmentRequestFundingTable, requestHelpersTable, userSettingsTable, businessesTable, businessMembersTable, systemSettingsTable, communityPoolLedgerTable, ratingsTable, hubCommunityLeadersTable, chatMessagesTable, reportsTable } from "@workspace/db";
 import { scheduledPaymentsTable, mediaAssetsTable, requestMessageAttachmentsTable } from "@workspace/db/schema";
 import { eq, and, isNull, sql, inArray, desc, or, isNotNull } from "drizzle-orm";
 import {
@@ -2451,6 +2451,49 @@ router.post("/requests/:id/complete", requireAuth, requireApproved, async (req, 
       // Pass helperId so the tenure-tier wage multiplier (1.0–1.2×) is applied.
       // anchor-tier helpers (50+ helps, 97+ trust) earn 20% more from the pool.
       const minimum = await getGuaranteedMinimum(request.estimated_hours, helperId);
+
+      // Immediate Pay Now funding confirmation (payment-panel finding,
+      // 2026-12-30): emergency requests are exempt from the
+      // pending_payment hold and broadcast before checkout, so the
+      // committed amount on the request row does NOT prove the platform
+      // was ever paid. The pool may only match money actually confirmed
+      // — completed payment transactions (state set only by the signed
+      // payment_intent.succeeded webhook) plus approved government
+      // funding, mirroring the funding gate in lib/payout-service.ts
+      // that already guards the Stripe transfer itself. An unpaid
+      // emergency completion therefore pays/queues no top-up.
+      let confirmedFunded: number | undefined;
+      if (request.payment_type === "immediate") {
+        const [paidRows, fundingRows] = await Promise.all([
+          db
+            .select({ amount: paymentTransactionsTable.amount })
+            .from(paymentTransactionsTable)
+            .where(and(
+              eq(paymentTransactionsTable.request_id, request.id),
+              eq(paymentTransactionsTable.requester_id, request.requester_id),
+              eq(paymentTransactionsTable.payment_type, "immediate"),
+              eq(paymentTransactionsTable.state, "completed"),
+            )),
+          db
+            .select({ amount: governmentRequestFundingTable.amount })
+            .from(governmentRequestFundingTable)
+            .where(and(
+              eq(governmentRequestFundingTable.request_id, request.id),
+              eq(governmentRequestFundingTable.status, "approved"),
+            )),
+        ]);
+        confirmedFunded = roundMoney(
+          paidRows.reduce((sum, row) => sum + row.amount, 0) +
+          fundingRows.reduce((sum, row) => sum + Number(row.amount), 0),
+        );
+        if (confirmedFunded < pledge) {
+          logger.warn(
+            { request_id: request.id, helper_id: helperId, pledged: pledge, confirmed_funded: confirmedFunded },
+            "Guaranteed-minimum top-up limited to confirmed funding — Pay Now payment not fully confirmed (emergency requests broadcast before checkout)",
+          );
+        }
+      }
+
       // Payout policy P2 (adopted 2026-12-30): the top-up is capped at 1x
       // what the requester paid and attaches to paid requests only —
       // goodwill / zero-pledge requests get no top-up from this path (the
@@ -2461,6 +2504,7 @@ router.post("/requests/:id/complete", requireAuth, requireApproved, async (req, 
         requesterPaid: pledge,
         effectivePaid,
         minimum,
+        confirmedFunded,
       });
       if (topUp > 0) {
         const minOutcome = await payHelperFromPool({
@@ -2495,6 +2539,7 @@ router.post("/requests/:id/complete", requireAuth, requireApproved, async (req, 
             requesterPaid: pledge,
             effectivePaid,
             minimum,
+            confirmedFunded,
           });
           await queuePendingMinimum({
             requestId: request.id,

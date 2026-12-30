@@ -87,6 +87,7 @@ jest.unstable_mockModule("@workspace/db", () => {
     mediaUploadChunksTable: { id: "id", media_asset_id: "media_asset_id", byte_offset: "byte_offset", byte_length: "byte_length", sha256: "sha256", object_key: "object_key", created_at: "created_at" },
     requestMessageAttachmentsTable: { id: "id", message_id: "message_id", media_asset_id: "media_asset_id", storage_key: "storage_key", mime_type: "mime_type" },
     paymentTransactionsTable: { id: "id", request_id: "request_id", state: "state" },
+    governmentRequestFundingTable: { id: "id", request_id: "request_id", status: "status", amount: "amount" },
     scheduledPaymentsTable: { id: "id", user_id: "user_id" },
     walletCashoutsTable: { id: "id", user_id: "user_id" },
     transactionsTable: { id: "id", user_id: "user_id" },
