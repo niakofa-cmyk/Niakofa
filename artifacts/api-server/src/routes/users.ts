@@ -48,9 +48,7 @@ import {
   generatePasswordResetCode,
   hashPasswordResetCode,
   passwordResetCodeMatches,
-  recordResetCodeFailure,
-  resetCodeAttemptsExhausted,
-  clearResetCodeAttempts,
+  resetCodeAttemptsReached,
 } from "../lib/password-reset-code";
 import { accountHasPasswordHash, invalidLoginFailure, INVALID_LOGIN_STATUS } from "../lib/login-failure";
 import { deriveCityFromCoords } from "../lib/registration-location";
@@ -71,6 +69,7 @@ type SensitiveUserFields = {
   password_hash?: unknown;
   password_reset_code?: unknown;
   password_reset_expires_at?: unknown;
+  password_reset_attempts?: unknown;
   google_id?: unknown;
   is_disposable_test_account?: unknown;
 };
@@ -80,6 +79,7 @@ function stripSensitiveUserFields<T extends SensitiveUserFields>(user: T) {
     password_hash: _passwordHash,
     password_reset_code: _passwordResetCode,
     password_reset_expires_at: _passwordResetExpiresAt,
+    password_reset_attempts: _passwordResetAttempts,
     google_id: _googleId,
     is_disposable_test_account: _disposableTestAccount,
     ...safeUser
@@ -394,9 +394,10 @@ router.post(["/users/request-password-reset", "/users/forgot-password"], authLim
     // lib/password-reset-code) — the plaintext travels only in the email.
     const code = generatePasswordResetCode();
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
-    clearResetCodeAttempts(user.id); // a fresh code gets a fresh attempt budget
     await db.update(usersTable)
-      .set({ password_reset_code: hashPasswordResetCode(code), password_reset_expires_at: expiresAt })
+      // A fresh code gets a fresh attempt budget (persistent counter,
+      // migration 0209 — survives API restarts, unlike the old Map).
+      .set({ password_reset_code: hashPasswordResetCode(code), password_reset_expires_at: expiresAt, password_reset_attempts: 0 })
       .where(eq(usersTable.id, user.id));
 
     const smtpConfigured = Boolean(process.env["SMTP_USER"]);
@@ -477,22 +478,28 @@ router.post(["/users/set-initial-password", "/users/reset-password"], authLimite
     // Per-code attempt cap: after MAX_RESET_CODE_ATTEMPTS wrong guesses
     // the stored code is burned, so a distributed attacker cannot grind
     // the 6-digit space against one emailed code — they must trigger a
-    // new email (visible to the account owner) and start over.
+    // new email (visible to the account owner) and start over. The
+    // counter is the persistent users.password_reset_attempts column,
+    // incremented atomically here so concurrent guesses (and API
+    // restarts/redeploys) cannot reset or skip the budget.
     if (user.password_reset_code) {
-      recordResetCodeFailure(user.id);
-    }
-    if (user.password_reset_code && resetCodeAttemptsExhausted(user.id)) {
-      clearResetCodeAttempts(user.id);
-      await db.update(usersTable)
-        .set({ password_reset_code: null, password_reset_expires_at: null })
-        .where(eq(usersTable.id, user.id));
+      const [attemptRow] = await db.update(usersTable)
+        .set({ password_reset_attempts: sql`${usersTable.password_reset_attempts} + 1` })
+        .where(eq(usersTable.id, user.id))
+        .returning({ password_reset_attempts: usersTable.password_reset_attempts });
+      if (attemptRow && resetCodeAttemptsReached(attemptRow.password_reset_attempts)) {
+        await db.update(usersTable)
+          .set({ password_reset_code: null, password_reset_expires_at: null, password_reset_attempts: 0 })
+          .where(eq(usersTable.id, user.id));
+      }
     }
     return res.status(RESET_FAIL.status).json(RESET_FAIL.body);
   }
   if (!user.password_reset_expires_at || user.password_reset_expires_at.getTime() < Date.now()) {
     return res.status(RESET_FAIL.status).json(RESET_FAIL.body);
   }
-  clearResetCodeAttempts(user.id); // verified — reset the guess budget
+  // Verified — the guess budget is reset by the updates below, which
+  // zero password_reset_attempts on both the consume and burn paths.
 
   // Standing check before any mutation or token issuance, mirroring login
   // and Google sign-in: this endpoint mints a fresh session token, so
@@ -506,7 +513,7 @@ router.post(["/users/set-initial-password", "/users/reset-password"], authLimite
       || (user.trust_score !== null && user.trust_score <= -1)
       || user.deletion_status !== "active") {
     await db.update(usersTable)
-      .set({ password_reset_code: null, password_reset_expires_at: null })
+      .set({ password_reset_code: null, password_reset_expires_at: null, password_reset_attempts: 0 })
       .where(eq(usersTable.id, user.id));
     return res.status(403).json({
       error: "Your account has been suspended. Please contact support@niakofa.com.",
@@ -520,6 +527,7 @@ router.post(["/users/set-initial-password", "/users/reset-password"], authLimite
       password_hash,
       password_reset_code: null,
       password_reset_expires_at: null,
+      password_reset_attempts: 0,
       token_version: sql`${usersTable.token_version} + 1`,
     })
     .where(eq(usersTable.id, user.id))
@@ -1555,6 +1563,7 @@ async function anonymizeAccount(userId: number): Promise<AccountDeletionResult> 
         password_hash: null,
         password_reset_code: null,
         password_reset_expires_at: null,
+        password_reset_attempts: 0,
         google_id: null,
         oauth_provider: null,
         is_helper: false,

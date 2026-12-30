@@ -63,6 +63,11 @@ export const usersTable = pgTable("users", {
   // Password reset / legacy-account password setup (migration 0021)
   password_reset_code: text("password_reset_code"),
   password_reset_expires_at: timestamp("password_reset_expires_at", { withTimezone: true }),
+  // Failed verification attempts against the live reset code (migration
+  // 0209). Persistent replacement for the old in-memory counter: the
+  // guess budget must survive API restarts/redeploys. Reset to 0 when a
+  // code is issued, consumed, or burned at MAX_RESET_CODE_ATTEMPTS.
+  password_reset_attempts: integer("password_reset_attempts").notNull().default(0),
   // Background check provider ID (migration 0033)
   background_check_id: text("background_check_id"),
   // Liability / ToS waiver (migration 0033)

@@ -32,9 +32,14 @@ import { createHash, createHmac, randomInt, timingSafeEqual } from "node:crypto"
  *    the route burns the stored code so guessing must start over with
  *    a fresh emailed code.
  *
- * The attempt counter is in-memory, mirroring the per-account login
- * lockout in routes/users.ts (single-instance today; swap for Redis
- * INCR+EXPIRE if the API ever runs multi-instance).
+ * The attempt counter is persistent: it lives in
+ * users.password_reset_attempts (migration 0209), incremented
+ * atomically by the verify route. It used to be an in-memory Map in
+ * this module, which reset every live code's guess budget to zero on
+ * any API restart or redeploy — a distributed attacker could regain
+ * fresh guesses against the same emailed code just by waiting for (or
+ * triggering) a restart. The helpers below are pure functions over the
+ * stored count so the route owns the single atomic UPDATE.
  */
 
 export const RESET_CODE_HASH_PREFIX = "sha256:";
@@ -110,22 +115,14 @@ export function passwordResetCodeMatches(
   return constantTimeEqual(stored, code);
 }
 
-// ── Per-user failed-attempt cap ─────────────────────────────────────────────
+// ── Per-code failed-attempt cap (persistent, users.password_reset_attempts) ──
 
-const failedAttempts = new Map<number, number>();
-
-/** Record one failed verification for `userId`; returns the new count. */
-export function recordResetCodeFailure(userId: number): number {
-  const next = (failedAttempts.get(userId) ?? 0) + 1;
-  failedAttempts.set(userId, next);
-  return next;
+/** The count after one more failed verification against the live code. */
+export function incrementedResetCodeAttempts(current: number): number {
+  return (Number.isFinite(current) && current > 0 ? Math.floor(current) : 0) + 1;
 }
 
-export function resetCodeAttemptsExhausted(userId: number): boolean {
-  return (failedAttempts.get(userId) ?? 0) >= MAX_RESET_CODE_ATTEMPTS;
-}
-
-/** Clear the counter when a code is consumed, burned, or re-issued. */
-export function clearResetCodeAttempts(userId: number): void {
-  failedAttempts.delete(userId);
+/** True once the stored count reaches the cap — the route burns the code. */
+export function resetCodeAttemptsReached(attempts: number): boolean {
+  return attempts >= MAX_RESET_CODE_ATTEMPTS;
 }
