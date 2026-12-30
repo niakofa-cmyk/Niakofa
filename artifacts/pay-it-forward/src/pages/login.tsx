@@ -305,20 +305,23 @@ function HelperProfileForm({
   );
 }
 
-// ── Spirit-animal orbit — living light animals circling the hero orb ────────
+// ── Spirit-animal orbit — living light animals circling the center orb ─────
 // The redesign artwork is a flat image with the animals baked in, so the
 // login adds its own animated layer: simple elegant silhouettes in Mist
-// light, traveling a slow elliptical orbit (48s loop) around the orb zone.
-// Depth is faked with scale/opacity — small and dim on the far leg, large
-// and bright on the near leg — and each animal trails two fading echoes as
-// light-wakes. Only transform/opacity animate (the glow is a static
-// drop-shadow), so the layer stays cheap. It is rendered only when the
-// user has not requested reduced motion and the device is not low-end, and
-// it pauses while the document is hidden.
+// light, traveling a slow elliptical orbit (48s loop) around the living
+// center orb (LoginCenterOrb) — the same role the original logo's satellite
+// dots played, at village scale. Depth is faked with scale/opacity — small
+// and dim on the far leg, large and bright on the near leg — and each
+// animal trails two fading echoes as light-wakes. Only transform/opacity
+// animate (the glow is a static drop-shadow), so the layer stays cheap. It
+// is rendered only when the user has not requested reduced motion and the
+// device is not low-end, and it pauses while the document is hidden. The
+// layer fills the orb stage, so orbiters are centered on the orb itself
+// (left 50% / top 50%).
 
 const SPIRIT_ORBIT_DURATION_S = 48;
-const SPIRIT_ORBIT_RX = 132;
-const SPIRIT_ORBIT_RY = 146;
+const SPIRIT_ORBIT_RX = 118;
+const SPIRIT_ORBIT_RY = 128;
 const SPIRIT_ORBIT_POINTS = 16;
 
 type SpiritAnimalDef = {
@@ -457,7 +460,7 @@ function SpiritOrbiter({ animal, trail }: { animal: SpiritAnimalDef; trail: 0 | 
       className="absolute text-[#7EBFD9]"
       style={{
         left: "50%",
-        top: "38%",
+        top: "50%",
         width: animal.size,
         height: animal.size,
         marginLeft: -animal.size / 2,
@@ -498,6 +501,144 @@ function LoginSpiritAnimals() {
           <SpiritOrbiter animal={animal} trail={0} />
         </span>
       ))}
+    </div>
+  );
+}
+
+// ── Village backdrop — the Global Village IS the login screen ───────────────
+// The village-only artwork (no orb, no animals, no moon — open night sky
+// over the village, fire circle, and river) covers the full viewport, edge
+// to edge, behind every login flow. A River Navy scrim keeps foreground
+// text and controls legible (stronger at the top and bottom, where the
+// form and footer sit) while the village stays present, never framed.
+
+function LoginVillageBackdrop() {
+  return (
+    <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden bg-[#0A1C2E]">
+      <img
+        src="/brand/login-village-1200.webp"
+        srcSet="/brand/login-village-800.webp 800w, /brand/login-village-1200.webp 1200w, /brand/login-village-1600.webp 1600w"
+        sizes="100vw"
+        alt=""
+        className="absolute inset-0 h-full w-full object-cover object-bottom"
+        loading="eager"
+        decoding="async"
+      />
+      {/* River Navy scrim — legibility for the form, toggle, and footer */}
+      <div className="absolute inset-0 bg-gradient-to-b from-[#0A1C2E]/80 via-[#0A1C2E]/45 to-[#0A1C2E]/88" />
+      {/* Soft vignette — deepens the edges so the center column reads first */}
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            "radial-gradient(ellipse 95% 70% at 50% 42%, rgba(10,28,46,0) 55%, rgba(10,28,46,0.42) 100%)",
+        }}
+      />
+    </div>
+  );
+}
+
+// ── The living center orb — the reflection orb, dead center, alive ──────────
+// Replaces the original centered orb in its original position (centered
+// above the form). It is NOT a picture: the sphere's surface is the orb
+// region of the canonical redesign artwork, cropped by background math —
+// the orb sits at center (49.9%, 37.3%) of the square artwork with a
+// diameter of ~34.0% of its width, so background-size 305% with
+// background-position 49.85% / 30.95% fills the circle with the orb face
+// (a slight overscan past the rim, verified against the artwork). The
+// texture drifts and breathes very slowly under radial highlight and inset
+// shading so it reads as a living 3D sphere; the original orb's two
+// satellite dots (8s / 12s counter-rotating) circle it again, and the
+// spirit animals orbit it via LoginSpiritAnimals. Under reduced motion or
+// on low-end devices the orb is a still sphere: no drift, no pulsing glow,
+// static satellites.
+
+function LoginCenterOrb({ reduceMotion, isLowEnd }: { reduceMotion: boolean; isLowEnd: boolean }) {
+  const still = reduceMotion || isLowEnd;
+  return (
+    <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+      <div className="relative">
+        {/* Ghost moon — Nia rests at the orb's top-right, as on the original logo */}
+        <LoginGhostMoon />
+        {/* Breathing glow halo — static (no blur, no pulse) on low-end devices */}
+        {isLowEnd ? (
+          <div
+            aria-hidden="true"
+            className="absolute -inset-3 rounded-full"
+            style={{
+              background:
+                "radial-gradient(circle, rgba(20,168,188,0.5) 0%, rgba(20,168,188,0) 70%)",
+              opacity: 0.8,
+            }}
+          />
+        ) : (
+          <motion.div
+            aria-hidden="true"
+            animate={reduceMotion ? undefined : { scale: [1, 1.1, 1], opacity: [0.65, 1, 0.65] }}
+            transition={{ duration: 3.2, repeat: Infinity, ease: "easeInOut" }}
+            className="absolute -inset-3 rounded-full blur-md"
+            style={{
+              background:
+                "radial-gradient(circle, rgba(20,168,188,0.55) 0%, rgba(12,107,106,0.25) 55%, rgba(20,168,188,0) 75%)",
+            }}
+          />
+        )}
+        {/* Sphere — artwork orb texture, slowly drifting */}
+        <div className="relative h-40 w-40 overflow-hidden rounded-full border border-white/25 shadow-[0_0_44px_rgba(20,168,188,0.35)]">
+          <motion.div
+            aria-hidden="true"
+            className="absolute inset-0"
+            style={{
+              backgroundImage: "url(\"/brand/login-redesign-1200.webp\")",
+              backgroundSize: "305%",
+              backgroundPosition: "49.85% 30.95%",
+              backgroundRepeat: "no-repeat",
+            }}
+            animate={
+              still
+                ? undefined
+                : {
+                    scale: [1.14, 1.19, 1.14],
+                    rotate: [0, 2.5, 0, -2.5, 0],
+                    x: [0, -6, 0, 6, 0],
+                    y: [0, 4, 0, -4, 0],
+                  }
+            }
+            transition={{ duration: 44, repeat: Infinity, ease: "easeInOut" }}
+          />
+          {/* Sphere shading — top-left highlight, Deep Flow base shadow */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 rounded-full"
+            style={{
+              background:
+                "radial-gradient(circle at 32% 26%, rgba(255,255,255,0.38) 0%, rgba(255,255,255,0) 52%)",
+            }}
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 rounded-full shadow-[inset_0_-20px_32px_rgba(8,61,76,0.55),inset_0_12px_26px_rgba(255,255,255,0.16)]"
+          />
+        </div>
+        {/* Orbiting satellite dots — the original orb's pair, 8s and 12s
+            counter-rotating; static when the orb is still */}
+        <motion.div
+          aria-hidden="true"
+          animate={still ? undefined : { rotate: 360 }}
+          transition={{ duration: 8, repeat: Infinity, ease: "linear" }}
+          className="absolute inset-0"
+        >
+          <div className="absolute -top-1 left-1/2 h-2 w-2 -translate-x-1/2 rounded-full bg-[#7EBFD9] shadow-[0_0_8px_rgba(126,191,217,0.9)]" />
+        </motion.div>
+        <motion.div
+          aria-hidden="true"
+          animate={still ? undefined : { rotate: -360 }}
+          transition={{ duration: 12, repeat: Infinity, ease: "linear" }}
+          className="absolute -inset-2"
+        >
+          <div className="absolute bottom-0 left-1/4 h-1.5 w-1.5 rounded-full bg-[#7EBFD9] shadow-[0_0_6px_rgba(126,191,217,0.7)]" />
+        </motion.div>
+      </div>
     </div>
   );
 }
@@ -554,10 +695,12 @@ export default function LoginScreen() {
   const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const { setCurrentUser, niaEnabled, myLocation } = useAppContext();
-  // Hero accessibility/perf: the redesign artwork itself is a static image;
-  // the living spirit-animal overlay is only rendered for regular-motion,
-  // full-power devices (suppressed under prefers-reduced-motion and on
-  // low-end devices), and the entrance spring plus the ghost moon honor
+  // Village-screen accessibility/perf: the backdrop artwork is a static
+  // full-screen image; the living layers over it — the drifting orb
+  // texture, its breathing glow and satellites, and the spirit-animal
+  // orbit — are only animated for regular-motion, full-power devices
+  // (still under prefers-reduced-motion, stilled or suppressed on low-end
+  // devices), and the entrance spring plus the ghost moon honor
   // useReducedMotion.
   const reduceMotion = useReducedMotion();
   const isLowEnd = useIsLowEndDevice();
@@ -1062,8 +1205,9 @@ export default function LoginScreen() {
   // ── Forgot Password screen ───────────────────────────────────────────────────
   if (forgotPasswordMode) {
     return (
-      <div className="min-h-[100dvh] bg-background flex flex-col">
-        <div className="flex-1 flex flex-col items-center justify-center px-6 py-12">
+      <div className="dark relative min-h-[100dvh] bg-[#0A1C2E] flex flex-col">
+        <LoginVillageBackdrop />
+        <div className="relative flex-1 flex flex-col items-center justify-center px-6 py-12">
           <motion.div
             initial={{ scale: 0.85, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
@@ -1188,8 +1332,9 @@ export default function LoginScreen() {
   // ── Legacy account "Set Password" screen ────────────────────────────────────
   if (pendingLegacyUser) {
     return (
-      <div className="min-h-[100dvh] bg-background flex flex-col">
-        <div className="flex-1 flex flex-col items-center justify-center px-6 py-12">
+      <div className="dark relative min-h-[100dvh] bg-[#0A1C2E] flex flex-col">
+        <LoginVillageBackdrop />
+        <div className="relative flex-1 flex flex-col items-center justify-center px-6 py-12">
           <motion.div
             initial={{ scale: 0.85, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
@@ -1270,7 +1415,7 @@ export default function LoginScreen() {
             </AnimatePresence>
           </motion.div>
         </div>
-        <div className="px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] text-center">
+        <div className="relative px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] text-center">
           <p className="text-xs text-muted-foreground flex items-center justify-center gap-1">
             <Shield className="w-3 h-3" />
             No tracking, no ads, community-owned
@@ -1281,67 +1426,53 @@ export default function LoginScreen() {
   }
 
   return (
-    <div className="min-h-[100dvh] bg-background flex flex-col">
-      <div className="flex-1 flex flex-col items-center justify-center px-6 pt-12 pb-8">
-        {/* ── Login redesign hero — full village reflection artwork ─────────── */}
+    <div className="dark relative min-h-[100dvh] bg-[#0A1C2E] flex flex-col">
+      {/* The Global Village is the screen itself — full-viewport backdrop */}
+      <LoginVillageBackdrop />
+      <div className="relative flex-1 flex flex-col items-center justify-center px-6 pt-12 pb-8">
+        {/* ── Orb stage — the living reflection orb, dead center ─────────── */}
         <motion.div
           initial={reduceMotion ? false : { scale: 0.8, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 200, damping: 20 }}
           className="flex flex-col items-center mb-6 w-full max-w-sm"
         >
-          {/* Hero panel — the redesign image as the base, with the living
-              spirit-animal orbit layered over it (LoginSpiritAnimals). A
-              River Navy gradient overlay keeps the greeting and tagline
-              legible over the artwork, and the ghost moon stays perched at
-              the panel's top-right as the Nia affordance. */}
-          <div className="relative w-full">
-            {/* Ghost moon — Nia rests at top-right of the hero panel */}
-            <LoginGhostMoon />
-            <div className="relative overflow-hidden rounded-3xl border border-white/15 shadow-[0_18px_50px_rgba(0,0,0,0.45)]">
-              <img
-                src="/brand/login-redesign-800.webp"
-                srcSet="/brand/login-redesign-480.webp 480w, /brand/login-redesign-800.webp 800w, /brand/login-redesign-1200.webp 1200w"
-                sizes="(max-width: 448px) calc(100vw - 3rem), 384px"
-                alt="The Niakofa orb reflecting the Global Village at night, encircled by spirit animals of light beneath Nia's golden moon"
-                className="block aspect-[4/5] w-full object-cover"
-                loading="eager"
-                decoding="async"
-              />
-              {/* River Navy overlay gradient — text legibility over the image */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0A1C2E] via-[#0A1C2E]/45 to-transparent"
-              />
-              {/* Living spirit-animal orbit over the artwork — suppressed
-                  under reduced motion and on low-end devices */}
-              {!reduceMotion && !isLowEnd && <LoginSpiritAnimals />}
-              {/* Animated greeting + tagline, over the artwork */}
-              <div className="absolute inset-x-0 bottom-0 px-5 pb-5 pt-16 text-center">
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={greetingIndex}
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -10 }}
-                    transition={{ duration: 0.5 }}
-                    className="text-center"
-                  >
-                    <h1 className="text-2xl font-black tracking-tight text-[#F8F3E9]">
-                      {currentGreeting.text}
-                      <span className="text-primary"> — I see you</span>
-                    </h1>
-                    <p className="text-xs text-white/75 mt-1">
-                      {currentGreeting.sub} · <span className="text-primary">{currentGreeting.lang}</span>
-                    </p>
-                  </motion.div>
-                </AnimatePresence>
+          {/* The orb sits where the original centered orb sat, with the
+              spirit animals orbiting the orb itself and the ghost moon
+              perched at its top-right (inside LoginCenterOrb). The stage is
+              a fixed 330px square so the px orbit geometry stays exact; it
+              scales down on narrow phones. */}
+          <div className="relative h-[330px] w-[330px] scale-[0.84] min-[400px]:scale-100">
+            {/* Living spirit-animal orbit around the center orb — suppressed
+                under reduced motion and on low-end devices */}
+            {!reduceMotion && !isLowEnd && <LoginSpiritAnimals />}
+            <LoginCenterOrb reduceMotion={reduceMotion} isLowEnd={isLowEnd} />
+          </div>
 
-                <p className="text-sm text-white/85 mt-2 text-center">
-                  Help Today. Pay It Forward Tomorrow.
+          {/* Animated greeting + tagline, under the orb, over the village */}
+          <div className="mt-3 text-center">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={greetingIndex}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.5 }}
+                className="text-center"
+              >
+                <h1 className="text-2xl font-black tracking-tight text-[#F8F3E9]">
+                  {currentGreeting.text}
+                  <span className="text-primary"> — I see you</span>
+                </h1>
+                <p className="text-xs text-white/75 mt-1">
+                  {currentGreeting.sub} · <span className="text-primary">{currentGreeting.lang}</span>
                 </p>
-              </div>
-            </div>
+              </motion.div>
+            </AnimatePresence>
+
+            <p className="text-sm text-white/85 mt-2 text-center">
+              Help Today. Pay It Forward Tomorrow.
+            </p>
           </div>
         </motion.div>
 
@@ -1701,7 +1832,7 @@ export default function LoginScreen() {
         </div>
       </div>
 
-      <div className="px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] text-center">
+      <div className="relative px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] text-center">
         <p className="text-xs text-muted-foreground flex items-center justify-center gap-1">
           <MapPin className="w-3 h-3" />
           Global mutual aid · Building community one act of kindness at a time
