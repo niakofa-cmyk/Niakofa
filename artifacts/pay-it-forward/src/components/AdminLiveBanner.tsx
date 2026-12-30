@@ -63,6 +63,9 @@ export function AdminLiveBanner({ onNavigate }: { onNavigate?: (tab: string) => 
           signal: AbortSignal.timeout ? AbortSignal.timeout(8_000) : undefined,
         }),
         fetch("/api/pool/stats", {
+          // Exact pool figures are member-only now; send the admin token
+          // so the banner keeps balance-vs-reserve detail.
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
           signal: AbortSignal.timeout ? AbortSignal.timeout(8_000) : undefined,
         }),
       ]);
