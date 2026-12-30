@@ -4,7 +4,7 @@ import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   Mail, User, Lock, Eye, EyeOff, Loader2, MapPin, Shield, Baby,
   KeyRound, CheckCircle2, ChevronDown, ChevronUp, Globe, Car, Wrench,
-  Clock, AlertCircle, Sparkles, MessageCircle,
+  Clock, AlertCircle, MessageCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAppContext } from "@/lib/AppContext";
@@ -28,7 +28,7 @@ import { setToken } from "@/lib/auth";
 import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { toast } from "@/hooks/use-toast";
 import { useTranslation } from "react-i18next";
-import { NiaOrb, useIsLowEndDevice } from "@/components/NiaDrawer";
+import { NiaOrb } from "@/components/NiaDrawer";
 import { consumeReturnTo } from "@/lib/return-to";
 import { PrivacyContent, TermsContent } from "@/components/LegalContent";
 import { PublicFooterNav } from "@/pages/public-pages";
@@ -357,12 +357,10 @@ export default function LoginScreen() {
   const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const { setCurrentUser, niaEnabled, myLocation } = useAppContext();
-  // Hero orb accessibility/perf: honor prefers-reduced-motion (static orb,
-  // no infinite loops) and give low-end devices a static glow instead of an
-  // infinitely animated blur (per-frame repaint). Look is unchanged for
-  // regular-motion, full-power devices.
+  // Hero accessibility: the redesign hero is a static image (no infinite
+  // loops), and the entrance spring plus the ghost moon honor
+  // prefers-reduced-motion via useReducedMotion.
   const reduceMotion = useReducedMotion();
-  const isLowEnd = useIsLowEndDevice();
   const [mode, setMode] = useState<Mode>("login");
   // Reset ToS acceptance when switching between login and register modes so
   // a user can't accidentally carry over a stale checkbox state.
@@ -1085,86 +1083,63 @@ export default function LoginScreen() {
   return (
     <div className="min-h-[100dvh] bg-background flex flex-col">
       <div className="flex-1 flex flex-col items-center justify-center px-6 pt-12 pb-8">
-        {/* ── NiaOrb Hero Element ─────────────────────────────────────────────── */}
+        {/* ── Login redesign hero — full village reflection artwork ─────────── */}
         <motion.div
           initial={reduceMotion ? false : { scale: 0.8, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 200, damping: 20 }}
-          className="flex flex-col items-center mb-6"
+          className="flex flex-col items-center mb-6 w-full max-w-sm"
         >
-          {/* NiaOrb — pulsing animated orb — center hero */}
-          <div className="relative mb-4">
-            {/* Ghost moon — Nia rests at top-right of the center logo */}
+          {/* Hero panel — the static redesign image (no animation, so it is
+              reduced-motion safe by construction). A River Navy gradient
+              overlay keeps the greeting and tagline legible over the artwork,
+              and the ghost moon stays perched at the panel's top-right as the
+              Nia affordance. */}
+          <div className="relative w-full">
+            {/* Ghost moon — Nia rests at top-right of the hero panel */}
             <LoginGhostMoon />
-            {isLowEnd ? (
-              // Low-end: static radial glow in the same cyan→blue→purple
-              // family/size — no blur filter, no per-frame repaint.
+            <div className="relative overflow-hidden rounded-3xl border border-white/15 shadow-[0_18px_50px_rgba(0,0,0,0.45)]">
+              <img
+                src="/brand/login-redesign-800.webp"
+                srcSet="/brand/login-redesign-480.webp 480w, /brand/login-redesign-800.webp 800w, /brand/login-redesign-1200.webp 1200w"
+                sizes="(max-width: 448px) calc(100vw - 3rem), 384px"
+                alt="The Niakofa orb reflecting the Global Village at night, encircled by spirit animals of light beneath Nia's golden moon"
+                className="block aspect-[4/5] w-full object-cover"
+                loading="eager"
+                decoding="async"
+              />
+              {/* River Navy overlay gradient — text legibility over the image */}
               <div
                 aria-hidden="true"
-                className="w-24 h-24 rounded-full absolute inset-0"
-                style={{
-                  background:
-                    "radial-gradient(circle, rgba(34,211,238,0.85) 0%, rgba(59,130,246,0.55) 55%, rgba(147,51,234,0.45) 80%, rgba(147,51,234,0) 100%)",
-                  opacity: 0.85,
-                }}
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0A1C2E] via-[#0A1C2E]/45 to-transparent"
               />
-            ) : (
-              <motion.div
-                animate={reduceMotion ? undefined : {
-                  scale: [1, 1.08, 1],
-                  opacity: [0.7, 1, 0.7],
-                }}
-                transition={{
-                  duration: 3,
-                  repeat: Infinity,
-                  ease: "easeInOut",
-                }}
-                className="w-24 h-24 rounded-full bg-gradient-to-br from-cyan-400 via-blue-500 to-purple-600 blur-md absolute inset-0"
-              />
-            )}
-            <div className="relative w-24 h-24 rounded-full bg-gradient-to-br from-cyan-300 via-cyan-500 to-sky-700 flex items-center justify-center shadow-[0_0_34px_rgba(0,207,255,0.22)] border border-white/20">
-              <Sparkles className="w-10 h-10 text-white drop-shadow-lg" />
+              {/* Animated greeting + tagline, over the artwork */}
+              <div className="absolute inset-x-0 bottom-0 px-5 pb-5 pt-16 text-center">
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={greetingIndex}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    transition={{ duration: 0.5 }}
+                    className="text-center"
+                  >
+                    <h1 className="text-2xl font-black tracking-tight text-[#F8F3E9]">
+                      {currentGreeting.text}
+                      <span className="text-primary"> — I see you</span>
+                    </h1>
+                    <p className="text-xs text-white/75 mt-1">
+                      {currentGreeting.sub} · <span className="text-primary">{currentGreeting.lang}</span>
+                    </p>
+                  </motion.div>
+                </AnimatePresence>
+
+                <p className="text-sm text-white/85 mt-2 text-center">
+                  Help Today. Pay It Forward Tomorrow.
+                </p>
+              </div>
             </div>
-            {/* Orbiting dots — static when the user prefers reduced motion */}
-            <motion.div
-              animate={reduceMotion ? undefined : { rotate: 360 }}
-              transition={{ duration: 8, repeat: Infinity, ease: "linear" }}
-              className="absolute inset-0"
-            >
-              <div className="w-2 h-2 rounded-full bg-cyan-300 absolute -top-1 left-1/2 -translate-x-1/2 shadow-[0_0_8px_rgba(0,255,255,0.8)]" />
-            </motion.div>
-            <motion.div
-              animate={reduceMotion ? undefined : { rotate: -360 }}
-              transition={{ duration: 12, repeat: Infinity, ease: "linear" }}
-              className="absolute inset-[-8px]"
-            >
-              <div className="w-1.5 h-1.5 rounded-full bg-cyan-200 absolute bottom-0 left-1/4 shadow-[0_0_6px_rgba(0,207,255,0.55)]" />
-            </motion.div>
           </div>
-
-          {/* Animated greeting */}
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={greetingIndex}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.5 }}
-              className="text-center"
-            >
-              <h1 className="text-2xl font-black tracking-tight text-foreground">
-                {currentGreeting.text}
-                <span className="text-primary"> — I see you</span>
-              </h1>
-              <p className="text-xs text-muted-foreground mt-1">
-                {currentGreeting.sub} · <span className="text-primary/70">{currentGreeting.lang}</span>
-              </p>
-            </motion.div>
-          </AnimatePresence>
-
-          <p className="text-sm text-muted-foreground mt-2 text-center max-w-xs">
-            Help Today. Pay It Forward Tomorrow.
-          </p>
         </motion.div>
 
         {/* Mode toggle */}
