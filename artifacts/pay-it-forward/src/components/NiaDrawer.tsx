@@ -181,7 +181,7 @@ interface NiaDrawerProps {
 
 const SPARKLE_ANGLES = [0, 120, 240]; // 3 particles (down from 5) — mobile safe
 
-function useIsLowEndDevice() {
+export function useIsLowEndDevice() {
   const ref = useRef<boolean | null>(null);
   if (ref.current === null) {
     // Heuristic: low RAM or slow CPU — skip heavy particles
@@ -336,7 +336,7 @@ export function NiaOrb({
                 borderRadius: "50%",
                 background: "conic-gradient(from 0deg, transparent 70%, rgba(255,255,255,0.18) 85%, transparent 100%)",
                 pointerEvents: "none",
-                animation: "nia-shimmer 6s linear infinite",
+                animation: "nia-orb-shimmer 6s linear infinite",
               }}
             />
           )}
@@ -1188,10 +1188,13 @@ export function NiaDrawer({
   const drawerHeight = "min(96dvh, calc(100vh - env(safe-area-inset-top, 0px) - 16px))";
 
   return (
-    // MOBILE FIX: @keyframes for shimmer injected here
+    // MOBILE FIX: @keyframes for the orb shimmer injected here.
+    // Named nia-orb-shimmer (rotate) — NOT nia-shimmer: CommunityHomeView.css
+    // defines its own @keyframes nia-shimmer (background-position) for skeleton
+    // loaders, and sharing the global name made whichever loaded last win.
     <>
       <style>{`
-        @keyframes nia-shimmer { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        @keyframes nia-orb-shimmer { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
         .nia-quick-prompt {
           padding: 6px 12px;
           border-radius: 20px;

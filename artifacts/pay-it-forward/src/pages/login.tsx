@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   Mail, User, Lock, Eye, EyeOff, Loader2, MapPin, Shield, Baby,
   KeyRound, CheckCircle2, ChevronDown, ChevronUp, Globe, Car, Wrench,
@@ -28,7 +28,7 @@ import { setToken } from "@/lib/auth";
 import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { toast } from "@/hooks/use-toast";
 import { useTranslation } from "react-i18next";
-import { NiaOrb } from "@/components/NiaDrawer";
+import { NiaOrb, useIsLowEndDevice } from "@/components/NiaDrawer";
 import { consumeReturnTo } from "@/lib/return-to";
 import { PrivacyContent, TermsContent } from "@/components/LegalContent";
 import { PublicFooterNav } from "@/pages/public-pages";
@@ -309,11 +309,12 @@ function HelperProfileForm({
 
 function LoginGhostMoon() {
   const [open, setOpen] = useState(false);
+  const reduceMotion = useReducedMotion();
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.4, rotate: -30 }}
+      initial={reduceMotion ? false : { opacity: 0, scale: 0.4, rotate: -30 }}
       animate={{ opacity: 1, scale: 1, rotate: 0 }}
-      transition={{ delay: 0.35, type: "spring", stiffness: 220, damping: 18 }}
+      transition={reduceMotion ? { duration: 0 } : { delay: 0.35, type: "spring", stiffness: 220, damping: 18 }}
       className="absolute z-30 -top-4 -right-4 pointer-events-auto"
       style={{ overflow: "visible" }}
     >
@@ -328,10 +329,10 @@ function LoginGhostMoon() {
           {open && (
             <motion.div
               key="ghost-tip"
-              initial={{ opacity: 0, x: 6, scale: 0.93 }}
+              initial={reduceMotion ? false : { opacity: 0, x: 6, scale: 0.93 }}
               animate={{ opacity: 1, x: 0, scale: 1 }}
               exit={{ opacity: 0, x: 6, scale: 0.93 }}
-              transition={{ duration: 0.16 }}
+              transition={{ duration: reduceMotion ? 0 : 0.16 }}
               className="absolute top-1 right-full mr-2 w-44 bg-background/95 backdrop-blur border border-border rounded-2xl p-3 text-left shadow-2xl pointer-events-none"
               style={{ minWidth: 160 }}
             >
@@ -356,6 +357,12 @@ export default function LoginScreen() {
   const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const { setCurrentUser, niaEnabled, myLocation } = useAppContext();
+  // Hero orb accessibility/perf: honor prefers-reduced-motion (static orb,
+  // no infinite loops) and give low-end devices a static glow instead of an
+  // infinitely animated blur (per-frame repaint). Look is unchanged for
+  // regular-motion, full-power devices.
+  const reduceMotion = useReducedMotion();
+  const isLowEnd = useIsLowEndDevice();
   const [mode, setMode] = useState<Mode>("login");
   // Reset ToS acceptance when switching between login and register modes so
   // a user can't accidentally carry over a stale checkbox state.
@@ -1080,40 +1087,54 @@ export default function LoginScreen() {
       <div className="flex-1 flex flex-col items-center justify-center px-6 pt-12 pb-8">
         {/* ── NiaOrb Hero Element ─────────────────────────────────────────────── */}
         <motion.div
-          initial={{ scale: 0.8, opacity: 0 }}
+          initial={reduceMotion ? false : { scale: 0.8, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
-          transition={{ type: "spring", stiffness: 200, damping: 20 }}
+          transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 200, damping: 20 }}
           className="flex flex-col items-center mb-6"
         >
           {/* NiaOrb — pulsing animated orb — center hero */}
           <div className="relative mb-4">
             {/* Ghost moon — Nia rests at top-right of the center logo */}
             <LoginGhostMoon />
-            <motion.div
-              animate={{
-                scale: [1, 1.08, 1],
-                opacity: [0.7, 1, 0.7],
-              }}
-              transition={{
-                duration: 3,
-                repeat: Infinity,
-                ease: "easeInOut",
-              }}
-              className="w-24 h-24 rounded-full bg-gradient-to-br from-cyan-400 via-blue-500 to-purple-600 blur-md absolute inset-0"
-            />
+            {isLowEnd ? (
+              // Low-end: static radial glow in the same cyan→blue→purple
+              // family/size — no blur filter, no per-frame repaint.
+              <div
+                aria-hidden="true"
+                className="w-24 h-24 rounded-full absolute inset-0"
+                style={{
+                  background:
+                    "radial-gradient(circle, rgba(34,211,238,0.85) 0%, rgba(59,130,246,0.55) 55%, rgba(147,51,234,0.45) 80%, rgba(147,51,234,0) 100%)",
+                  opacity: 0.85,
+                }}
+              />
+            ) : (
+              <motion.div
+                animate={reduceMotion ? undefined : {
+                  scale: [1, 1.08, 1],
+                  opacity: [0.7, 1, 0.7],
+                }}
+                transition={{
+                  duration: 3,
+                  repeat: Infinity,
+                  ease: "easeInOut",
+                }}
+                className="w-24 h-24 rounded-full bg-gradient-to-br from-cyan-400 via-blue-500 to-purple-600 blur-md absolute inset-0"
+              />
+            )}
             <div className="relative w-24 h-24 rounded-full bg-gradient-to-br from-cyan-300 via-cyan-500 to-sky-700 flex items-center justify-center shadow-[0_0_34px_rgba(0,207,255,0.22)] border border-white/20">
               <Sparkles className="w-10 h-10 text-white drop-shadow-lg" />
             </div>
-            {/* Orbiting dots */}
+            {/* Orbiting dots — static when the user prefers reduced motion */}
             <motion.div
-              animate={{ rotate: 360 }}
+              animate={reduceMotion ? undefined : { rotate: 360 }}
               transition={{ duration: 8, repeat: Infinity, ease: "linear" }}
               className="absolute inset-0"
             >
               <div className="w-2 h-2 rounded-full bg-cyan-300 absolute -top-1 left-1/2 -translate-x-1/2 shadow-[0_0_8px_rgba(0,255,255,0.8)]" />
             </motion.div>
             <motion.div
-              animate={{ rotate: -360 }}
+              animate={reduceMotion ? undefined : { rotate: -360 }}
               transition={{ duration: 12, repeat: Infinity, ease: "linear" }}
               className="absolute inset-[-8px]"
             >
