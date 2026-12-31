@@ -1,8 +1,9 @@
 /**
- * Government / County Sponsor Routes
+ * Sponsor Routes (government / business / faith / individual)
  *
- * Endpoints for county and government entities to apply as named community pool
- * sponsors. Follows the same approval-queue pattern as businesses.ts.
+ * Endpoints for entities to apply as named community pool sponsors
+ * (entity_type, migration 0217). Follows the same approval-queue pattern
+ * as businesses.ts.
  *
  * POST   /gov-sponsors                    — submit an application (authenticated user)
  * GET    /gov-sponsors/mine               — list my own applications
@@ -29,6 +30,12 @@ const router = Router();
 
 const GovSponsorApplicationBody = z.object({
   entity_name: z.string().trim().min(1).max(200),
+  // Sponsor generalization (item 11c slice 1): sponsors are no longer
+  // government-only. Absent = 'government' so existing clients keep working.
+  entity_type: z
+    .enum(["government", "business", "faith", "individual"])
+    .optional()
+    .default("government"),
   county: z.string().trim().min(1).max(100),
   state: z.string().trim().min(1).max(50),
   city: z.string().trim().max(100).optional(),
@@ -65,7 +72,7 @@ router.post("/gov-sponsors", requireAuth, generalApiLimiter, async (req, res) =>
     return res.status(400).json({ error: "entity_name, county, state, contact_name and a valid contact_email are required and fields must be within length limits." });
   }
   const {
-    entity_name, county, state, city, contact_name,
+    entity_name, entity_type, county, state, city, contact_name,
     contact_email, contact_phone, description, website_url,
   } = parsed.data;
 
@@ -91,6 +98,7 @@ router.post("/gov-sponsors", requireAuth, generalApiLimiter, async (req, res) =>
       .insert(governmentSponsorsTable)
       .values({
         entity_name,
+        entity_type,
         county,
         state: state.toUpperCase(),
         city: city || null,
@@ -138,6 +146,7 @@ router.get(
       .select({
         id: governmentSponsorsTable.id,
         entity_name: governmentSponsorsTable.entity_name,
+        entity_type: governmentSponsorsTable.entity_type,
         county: governmentSponsorsTable.county,
         state: governmentSponsorsTable.state,
         city: governmentSponsorsTable.city,
