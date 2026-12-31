@@ -352,25 +352,61 @@ export function decideVerifiedCommunityAssignment(params: {
 }
 
 /**
+ * Category component of the compensation floor (payment redesign item 1:
+ * floor = category + duration, never the helper).
+ *
+ * Two bands above the standard 1.0 rate, keyed on the task's own
+ * category — the same categories the trust/safety layer treats as
+ * sensitive (waiver-gated in @workspace/trust-tiers), because they carry
+ * skill, licensing, or care risk that a general errand does not:
+ *   1.5x — skilled/professional work: home_repair, medical, legal_aid
+ *   1.25x — care / physical-risk work: childcare, senior_care, tutoring,
+ *           mental_health_peer, moving_labor, pet_care
+ *   1.0x — every other category, unknown values, and no category.
+ *
+ * Kept as a local constant (not imported from trust-tiers) so the floor
+ * module stays dependency-free; if the sensitive-category list changes
+ * there, mirror the change here.
+ */
+export const CATEGORY_FLOOR_MULTIPLIERS: Readonly<Record<string, number>> = {
+  home_repair: 1.5,
+  medical: 1.5,
+  legal_aid: 1.5,
+  childcare: 1.25,
+  senior_care: 1.25,
+  tutoring: 1.25,
+  mental_health_peer: 1.25,
+  moving_labor: 1.25,
+  pet_care: 1.25,
+};
+
+/** Pure: the floor multiplier for a task category (1.0 when unlisted). */
+export function getCategoryFloorMultiplier(category?: string | null): number {
+  if (!category) return 1;
+  return CATEGORY_FLOOR_MULTIPLIERS[category] ?? 1;
+}
+
+/**
  * Compute the compensation floor for a task (the former "guaranteed
  * minimum").
  *
  * Payment redesign adopted 2026-12-30 (item 1, secured-funding stacking):
- * the floor depends ONLY on the task itself — its duration here, with
- * category differentiation as a later slice — and NEVER on who the
- * helper is. The previous formula multiplied the floor by the helper's
- * tenure-tier wage multiplier, their county's livable-wage override, and
- * their community's pool-health ratio; all three helper-dependent terms
- * are REMOVED. Two helpers completing the same task now face the same
- * floor, and the floor no longer moves with pool balance (a thin pool
- * cannot silently halve what a task is worth, and a rich pool cannot
- * inflate it).
+ * the floor depends ONLY on the task itself — its category and its
+ * duration — and NEVER on who the helper is. The previous formula
+ * multiplied the floor by the helper's tenure-tier wage multiplier,
+ * their county's livable-wage override, and their community's
+ * pool-health ratio; all three helper-dependent terms are REMOVED. Two
+ * helpers completing the same task now face the same floor, and the
+ * floor no longer moves with pool balance (a thin pool cannot silently
+ * halve what a task is worth, and a rich pool cannot inflate it).
  *
- * floor = max(flat `pool_guaranteed_minimum` setting,
- *             estimatedHours x global `pool_minimum_hourly_rate`)
+ * floor = categoryMultiplier(category)
+ *         x max(flat `pool_guaranteed_minimum` setting,
+ *               estimatedHours x global `pool_minimum_hourly_rate`)
  *
- * When no hours estimate exists, falls back to the flat setting so
- * existing completed tasks are unchanged.
+ * When no hours estimate exists, the category multiplier applies to the
+ * flat setting, so a skilled task with no estimate still floors above a
+ * general one; standard-category tasks are unchanged either way.
  */
 // Hard-coded safety floor: if the DB is unavailable we never pay $0.
 // This matches the seed value in migration 0024 ('5').
@@ -378,7 +414,9 @@ const GUARANTEED_MINIMUM_FALLBACK = 5;
 
 export async function getGuaranteedMinimum(
   estimatedHours?: number | null,
+  category?: string | null,
 ): Promise<number> {
+  const categoryMultiplier = getCategoryFloorMultiplier(category);
   try {
     const [row] = await db
       .select({ value: systemSettingsTable.value })
@@ -389,16 +427,17 @@ export async function getGuaranteedMinimum(
     // Fall back to seeded default ($5) when row is missing or unparseable.
     const flatFloor = Number.isFinite(parsed) && parsed >= 0 ? parsed : GUARANTEED_MINIMUM_FALLBACK;
 
+    let base = flatFloor;
     if (estimatedHours && estimatedHours > 0) {
       // Global rate only (no communityId): the helper's county override
       // is a helper-dependent term and stays out of the floor.
       const hourlyRate = await getHourlyMinimumRate();
       const hoursFloor = roundMoney(estimatedHours * hourlyRate);
-      return Math.max(flatFloor, hoursFloor);
+      base = Math.max(flatFloor, hoursFloor);
     }
-    return flatFloor;
+    return roundMoney(base * categoryMultiplier);
   } catch {
-    return GUARANTEED_MINIMUM_FALLBACK;
+    return roundMoney(GUARANTEED_MINIMUM_FALLBACK * categoryMultiplier);
   }
 }
 
