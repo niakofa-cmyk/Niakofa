@@ -28,7 +28,7 @@ import { StripePaymentModal, isStripeConfigured } from "@/components/StripePayme
 import { WaiverModal, WAIVER_CATEGORIES, CURRENT_TOS_VERSION, type WaiverCategory } from "@/components/WaiverModal";
 import { CANCELLATION_POLICY_VERSION } from "@/pages/cancellation-terms";
 import "mapbox-gl/dist/mapbox-gl.css";
-import MapboxMap, { Marker } from "react-map-gl/mapbox";
+import MapboxMap, { AttributionControl, Marker } from "react-map-gl/mapbox";
 import type { MapRef } from "react-map-gl/mapbox";
 
 type PaymentType = "immediate" | "pay_it_forward" | "goodwill";
@@ -1261,6 +1261,7 @@ export default function NewRequestScreen() {
                       attributionControl={false}
                       onClick={(e) => setPinLocation({ lat: e.lngLat.lat, lng: e.lngLat.lng })}
                     >
+                      <AttributionControl compact position="bottom-right" />
                       {pinLocation ? (
                         <Marker
                           longitude={pinLocation.lng}

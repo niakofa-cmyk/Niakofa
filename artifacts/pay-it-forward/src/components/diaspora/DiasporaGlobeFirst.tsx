@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import Map, { Marker, NavigationControl, type MapRef } from "react-map-gl/mapbox";
+import Map, { AttributionControl, Marker, NavigationControl, type MapRef } from "react-map-gl/mapbox";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { ArrowRight, BookHeart, CheckCircle2, ChevronDown, CircleDot, Globe2, MapPin, MessageCircle, Users, WalletCards, X } from "lucide-react";
 import { useLocation } from "wouter";
@@ -180,6 +180,7 @@ export function DiasporaGlobeFirst({ hubs, loading = false }: Props) {
         mapboxAccessToken={token}
         attributionControl={false}
       >
+        <AttributionControl compact position="bottom-right" />
         <NavigationControl
           position="bottom-right"
           showZoom

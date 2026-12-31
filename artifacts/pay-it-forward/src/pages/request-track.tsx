@@ -3,7 +3,7 @@ import { reportClientSideEffectFailure } from "@/lib/client-error-reporting";
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useRoute, useLocation } from "wouter";
 import { useIsAnimationSuppressed } from "@/hooks/useAnimationPreference";
-import Map, { Marker, Source, Layer } from "react-map-gl/mapbox";
+import Map, { AttributionControl, Marker, Source, Layer } from "react-map-gl/mapbox";
 import type { MapRef } from "react-map-gl/mapbox";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { useAppContext } from "@/lib/AppContext";
@@ -267,6 +267,7 @@ export default function RequesterTrackingScreen() {
           onError={() => setMapError(true)}
           ref={mapRef}
         >
+          <AttributionControl compact position="bottom-right" />
           {/* My location (requester) */}
           <Marker longitude={request.lng} latitude={request.lat} anchor="center">
             <div className="relative flex items-center justify-center w-10 h-10">
