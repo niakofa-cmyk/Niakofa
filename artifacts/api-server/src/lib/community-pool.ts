@@ -544,6 +544,30 @@ async function getTotalGovernmentReservedBalance(
 }
 
 /**
+ * Live reserved balance of ONE government sponsor budget: the sum of
+ * every ledger entry tagged with that government_budget_id (sponsor
+ * receipts in, waterfall sponsor legs out). This is the spendable
+ * ceiling for that budget's leg of a PIF front — a sponsor allocation
+ * may only settle against money its own budget actually holds.
+ */
+async function getGovernmentBudgetReservedBalance(
+  budgetId: number,
+  tx: DbOrTx = db,
+  communityId?: number | null,
+): Promise<number> {
+  const [row] = await tx
+    .select({ balance: sql<number>`COALESCE(SUM(${communityPoolLedgerTable.amount}), 0)::float8` })
+    .from(communityPoolLedgerTable)
+    .where(
+      communityId == null
+        ? eq(communityPoolLedgerTable.government_budget_id, budgetId)
+        : sql`${communityPoolLedgerTable.government_budget_id} = ${budgetId}
+          AND ${communityPoolLedgerTable.community_id} = ${communityId}`,
+    );
+  return row?.balance ?? 0;
+}
+
+/**
  * Pool balance available for general (non-ring-fenced) spending: total
  * ledger balance minus hub reserves and government-budget reserves.
  * This is the figure a new Pay It Forward pledge must be funded from.
@@ -864,12 +888,13 @@ export interface HelperShare {
 }
 
 /**
- * Multi-helper variant of payHelperFromPool: ONE pool ledger debit for the
- * full amount (respecting the same partial-unique-index-on-request_id
- * duplicate guard as the single-helper path), but the money is credited
- * across every helper who worked the request — split proportionally by
- * whatever `shares` the caller computed (equal split by default; see
- * requests.ts completion handler).
+ * Multi-helper variant of payHelperFromPool: one pool ledger debit per
+ * funding leg (respecting the partial-unique-index-on-(request, budget
+ * bucket) duplicate guard from migration 0215, the per-leg successor of
+ * the single-helper path's guard), with the money credited across every
+ * helper who worked the request — split proportionally by whatever
+ * `shares` the caller computed (equal split by default; see requests.ts
+ * completion handler).
  *
  * This is the real payment-splitting feature: co-helpers previously got
  * only a flat +1 goodwill credit while the primary helper kept the entire
@@ -888,8 +913,21 @@ export async function payHelpersFromPool(params: {
   shares: HelperShare[];
   communityId?: number | null;
   hubId?: number | null;
+  /**
+   * PIF waterfall (sponsors first, pool second): approved sponsor legs
+   * covering part of this front, planned by lib/pif-waterfall.ts. Each
+   * leg is settled against its own government budget reserve and written
+   * as its own budget-tagged helper_front ledger row (migration 0215);
+   * the pool fronts only the remainder as the usual untagged row.
+   * Non-hub requests only — hub-scoped fronts draw their hub reserve.
+   */
+  sponsorLegs?: { budgetId: number; amount: number }[];
 }): Promise<PoolPayOutcome> {
   const { entryType, requestId, requestTitle, communityId, hubId } = params;
+  const sponsorLegs = (params.sponsorLegs ?? [])
+    .map((leg) => ({ budgetId: leg.budgetId, amount: roundMoney(leg.amount) }))
+    .filter((leg) => Number.isInteger(leg.budgetId) && leg.budgetId > 0 && leg.amount > 0);
+  const sponsorTotal = roundMoney(sponsorLegs.reduce((sum, leg) => sum + leg.amount, 0));
   const shares = params.shares
     .map((s) => ({ helperId: s.helperId, amount: roundMoney(s.amount) }))
     .filter((s) => s.amount > 0);
@@ -900,6 +938,15 @@ export async function payHelpersFromPool(params: {
     logger.error({ request_id: requestId, entry_type: entryType }, "Split pool payout rejected: missing community or hub scope");
     return "error";
   }
+  // Waterfall legs only make sense for the PIF front itself, settled from
+  // sponsor budget reserves — never for a guaranteed minimum and never
+  // against a hub reserve. A bad plan fails closed instead of fronting
+  // the wrong fund.
+  if (sponsorLegs.length > 0 && (entryType !== "helper_front" || hubId != null || sponsorTotal > totalAmount)) {
+    logger.error({ request_id: requestId, entry_type: entryType, hub_id: hubId, sponsor_total: sponsorTotal, total: totalAmount }, "Split pool payout rejected: invalid sponsor waterfall legs");
+    return "error";
+  }
+  const poolPortion = roundMoney(totalAmount - sponsorTotal);
   const primaryHelperId = shares[0].helperId;
 
   try {
@@ -941,30 +988,62 @@ export async function payHelpersFromPool(params: {
         const totalReserved = await getTotalHubReservedBalance(tx, communityId);
         const governmentReserved = await getTotalGovernmentReservedBalance(tx, communityId);
         const unrestricted = balance - totalReserved - governmentReserved;
-        if (toCents(unrestricted) < toCents(totalAmount)) {
+        // Waterfall: sponsor legs settle against their own budget
+        // reserves (already excluded from `unrestricted` via
+        // governmentReserved), so the unrestricted balance only has to
+        // cover the pool's remainder.
+        if (toCents(unrestricted) < toCents(poolPortion)) {
           logger.warn(
-            { request_id: requestId, balance, total_hub_reserved: totalReserved, total_government_reserved: governmentReserved, unrestricted, needed: totalAmount, entry_type: entryType },
+            { request_id: requestId, balance, total_hub_reserved: totalReserved, total_government_reserved: governmentReserved, unrestricted, needed: poolPortion, sponsor_total: sponsorTotal, entry_type: entryType },
             "Unrestricted pool balance insufficient for split payment — restricted reserves are ring-fenced"
           );
           return "insufficient";
         }
+        for (const leg of sponsorLegs) {
+          const budgetReserved = await getGovernmentBudgetReservedBalance(leg.budgetId, tx, communityId);
+          if (toCents(budgetReserved) < toCents(leg.amount)) {
+            logger.warn(
+              { request_id: requestId, budget_id: leg.budgetId, budget_reserved: budgetReserved, needed: leg.amount, entry_type: entryType },
+              "Sponsor budget reserve insufficient for its waterfall leg — front skipped rather than spending another fund"
+            );
+            return "insufficient";
+          }
+        }
       }
 
-      // Single ledger debit for the whole amount — same partial unique index
-      // (entry_type, request_id) as the solo-helper path, so a request can
-      // still only be fronted once no matter how many helpers split it.
-      await tx.insert(communityPoolLedgerTable).values({
-        entry_type: entryType,
-        amount: -totalAmount,
-        request_id: requestId,
-        user_id: primaryHelperId,
-        community_id: communityId ?? null,
-        hub_id: hubId ?? null,
-        notes:
-          shares.length > 1
-            ? `Pool fronted split payment across ${shares.length} helpers for: ${requestTitle}`
-            : `Pool fronted helper payment for: ${requestTitle}`,
-      });
+      // One ledger debit per funding leg (migration 0215 relaxed the
+      // front-per-request unique index to per-(request, budget bucket),
+      // so a request can still never be fronted twice from the same
+      // leg): sponsor legs first, each tagged with its budget so that
+      // budget's reserve draws down, then the pool's untagged remainder.
+      for (const leg of sponsorLegs) {
+        await tx.insert(communityPoolLedgerTable).values({
+          entry_type: entryType,
+          amount: -leg.amount,
+          request_id: requestId,
+          user_id: primaryHelperId,
+          community_id: communityId ?? null,
+          hub_id: null,
+          government_budget_id: leg.budgetId,
+          notes: `Sponsor budget funded helper payment (PIF waterfall: sponsors first) for: ${requestTitle}`,
+        });
+      }
+      if (poolPortion > 0) {
+        await tx.insert(communityPoolLedgerTable).values({
+          entry_type: entryType,
+          amount: -poolPortion,
+          request_id: requestId,
+          user_id: primaryHelperId,
+          community_id: communityId ?? null,
+          hub_id: hubId ?? null,
+          notes:
+            sponsorTotal > 0
+              ? `Pool fronted the remainder after sponsor funding for: ${requestTitle}`
+              : shares.length > 1
+                ? `Pool fronted split payment across ${shares.length} helpers for: ${requestTitle}`
+                : `Pool fronted helper payment for: ${requestTitle}`,
+        });
+      }
 
       if (hubId != null) {
         await syncHubReservedBalance(hubId, tx);
