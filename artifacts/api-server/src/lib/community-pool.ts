@@ -18,6 +18,7 @@ import { isActiveApprovedAdmin } from "./admin-standing";
 import { isPoolSettlementAccountingInvariant } from "./pool-financial-integrity";
 import { groupPendingMinimumsByScope } from "./pool-pending-queue";
 import { canonicalCountyState, findOrCreateCommunityForJurisdiction } from "./community-scope";
+import { computeFrontingReserveBalance, frontFitsFrontingReserve } from "./pif-fronting-reserve";
 
 /**
  * Community Pool service.
@@ -568,6 +569,64 @@ async function getGovernmentBudgetReservedBalance(
 }
 
 /**
+ * Live PIF fronting-reserve balance for one community pool (adopted
+ * design: pool fronts for Pay It Forward draw ONLY from this revolving
+ * bucket). Derived from the ledger by lib/pif-fronting-reserve.ts:
+ * 70% of general contributions + 100% of pledge repayments − pool-leg
+ * fronts already drawn, clamped to the unrestricted balance. Hub money
+ * and government budget money are excluded — they settle through their
+ * own reserves. Call inside the debit transaction so the check and the
+ * front it authorises are atomic under the pool lock.
+ */
+async function getPifFrontingReserveBalance(
+  tx: DbOrTx = db,
+  communityId?: number | null,
+): Promise<number> {
+  const scope = communityId == null
+    ? sql`TRUE`
+    : sql`${communityPoolLedgerTable.community_id} = ${communityId}`;
+  const [contribRow] = await tx
+    .select({ total: sql<number>`COALESCE(SUM(${communityPoolLedgerTable.amount}), 0)::float8` })
+    .from(communityPoolLedgerTable)
+    .where(sql`${scope}
+      AND ${communityPoolLedgerTable.entry_type} = 'sponsor_contribution'
+      AND ${communityPoolLedgerTable.hub_id} IS NULL
+      AND ${communityPoolLedgerTable.government_budget_id} IS NULL
+      AND ${communityPoolLedgerTable.government_sponsor_id} IS NULL`);
+  const [repayRow] = await tx
+    .select({ total: sql<number>`COALESCE(SUM(${communityPoolLedgerTable.amount}), 0)::float8` })
+    .from(communityPoolLedgerTable)
+    .where(sql`${scope}
+      AND ${communityPoolLedgerTable.entry_type} = 'pledge_repayment'
+      AND ${communityPoolLedgerTable.hub_id} IS NULL`);
+  const [frontRow] = await tx
+    .select({ total: sql<number>`COALESCE(SUM(${communityPoolLedgerTable.amount}), 0)::float8` })
+    .from(communityPoolLedgerTable)
+    .where(sql`${scope}
+      AND ${communityPoolLedgerTable.entry_type} = 'helper_front'
+      AND ${communityPoolLedgerTable.hub_id} IS NULL
+      AND ${communityPoolLedgerTable.government_budget_id} IS NULL`);
+  let balanceQuery = tx
+    .select({ balance: sql<number>`COALESCE(SUM(${communityPoolLedgerTable.amount}), 0)::float8` })
+    .from(communityPoolLedgerTable);
+  if (communityId != null) {
+    balanceQuery = balanceQuery.where(eq(communityPoolLedgerTable.community_id, communityId)) as typeof balanceQuery;
+  }
+  const [balRow] = await balanceQuery;
+  const [hubReserved, governmentReserved] = await Promise.all([
+    getTotalHubReservedBalance(tx, communityId),
+    getTotalGovernmentReservedBalance(tx, communityId),
+  ]);
+  const total = balRow?.balance ?? 0;
+  return computeFrontingReserveBalance({
+    generalContributions: contribRow?.total ?? 0,
+    repayments: repayRow?.total ?? 0,
+    poolFrontsDrawn: -(frontRow?.total ?? 0),
+    unrestrictedBalance: total - hubReserved - governmentReserved,
+  });
+}
+
+/**
  * Pool balance available for general (non-ring-fenced) spending: total
  * ledger balance minus hub reserves and government-budget reserves.
  * This is the figure a new Pay It Forward pledge must be funded from.
@@ -740,6 +799,21 @@ export async function payHelperFromPool(params: PoolDebitParams): Promise<PoolPa
             "Unrestricted pool balance insufficient — hub and government reserves are ring-fenced off"
           );
           return "insufficient";
+        }
+        // PIF fronting reserve (adopted design): the pool leg of a Pay
+        // It Forward front draws ONLY from the revolving fronting
+        // reserve — never from the hardship/minimum share of the pool.
+        // Guaranteed minimums and cancellation entries are not fronts
+        // and are never reserve-gated.
+        if (entryType === "helper_front") {
+          const frontingReserve = await getPifFrontingReserveBalance(tx, communityId);
+          if (!frontFitsFrontingReserve(amount, frontingReserve)) {
+            logger.warn(
+              { request_id: requestId, helper_id: helperId, fronting_reserve: frontingReserve, needed: amount, entry_type: entryType },
+              "PIF fronting reserve insufficient — pool fronts draw only from the fronting reserve"
+            );
+            return "insufficient";
+          }
         }
       }
 
@@ -1009,6 +1083,20 @@ export async function payHelpersFromPool(params: {
             return "insufficient";
           }
         }
+        // PIF fronting reserve (adopted design): the pool's remainder
+        // leg draws ONLY from the revolving fronting reserve. Sponsor
+        // legs settle against their own budget reserves above and are
+        // not reserve draws; guaranteed minimums are never fronts.
+        if (entryType === "helper_front" && poolPortion > 0) {
+          const frontingReserve = await getPifFrontingReserveBalance(tx, communityId);
+          if (!frontFitsFrontingReserve(poolPortion, frontingReserve)) {
+            logger.warn(
+              { request_id: requestId, fronting_reserve: frontingReserve, needed: poolPortion, sponsor_total: sponsorTotal, entry_type: entryType },
+              "PIF fronting reserve insufficient for the pool leg — front skipped rather than spending the hardship share"
+            );
+            return "insufficient";
+          }
+        }
       }
 
       // One ledger debit per funding leg (migration 0215 relaxed the
@@ -1096,7 +1184,13 @@ export async function wasRequestFronted(requestId: number): Promise<boolean> {
   return !!row;
 }
 
-/** Record a repayment flowing back into the pool (requester repaid a fronted pledge). */
+/**
+ * Record a repayment flowing back into the pool (requester repaid a
+ * fronted pledge). Repayments recycle into the PIF fronting reserve at
+ * 100% (lib/pif-fronting-reserve.ts) — the same dollars fund the next
+ * neighbor's front. Enforcement stays through standing (one
+ * outstanding front per requester), never fees or collections.
+ */
 export async function recordPoolRepayment(params: {
   amount: number;
   requestId: number;
