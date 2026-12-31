@@ -212,7 +212,52 @@ const DYNAMIC_KEYS = [
   "Confirm: {{audience}} can see this Spark for 24 hours. Text-only Spark.",
   "Confirm: {{audience}} can see this Spark for 24 hours. {{count}} media item in your chosen order.",
   "Confirm: {{audience}} can see this Spark for 24 hours. {{count}} media items in your chosen order.",
+  // CommunityMomentsExperience fallback errors/notices: set as state, then
+  // rendered through ui(...), so the marked-string scan cannot see them.
+  "Moments could not be loaded.",
+  "More Sparks could not be loaded.",
+  "Comments could not be loaded.",
+  "Your comment is awaiting moderation and is not public yet.",
+  "Comment could not be posted.",
+  "Comment could not be removed.",
+  "This Spark media could not be loaded.",
+  "Could not update your reaction.",
+  "Could not send your Spark reply.",
+  "Could not mute this author.",
+  "Could not restore this author's Moments.",
+  "Could not block this author.",
+  "Could not unblock this account.",
+  "The Spark video could not be played. Request a fresh playback link.",
+  "The Moments service returned an invalid Spark list.",
+  "The Moments service did not identify the current viewer.",
+  "Moments from {{name}} are now hidden.",
+  "{{name}} was blocked. Their Moments were removed from this feed.",
+  "Block {{name}}? Blocking also prevents direct messages between you and this account.",
 ];
+
+/** Every string literal inside a ui(...) call, including ternary branches. */
+function uiStrings(source: string): string[] {
+  const found: string[] = [];
+  for (const match of source.matchAll(/\bui\(/g)) {
+    let depth = 1;
+    let i = match.index + match[0].length;
+    const start = i;
+    while (i < source.length && depth > 0) {
+      if (source[i] === "(") depth += 1;
+      else if (source[i] === ")") depth -= 1;
+      i += 1;
+    }
+    // Drop comparison operands (status === "failed") — they are values, not copy.
+    const args = source.slice(start, i - 1).replace(/(?:===|!==)\s*"((?:[^"\\]|\\.)*)"/g, "");
+    for (const literal of args.matchAll(/"((?:[^"\\]|\\.)*)"/g)) {
+      const value = JSON.parse(`"${literal[1]}"`) as string;
+      // Skip .replace() placeholder keys and empty fallbacks — not copy.
+      if (value === "" || /^\{\{\w+\}\}$/.test(value)) continue;
+      found.push(value);
+    }
+  }
+  return found;
+}
 
 function markedStrings(source: string): string[] {
   return [...source.matchAll(/\b(?:tx|k|ui)\(\s*("(?:[^"\\]|\\.)*")/g)].map((m) => JSON.parse(m[1]!) as string);
@@ -263,6 +308,19 @@ describe("Spanish basics", () => {
     expect(shell).toContain("tx(item.label)");
     expect(shell).not.toContain('<span>{item.label}</span>');
     expect(src("i18n.ts")).toContain('circles: "Espirales"');
+  });
+
+  it("has Spanish for every ui() string in the Moments experience, ternaries included", () => {
+    // Item 12(a) remainder: the marked-string scan only sees ui("...") with
+    // the literal first; ternary branches (full-screen labels, sound toggle,
+    // reply states) slipped past it and stayed English on Spanish Home.
+    const strings = uiStrings(src("components/community/CommunityMomentsExperience.tsx"));
+    expect(strings.length).toBeGreaterThan(100);
+    expect(strings.filter((s) => !(s in basicsEs) && !ENGLISH_ONLY.has(s))).toEqual([]);
+    const moments = src("components/community/CommunityMomentsExperience.tsx");
+    expect(moments).not.toContain("`${authorName} was blocked.");
+    expect(moments).not.toContain("`Moments from ${");
+    expect(moments).not.toContain("`Block ${authorName}?");
   });
 
   it("leaves payment type names in English", () => {
