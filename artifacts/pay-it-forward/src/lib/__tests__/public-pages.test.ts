@@ -57,7 +57,8 @@ test("terms/privacy share one copy source between modal and public pages", () =>
   assert.match(login, /<PrivacyContent \/>/);
   assert.match(pages, /<TermsContent \/>/);
   assert.match(pages, /<PrivacyContent \/>/);
-  assert.match(legal, /Last updated: July 2026/);
+  assert.match(legal, /Version: 1\.0 · Last updated: December 31, 2026/);
+  assert.doesNotMatch(legal, /July 2026/);
 });
 
 test("canonical framing leads the login tagline and the How It Works intro", () => {
@@ -72,7 +73,13 @@ test("public copy makes no monitoring or response-time promises", () => {
   assert.doesNotMatch(pages, /within 24 hours|respond within|monitored|guarantee[sd]? (a )?response/i);
   assert.match(pages, /not an emergency service/);
   assert.doesNotMatch(pages, /mailto:/);
-  assert.match(pages, /OWNER TO CONFIRM/);
+  // Owner decided the legal placeholders 2026-12-31: version 1.0 dated
+  // December 31, 2026, support@niakofa.com as the contact (privacy@ is
+  // an alias of the same mailbox). No placeholder may come back.
+  assert.doesNotMatch(pages, /OWNER TO CONFIRM/);
+  assert.match(pages, /Version: 1\.0 · Last updated: December 31, 2026/);
+  assert.match(pages, /support@niakofa\.com/);
+  assert.match(pages, /privacy@niakofa\.com/);
   assert.match(pages, /cancellation and refund rules are in effect now/i);
   assert.match(pages, /platform fee is \$0/);
 });

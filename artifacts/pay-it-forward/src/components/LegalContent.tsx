@@ -3,7 +3,7 @@
 export function TermsContent() {
   return (
     <>
-      <p className="text-xs text-muted-foreground">Last updated: July 2026</p>
+      <p className="text-xs text-muted-foreground">Version: 1.0 · Last updated: December 31, 2026</p>
       <section>
         <h3 className="font-black text-foreground mb-1">1. What Niakofa Is</h3>
         <p>Niakofa is a community mutual-aid platform where neighbors help neighbors. It is <strong>not</strong> a professional service marketplace, employment platform, or emergency service. All help is provided voluntarily by community members.</p>
@@ -35,7 +35,7 @@ export function TermsContent() {
 export function PrivacyContent() {
   return (
     <>
-      <p className="text-xs text-muted-foreground">Last updated: July 2026</p>
+      <p className="text-xs text-muted-foreground">Version: 1.0 · Last updated: December 31, 2026</p>
       <section>
         <h3 className="font-black text-foreground mb-1">1. What We Collect</h3>
         <p>We collect your name, email, approximate location (city/GPS), help requests, and interaction history. We do <strong>not</strong> sell your data to advertisers or third parties.</p>
