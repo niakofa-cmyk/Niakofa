@@ -543,6 +543,17 @@ export default function NewRequestScreen() {
       });
       return;
     }
+    if (paymentType === "immediate" && !((values.pay_it_forward_amount ?? 0) > 0)) {
+      // Server enforces this too (secured-funding stacking): a Pay Now
+      // request with no amount has no secured fund behind it, so it
+      // cannot broadcast as a paid request.
+      toast({
+        title: "Enter a Pay Now amount",
+        description: "Pay Now requests need an amount of at least $5. If you can't pay right now, post as Pay It Forward or Goodwill instead.",
+        variant: "destructive",
+      });
+      return;
+    }
     if (!cancellationTermsAccepted) {
       toast({
         title: "Review and accept the cancellation terms",

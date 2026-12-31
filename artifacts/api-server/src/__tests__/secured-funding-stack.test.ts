@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 // the completion flow while the PIF front (pool second in the PIF
 // waterfall, per the owner's 2026-12-30 correction) stays intact.
 const requestsSrc = readFileSync(new URL("../routes/requests.ts", import.meta.url), "utf8");
+const createValidationSrc = readFileSync(new URL("../lib/request-create-validation.ts", import.meta.url), "utf8");
 
 describe("secured-funding stack — automatic pool top-up retired at completion", () => {
   it("completion never computes or pays a guaranteed-minimum top-up", () => {
@@ -29,6 +30,11 @@ describe("secured-funding stack — automatic pool top-up retired at completion"
 
   it("the compensation floor is still locked on the request at posting", () => {
     expect(requestsSrc).toContain("compensation_floor_amount: lockedCompensationFloor");
+  });
+
+  it("posting requires a Pay Now amount — unfunded help posts as Goodwill or PIF, never as paid", () => {
+    expect(createValidationSrc).toContain("Pay Now needs an amount");
+    expect(createValidationSrc).toContain('fields.payment_type === "immediate" && fields.pay_it_forward_amount == null');
   });
 
   it("request creation attaches no pool-subsidy expectation to the response", () => {

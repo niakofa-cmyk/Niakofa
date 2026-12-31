@@ -52,7 +52,18 @@ describe("validateRequestCreateFields", () => {
     expect(validateRequestCreateFields({ ...valid, payment_type: "goodwill" })).toBeNull();
     // No payment type (e.g. civic portal) and no amount stay unfloored.
     expect(validateRequestCreateFields({ ...valid, pay_it_forward_amount: 2 })).toBeNull();
-    expect(validateRequestCreateFields({ ...valid, payment_type: "immediate" })).toBeNull();
+  });
+
+  it("requires an amount on Pay Now so no unfunded paid request broadcasts", () => {
+    // Secured-funding stacking (payment redesign item 1): a Pay Now
+    // request with no amount has no secured fund behind it; unfunded
+    // help must post explicitly as Goodwill or Pay It Forward.
+    expect(validateRequestCreateFields({ ...valid, payment_type: "immediate" })).toMatch(/Pay Now needs an amount/);
+    expect(validateRequestCreateFields({ ...valid, payment_type: "immediate", pay_it_forward_amount: null })).toMatch(/Goodwill/);
+    // The exempt $0 pathways stay open without any amount.
+    expect(validateRequestCreateFields({ ...valid, payment_type: "pay_it_forward" })).toBeNull();
+    expect(validateRequestCreateFields({ ...valid, payment_type: "goodwill", pay_it_forward_amount: null })).toBeNull();
+    expect(validateRequestCreateFields({ ...valid })).toBeNull();
   });
 
   it("rejects overlong description and neighborhood", () => {

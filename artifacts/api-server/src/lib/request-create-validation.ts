@@ -69,9 +69,21 @@ export function validateRequestCreateFields(fields: RequestCreateFields): string
     amountError("Amount to pay", fields.pay_it_forward_amount) ??
     amountError("Pledge amount", fields.pledge_amount);
   if (amountErr) return amountErr;
+  // Secured-funding stacking (payment redesign item 1): a Pay Now request
+  // broadcasts only money the requester actually pays, so it must carry
+  // an amount — a missing amount would post an unfunded "paid" request
+  // that no secured fund stands behind. Unfunded help posts explicitly
+  // as Goodwill ($0) or Pay It Forward instead. Recurring requests
+  // already enforce the same positive-amount rule at creation.
+  if (fields.payment_type === "immediate" && fields.pay_it_forward_amount == null) {
+    return (
+      `Pay Now needs an amount of at least $${PAID_REQUEST_MINIMUM} — nothing is secured behind a Pay Now request with no amount. ` +
+      "Enter an amount, or post as Pay It Forward or Goodwill if you can't pay right now."
+    );
+  }
   // $5 Pay Now floor (see PAID_REQUEST_MINIMUM). Only an amount actually
-  // being paid now is floored; a missing amount keeps its existing
-  // behavior, and PIF/Goodwill amounts are pledges, not payments.
+  // being paid now is floored, and PIF/Goodwill amounts are pledges, not
+  // payments.
   if (
     fields.payment_type === "immediate" &&
     fields.pay_it_forward_amount != null &&
