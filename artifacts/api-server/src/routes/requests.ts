@@ -5,7 +5,7 @@ import { requireAuth, requireApproved } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/authz";
 import { isActiveApprovedAdmin } from "../lib/admin-standing";
 import { logHandledFailure } from "../lib/handled-failure";
-import { db, requestsTable, usersTable, transactionsTable, stripeAccountsTable, disputesTable, payoutOperationsTable, paymentTransactionsTable, governmentRequestFundingTable, requestHelpersTable, userSettingsTable, businessesTable, businessMembersTable, systemSettingsTable, communityPoolLedgerTable, ratingsTable, hubCommunityLeadersTable, chatMessagesTable, reportsTable } from "@workspace/db";
+import { db, requestsTable, usersTable, transactionsTable, stripeAccountsTable, disputesTable, payoutOperationsTable, paymentTransactionsTable, requestHelpersTable, userSettingsTable, businessesTable, businessMembersTable, systemSettingsTable, communityPoolLedgerTable, ratingsTable, hubCommunityLeadersTable, chatMessagesTable, reportsTable } from "@workspace/db";
 import { scheduledPaymentsTable, mediaAssetsTable, requestMessageAttachmentsTable } from "@workspace/db/schema";
 import { eq, and, isNull, sql, inArray, desc, or, isNotNull } from "drizzle-orm";
 import {
@@ -26,7 +26,7 @@ import { requestCreationLimiter, requestClaimLimiter, adminLimiter } from "../mi
 import { resolveRequestPaymentType } from "../lib/request-payment-type";
 import { enqueuePayoutRetry } from "../lib/queue";
 import { sendPushToNearbyHelpers, sendPushToAllHelpers, sendPushToUser, nearbyRequestAlert, type PushPayload } from "./push";
-import { payHelperFromPool, payHelpersFromPool, getGuaranteedMinimum, resolveCompletionFloor, getUnrestrictedPoolBalance, isPoolEnabled, queuePendingMinimum, maybeAlertLowBalance, getHourlyMinimumRate, roundMoney, resolveHelperClaimScope } from "../lib/community-pool";
+import { payHelpersFromPool, getGuaranteedMinimum, getUnrestrictedPoolBalance, isPoolEnabled, maybeAlertLowBalance, getHourlyMinimumRate, roundMoney, resolveHelperClaimScope } from "../lib/community-pool";
 import { checkPifReserve } from "../lib/pool-reserve";
 import { withPifReserveLock } from "../lib/pif-reserve-lock";
 import { broadcastLeaderboardUpdate } from "./leaderboard";
@@ -63,7 +63,6 @@ import { moderatePostText, moderateRequestText, moderationStorage, isHeldRequest
 import { recordContentModerationEvent } from "../lib/content-moderation-audit";
 import { blockedRequestDiscoveryExclusion, isBlockedBetween, requestChatCounterpartId } from "../lib/user-blocks";
 import { validateRequestCreateFields } from "../lib/request-create-validation";
-import { computeGuaranteedMinimumTopUp, computeQueuedPendingMinimumOwed } from "../lib/pool-topup-policy";
 import { resolvePifAmounts } from "../lib/request-pif-amounts";
 import { classifyTipKeyReuse, isValidTipOperationKey } from "../lib/tip-idempotency";
 import { classifyPledgeRepayKeyReuse } from "../lib/pledge-repay-idempotency";
@@ -2617,17 +2616,15 @@ router.post("/requests/:id/complete", requireAuth, requireApproved, async (req, 
     logger.warn({ err, request_id: request.id }, "coordination-credit: failed to query co-helpers (non-fatal)");
   }
 
-  // ── Community Pool: front pay-it-forward payment + guaranteed minimum ─────
-  // The pool pays the helper(s) NOW; the requester's later repayment replenishes
-  // the pool (handled in the Stripe webhook). Every payment type — pay_it_forward,
-  // goodwill, AND immediate — gets a guaranteed minimum floor.
-  //
-  // For immediate tasks the requester's Stripe payment already counts toward
-  // the floor: the pool only covers the gap, so there is never a double-pay.
+  // ── Community Pool: front pay-it-forward payment ─────────────────────────
+  // For Pay It Forward the pool pays the helper(s) NOW as the second fund
+  // in the PIF waterfall (sponsors first, pool second); the requester's
+  // later repayment replenishes the pool (handled in the Stripe webhook).
+  // The automatic guaranteed-minimum top-up that used to run here for
+  // every payment type is retired — see the note below the front.
   try {
     if (await isPoolEnabled()) {
       const pledge = request.pay_it_forward_amount ?? 0;
-      let paidFromPool = 0;
 
       if (request.payment_type === "pay_it_forward" && pledge > 0) {
         // Payment splitting: the pledge is divided equally among the primary
@@ -2656,7 +2653,6 @@ router.post("/requests/:id/complete", requireAuth, requireApproved, async (req, 
           hubId: request.hub_id ?? null,
         });
         if (frontOutcome === "paid") {
-          paidFromPool = pledge;
           await db.insert(paymentTransactionsTable).values({
             request_id: request.id,
             helper_id: helperId,
@@ -2690,126 +2686,19 @@ router.post("/requests/:id/complete", requireAuth, requireApproved, async (req, 
         }
       }
 
-      // Guaranteed minimum floor: top up toward the minimum when the pool
-      // front didn't happen or came in under the floor. Pass estimated_hours
-      // so the floor scales with task duration (hours × rate), making the
-      // "livable wage" guarantee real math, not a flat number.
-      //
-      // For immediate-pay tasks, count the requester's Stripe payment toward the
-      // floor first — the pool only tops up the gap, never double-pays.
-      const effectivePaid = request.payment_type === "immediate"
-        ? Math.max(paidFromPool, pledge)
-        : paidFromPool;
-
-      // Floor = category + duration only (payment redesign item 1): the
-      // helper's tier/county/pool-health never enter the calculation.
-      // Locked at posting (migration 0211): the value stored on the row
-      // when this request was posted wins over today's settings; legacy
-      // rows without a lock fall back to the live computation.
-      const minimum = resolveCompletionFloor(
-        request.compensation_floor_amount,
-        await getGuaranteedMinimum(request.estimated_hours, request.category),
-      );
-
-      // Immediate Pay Now funding confirmation (payment-panel finding,
-      // 2026-12-30): emergency requests are exempt from the
-      // pending_payment hold and broadcast before checkout, so the
-      // committed amount on the request row does NOT prove the platform
-      // was ever paid. The pool may only match money actually confirmed
-      // — completed payment transactions (state set only by the signed
-      // payment_intent.succeeded webhook) plus approved government
-      // funding, mirroring the funding gate in lib/payout-service.ts
-      // that already guards the Stripe transfer itself. An unpaid
-      // emergency completion therefore pays/queues no top-up.
-      let confirmedFunded: number | undefined;
-      if (request.payment_type === "immediate") {
-        const [paidRows, fundingRows] = await Promise.all([
-          db
-            .select({ amount: paymentTransactionsTable.amount })
-            .from(paymentTransactionsTable)
-            .where(and(
-              eq(paymentTransactionsTable.request_id, request.id),
-              eq(paymentTransactionsTable.requester_id, request.requester_id),
-              eq(paymentTransactionsTable.payment_type, "immediate"),
-              eq(paymentTransactionsTable.state, "completed"),
-            )),
-          db
-            .select({ amount: governmentRequestFundingTable.amount })
-            .from(governmentRequestFundingTable)
-            .where(and(
-              eq(governmentRequestFundingTable.request_id, request.id),
-              eq(governmentRequestFundingTable.status, "approved"),
-            )),
-        ]);
-        confirmedFunded = roundMoney(
-          paidRows.reduce((sum, row) => sum + row.amount, 0) +
-          fundingRows.reduce((sum, row) => sum + Number(row.amount), 0),
-        );
-        if (confirmedFunded < pledge) {
-          logger.warn(
-            { request_id: request.id, helper_id: helperId, pledged: pledge, confirmed_funded: confirmedFunded },
-            "Guaranteed-minimum top-up limited to confirmed funding — Pay Now payment not fully confirmed (emergency requests broadcast before checkout)",
-          );
-        }
-      }
-
-      // Payout policy P2 (adopted 2026-12-30): the top-up is capped at 1x
-      // what the requester paid and attaches to paid requests only —
-      // goodwill / zero-pledge requests get no top-up from this path (the
-      // separate $0 hardship pool pathway serves them). See
-      // lib/pool-topup-policy.ts.
-      const topUp = computeGuaranteedMinimumTopUp({
-        paymentType: request.payment_type,
-        requesterPaid: pledge,
-        effectivePaid,
-        minimum,
-        confirmedFunded,
-      });
-      if (topUp > 0) {
-        const minOutcome = await payHelperFromPool({
-          entryType: "guaranteed_minimum",
-          amount: topUp,
-          requestId: request.id,
-          helperId,
-          communityId: helperBefore?.community_id ?? null,
-          requestTitle: request.title,
-          hubId: request.hub_id ?? null,
-        });
-        if (minOutcome === "paid") {
-          sendPushToUser(helperId, {
-            title: "💙 Community Pool Thank-You",
-            body: `The Community Pool added $${topUp.toFixed(2)} to your Goodwill Fund for helping with: "${request.title}".`,
-            requestId: request.id,
-            notifType: "wallet" as const,
-          }).catch((err) => {
-            logger.warn({ err, helper_id: helperId, request_id: request.id }, "push: guaranteed-minimum wallet notification failed — minimum still paid");
-          });
-          logger.info({ request_id: request.id, helper_id: helperId, amount: topUp }, "Guaranteed minimum paid from community pool");
-        } else if (minOutcome === "insufficient") {
-          // Pool ran dry — queue the guarantee so the backfill worker pays it
-          // once the pool is replenished. The queued amount is exactly the
-          // capped top-up that just failed to pay, for EVERY payment type:
-          // the old pay_it_forward branch queued `minimum - pledge`, which
-          // bypassed the 1x cap (an $8 pledge / $30 minimum queued $22 while
-          // the live path would only pay $8), and the backfill worker pays
-          // queued rows verbatim. See computeQueuedPendingMinimumOwed.
-          const owed = computeQueuedPendingMinimumOwed({
-            paymentType: request.payment_type,
-            requesterPaid: pledge,
-            effectivePaid,
-            minimum,
-            confirmedFunded,
-          });
-          await queuePendingMinimum({
-            requestId: request.id,
-            helperId,
-            amount: owed,
-            requestTitle: request.title,
-            communityId: helperBefore?.community_id ?? null,
-            hubId: request.hub_id ?? null,
-          });
-        }
-      }
+      // Payment redesign item 1 (adopted 2026-12-30): the automatic
+      // guaranteed-minimum pool top-up is RETIRED. Completion pays only
+      // secured funds: the requester's confirmed Pay Now payment (handled
+      // by the release-gated Stripe transfer below), approved government
+      // funding, sponsor-secured Pay It Forward funds, or the PIF pool
+      // front above (pool second in the PIF waterfall, repaid by the
+      // requester). No new guaranteed_minimum ledger payments are made
+      // and no new pool_pending_minimums rows are queued from completion;
+      // the locked compensation floor on the request remains the posting
+      // floor record, not a promise the pool will fill the gap.
+      // Historical guaranteed_minimum ledger rows and already-queued
+      // pending minimums are untouched (the backfill worker still drains
+      // the legacy queue).
 
       // Also check completions where a pool payment was queued or declined;
       // the worker remains a periodic safety net.

@@ -1,3 +1,9 @@
+// RETIRED from the completion flow by payment redesign item 1
+// (2026-12-31): completion no longer computes or pays an automatic
+// top-up and no longer queues pending minimums — see
+// __tests__/secured-funding-stack.test.ts. This module is retained
+// only as the documented math for legacy queued rows.
+//
 // Payout policy P2 (adopted 2026-12-30): the Community Pool's
 // guaranteed-minimum top-up is capped at 1x what the requester paid, and
 // attaches to PAID requests only.
