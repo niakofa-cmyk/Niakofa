@@ -2261,7 +2261,18 @@ async function attemptImmediateStripePayout(
 
 export async function releaseImmediatePayoutIfReleasable(request: typeof requestsTable.$inferSelect): Promise<void> {
   if (request.payment_type !== "immediate" || !(request.pay_it_forward_amount && request.pay_it_forward_amount > 0)) return;
-  const hold = await getOpenDisputeHold(request.id);
+  // Fail CLOSED on gate-read errors: if the dispute state cannot be
+  // read, the payout is held, never released. An unknown dispute state
+  // must not be treated as "no dispute" — the release is retried by the
+  // next trigger (repeat confirmation, dispute close, auto-release
+  // worker), all of which re-evaluate this gate.
+  let hold: { disputeOpen: boolean; disputedAmount: number };
+  try {
+    hold = await getOpenDisputeHold(request.id);
+  } catch (err) {
+    logger.error({ err, request_id: request.id, helper_id: request.helper_id }, "Payout release held — dispute hold check failed (fail closed)");
+    return;
+  }
   const evaluation = evaluatePayoutRelease({
     completedAt: request.completed_at,
     requesterConfirmedAt: request.requester_confirmed_at,
@@ -2278,13 +2289,21 @@ export async function releaseImmediatePayoutIfReleasable(request: typeof request
   const fullCents = Math.round(request.pay_it_forward_amount * 100);
   const targetCents = Math.round(evaluation.releasable_amount * 100);
   if (request.helper_id == null) return;
-  const operations = await db
-    .select({ amount_cents: payoutOperationsTable.amount_cents, state: payoutOperationsTable.state, operation_key: payoutOperationsTable.operation_key })
-    .from(payoutOperationsTable)
-    .where(and(
-      eq(payoutOperationsTable.request_id, request.id),
-      eq(payoutOperationsTable.helper_id, request.helper_id),
-    ));
+  // Same fail-closed rule for the already-paid read: without it the
+  // tranche math cannot prove what has already moved, so hold.
+  let operations: { amount_cents: number; state: string; operation_key: string }[];
+  try {
+    operations = await db
+      .select({ amount_cents: payoutOperationsTable.amount_cents, state: payoutOperationsTable.state, operation_key: payoutOperationsTable.operation_key })
+      .from(payoutOperationsTable)
+      .where(and(
+        eq(payoutOperationsTable.request_id, request.id),
+        eq(payoutOperationsTable.helper_id, request.helper_id),
+      ));
+  } catch (err) {
+    logger.error({ err, request_id: request.id, helper_id: request.helper_id }, "Payout release held — payout operations check failed (fail closed)");
+    return;
+  }
   const hasTranche = operations.some((op) => op.operation_key.includes("-tranche-"));
   if (targetCents >= fullCents && !hasTranche) {
     // Full release and no tranche was ever paid: the original
@@ -2803,8 +2822,14 @@ router.post("/requests/:id/complete", requireAuth, requireApproved, async (req, 
 
   // Payout P3 slice 2: the Stripe transfer is release-gated — completion
   // by the helper alone no longer moves external money (see
-  // releaseImmediatePayoutIfReleasable above).
-  await releaseImmediatePayoutIfReleasable(request);
+  // releaseImmediatePayoutIfReleasable above). A release-attempt failure
+  // must never fail the completion itself: the completion transition and
+  // its ledger side effects are already committed above, and the release
+  // is retried by requester confirmation / the auto-release worker. The
+  // gate itself fails closed, so a caught error here means money held,
+  // never money released without the policy.
+  await releaseImmediatePayoutIfReleasable(request).catch((err: unknown) =>
+    logger.error({ err, request_id: request.id }, "Deferred payout release attempt failed after completion"));
 
   const enriched = { ...request, requester_name: null, requester_avatar: null, helper_name: null, distance_miles: null, estimated_duration_min: null };
   broadcastRequestEvent("REQUEST_COMPLETED", "request_updated", enriched);
@@ -2875,6 +2900,16 @@ router.post("/requests/:id/confirm-completion", requireAuth, requireApproved, as
     return res.status(409).json({ error: "Completion can only be confirmed after the helper completes the request" });
   }
   if (current.requester_confirmed_at) {
+    // Replay protection, verified: the timestamp never moves on a repeat
+    // confirmation, but the RELEASE ATTEMPT is replayed. The first
+    // confirmation's transfer attempt may have failed (gate read error,
+    // Stripe outage) and confirmed rows are excluded from the
+    // auto-release worker's unconfirmed scan — without this replay the
+    // payout could be held forever with no remaining trigger. The
+    // attempt is safe to repeat: the policy is re-evaluated and the
+    // transfer is idempotent via its payout_operations key/tranches.
+    await releaseImmediatePayoutIfReleasable(current).catch((err: unknown) =>
+      logger.error({ err, request_id: requestId }, "Deferred payout release attempt failed on repeat confirmation"));
     return res.json({ ...toParticipantRequest({ ...current }, "requester"), idempotent_replay: true });
   }
 
@@ -2892,6 +2927,12 @@ router.post("/requests/:id/confirm-completion", requireAuth, requireApproved, as
     const [raced] = await db.select().from(requestsTable)
       .where(eq(requestsTable.id, requestId)).limit(1);
     if (!raced) return res.status(404).json({ error: "Request not found" });
+    // Same replay rule as the already-confirmed path above: a raced
+    // confirmation still replays the (idempotent) release attempt.
+    if (raced.requester_confirmed_at) {
+      await releaseImmediatePayoutIfReleasable(raced).catch((err: unknown) =>
+        logger.error({ err, request_id: requestId }, "Deferred payout release attempt failed on raced confirmation"));
+    }
     return res.json({ ...toParticipantRequest({ ...raced }, "requester"), idempotent_replay: true });
   }
 
