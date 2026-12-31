@@ -18,9 +18,15 @@
 //     "disputed", which automatically removes it from every
 //     confirmed-funding count that keys on state "completed".
 //   - The disputed delta is held back from wherever the success credit
-//     landed: the helper's benevolence wallet (Pay It Forward repayments
-//     and tips credit it on Stripe success), or the Community Pool ledger
-//     when the pool fronted the request (the repayment replenished it).
+//     landed: the helper's benevolence wallet, or the Community Pool
+//     ledger when the pool fronted the request AND the payment is a Pay
+//     It Forward repayment (the repayment replenished the pool). Tips
+//     ALWAYS credit the helper wallet on Stripe success (stripe.ts tip
+//     claim), even on pool-fronted requests — a tip hold must never
+//     debit the pool (audit follow-up to PR #113).
+//   - A dispute WON restores pledge_paid capped at pledge_amount: the
+//     create-side decrement is clamped at zero, so an uncapped restore
+//     could credit the pledge beyond what was ever pledged.
 //     Wallet debits are NOT capped at zero — a helper who already cashed
 //     out carries an explicit negative balance (refund debt), and
 //     wallet/cashout rejects negative balances until earnings repay it.
@@ -64,6 +70,16 @@ export function disputeStateAfterWon(amountDollars: number, refundedDollars: num
   if (amountDollars > 0 && refundedDollars >= amountDollars) return "failed";
   if (refundedDollars > 0) return "disputed";
   return "completed";
+}
+
+/**
+ * Pure: does the dispute hold come out of the Community Pool ledger?
+ * Only a Pay It Forward repayment on a pool-fronted request replenished
+ * the pool; every other credit (tips included) landed in the helper's
+ * benevolence wallet.
+ */
+export function disputeHoldFromPool(paymentType: string, fronted: boolean): boolean {
+  return paymentType === "pay_it_forward" && fronted;
 }
 
 /** Pure: state after a dispute is LOST. A full loss fails the payment. */
@@ -131,7 +147,12 @@ export async function applyChargeDisputeCreated(params: ChargeDisputeParams): Pr
       existing.helper_id &&
       (existing.payment_type === "pay_it_forward" || existing.payment_type === "tip")
     ) {
-      const fronted = await wasRequestFronted(existing.request_id);
+      const fronted = disputeHoldFromPool(
+        existing.payment_type,
+        existing.payment_type === "pay_it_forward"
+          ? await wasRequestFronted(existing.request_id)
+          : false,
+      );
       if (!fronted) {
         // Do not cap at zero: an already-cashed-out credit becomes an
         // explicit dispute debt (see header) until later earnings repay it.
@@ -279,7 +300,12 @@ export async function applyChargeDisputeClosed(params: ChargeDisputeClosedParams
       existing.helper_id &&
       (existing.payment_type === "pay_it_forward" || existing.payment_type === "tip")
     ) {
-      const fronted = await wasRequestFronted(existing.request_id);
+      const fronted = disputeHoldFromPool(
+        existing.payment_type,
+        existing.payment_type === "pay_it_forward"
+          ? await wasRequestFronted(existing.request_id)
+          : false,
+      );
       if (!fronted) {
         await tx
           .update(usersTable)
@@ -339,7 +365,14 @@ export async function applyChargeDisputeClosed(params: ChargeDisputeClosedParams
       await tx
         .update(requestsTable)
         .set({
-          pledge_paid: sql`COALESCE(${requestsTable.pledge_paid}, 0) + ${held}`,
+          // Cap at pledge_amount: the create-side decrement was clamped
+          // at zero, so restoring the full hold uncapped could push
+          // pledge_paid past the pledged total. Null pledge_amount
+          // (legacy rows) falls back to the uncapped sum.
+          pledge_paid: sql`LEAST(
+            COALESCE(${requestsTable.pledge_paid}, 0) + ${held},
+            COALESCE(${requestsTable.pledge_amount}, COALESCE(${requestsTable.pledge_paid}, 0) + ${held})
+          )`,
         })
         .where(eq(requestsTable.id, existing.request_id));
     }

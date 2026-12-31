@@ -46,7 +46,7 @@ jest.unstable_mockModule("@workspace/db", () => {
       request_id: "request_id",
     },
     usersTable: { id: "id", benevolence_wallet: "benevolence_wallet" },
-    requestsTable: { id: "id", pledge_paid: "pledge_paid" },
+    requestsTable: { id: "id", pledge_paid: "pledge_paid", pledge_amount: "pledge_amount" },
     transactionsTable: { id: "id" },
     communityPoolLedgerTable: {
       id: "id", request_id: "request_id", entry_type: "entry_type",
@@ -79,6 +79,7 @@ let disputeHoldDeltaCents: (prior: number, next: number) => number;
 let disputeStateAfterCreated: (state: string) => string;
 let disputeStateAfterWon: (amount: number, refunded: number) => string;
 let disputeStateAfterLost: (state: string, fully: boolean) => string;
+let disputeHoldFromPool: (paymentType: string, fronted: boolean) => boolean;
 
 const baseRow = {
   id: 7,
@@ -102,6 +103,7 @@ beforeAll(async () => {
     disputeStateAfterCreated,
     disputeStateAfterWon,
     disputeStateAfterLost,
+    disputeHoldFromPool,
   } = await import("../lib/stripe-charge-dispute.js"));
 });
 
@@ -139,6 +141,16 @@ describe("pure dispute math", () => {
     expect(disputeHoldDeltaCents(2000, 2000)).toBe(0);
     expect(disputeHoldDeltaCents(2000, 1500)).toBe(0);
     expect(disputeHoldDeltaCents(-5, Number.NaN)).toBe(0);
+  });
+
+  it("pool hold scope: only Pay It Forward repayments on fronted requests", () => {
+    expect(disputeHoldFromPool("pay_it_forward", true)).toBe(true);
+    expect(disputeHoldFromPool("pay_it_forward", false)).toBe(false);
+    // Tips credit the helper wallet on success even when the pool
+    // fronted the request — a tip hold must never debit the pool.
+    expect(disputeHoldFromPool("tip", true)).toBe(false);
+    expect(disputeHoldFromPool("tip", false)).toBe(false);
+    expect(disputeHoldFromPool("immediate", true)).toBe(false);
   });
 
   it("state transitions follow the adopted dispute policy", () => {
@@ -225,6 +237,21 @@ describe("applyChargeDisputeCreated", () => {
     });
   });
 
+  it("holds a TIP from the helper wallet even when the pool fronted the request", async () => {
+    frontedMock.mockResolvedValue(true);
+    queueLimits([{ ...baseRow, payment_type: "tip" }]);
+    (db.returning as jest.Mock).mockImplementation(() => Promise.resolve([{ ...baseRow, amount_disputed: 20 }]));
+
+    const out = await applyChargeDisputeCreated({
+      stripePaymentIntentId: "pi_123", stripeChargeId: "ch_1", disputeId: "dp_1", disputeAmountCents: 2000,
+    });
+
+    expect(out.applied).toBe(true);
+    const values = insertValues();
+    expect(values).toHaveLength(1);
+    expect(values[0]).toMatchObject({ user_id: 11, amount: -20, type: "tip_disputed" });
+  });
+
   it("marks an immediate payment disputed without touching any wallet", async () => {
     queueLimits([{ ...baseRow, payment_type: "immediate" }]);
     (db.returning as jest.Mock).mockImplementation(() => Promise.resolve([{ ...baseRow, amount_disputed: 20, state: "disputed" }]));
@@ -255,6 +282,26 @@ describe("applyChargeDisputeClosed", () => {
       user_id: 11, amount: 20, type: "goodwill",
       idempotency_key: "stripe-dispute-won:pi_123:2000",
     });
+    // The pledge_paid restore is capped at pledge_amount (LEAST), so a
+    // clamped create-side decrement can never be over-restored.
+    const pledgeSet = setCalls().find((s) => "pledge_paid" in s);
+    expect(JSON.stringify(pledgeSet)).toContain("LEAST");
+  });
+
+  it("won: restores a TIP to the helper wallet even when the pool fronted the request", async () => {
+    frontedMock.mockResolvedValue(true);
+    queueLimits([{ ...baseRow, payment_type: "tip", amount_disputed: 20, state: "disputed" }]);
+    (db.returning as jest.Mock).mockImplementation(() => Promise.resolve([{ ...baseRow, amount_disputed: 0, state: "completed" }]));
+
+    const out = await applyChargeDisputeClosed({
+      stripePaymentIntentId: "pi_123", stripeChargeId: "ch_1", disputeId: "dp_1",
+      disputeAmountCents: 2000, status: "won",
+    });
+
+    expect(out.applied).toBe(true);
+    const values = insertValues();
+    expect(values).toHaveLength(1);
+    expect(values[0]).toMatchObject({ user_id: 11, amount: 20, type: "tip_dispute_won" });
   });
 
   it("lost: full dispute fails the payment and moves no money", async () => {
