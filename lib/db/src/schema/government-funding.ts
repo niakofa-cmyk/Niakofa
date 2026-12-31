@@ -23,6 +23,10 @@ export const governmentBudgetsTable = pgTable("government_budgets", {
   // Required by the API for government sponsors only (migration 0218):
   // non-government budgets are identified by their name (campaign/purpose).
   appropriation_reference: text("appropriation_reference"),
+  // Optional sponsor-a-category restriction (migration 0220): a help
+  // category value from @workspace/trust-tiers, or null for any category.
+  // Allocation creation rejects requests outside the budget's category.
+  category: text("category"),
   authorized_amount: numeric("authorized_amount", { precision: 12, scale: 2 }).notNull(),
   status: text("status").notNull().default("active"),
   created_by_user_id: integer("created_by_user_id")

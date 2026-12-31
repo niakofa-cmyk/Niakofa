@@ -27,6 +27,7 @@ import { Input } from "@/components/ui/input";
 import { StripePaymentModal, isStripeConfigured } from "@/components/StripePaymentModal";
 import { toast } from "@/hooks/use-toast";
 import { getToken } from "@/lib/auth";
+import { HELP_CATEGORIES, HELP_CATEGORY_LABELS, type HelpCategory } from "@workspace/trust-tiers";
 import { useAppContext } from "@/lib/AppContext";
 import { usePersistedState } from "@/hooks/usePersistedState";
 
@@ -66,6 +67,7 @@ interface Budget {
   name: string;
   fiscal_year: string;
   appropriation_reference: string | null;
+  category: string | null;
   authorized_amount: string;
   status: "active" | "closed";
   created_at: string;
@@ -82,6 +84,7 @@ interface Allocation {
   id: number;
   budget_id: number;
   budget_name: string;
+  budget_category?: string | null;
   fiscal_year: string;
   request_id: number;
   request_title: string;
@@ -138,6 +141,7 @@ interface FundingReport {
     is_anchor?: boolean;
     settled_verified_amount?: string;
     anchor_threshold_amount?: string;
+    category_totals?: { category: string; committed_amount: string }[];
   };
   receipts: FundingReceipt[];
   allocations: Allocation[];
@@ -247,7 +251,7 @@ export default function CivicPortalPage() {
   const [budgetFormOpen, setBudgetFormOpen] = useState(false);
   const [budgetSubmitting, setBudgetSubmitting] = useState(false);
   const [budgetForm, setBudgetForm] = useState({
-    name: "", fiscal_year: "", appropriation_reference: "", authorized_amount: "",
+    name: "", fiscal_year: "", appropriation_reference: "", category: "", authorized_amount: "",
   });
   const [allocationForm, setAllocationForm] = useState({
     budget_id: "", request_id: "", amount: "", notes: "",
@@ -363,6 +367,7 @@ export default function CivicPortalPage() {
           name: budgetForm.name.trim(),
           fiscal_year: budgetForm.fiscal_year.trim(),
           appropriation_reference: budgetForm.appropriation_reference.trim(),
+          ...(budgetForm.category ? { category: budgetForm.category } : {}),
           authorized_amount: amount,
         }),
       });
@@ -370,7 +375,7 @@ export default function CivicPortalPage() {
         const err = await response.json().catch(() => ({})) as { error?: string };
         throw new Error(err.error ?? "Could not create budget authorization.");
       }
-      setBudgetForm({ name: "", fiscal_year: "", appropriation_reference: "", authorized_amount: "" });
+      setBudgetForm({ name: "", fiscal_year: "", appropriation_reference: "", category: "", authorized_amount: "" });
       setBudgetFormOpen(false);
       toast({ title: "Budget authorization recorded" });
       await loadFunding();
@@ -757,6 +762,13 @@ export default function CivicPortalPage() {
   }
 
   // ── Approved sponsor — main portal ─────────────────────────────────────────
+  // A category-restricted budget (item 11e) can only fund requests in its
+  // category, so the commitment form offers just those requests once such a
+  // budget is selected. The API enforces the same rule server-side.
+  const allocationBudget = budgets.find(item => item.id === Number(allocationForm.budget_id));
+  const allocationRequests = allocationBudget?.category
+    ? fundingRequests.filter(request => request.category === allocationBudget.category)
+    : fundingRequests;
   return (
     <div className="min-h-[100dvh] bg-background pb-24">
       {/* Header */}
@@ -860,6 +872,13 @@ export default function CivicPortalPage() {
                     <Input data-testid="input-budget-appropriation-reference" value={budgetForm.appropriation_reference} onChange={e => setBudgetForm(v => ({ ...v, appropriation_reference: e.target.value }))} maxLength={100} required={!sponsor.entity_type || sponsor.entity_type === "government"} placeholder={(!sponsor.entity_type || sponsor.entity_type === "government") ? "Resolution, line item, or ordinance" : "Grant, campaign, or donor note"} />
                   </label>
                   <label className="space-y-1.5 text-xs font-semibold">
+                    Fund only this category <span className="font-normal text-muted-foreground">optional</span>
+                    <select data-testid="select-budget-category" value={budgetForm.category} onChange={e => setBudgetForm(v => ({ ...v, category: e.target.value }))} className="w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm font-normal">
+                      <option value="">Any category</option>
+                      {HELP_CATEGORIES.map(value => <option key={value} value={value}>{HELP_CATEGORY_LABELS[value]}</option>)}
+                    </select>
+                  </label>
+                  <label className="space-y-1.5 text-xs font-semibold">
                     Authorized amount (USD)
                     <Input data-testid="input-budget-authorized-amount" type="number" min="0.01" step="0.01" value={budgetForm.authorized_amount} onChange={e => setBudgetForm(v => ({ ...v, authorized_amount: e.target.value }))} required placeholder="0.00" />
                   </label>
@@ -912,6 +931,16 @@ export default function CivicPortalPage() {
                     ))}
                   </div>
                 )}
+                {report && (report.summary.category_totals?.length ?? 0) > 0 && (
+                  <div data-testid="category-totals" className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    <span className="font-semibold text-foreground">Committed by category:</span>
+                    {report.summary.category_totals!.map(total => (
+                      <span key={total.category} className="rounded-full border border-border bg-background px-2.5 py-1">
+                        {HELP_CATEGORY_LABELS[total.category as HelpCategory] ?? total.category} · {formatMoney(total.committed_amount)}
+                      </span>
+                    ))}
+                  </div>
+                )}
 
                 <div className="grid gap-5 xl:grid-cols-[1.05fr_0.95fr]">
                   <div className="space-y-3">
@@ -943,6 +972,9 @@ export default function CivicPortalPage() {
                                 </div>
                                 {budget.appropriation_reference && (
                                   <p data-testid={`text-appropriation-${budget.id}`} className="mt-1 break-words text-[11px] text-muted-foreground">Reference: {budget.appropriation_reference}</p>
+                                )}
+                                {budget.category && (
+                                  <p data-testid={`text-budget-category-${budget.id}`} className="mt-1 break-words text-[11px] text-muted-foreground">Funds only: {HELP_CATEGORY_LABELS[budget.category as HelpCategory] ?? budget.category} requests</p>
                                 )}
                               </div>
                               {budget.status === "active" && (
@@ -1009,16 +1041,16 @@ export default function CivicPortalPage() {
                     <form onSubmit={submitAllocation} className="space-y-3 rounded-xl border border-border bg-muted/20 p-3.5">
                       <label className="block space-y-1.5 text-xs font-semibold">
                         Active budget
-                        <select data-testid="select-allocation-budget" value={allocationForm.budget_id} onChange={e => setAllocationForm(v => ({ ...v, budget_id: e.target.value }))} required className="w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm font-normal">
+                        <select data-testid="select-allocation-budget" value={allocationForm.budget_id} onChange={e => setAllocationForm(v => ({ ...v, budget_id: e.target.value, request_id: "" }))} required className="w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm font-normal">
                           <option value="">Select budget</option>
-                          {budgets.filter(budget => budget.status === "active").map(budget => <option key={budget.id} value={budget.id}>{budget.name} · {budget.fiscal_year} · {formatMoney(budget.available_amount)} available</option>)}
+                          {budgets.filter(budget => budget.status === "active").map(budget => <option key={budget.id} value={budget.id}>{budget.name} · {budget.fiscal_year} · {formatMoney(budget.available_amount)} available{budget.category ? ` · ${HELP_CATEGORY_LABELS[budget.category as HelpCategory] ?? budget.category} only` : ""}</option>)}
                         </select>
                       </label>
                       <label className="block space-y-1.5 text-xs font-semibold">
                         Open request in your jurisdiction
                         <select data-testid="select-allocation-request" value={allocationForm.request_id} onChange={e => setAllocationForm(v => ({ ...v, request_id: e.target.value }))} required className="w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm font-normal">
                           <option value="">Select open request</option>
-                          {fundingRequests.map(request => <option key={request.id} value={request.id}>#{request.id} · {request.title}</option>)}
+                          {allocationRequests.map(request => <option key={request.id} value={request.id}>#{request.id} · {request.title}</option>)}
                         </select>
                       </label>
                       <label className="block space-y-1.5 text-xs font-semibold">
@@ -1029,10 +1061,10 @@ export default function CivicPortalPage() {
                         Notes <span className="font-normal text-muted-foreground">optional</span>
                         <textarea data-testid="input-allocation-notes" value={allocationForm.notes} onChange={e => setAllocationForm(v => ({ ...v, notes: e.target.value }))} rows={2} maxLength={500} placeholder="Purpose or internal reference" className="w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm font-normal" />
                       </label>
-                      <Button data-testid="button-submit-allocation" type="submit" className="w-full" disabled={allocationSubmitting || !budgets.some(b => b.status === "active") || fundingRequests.length === 0}>
+                      <Button data-testid="button-submit-allocation" type="submit" className="w-full" disabled={allocationSubmitting || !budgets.some(b => b.status === "active") || allocationRequests.length === 0}>
                         {allocationSubmitting ? "Recording commitment…" : "Record approved commitment"}
                       </Button>
-                      {fundingRequests.length === 0 && <p data-testid="state-open-requests-empty" className="text-xs text-muted-foreground">There are no open requests in your jurisdiction available to commit against.</p>}
+                      {allocationRequests.length === 0 && <p data-testid="state-open-requests-empty" className="text-xs text-muted-foreground">{allocationBudget?.category ? `There are no open ${HELP_CATEGORY_LABELS[allocationBudget.category as HelpCategory] ?? allocationBudget.category} requests in your jurisdiction for this category budget.` : "There are no open requests in your jurisdiction available to commit against."}</p>}
                     </form>
                   </div>
                 </div>
