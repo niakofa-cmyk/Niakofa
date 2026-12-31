@@ -11,12 +11,14 @@ import {
   governmentFundingTransferLinksTable,
   governmentRequestFundingTable,
   governmentSponsorsTable,
+  governmentSponsorMembersTable,
   governmentTransferBankPayoutsTable,
   requestsTable,
   usersTable,
   communitiesTable,
 } from "@workspace/db";
 import { requireAuth, requireApproved } from "../middlewares/auth";
+import { isBlockedBetween } from "../lib/user-blocks";
 import { generalApiLimiter, paymentLimiter } from "../middlewares/rate-limit";
 import { logger } from "../lib/logger";
 import { getStripeSecretKey } from "../lib/stripe-config";
@@ -37,6 +39,9 @@ type ApprovedSponsor = {
   county: string;
   state: string;
   city: string | null;
+  // Sponsor-side role of the caller (11c slice 3): "owner" for the
+  // submitting user, "member" for an active invited member.
+  sponsor_role: string;
 };
 
 function toCents(value: unknown): number | null {
@@ -59,7 +64,7 @@ function asCents(value: string | number | null | undefined): number {
 }
 
 async function approvedSponsorForUser(userId: number): Promise<ApprovedSponsor | null> {
-  const [sponsor] = await db
+  const [own] = await db
     .select({
       id: governmentSponsorsTable.id,
       entity_name: governmentSponsorsTable.entity_name,
@@ -74,7 +79,33 @@ async function approvedSponsorForUser(userId: number): Promise<ApprovedSponsor |
       eq(governmentSponsorsTable.approval_status, "approved"),
     ))
     .limit(1);
-  return sponsor ?? null;
+  if (own) return { ...own, sponsor_role: "owner" };
+  // Sponsor members/roles (11c slice 3): an ACTIVE member of an approved
+  // sponsor acts for that sponsor. Pending/removed memberships confer
+  // nothing. The submitter path above stays first so owners keep working
+  // even before the 0219 backfill row is consulted.
+  const [viaMembership] = await db
+    .select({
+      id: governmentSponsorsTable.id,
+      entity_name: governmentSponsorsTable.entity_name,
+      entity_type: governmentSponsorsTable.entity_type,
+      county: governmentSponsorsTable.county,
+      state: governmentSponsorsTable.state,
+      city: governmentSponsorsTable.city,
+      sponsor_role: governmentSponsorMembersTable.role,
+    })
+    .from(governmentSponsorMembersTable)
+    .innerJoin(
+      governmentSponsorsTable,
+      eq(governmentSponsorMembersTable.government_sponsor_id, governmentSponsorsTable.id),
+    )
+    .where(and(
+      eq(governmentSponsorMembersTable.user_id, userId),
+      eq(governmentSponsorMembersTable.status, "active"),
+      eq(governmentSponsorsTable.approval_status, "approved"),
+    ))
+    .limit(1);
+  return viaMembership ?? null;
 }
 
 function requirePositiveId(value: unknown): number | null {
@@ -1035,6 +1066,124 @@ router.post("/civic/funding/allocations", requireAuth, requireApproved, generalA
     }
     throw err;
   }
+});
+
+// ── Sponsor members/roles (11c slice 3) ─────────────────────────────────────
+// The sponsor's owner manages the roster; members act for the sponsor
+// through every route above via approvedSponsorForUser. Member emails are
+// sponsor-internal data: the list is only served to the sponsor's own
+// active members, and invites follow the business-members pattern
+// (pending until the invitee accepts; a blocked pair cannot be recruited,
+// reported as the same generic 404 as an unknown email).
+
+router.get("/civic/funding/members", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
+  const sponsor = await approvedSponsorForUser(req.authenticatedUserId!);
+  if (!sponsor) return res.status(403).json({ error: "An approved government sponsor account is required." });
+  const members = await db
+    .select({
+      id: governmentSponsorMembersTable.id,
+      user_id: governmentSponsorMembersTable.user_id,
+      role: governmentSponsorMembersTable.role,
+      status: governmentSponsorMembersTable.status,
+      invited_at: governmentSponsorMembersTable.invited_at,
+      accepted_at: governmentSponsorMembersTable.accepted_at,
+      name: usersTable.name,
+      email: usersTable.email,
+    })
+    .from(governmentSponsorMembersTable)
+    .innerJoin(usersTable, eq(usersTable.id, governmentSponsorMembersTable.user_id))
+    .where(eq(governmentSponsorMembersTable.government_sponsor_id, sponsor.id));
+  // The submitter is always the owner, even if their backfill row is absent.
+  const hasOwnerRow = members.some((m) => m.role === "owner" && m.status === "active");
+  return res.json({ sponsor_role: sponsor.sponsor_role, members, owner_row_present: hasOwnerRow });
+});
+
+router.post("/civic/funding/members", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
+  const userId = req.authenticatedUserId!;
+  const sponsor = await approvedSponsorForUser(userId);
+  if (!sponsor) return res.status(403).json({ error: "An approved government sponsor account is required." });
+  if (sponsor.sponsor_role !== "owner") {
+    return res.status(403).json({ error: "Only the sponsor owner can invite members." });
+  }
+  const email = typeof (req.body as { email?: unknown })?.email === "string"
+    ? (req.body as { email: string }).email.trim().toLowerCase()
+    : "";
+  if (!email || !email.includes("@")) return res.status(400).json({ error: "A valid email is required." });
+  const [invitee] = await db
+    .select({ id: usersTable.id })
+    .from(usersTable)
+    .where(eq(usersTable.email, email))
+    .limit(1);
+  if (!invitee) return res.status(404).json({ error: "No user found with that email." });
+  if (invitee.id === userId) return res.status(400).json({ error: "You are already a member." });
+  if (await isBlockedBetween(userId, invitee.id)) {
+    return res.status(404).json({ error: "No user found with that email." });
+  }
+  const [member] = await db
+    .insert(governmentSponsorMembersTable)
+    .values({
+      government_sponsor_id: sponsor.id,
+      user_id: invitee.id,
+      role: "member",
+      status: "pending",
+      invited_by_user_id: userId,
+      invited_at: new Date(),
+    })
+    .onConflictDoUpdate({
+      target: [governmentSponsorMembersTable.government_sponsor_id, governmentSponsorMembersTable.user_id],
+      set: { role: "member", status: "pending", invited_by_user_id: userId, invited_at: new Date(), accepted_at: null, updated_at: new Date() },
+    })
+    .returning();
+  logger.info(
+    { gov_sponsor_id: sponsor.id, invitee_id: invitee.id, invited_by: userId },
+    "civic funding: sponsor member invited",
+  );
+  return res.status(201).json(member);
+});
+
+router.post("/civic/funding/members/accept", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
+  const userId = req.authenticatedUserId!;
+  const [pending] = await db
+    .select()
+    .from(governmentSponsorMembersTable)
+    .where(and(
+      eq(governmentSponsorMembersTable.user_id, userId),
+      eq(governmentSponsorMembersTable.status, "pending"),
+    ))
+    .limit(1);
+  if (!pending) return res.status(404).json({ error: "No pending sponsor invite found." });
+  const [updated] = await db
+    .update(governmentSponsorMembersTable)
+    .set({ status: "active", accepted_at: new Date(), updated_at: new Date() })
+    .where(eq(governmentSponsorMembersTable.id, pending.id))
+    .returning();
+  return res.json(updated);
+});
+
+router.delete("/civic/funding/members/:userId", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
+  const userId = req.authenticatedUserId!;
+  const sponsor = await approvedSponsorForUser(userId);
+  if (!sponsor) return res.status(403).json({ error: "An approved government sponsor account is required." });
+  if (sponsor.sponsor_role !== "owner") {
+    return res.status(403).json({ error: "Only the sponsor owner can remove members." });
+  }
+  const targetUserId = requirePositiveId(req.params.userId);
+  if (targetUserId == null) return res.status(400).json({ error: "Invalid user id." });
+  if (targetUserId === userId) {
+    return res.status(400).json({ error: "Owner cannot remove themselves." });
+  }
+  await db
+    .update(governmentSponsorMembersTable)
+    .set({ status: "removed", updated_at: new Date() })
+    .where(and(
+      eq(governmentSponsorMembersTable.government_sponsor_id, sponsor.id),
+      eq(governmentSponsorMembersTable.user_id, targetUserId),
+    ));
+  logger.info(
+    { gov_sponsor_id: sponsor.id, removed_user_id: targetUserId, by: userId },
+    "civic funding: sponsor member removed",
+  );
+  return res.json({ ok: true });
 });
 
 export default router;
