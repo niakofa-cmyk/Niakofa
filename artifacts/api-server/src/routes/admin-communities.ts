@@ -4,9 +4,9 @@
  * CRUD for the `communities` table (county/region-scoped funding pools) plus
  * an endpoint to move a user between communities.
  *
- * Context: the pool-health-ratio wage multiplier in
- * artifacts/api-server/src/lib/community-pool.ts (getGuaranteedMinimum) has
- * always read `users.community_id` and scoped `community_pool_ledger` by it —
+ * Context: `community_pool_ledger` in
+ * artifacts/api-server/src/lib/community-pool.ts is scoped by
+ * `users.community_id` —
  * but until the July 2026 audit fix, nothing in the codebase ever wrote
  * community_id anywhere, so every user resolved to the NULL/global bucket and
  * the feature was fully built but inert. New registrations (users.ts,

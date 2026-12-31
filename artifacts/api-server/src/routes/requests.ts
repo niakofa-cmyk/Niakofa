@@ -2450,7 +2450,7 @@ router.post("/requests/:id/complete", requireAuth, requireApproved, async (req, 
 
       // Pass helperId so the tenure-tier wage multiplier (1.0–1.2×) is applied.
       // anchor-tier helpers (50+ helps, 97+ trust) earn 20% more from the pool.
-      const minimum = await getGuaranteedMinimum(request.estimated_hours, helperId);
+      const minimum = await getGuaranteedMinimum(request.estimated_hours);
 
       // Immediate Pay Now funding confirmation (payment-panel finding,
       // 2026-12-30): emergency requests are exempt from the

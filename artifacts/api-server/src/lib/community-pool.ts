@@ -1,4 +1,3 @@
-import { isFeatureEnabled } from "./launch-flags";
 import {
   db,
   communityPoolLedgerTable,
@@ -14,11 +13,8 @@ import {
 } from "@workspace/db";
 import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { logger } from "./logger";
-import { logHandledFailure } from "./handled-failure";
 import { broadcast } from "./ws-hub";
 import { isActiveApprovedAdmin } from "./admin-standing";
-import { getEffectiveTier, getTierWageMultiplier } from "@workspace/trust-tiers";
-import { tierHistoryWithoutLeaderBonus } from "./leader-tier";
 import { isPoolSettlementAccountingInvariant } from "./pool-financial-integrity";
 import { groupPendingMinimumsByScope } from "./pool-pending-queue";
 import { canonicalCountyState, findOrCreateCommunityForJurisdiction } from "./community-scope";
@@ -109,9 +105,9 @@ export async function getHourlyMinimumRate(communityId?: number | null): Promise
  * Returns the community_id new users should be assigned to at registration.
  *
  * Prior to this function, `users.community_id` was never written anywhere in
- * the codebase — every user resolved to the NULL/global bucket regardless of
- * getGuaranteedMinimum()'s per-community pool-health-ratio logic below, which
- * was fully implemented but silently inert. This closes that gap.
+ * the codebase — every user resolved to the NULL/global bucket. This closes
+ * that gap. (Community assignment still scopes pool ledgers; it no longer
+ * feeds the compensation floor — see getGuaranteedMinimum.)
  *
  * Resolution order:
  *   1. system_settings.default_community_id, if set and it references a real
@@ -356,36 +352,32 @@ export function decideVerifiedCommunityAssignment(params: {
 }
 
 /**
- * Compute the guaranteed minimum for a completed task.
+ * Compute the compensation floor for a task (the former "guaranteed
+ * minimum").
  *
- * When `estimatedHours` is supplied (from `help_requests.estimated_hours`),
- * the floor is: max(flat_floor, estimatedHours × hourlyRate).
- * This makes the "livable wage" guarantee real math rather than a flat number
- * regardless of how long the job actually takes.
+ * Payment redesign adopted 2026-12-30 (item 1, secured-funding stacking):
+ * the floor depends ONLY on the task itself — its duration here, with
+ * category differentiation as a later slice — and NEVER on who the
+ * helper is. The previous formula multiplied the floor by the helper's
+ * tenure-tier wage multiplier, their county's livable-wage override, and
+ * their community's pool-health ratio; all three helper-dependent terms
+ * are REMOVED. Two helpers completing the same task now face the same
+ * floor, and the floor no longer moves with pool balance (a thin pool
+ * cannot silently halve what a task is worth, and a rich pool cannot
+ * inflate it).
  *
- * When no hours estimate exists, falls back to the flat `pool_guaranteed_minimum`
- * setting so existing completed tasks are unchanged.
+ * floor = max(flat `pool_guaranteed_minimum` setting,
+ *             estimatedHours x global `pool_minimum_hourly_rate`)
+ *
+ * When no hours estimate exists, falls back to the flat setting so
+ * existing completed tasks are unchanged.
  */
 // Hard-coded safety floor: if the DB is unavailable we never pay $0.
 // This matches the seed value in migration 0024 ('5').
 const GUARANTEED_MINIMUM_FALLBACK = 5;
 
-/**
- * Compute the guaranteed minimum for a completed task, optionally scaled by:
- *   1. The helper's effective tenure tier (highest_tier_reached stickiness).
- *   2. The community's pool-health ratio (balance ÷ target_reserve, clamped to
- *      [0.5, 1.0]) — richer pools give bigger bonuses; depleted pools scale back
- *      without zeroing out helpers' bonuses entirely.
- *
- * Final minimum = hours_scaled_floor × tier_multiplier × pool_health_ratio
- *
- * This implements the roadmap spec: "the multiplier should depend on the amount
- * of funds in that particular community/county's pool — richer pools give bigger
- * bonuses, thinner pools scale it back to protect solvency."
- */
 export async function getGuaranteedMinimum(
   estimatedHours?: number | null,
-  helperId?: number | null,
 ): Promise<number> {
   try {
     const [row] = await db
@@ -397,113 +389,14 @@ export async function getGuaranteedMinimum(
     // Fall back to seeded default ($5) when row is missing or unparseable.
     const flatFloor = Number.isFinite(parsed) && parsed >= 0 ? parsed : GUARANTEED_MINIMUM_FALLBACK;
 
-    // Hours-scaled floor: take the GREATER of flat floor and hours × rate.
-    // Pass helperId-resolved communityId so the per-county rate is used when set.
-    let base = flatFloor;
     if (estimatedHours && estimatedHours > 0) {
-      // Peek at the helper's community to honour their county's livable-wage rate.
-      let helperCommunityId: number | null = null;
-      if (helperId != null) {
-        try {
-          const [h] = await db
-            .select({ community_id: usersTable.community_id })
-            .from(usersTable)
-            .where(eq(usersTable.id, helperId))
-            .limit(1);
-          helperCommunityId = h?.community_id ?? null;
-        } catch (error) {
-          logHandledFailure("community-pool.helper-community-lookup", error);
-        }
-      }
-      const hourlyRate = await getHourlyMinimumRate(helperCommunityId);
+      // Global rate only (no communityId): the helper's county override
+      // is a helper-dependent term and stays out of the floor.
+      const hourlyRate = await getHourlyMinimumRate();
       const hoursFloor = roundMoney(estimatedHours * hourlyRate);
-      base = Math.max(flatFloor, hoursFloor);
+      return Math.max(flatFloor, hoursFloor);
     }
-
-    // ── Tenure-tier wage multiplier + community pool-health ratio ─────────
-    // Fetch the helper's tier and their community's target_reserve in one shot.
-    // Falls back gracefully: tier → 1.0×, pool_health → 1.0× on any DB error.
-    if (helperId != null) {
-      try {
-        const [helperRow] = await db
-          .select({
-            trust_score: usersTable.trust_score,
-            help_count: usersTable.help_count,
-            highest_tier_reached: usersTable.highest_tier_reached,
-            community_id: usersTable.community_id,
-          })
-          .from(usersTable)
-          .where(eq(usersTable.id, helperId))
-          .limit(1);
-
-        if (helperRow) {
-          // Effective tier respects stickiness: max(computed, highest_tier_reached)
-          const tier = getEffectiveTier(
-            helperRow.trust_score ?? 0,
-            helperRow.help_count ?? 0,
-            await tierHistoryWithoutLeaderBonus(helperId, helperRow.highest_tier_reached),
-          );
-          // With rewards off, a tier (legacy or current) never changes pay.
-          const tierMultiplier = isFeatureEnabled("REWARDS") ? getTierWageMultiplier(tier) : 1;
-
-          // Community pool-health ratio
-          // balance / target_reserve_amount, clamped to [0.5, 1.0]
-          // - At 100 %+ funded → 1.0 (full tier bonus)
-          // - At 50 % or below → 0.5 (half tier bonus; pool protected from over-drain)
-          let poolHealthRatio = 1.0;
-          try {
-            const communityId = helperRow.community_id;
-            // Fetch the balance scoped to this community (NULL community_id rows
-            // are the historical "global" bucket — include them when no community
-            // is set so legacy data is counted correctly).
-            const [balRow] = await db
-              .select({ balance: sql<number>`COALESCE(SUM(${communityPoolLedgerTable.amount}), 0)::float8` })
-              .from(communityPoolLedgerTable)
-              .where(
-                communityId != null
-                  ? eq(communityPoolLedgerTable.community_id, communityId)
-                  : sql`${communityPoolLedgerTable.community_id} IS NULL`
-              );
-            const balance = balRow?.balance ?? 0;
-
-            if (communityId != null) {
-              const [communityRow] = await db
-                .select({ target_reserve_amount: communitiesTable.target_reserve_amount })
-                .from(communitiesTable)
-                .where(eq(communitiesTable.id, communityId))
-                .limit(1);
-              const target = communityRow?.target_reserve_amount ?? 10000;
-              if (target > 0) {
-                poolHealthRatio = Math.min(1.0, Math.max(0.5, balance / target));
-              }
-            } else {
-              // Global pool: use pool_low_balance_threshold as a proxy for
-              // "healthy" target (default $25 → above threshold = ratio 1.0)
-              const [threshRow] = await db
-                .select({ value: systemSettingsTable.value })
-                .from(systemSettingsTable)
-                .where(eq(systemSettingsTable.key, "pool_low_balance_threshold"))
-                .limit(1);
-              const threshold = threshRow ? parseFloat(threshRow.value) : 25;
-              // Use 4× the low-balance threshold as the "healthy" target.
-              // e.g. threshold=$25 → target=$100; balance ≥ $100 → full multiplier.
-              const globalTarget = threshold * 4;
-              if (globalTarget > 0) {
-                poolHealthRatio = Math.min(1.0, Math.max(0.5, balance / globalTarget));
-              }
-            }
-          } catch (error) {
-            logHandledFailure("community-pool.health-lookup", error);
-          }
-
-          base = roundMoney(base * tierMultiplier * poolHealthRatio);
-        }
-      } catch (error) {
-        logHandledFailure("community-pool.tier-and-health-lookup", error);
-      }
-    }
-
-    return base;
+    return flatFloor;
   } catch {
     return GUARANTEED_MINIMUM_FALLBACK;
   }

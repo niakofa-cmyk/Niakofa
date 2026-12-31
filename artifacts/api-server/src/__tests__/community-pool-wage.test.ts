@@ -9,9 +9,10 @@
  *     1. communities.hourly_rate for communityId, if set and > 0
  *     2. system_settings.pool_minimum_hourly_rate (global default)
  *     3. hard-coded $15/hr fallback
- *   getGuaranteedMinimum(estimatedHours, helperId):
- *     base = max(flatFloor, estimatedHours * hourlyRate for helper's county)
- *     final = base * tierMultiplier * poolHealthRatio
+ *   getGuaranteedMinimum(estimatedHours):
+ *     floor = max(flatFloor, estimatedHours * GLOBAL hourlyRate)
+ *     (adopted 2026-12-30: no tier multiplier, no county override,
+ *      no pool-health ratio \u2014 the floor never depends on the helper)
  *
  * NOTE: this suite runs under Jest's native ESM support
  * (--experimental-vm-modules). See lifecycle.test.ts for the rationale on
@@ -74,7 +75,7 @@ jest.unstable_mockModule("../lib/ws-hub.js", () => ({
 
 let db: unknown;
 let getHourlyMinimumRate: (communityId?: number | null) => Promise<number>;
-let getGuaranteedMinimum: (estimatedHours?: number | null, helperId?: number | null) => Promise<number>;
+let getGuaranteedMinimum: (estimatedHours?: number | null) => Promise<number>;
 
 beforeAll(async () => {
   ({ db } = await import("@workspace/db"));
@@ -121,40 +122,36 @@ describe("getHourlyMinimumRate — per-county resolution", () => {
   });
 });
 
-describe("getGuaranteedMinimum — payout actually scales with per-county wage", () => {
+describe("getGuaranteedMinimum \u2014 floor is duration-only, helper-independent", () => {
   /**
-   * Drives one full getGuaranteedMinimum(hours, helperId) call through the
-   * exact query sequence the implementation issues, with a neutral tier
-   * (member, 1.0x) and a fully-healthy pool (ratio 1.0x) so the ONLY
-   * variable affecting the payout is the county's hourly_rate.
+   * Payment redesign adopted 2026-12-30 (item 1): the compensation floor
+   * must NOT depend on the helper \u2014 no tenure-tier multiplier, no county
+   * livable-wage override, no pool-health ratio. It is exactly
+   * max(flat floor, estimatedHours x GLOBAL hourly rate). The mock queue
+   * below provides ONLY the two global-setting queries; any helper,
+   * county, tier, or pool-balance lookup would consume a mock out of
+   * order and break the expected amounts.
    */
-  async function payoutForCountyRate(hourlyRate: number, hours: number, flatFloor = 5) {
+  async function floorFor(globalRate: number, hours: number, flatFloor = 5) {
     (db.limit as jest.Mock)
       .mockImplementationOnce(() => Promise.resolve([{ value: String(flatFloor) }])) // pool_guaranteed_minimum
-      .mockImplementationOnce(() => Promise.resolve([{ community_id: 99 }])) // helper's community_id
-      .mockImplementationOnce(() => Promise.resolve([{ hourly_rate: hourlyRate }])) // county's hourly_rate
-      .mockImplementationOnce(() => Promise.resolve([{ // helper tier lookup: neutral "member" tier
-        trust_score: 0, help_count: 0, highest_tier_reached: null, community_id: 99,
-      }]))
-      .mockImplementationOnce(() => Promise.resolve([{ target_reserve_amount: 100 }])); // pool 100% funded
-    (db.then as jest.Mock).mockImplementationOnce((resolve: unknown, reject: unknown) =>
-      Promise.resolve([{ balance: 100 }]).then(resolve, reject) // balance == target -> health ratio 1.0
-    );
-    return getGuaranteedMinimum(hours, 1);
+      .mockImplementationOnce(() => Promise.resolve([{ value: String(globalRate) }])); // pool_minimum_hourly_rate (global)
+    return getGuaranteedMinimum(hours);
   }
 
-  it("pays more in a county with a higher livable-wage rate for the same hours", async () => {
-    const higherWageCounty = await payoutForCountyRate(20, 2); // 2h * $20/hr
-    const lowerWageCounty = await payoutForCountyRate(15, 2); // 2h * $15/hr
-    expect(higherWageCounty).toBe(40);
-    expect(lowerWageCounty).toBe(30);
-    expect(higherWageCounty).toBeGreaterThan(lowerWageCounty);
+  it("scales with duration at the global rate", async () => {
+    await expect(floorFor(20, 2)).resolves.toBe(40); // 2h * $20/hr
+    await expect(floorFor(15, 2)).resolves.toBe(30); // 2h * $15/hr
   });
 
-  it("never pays less than the flat guaranteed-minimum floor even in a low-wage county", async () => {
-    // 0.5h * $10/hr = $5.00, which equals the $5 floor here — bump the floor
-    // above the hours-scaled amount to prove the floor wins.
-    const payout = await payoutForCountyRate(10, 0.5, /* flatFloor */ 8);
-    expect(payout).toBe(8);
+  it("never pays less than the flat guaranteed-minimum floor", async () => {
+    // 0.5h * $10/hr = $5.00, below the $8 flat floor \u2014 the floor wins.
+    await expect(floorFor(10, 0.5, /* flatFloor */ 8)).resolves.toBe(8);
+  });
+
+  it("returns the flat floor when no hours estimate exists", async () => {
+    (db.limit as jest.Mock)
+      .mockImplementationOnce(() => Promise.resolve([{ value: "12" }]));
+    await expect(getGuaranteedMinimum(null)).resolves.toBe(12);
   });
 });
