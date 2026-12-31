@@ -210,6 +210,7 @@ jest.unstable_mockModule("../src/lib/community-pool.js", () => ({
   toCents:                   jest.fn((x: number) => Math.round(x * 100)),
   roundMoney:                jest.fn((x: number) => x),
   getUnrestrictedPoolBalance: jest.fn().mockResolvedValue(0),
+  getPoolReservePolicy:      jest.fn().mockResolvedValue({ helpersCovered: 10, guaranteedHours: 4, safetyMultiplier: 1.25 }),
   reverseCancellationPoolPayout: jest.fn().mockResolvedValue({ ok: true }),
 }));
 
