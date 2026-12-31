@@ -205,6 +205,39 @@ describe("release-policy wiring in routes/requests.ts (P3 slice 2)", () => {
   it("the release-gated helper is exported for the auto-release worker", () => {
     expect(src).toContain("export async function releaseImmediatePayoutIfReleasable");
   });
+
+  it("the release gate fails closed when its DB reads fail — never releases on an unknown dispute state", () => {
+    const gate = src.slice(src.indexOf("async function releaseImmediatePayoutIfReleasable"), src.indexOf('"/requests/:id/complete"'));
+    // The dispute-hold read is guarded: an error holds the payout
+    // (early return before any evaluation/transfer), it does not
+    // propagate as a crash or fall through as "no dispute".
+    expect(gate).toContain("try {\n    hold = await getOpenDisputeHold(request.id);");
+    expect(gate).toContain("dispute hold check failed (fail closed)");
+    // The already-paid (payout operations) read is guarded the same
+    // way: tranche math on an unreadable ledger must hold, not guess.
+    expect(gate).toContain("payout operations check failed (fail closed)");
+    // Both guards sit before the transfer helper is reached.
+    expect(gate.indexOf("fail closed")).toBeLessThan(gate.indexOf("attemptImmediateStripePayout(request)"));
+  });
+
+  it("a release-attempt failure at completion never fails the committed completion", () => {
+    const completeRoute = src.slice(src.indexOf('"/requests/:id/complete"'), src.indexOf('"/requests/:id/confirm-completion"'));
+    expect(completeRoute).toContain("releaseImmediatePayoutIfReleasable(request).catch(");
+    expect(completeRoute).toContain("Deferred payout release attempt failed after completion");
+  });
+
+  it("repeat confirmations replay the release attempt without moving the timestamp", () => {
+    const confirmRoute = src.slice(src.indexOf('"/requests/:id/confirm-completion"'), src.indexOf('"/requests/:id/rate"'));
+    // Already-confirmed path: replays the idempotent release attempt
+    // (confirmed rows are outside the auto-release worker's scan, so
+    // this is the only retry trigger if the first attempt failed).
+    expect(confirmRoute).toContain("releaseImmediatePayoutIfReleasable(current)");
+    // Raced-confirmation path: same replay once the winning row shows
+    // its confirmation stamp.
+    expect(confirmRoute).toContain("releaseImmediatePayoutIfReleasable(raced)");
+    // The first-confirmation path still releases from the updated row.
+    expect(confirmRoute).toContain("releaseImmediatePayoutIfReleasable(updated)");
+  });
 });
 
 describe("24h auto-release worker wiring (P3 slice 3)", () => {
