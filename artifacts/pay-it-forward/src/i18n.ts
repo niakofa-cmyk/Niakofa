@@ -156,7 +156,7 @@ const es: typeof en = {
     exchange: "Intercambio",
     wallet: "Cartera",
     profile: "Perfil",
-    circles: "Spirals",
+    circles: "Espirales",
     earnings: "Ganancias",
     nearby: "Cercanas",
     active_job: "Trabajo Activo",

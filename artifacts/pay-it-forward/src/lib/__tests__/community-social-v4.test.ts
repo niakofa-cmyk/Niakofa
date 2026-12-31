@@ -460,14 +460,14 @@ describe("Community Social V4 view boundaries", () => {
   test("dock navigation is Home, Moments, People, Exchange, and Profile", () => {
     const nav = shell.match(/const primaryNav = \[([\s\S]*?)\];/)?.[1] ?? "";
     assert.deepEqual(
-      [...nav.matchAll(/label: "([^"]+)"/g)].map((match) => match[1]),
+      [...nav.matchAll(/label: k\("([^"]+)"\)/g)].map((match) => match[1]),
       ["Home", "Moments", "People", "Exchange", "Profile"],
     );
     assert.match(shell, /className="nk-community-dock"/);
     assert.doesNotMatch(shell, /key: "messages" as const/);
-    assert.doesNotMatch(shell, /key: "hubs" as const, label: "Hubs"/);
-    assert.match(shell, /href: "\/community\/people", label: "People"/);
-    assert.match(shell, /href: "\/community\/exchange", label: "Exchange"/);
+    assert.doesNotMatch(shell, /key: "hubs" as const, label: k\("Hubs"\)/);
+    assert.match(shell, /href: "\/community\/people", label: k\("People"\)/);
+    assert.match(shell, /href: "\/community\/exchange", label: k\("Exchange"\)/);
     for (const path of [
       "/community/hubs",
       "/community/requests",
@@ -483,10 +483,10 @@ describe("Community Social V4 view boundaries", () => {
   });
 
   test("secondary directory excludes the focused primary destinations", () => {
-    assert.match(more, /label: "Hubs"/);
-    assert.match(more, /label: "Spirals"/);
-    assert.match(more, /label: "Family"/);
-    assert.match(more, /label: "Legacy"/);
+    assert.match(more, /label: k\("Hubs"\)/);
+    assert.match(more, /label: k\("Spirals"\)/);
+    assert.match(more, /label: k\("Family"\)/);
+    assert.match(more, /label: k\("Legacy"\)/);
     assert.doesNotMatch(more, /href: "\/community\/people"/);
     assert.doesNotMatch(more, /href: "\/community\/stories"/);
   });
