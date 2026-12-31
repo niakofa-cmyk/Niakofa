@@ -75,11 +75,12 @@ jest.unstable_mockModule("../lib/ws-hub.js", () => ({
 
 let db: unknown;
 let getHourlyMinimumRate: (communityId?: number | null) => Promise<number>;
-let getGuaranteedMinimum: (estimatedHours?: number | null) => Promise<number>;
+let getGuaranteedMinimum: (estimatedHours?: number | null, category?: string | null) => Promise<number>;
+let getCategoryFloorMultiplier: (category?: string | null) => number;
 
 beforeAll(async () => {
   ({ db } = await import("@workspace/db"));
-  ({ getHourlyMinimumRate, getGuaranteedMinimum } = await import("../lib/community-pool.js"));
+  ({ getHourlyMinimumRate, getGuaranteedMinimum, getCategoryFloorMultiplier } = await import("../lib/community-pool.js"));
 });
 
 beforeEach(() => {
@@ -153,5 +154,52 @@ describe("getGuaranteedMinimum \u2014 floor is duration-only, helper-independent
     (db.limit as jest.Mock)
       .mockImplementationOnce(() => Promise.resolve([{ value: "12" }]));
     await expect(getGuaranteedMinimum(null)).resolves.toBe(12);
+  });
+});
+
+describe("getGuaranteedMinimum — category component (payment redesign item 1)", () => {
+  /**
+   * Floor = category + duration. Skilled/professional categories floor
+   * at 1.5x and care/physical-risk categories at 1.25x the standard
+   * duration floor; every other category (and none) stays at 1.0x, so
+   * existing standard tasks are unchanged.
+   */
+  async function floorFor(globalRate: number, hours: number, category?: string | null, flatFloor = 5) {
+    (db.limit as jest.Mock)
+      .mockImplementationOnce(() => Promise.resolve([{ value: String(flatFloor) }])) // pool_guaranteed_minimum
+      .mockImplementationOnce(() => Promise.resolve([{ value: String(globalRate) }])); // pool_minimum_hourly_rate (global)
+    return getGuaranteedMinimum(hours, category);
+  }
+
+  it("multiplier bands are exactly as adopted", () => {
+    expect(getCategoryFloorMultiplier("home_repair")).toBe(1.5);
+    expect(getCategoryFloorMultiplier("medical")).toBe(1.5);
+    expect(getCategoryFloorMultiplier("legal_aid")).toBe(1.5);
+    expect(getCategoryFloorMultiplier("childcare")).toBe(1.25);
+    expect(getCategoryFloorMultiplier("senior_care")).toBe(1.25);
+    expect(getCategoryFloorMultiplier("tutoring")).toBe(1.25);
+    expect(getCategoryFloorMultiplier("mental_health_peer")).toBe(1.25);
+    expect(getCategoryFloorMultiplier("moving_labor")).toBe(1.25);
+    expect(getCategoryFloorMultiplier("pet_care")).toBe(1.25);
+    expect(getCategoryFloorMultiplier("yard_work")).toBe(1);
+    expect(getCategoryFloorMultiplier("not_a_category")).toBe(1);
+    expect(getCategoryFloorMultiplier(null)).toBe(1);
+    expect(getCategoryFloorMultiplier(undefined)).toBe(1);
+  });
+
+  it("scales the duration floor for skilled categories", async () => {
+    await expect(floorFor(20, 2, "home_repair")).resolves.toBe(60); // 2h * $20 * 1.5
+    await expect(floorFor(20, 2, "childcare")).resolves.toBe(50); // 2h * $20 * 1.25
+  });
+
+  it("leaves standard categories at the plain duration floor", async () => {
+    await expect(floorFor(20, 2, "yard_work")).resolves.toBe(40);
+    await expect(floorFor(20, 2, null)).resolves.toBe(40);
+  });
+
+  it("applies the category multiplier to the flat floor when no hours estimate exists", async () => {
+    (db.limit as jest.Mock)
+      .mockImplementationOnce(() => Promise.resolve([{ value: "12" }]));
+    await expect(getGuaranteedMinimum(null, "legal_aid")).resolves.toBe(18); // $12 * 1.5
   });
 });
