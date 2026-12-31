@@ -3,7 +3,7 @@ import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useRoute, useLocation } from "wouter";
-import Map, { Marker, Source, Layer } from "react-map-gl/mapbox";
+import Map, { AttributionControl, Marker, Source, Layer } from "react-map-gl/mapbox";
 import type { MapRef } from "react-map-gl/mapbox";
 import "mapbox-gl/dist/mapbox-gl.css";
 import type mapboxgl from "mapbox-gl";
@@ -1097,6 +1097,7 @@ export default function ActiveRequestScreen() {
         onLoad={syncRawMap}
         onZoom={e => setNavMapZoom(e.viewState.zoom)}
       >
+        <AttributionControl compact position="bottom-right" />
         <Marker
           longitude={(tweenedPosition ?? myLocation).lng}
           latitude={(tweenedPosition ?? myLocation).lat}

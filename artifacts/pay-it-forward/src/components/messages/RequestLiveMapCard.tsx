@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import Map, { Layer, Marker, Source } from "react-map-gl/mapbox";
+import Map, { AttributionControl, Layer, Marker, Source } from "react-map-gl/mapbox";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { Clock3, MapPinned, Navigation2, Radio } from "lucide-react";
 import { authHeaders } from "@/lib/auth";
@@ -156,6 +156,7 @@ export function RequestLiveMapCard({
           mapStyle="mapbox://styles/mapbox/dark-v11"
           attributionControl={false}
         >
+          <AttributionControl compact position="bottom-right" />
           {start && <Marker longitude={start.lng} latitude={start.lat} anchor="center"><div className="h-4 w-4 rounded-full border-2 border-white bg-primary shadow-[0_0_14px_rgba(0,212,255,0.9)]" /></Marker>}
           <Marker longitude={request.lng} latitude={request.lat} anchor="bottom"><MapPinned className="h-8 w-8 fill-primary text-primary drop-shadow-[0_0_10px_rgba(0,212,255,0.8)]" /></Marker>
           {routeFeatureCollection && (

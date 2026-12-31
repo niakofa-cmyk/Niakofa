@@ -1,6 +1,6 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 import { useEffect, useMemo, useState } from "react";
-import Map, { Layer, Marker, Source } from "react-map-gl/mapbox";
+import Map, { AttributionControl, Layer, Marker, Source } from "react-map-gl/mapbox";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { AlertTriangle, ArrowLeft, BookOpen, Check, Flag, Globe2, Languages, MapPin, Mic, Pause, Play, RefreshCw, Users, Volume2 } from "lucide-react";
 import { useLocation } from "wouter";
@@ -50,7 +50,7 @@ export default function GlobePage() {
          <div className="h-[52vh] min-h-[430px] relative rounded-t-none rounded-b-2xl overflow-hidden bg-[#071312]">
            {loading && <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#071312]/70 backdrop-blur-sm"><div className="rounded-xl bg-black/80 border border-white/10 px-5 py-3 text-sm text-white flex items-center gap-3"><RefreshCw className="w-4 h-4 animate-spin text-teal-300" /> Loading the living map…</div></div>}
              {token ? (
-             <Map initialViewState={{ longitude: -20, latitude: 18, zoom: 1.35 }} projection="globe" mapStyle="mapbox://styles/mapbox/dark-v11" mapboxAccessToken={token} attributionControl={false}><Source id="diaspora-arcs" type="geojson" data={arcs(hubs)}><Layer id="diaspora-arc-lines" type="line" paint={{ "line-color": "#f59e0b", "line-opacity": 0.28, "line-width": 1.4, "line-dasharray": [2, 2] }} /></Source>{hubs.filter(h => h.tag !== "home").map(h => <Marker key={h.id} longitude={h.lng} latitude={h.lat} anchor="center"><button onClick={() => { setSelectedHub(h); setSelectedStory(null); }} className={`relative group w-9 h-9 rounded-full border-2 ${h.is_crisis ? "border-rose-300 bg-rose-300/30" : "border-teal-300 bg-teal-300/25"} shadow-lg`} title={h.name}><span className="absolute inset-1 rounded-full border border-white/30 animate-pulse" /></button></Marker>)}</Map>
+             <Map initialViewState={{ longitude: -20, latitude: 18, zoom: 1.35 }} projection="globe" mapStyle="mapbox://styles/mapbox/dark-v11" mapboxAccessToken={token} attributionControl={false}><AttributionControl compact position="bottom-right" /><Source id="diaspora-arcs" type="geojson" data={arcs(hubs)}><Layer id="diaspora-arc-lines" type="line" paint={{ "line-color": "#f59e0b", "line-opacity": 0.28, "line-width": 1.4, "line-dasharray": [2, 2] }} /></Source>{hubs.filter(h => h.tag !== "home").map(h => <Marker key={h.id} longitude={h.lng} latitude={h.lat} anchor="center"><button onClick={() => { setSelectedHub(h); setSelectedStory(null); }} className={`relative group w-9 h-9 rounded-full border-2 ${h.is_crisis ? "border-rose-300 bg-rose-300/30" : "border-teal-300 bg-teal-300/25"} shadow-lg`} title={h.name}><span className="absolute inset-1 rounded-full border border-white/30 animate-pulse" /></button></Marker>)}</Map>
            ) : (
              <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center border-t border-white/5 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-teal-900/20 via-[#071312] to-[#071312]">
                <Globe2 className="w-12 h-12 text-white/10 mb-4" />

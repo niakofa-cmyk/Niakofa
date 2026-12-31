@@ -498,15 +498,9 @@
   color: var(--river-deep);
 }
 
-/* Diaspora Globe map — hide the Mapbox wordmark watermark control.
-   Attribution is already disabled via attributionControl={false}; the logo
-   is a separate control mapbox-gl always renders, so it must be hidden via CSS. */
-.diaspora-globe-map .mapboxgl-ctrl-logo {
-  display: none !important;
-}
-.diaspora-globe-map .mapboxgl-ctrl-bottom-left {
-  display: none !important;
-}
+/* Mapbox attribution and logo must stay visible on every map (Mapbox terms).
+   Maps use the compact attribution control; do not hide .mapboxgl-ctrl-logo
+   or the attribution control via CSS. Guarded by mapbox-attribution.test.ts. */
 
 /* ── iOS Safari / Android Chrome mobile compatibility ───────────────────────
    1. Prevent iOS Safari auto-zoom on input focus (requires font-size ≥ 16px).
