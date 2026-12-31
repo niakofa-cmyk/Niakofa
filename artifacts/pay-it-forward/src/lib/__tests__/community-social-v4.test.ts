@@ -292,7 +292,9 @@ describe("Community Social V4 view boundaries", () => {
     assert.match(emergencyStyleSources[5] ?? "", /r\.urgency === "emergency"[\s\S]{0,180}bg-warning\/10[\s\S]{0,140}border-l-\[var\(--river-clay\)\]/);
     assert.doesNotMatch(emergencyStyleSources[5] ?? "", /(?:text|bg|border)-(?:emerald|amber|yellow|orange|red|green)-/);
     assert.doesNotMatch(emergencyStyleSources[5] ?? "", /r\.urgency === "emergency"[\s\S]{0,180}bg-destructive/);
-    assert.match(emergencyStyleSources[5] ?? "", /colorClass="text-info-foreground" bgClass="bg-info border-info"/);
+    // Declutter step 3 (2026-12-31) removed the live-stats pill whose
+    // resource row carried this info pairing; the row must stay gone.
+    assert.doesNotMatch(emergencyStyleSources[5] ?? "", /colorClass="text-info-foreground" bgClass="bg-info border-info"/);
     assert.match(emergencyStyleSources[11] ?? "", /bg-warning text-warning-foreground/);
   });
 
