@@ -2,8 +2,9 @@
  * Public pages — reachable without an account so shared links, search
  * engines, and partners can read what Niakofa is before signing in.
  * Terms/Privacy render the same copy as the login modal (LegalContent).
- * No response-time or monitoring promises: the support mailbox is not
- * confirmed yet, so contact copy stays factual.
+ * No response-time or monitoring promises. Contacts are owner-confirmed
+ * 2026-12-31: support@niakofa.com (privacy@niakofa.com is an alias of
+ * the same mailbox, via GoDaddy forwarding to the Niakofa Gmail).
  */
 import { Link } from "wouter";
 import { PrivacyContent, TermsContent } from "@/components/LegalContent";
@@ -123,7 +124,7 @@ const PAGES: Record<string, { title: string; intro: string; body: React.ReactNod
     body: (
       <>
         <Section title="Contact">
-          <p>Our support contact details are being finalized. Please check this page again. [OWNER TO CONFIRM: confirmed support and privacy contact channels]</p>
+          <p>Reach us at support@niakofa.com. For privacy questions or requests about your data, write to privacy@niakofa.com — both addresses reach the same Niakofa mailbox.</p>
           <p>Include the email address on your account and a short description of the problem. Never send your password — Niakofa will never ask for it.</p>
         </Section>
         <Section title="Before you write">
@@ -138,7 +139,7 @@ const PAGES: Record<string, { title: string; intro: string; body: React.ReactNod
     intro: "The terms every Niakofa account agrees to at sign-up.",
     body: (
       <div className="space-y-4 rounded-2xl border border-border bg-card p-5 text-sm leading-relaxed text-muted-foreground">
-        <p>Version: [OWNER TO CONFIRM] · Last updated: [OWNER TO CONFIRM]</p>
+        <p>Version: 1.0 · Last updated: December 31, 2026</p>
         <TermsContent />
         <p>
           Cancellation, refund, and fee terms are on the{" "}
@@ -152,7 +153,7 @@ const PAGES: Record<string, { title: string; intro: string; body: React.ReactNod
     intro: "What Niakofa collects, how it is used, and how to reach us about your data.",
     body: (
       <div className="space-y-4 rounded-2xl border border-border bg-card p-5 text-sm leading-relaxed text-muted-foreground">
-        <p>Version: [OWNER TO CONFIRM] · Last updated: [OWNER TO CONFIRM]</p>
+        <p>Version: 1.0 · Last updated: December 31, 2026</p>
         <PrivacyContent />
       </div>
     ),
