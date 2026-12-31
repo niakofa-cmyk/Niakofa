@@ -26,7 +26,7 @@ import { requestCreationLimiter, requestClaimLimiter, adminLimiter } from "../mi
 import { resolveRequestPaymentType } from "../lib/request-payment-type";
 import { enqueuePayoutRetry } from "../lib/queue";
 import { sendPushToNearbyHelpers, sendPushToAllHelpers, sendPushToUser, nearbyRequestAlert, type PushPayload } from "./push";
-import { payHelperFromPool, payHelpersFromPool, getGuaranteedMinimum, getUnrestrictedPoolBalance, isPoolEnabled, queuePendingMinimum, maybeAlertLowBalance, getHourlyMinimumRate, roundMoney, resolveHelperClaimScope } from "../lib/community-pool";
+import { payHelperFromPool, payHelpersFromPool, getGuaranteedMinimum, resolveCompletionFloor, getUnrestrictedPoolBalance, isPoolEnabled, queuePendingMinimum, maybeAlertLowBalance, getHourlyMinimumRate, roundMoney, resolveHelperClaimScope } from "../lib/community-pool";
 import { checkPifReserve } from "../lib/pool-reserve";
 import { withPifReserveLock } from "../lib/pif-reserve-lock";
 import { broadcastLeaderboardUpdate } from "./leaderboard";
@@ -1011,6 +1011,13 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
     );
   }
 
+  // Floor lock (payment redesign item 1, migration 0211): compute the
+  // category+duration compensation floor NOW, at posting, and store it on
+  // the row. Completion tops up against this locked value, so a later
+  // admin change to the pool floor settings cannot move what this task
+  // was worth when the requester posted it.
+  const lockedCompensationFloor = await getGuaranteedMinimum(estimatedHours, parsed.data.category ?? "other");
+
   const insertRequest = (executor: Pick<typeof db, "insert">) => executor.insert(requestsTable).values({
     title: stripTags(parsed.data.title),
     description: parsed.data.description != null ? stripTags(parsed.data.description) : null,
@@ -1030,6 +1037,7 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
     moderation_status: modStatus,
     moderation_reason: modReason,
     estimated_hours: estimatedHours,
+    compensation_floor_amount: lockedCompensationFloor,
     client_request_id: clientRequestId || null,
     cancellation_policy_version: CANCELLATION_POLICY_VERSION,
     cancellation_policy_accepted_at: new Date(),
@@ -2450,7 +2458,13 @@ router.post("/requests/:id/complete", requireAuth, requireApproved, async (req, 
 
       // Floor = category + duration only (payment redesign item 1): the
       // helper's tier/county/pool-health never enter the calculation.
-      const minimum = await getGuaranteedMinimum(request.estimated_hours, request.category);
+      // Locked at posting (migration 0211): the value stored on the row
+      // when this request was posted wins over today's settings; legacy
+      // rows without a lock fall back to the live computation.
+      const minimum = resolveCompletionFloor(
+        request.compensation_floor_amount,
+        await getGuaranteedMinimum(request.estimated_hours, request.category),
+      );
 
       // Immediate Pay Now funding confirmation (payment-panel finding,
       // 2026-12-30): emergency requests are exempt from the

@@ -12,7 +12,7 @@ import { requireAuth, requireApproved } from "../middlewares/auth";
 import { db, recurringRequestsTable, requestsTable, usersTable, helperAvailabilityTable, userSettingsTable } from "@workspace/db";
 import { eq, and, desc, lte, inArray, ne, sql } from "drizzle-orm";
 import { logger } from "../lib/logger";
-import { getUnrestrictedPoolBalance, isPoolEnabled } from "../lib/community-pool";
+import { getUnrestrictedPoolBalance, isPoolEnabled, getGuaranteedMinimum } from "../lib/community-pool";
 import { checkPifReserve } from "../lib/pool-reserve";
 import { resolvePifAmounts } from "../lib/request-pif-amounts";
 import { withPifReserveLock } from "../lib/pif-reserve-lock";
@@ -625,7 +625,13 @@ export async function processRecurringRequests(): Promise<void> {
          continue;
        }
        const occurrenceStorage = moderationStorage(occurrenceMod);
+      // Floor lock (migration 0211): lock this occurrence's compensation
+      // floor at fire/posting time, same as POST /requests. Recurring
+      // occurrences carry no hours estimate, so the floor is the
+      // category-scaled flat minimum in force today.
+      const lockedCompensationFloor = await getGuaranteedMinimum(null, sub.category);
       const insertOccurrence = (executor: Pick<typeof db, "insert">) => executor.insert(requestsTable).values({
+         compensation_floor_amount: lockedCompensationFloor,
          moderation_status: occurrenceStorage.moderation_status,
          moderation_reason: occurrenceStorage.moderation_reason,
         title: sub.title,
