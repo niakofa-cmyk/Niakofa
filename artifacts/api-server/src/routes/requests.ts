@@ -2735,6 +2735,58 @@ router.post("/requests/:id/complete", requireAuth, requireApproved, async (req, 
 });
 
 
+// ── POST /requests/:id/confirm-completion ─────────────────────────────────────
+// Payout P3 release machine, slice 1: the requester confirms the helper's
+// completion. The adopted release policy (lib/payout-release-policy)
+// releases a payout on this confirmation — with a 24h auto-release
+// backstop below the silence threshold — and the requester's confirmation
+// is also the non-GPS fallback evidence for an unverified arrival verdict.
+// This endpoint only RECORDS the signal (requester_confirmed_at); the
+// release worker that consumes the policy decision is the next P3 slice,
+// mirroring how P1 recorded the arrival verdict before P3 consumes it.
+// Requester-only and idempotent: a repeat confirmation returns the row
+// unchanged instead of moving the timestamp.
+router.post("/requests/:id/confirm-completion", requireAuth, requireApproved, async (req, res) => {
+  const pParsed = ClaimRequestParams.safeParse({ id: parseInt(String(req.params.id)) });
+  if (!pParsed.success) return res.status(400).json({ error: "Invalid request id" });
+  const requesterId = req.authenticatedUserId!;
+  const requestId = pParsed.data.id;
+
+  const [current] = await db.select().from(requestsTable)
+    .where(eq(requestsTable.id, requestId)).limit(1);
+  if (!current) return res.status(404).json({ error: "Request not found" });
+  if (current.requester_id !== requesterId) {
+    return res.status(403).json({ error: "Only the requester can confirm completion" });
+  }
+  if (current.status !== "completed") {
+    return res.status(409).json({ error: "Completion can only be confirmed after the helper completes the request" });
+  }
+  if (current.requester_confirmed_at) {
+    return res.json({ ...toParticipantRequest({ ...current }, "requester"), idempotent_replay: true });
+  }
+
+  const [updated] = await db.update(requestsTable)
+    .set({ requester_confirmed_at: new Date(), updated_at: new Date() })
+    .where(and(
+      eq(requestsTable.id, requestId),
+      eq(requestsTable.requester_id, requesterId),
+      eq(requestsTable.status, "completed"),
+      isNull(requestsTable.requester_confirmed_at),
+    ))
+    .returning();
+  if (!updated) {
+    // Lost a race with a concurrent confirmation — return the stored row.
+    const [raced] = await db.select().from(requestsTable)
+      .where(eq(requestsTable.id, requestId)).limit(1);
+    if (!raced) return res.status(404).json({ error: "Request not found" });
+    return res.json({ ...toParticipantRequest({ ...raced }, "requester"), idempotent_replay: true });
+  }
+
+  logger.info({ request_id: requestId, requester_id: requesterId }, "Requester confirmed completion (payout release signal recorded)");
+  return res.json(toParticipantRequest({ ...updated }, "requester"));
+});
+
+
 // ── POST /requests/:id/rate ────────────────────────────────────────────────────
 // RatingModal.tsx has called this endpoint since it was built; no route ever
 // existed in the server layer so every real submission was a silent 404.

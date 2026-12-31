@@ -39,6 +39,12 @@ export const requestsTable = pgTable("help_requests", {
   arrival_fix_age_seconds: integer("arrival_fix_age_seconds"),
   no_show_notified_at: timestamp("no_show_notified_at"),
   completed_at: timestamp("completed_at"),
+  // Payout P3 release machine (migration 0213) — when the requester
+  // confirmed the helper's completion. The release policy
+  // (api-server lib/payout-release-policy) releases on this signal, with
+  // a 24h auto-release backstop below the silence threshold. Null = the
+  // requester has not confirmed (yet).
+  requester_confirmed_at: timestamp("requester_confirmed_at"),
   cancelled_at: timestamp("cancelled_at"),
   // Voice analytics (migration 0014)
   voice_activated: boolean("voice_activated").notNull().default(false),
