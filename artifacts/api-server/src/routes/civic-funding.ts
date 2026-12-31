@@ -89,6 +89,35 @@ function normalizeCounty(value: string): string {
   return value.trim().replace(/\s+County$/i, "").toLocaleLowerCase();
 }
 
+/**
+ * A receipt's net counts toward sponsor totals only when every
+ * adjustment against it is Stripe-verified: refunds need
+ * refund_net_verified, dispute holds need dispute_net_verified
+ * (migration 0216). Unverified adjustments exclude the receipt's net
+ * entirely rather than counting money that may not be there.
+ */
+function receiptAdjustmentsVerified(receipt: {
+  amount_refunded_cents: number;
+  refund_net_verified: boolean;
+  net_disputed_cents: number;
+  dispute_net_verified: boolean;
+}): boolean {
+  return (receipt.amount_refunded_cents === 0 || receipt.refund_net_verified)
+    && (receipt.net_disputed_cents === 0 || receipt.dispute_net_verified);
+}
+
+/** Net cents still usable after verified refunds and dispute holds. */
+function receiptNetAfterAdjustmentsCents(receipt: {
+  net_amount_cents: number;
+  net_refunded_cents: number;
+  net_disputed_cents: number;
+}): number {
+  return Math.max(
+    0,
+    receipt.net_amount_cents - receipt.net_refunded_cents - receipt.net_disputed_cents,
+  );
+}
+
 async function sponsorCommunityId(sponsor: ApprovedSponsor): Promise<number | null> {
   const rows = await db
     .select({ id: communitiesTable.id, county: communitiesTable.county, state: communitiesTable.state })
@@ -477,6 +506,8 @@ router.get("/civic/funding/budgets", requireAuth, requireApproved, generalApiLim
       net_amount_cents: governmentBudgetReceiptsTable.net_amount_cents,
       net_refunded_cents: governmentBudgetReceiptsTable.net_refunded_cents,
       refund_net_verified: governmentBudgetReceiptsTable.refund_net_verified,
+      net_disputed_cents: governmentBudgetReceiptsTable.net_disputed_cents,
+      dispute_net_verified: governmentBudgetReceiptsTable.dispute_net_verified,
     })
     .from(governmentBudgetReceiptsTable)
     .where(eq(governmentBudgetReceiptsTable.government_sponsor_id, sponsor.id));
@@ -493,12 +524,12 @@ router.get("/civic/funding/budgets", requireAuth, requireApproved, generalApiLim
     if (["succeeded", "partially_refunded", "refunded"].includes(receipt.status)) {
       totals.gross += Math.max(0, receipt.gross_amount_cents - receipt.amount_refunded_cents);
       totals.fees += receipt.stripe_fee_cents;
-      const net = Math.max(0, receipt.net_amount_cents - receipt.net_refunded_cents);
-      if (receipt.amount_refunded_cents === 0 || receipt.refund_net_verified) totals.net += net;
+      const net = receiptNetAfterAdjustmentsCents(receipt);
+      if (receiptAdjustmentsVerified(receipt)) totals.net += net;
       if (
         receipt.settlement_status === "available" &&
         receipt.status !== "refunded" &&
-        (receipt.amount_refunded_cents === 0 || receipt.refund_net_verified)
+        receiptAdjustmentsVerified(receipt)
       ) {
         totals.usableNet += net;
       }
@@ -577,6 +608,8 @@ router.get("/civic/funding/report", requireAuth, requireApproved, generalApiLimi
         amount_refunded_cents: governmentBudgetReceiptsTable.amount_refunded_cents,
         net_refunded_cents: governmentBudgetReceiptsTable.net_refunded_cents,
         refund_net_verified: governmentBudgetReceiptsTable.refund_net_verified,
+        net_disputed_cents: governmentBudgetReceiptsTable.net_disputed_cents,
+        dispute_net_verified: governmentBudgetReceiptsTable.dispute_net_verified,
         currency: governmentBudgetReceiptsTable.currency,
         status: governmentBudgetReceiptsTable.status,
         settlement_status: governmentBudgetReceiptsTable.settlement_status,
@@ -624,12 +657,12 @@ router.get("/civic/funding/report", requireAuth, requireApproved, generalApiLimi
     if (!["succeeded", "partially_refunded", "refunded"].includes(receipt.status)) return totals;
     totals.gross += Math.max(0, receipt.gross_amount_cents - receipt.amount_refunded_cents);
     totals.fees += receipt.stripe_fee_cents;
-    const net = Math.max(0, receipt.net_amount_cents - receipt.net_refunded_cents);
-    if (receipt.amount_refunded_cents === 0 || receipt.refund_net_verified) totals.net += net;
+    const net = receiptNetAfterAdjustmentsCents(receipt);
+    if (receiptAdjustmentsVerified(receipt)) totals.net += net;
     if (
       receipt.settlement_status === "available" &&
       receipt.status !== "refunded" &&
-      (receipt.amount_refunded_cents === 0 || receipt.refund_net_verified)
+      receiptAdjustmentsVerified(receipt)
     ) {
       totals.usableNetByBudget.set(
         receipt.budget_id,
@@ -739,6 +772,11 @@ router.get("/civic/funding/report", requireAuth, requireApproved, generalApiLimi
       net_after_refunds:
         receipt.amount_refunded_cents === 0 || receipt.refund_net_verified
           ? dollars(Math.max(0, receipt.net_amount_cents - receipt.net_refunded_cents))
+          : null,
+      net_disputed_amount: dollars(receipt.net_disputed_cents),
+      net_after_disputes:
+        receiptAdjustmentsVerified(receipt)
+          ? dollars(receiptNetAfterAdjustmentsCents(receipt))
           : null,
     })),
     allocations: allocationsWithReconciliation,
@@ -919,7 +957,7 @@ router.post("/civic/funding/allocations", requireAuth, requireApproved, generalA
       const [usableReceiptRow] = await tx
         .select({
           cents: sql<number>`COALESCE(SUM(GREATEST(
-            ${governmentBudgetReceiptsTable.net_amount_cents} - ${governmentBudgetReceiptsTable.net_refunded_cents},
+            ${governmentBudgetReceiptsTable.net_amount_cents} - ${governmentBudgetReceiptsTable.net_refunded_cents} - ${governmentBudgetReceiptsTable.net_disputed_cents},
             0
           )), 0)::int`,
         })
@@ -931,6 +969,10 @@ router.post("/civic/funding/allocations", requireAuth, requireApproved, generalA
           sql`(
             ${governmentBudgetReceiptsTable.amount_refunded_cents} = 0
             OR ${governmentBudgetReceiptsTable.refund_net_verified} = TRUE
+          )`,
+          sql`(
+            ${governmentBudgetReceiptsTable.net_disputed_cents} = 0
+            OR ${governmentBudgetReceiptsTable.dispute_net_verified} = TRUE
           )`,
         ));
       const cashBackedLimit = Math.min(asCents(budget.authorized_amount), Number(usableReceiptRow?.cents ?? 0));

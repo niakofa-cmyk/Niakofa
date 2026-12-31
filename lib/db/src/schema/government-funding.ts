@@ -83,6 +83,8 @@ export const governmentBudgetReceiptsTable = pgTable("government_budget_receipts
   amount_refunded_cents: integer("amount_refunded_cents").notNull().default(0),
   net_refunded_cents: integer("net_refunded_cents").notNull().default(0),
   refund_net_verified: boolean("refund_net_verified").notNull().default(false),
+  net_disputed_cents: integer("net_disputed_cents").notNull().default(0),
+  dispute_net_verified: boolean("dispute_net_verified").notNull().default(false),
   currency: text("currency").notNull().default("usd"),
   settlement_status: text("settlement_status").notNull().default("pending"),
   status: text("status").notNull().default("creating"),

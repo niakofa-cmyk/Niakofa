@@ -10,7 +10,8 @@
  *   - dispute won restores the held net, lost makes it final and a
  *     full loss fails the financial event,
  *   - government-budget contributions defer to exact-net
- *     reconciliation instead of guessing,
+ *     reconciliation instead of guessing, and are held/restored once
+ *     the caller passes a Balance-Transaction-verified principal,
  *   - unmatched payment intents change nothing.
  *
  * Runs under Jest native ESM (jest.unstable_mockModule), same pattern
@@ -62,9 +63,9 @@ jest.unstable_mockModule("../lib/logger.js", () => ({
 }));
 
 type MockDb = Record<string, jest.Mock>;
-interface Outcome { matched: boolean; applied: boolean; amount: number; deferredExactNet: boolean }
+interface Outcome { matched: boolean; applied: boolean; amount: number; deferredExactNet: boolean; cumulativeHeldCents: number }
 let db: MockDb;
-let applyPoolContributionDisputeCreated: (p: { stripePaymentIntentId: string; stripeChargeId: string; disputeId: string; disputeAmountCents: number }) => Promise<Outcome>;
+let applyPoolContributionDisputeCreated: (p: { stripePaymentIntentId: string; stripeChargeId: string; disputeId: string; disputeAmountCents: number; verifiedPrincipalCents?: number }) => Promise<Outcome>;
 let applyPoolContributionDisputeClosed: (p: { stripePaymentIntentId: string; stripeChargeId: string; disputeId: string; disputeAmountCents: number; status: string }) => Promise<Outcome>;
 let poolDisputeDesiredHoldCents: (net: number, gross: number, disputed: number) => number;
 let poolDisputeHoldDeltaCents: (prior: number, desired: number) => number;
@@ -155,7 +156,7 @@ describe("applyPoolContributionDisputeCreated", () => {
       stripePaymentIntentId: "pi_c", stripeChargeId: "ch_c", disputeId: "dp_1", disputeAmountCents: 10000,
     });
 
-    expect(out).toEqual({ matched: true, applied: true, amount: 97, deferredExactNet: false });
+    expect(out).toEqual({ matched: true, applied: true, amount: 97, deferredExactNet: false, cumulativeHeldCents: 9700 });
     const values = insertValues();
     expect(values[0]).toMatchObject({
       entry_type: "adjustment", amount: -97, community_id: 2,
@@ -173,7 +174,7 @@ describe("applyPoolContributionDisputeCreated", () => {
       stripePaymentIntentId: "pi_c", stripeChargeId: "ch_c", disputeId: "dp_1", disputeAmountCents: 10000,
     });
 
-    expect(out).toEqual({ matched: true, applied: true, amount: 48.5, deferredExactNet: false });
+    expect(out).toEqual({ matched: true, applied: true, amount: 48.5, deferredExactNet: false, cumulativeHeldCents: 9700 });
     expect(insertValues()[0]).toMatchObject({ amount: -48.5 });
   });
 
@@ -185,7 +186,7 @@ describe("applyPoolContributionDisputeCreated", () => {
       stripePaymentIntentId: "pi_c", stripeChargeId: "ch_c", disputeId: "dp_1", disputeAmountCents: 10000,
     });
 
-    expect(out).toEqual({ matched: true, applied: false, amount: 0, deferredExactNet: false });
+    expect(out).toEqual({ matched: true, applied: false, amount: 0, deferredExactNet: false, cumulativeHeldCents: 9700 });
     expect(insertValues()).toHaveLength(0);
   });
 
@@ -196,8 +197,40 @@ describe("applyPoolContributionDisputeCreated", () => {
       stripePaymentIntentId: "pi_c", stripeChargeId: "ch_c", disputeId: "dp_1", disputeAmountCents: 10000,
     });
 
-    expect(out).toEqual({ matched: true, applied: false, amount: 0, deferredExactNet: true });
+    expect(out).toEqual({ matched: true, applied: false, amount: 0, deferredExactNet: true, cumulativeHeldCents: 0 });
     expect(insertValues()).toHaveLength(0);
+  });
+
+  it("holds a government-budget receipt when the debited principal is Stripe-verified", async () => {
+    queueLimits([eventRow], govScope);
+
+    const out = await applyPoolContributionDisputeCreated({
+      stripePaymentIntentId: "pi_c", stripeChargeId: "ch_c", disputeId: "dp_1", disputeAmountCents: 10000,
+      verifiedPrincipalCents: 10000,
+    });
+
+    expect(out).toEqual({ matched: true, applied: true, amount: 97, deferredExactNet: false, cumulativeHeldCents: 9700 });
+    const values = insertValues();
+    // Exactly one insert: the budget-tagged ledger hold. No wallet-history
+    // row — the receipt belongs to the sponsor entity, not the staff user.
+    expect(values).toHaveLength(1);
+    expect(values[0]).toMatchObject({
+      entry_type: "adjustment", amount: -97, community_id: 2,
+      government_sponsor_id: 4, government_budget_id: 8,
+      stripe_payment_intent_id: "dispute:pi_c:dp_1:10000",
+    });
+  });
+
+  it("scales a government hold by the verified principal, not the webhook amount", async () => {
+    queueLimits([eventRow], govScope);
+
+    const out = await applyPoolContributionDisputeCreated({
+      stripePaymentIntentId: "pi_c", stripeChargeId: "ch_c", disputeId: "dp_1", disputeAmountCents: 10000,
+      verifiedPrincipalCents: 5000,
+    });
+
+    expect(out).toEqual({ matched: true, applied: true, amount: 48.5, deferredExactNet: false, cumulativeHeldCents: 4850 });
+    expect(insertValues()[0]).toMatchObject({ amount: -48.5, government_budget_id: 8 });
   });
 
   it("reports unmatched when no financial event carries the intent", async () => {
@@ -220,13 +253,44 @@ describe("applyPoolContributionDisputeClosed", () => {
       disputeAmountCents: 10000, status: "won",
     });
 
-    expect(out).toEqual({ matched: true, applied: true, amount: 97, deferredExactNet: false });
+    expect(out).toEqual({ matched: true, applied: true, amount: 97, deferredExactNet: false, cumulativeHeldCents: 0 });
     const values = insertValues();
     expect(values[0]).toMatchObject({
       entry_type: "adjustment", amount: 97,
       stripe_payment_intent_id: "dispute-won:pi_c:dp_1:9700",
     });
     expect(values[1]).toMatchObject({ user_id: 9, type: "pool_contribution", amount: 100 });
+  });
+
+  it("won: restores a government-budget hold with no wallet-history row", async () => {
+    queueLimits([eventRow], govScope);
+    setPriorSum(-97);
+
+    const out = await applyPoolContributionDisputeClosed({
+      stripePaymentIntentId: "pi_c", stripeChargeId: "ch_c", disputeId: "dp_1",
+      disputeAmountCents: 10000, status: "won",
+    });
+
+    expect(out).toEqual({ matched: true, applied: true, amount: 97, deferredExactNet: false, cumulativeHeldCents: 0 });
+    const values = insertValues();
+    expect(values).toHaveLength(1);
+    expect(values[0]).toMatchObject({
+      entry_type: "adjustment", amount: 97, government_budget_id: 8,
+      stripe_payment_intent_id: "dispute-won:pi_c:dp_1:9700",
+    });
+  });
+
+  it("defers a government close when nothing was auto-held", async () => {
+    queueLimits([eventRow], govScope);
+    setPriorSum(0);
+
+    const out = await applyPoolContributionDisputeClosed({
+      stripePaymentIntentId: "pi_c", stripeChargeId: "ch_c", disputeId: "dp_1",
+      disputeAmountCents: 10000, status: "won",
+    });
+
+    expect(out).toEqual({ matched: true, applied: false, amount: 0, deferredExactNet: true, cumulativeHeldCents: 0 });
+    expect(insertValues()).toHaveLength(0);
   });
 
   it("lost: full dispute fails the financial event and moves no money", async () => {
@@ -238,7 +302,21 @@ describe("applyPoolContributionDisputeClosed", () => {
       disputeAmountCents: 10000, status: "lost",
     });
 
-    expect(out).toEqual({ matched: true, applied: true, amount: 97, deferredExactNet: false });
+    expect(out).toEqual({ matched: true, applied: true, amount: 97, deferredExactNet: false, cumulativeHeldCents: 9700 });
+    expect(setCalls()[0]).toMatchObject({ settlement_status: "failed" });
+    expect(insertValues()).toHaveLength(0);
+  });
+
+  it("lost: a full government-budget loss fails the event and keeps the hold final", async () => {
+    queueLimits([eventRow], govScope);
+    setPriorSum(-97);
+
+    const out = await applyPoolContributionDisputeClosed({
+      stripePaymentIntentId: "pi_c", stripeChargeId: "ch_c", disputeId: "dp_1",
+      disputeAmountCents: 10000, status: "lost",
+    });
+
+    expect(out).toEqual({ matched: true, applied: true, amount: 97, deferredExactNet: false, cumulativeHeldCents: 9700 });
     expect(setCalls()[0]).toMatchObject({ settlement_status: "failed" });
     expect(insertValues()).toHaveLength(0);
   });
@@ -270,6 +348,6 @@ describe("applyPoolContributionDisputeClosed", () => {
       stripePaymentIntentId: "pi_c", stripeChargeId: "ch_c", disputeId: "dp_1",
       disputeAmountCents: 10000, status: "won",
     });
-    expect(out2).toEqual({ matched: true, applied: false, amount: 0, deferredExactNet: false });
+    expect(out2).toEqual({ matched: true, applied: false, amount: 0, deferredExactNet: false, cumulativeHeldCents: 0 });
   });
 });

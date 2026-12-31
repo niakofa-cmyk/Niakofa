@@ -24,6 +24,21 @@ export interface StripeRefundNetBreakdown {
   complete: boolean;
 }
 
+export interface StripeDisputeNetBreakdown {
+  disputeAmountCents: number;
+  /** Gross principal Stripe actually debited for the dispute (sum of the
+   *  dispute Balance Transactions' amounts, absolute). Excludes the
+   *  dispute fee, which is a platform cost, never pool principal. */
+  principalDebitedCents: number;
+  feeCents: number;
+  /** Total cash debited (principal + dispute fee) per the Balance
+   *  Transactions' net fields. */
+  netDebitedCents: number;
+  /** True only when every debit Balance Transaction was readable and
+   *  the debited principal reconciles exactly with the dispute amount. */
+  complete: boolean;
+}
+
 function asId(value: string | Stripe.Charge | Stripe.BalanceTransaction | null | undefined): string | null {
   return typeof value === "string" ? value : value?.id ?? null;
 }
@@ -184,6 +199,71 @@ export async function getStripeRefundNetBreakdown(
   return {
     amountRefundedCents: charge.amount_refunded,
     netRefundedCents,
+    complete,
+  };
+}
+
+/**
+ * Reconcile a dispute's impact from its actual Stripe Balance
+ * Transactions. A dispute webhook carries only the disputed gross
+ * amount; government-budget receipts may not be held on that say-so
+ * (PR #123 deferred them for exactly this reason), so the debited
+ * principal is verified here against Stripe's own ledger records.
+ * The dispute fee rides in the same Balance Transactions' fee fields;
+ * it is reported separately and never counted as pool principal.
+ */
+export async function getStripeDisputeNetBreakdown(
+  stripe: Stripe,
+  disputeId: string,
+): Promise<StripeDisputeNetBreakdown> {
+  const dispute = await stripe.disputes.retrieve(disputeId, {
+    expand: ["balance_transactions"],
+  });
+  if (!Number.isInteger(dispute.amount) || dispute.amount < 0) {
+    throw new Error(`Stripe returned an invalid dispute amount for Dispute ${disputeId}`);
+  }
+
+  let principalDebitedCents = 0;
+  let feeCents = 0;
+  let netDebitedCents = 0;
+  let debitCount = 0;
+  let complete = true;
+  const balanceTransactions = dispute.balance_transactions ?? [];
+  for (const entry of balanceTransactions) {
+    let balanceTransaction: Stripe.BalanceTransaction | null =
+      typeof entry === "string" ? null : entry;
+    if (typeof entry === "string") {
+      balanceTransaction = await stripe.balanceTransactions.retrieve(entry);
+    }
+    if (!balanceTransaction) {
+      complete = false;
+      continue;
+    }
+    if (
+      balanceTransaction.currency !== dispute.currency ||
+      !Number.isInteger(balanceTransaction.amount) ||
+      !Number.isInteger(balanceTransaction.fee) ||
+      !Number.isInteger(balanceTransaction.net)
+    ) {
+      throw new Error(`Stripe returned an invalid dispute Balance Transaction for Dispute ${disputeId}`);
+    }
+    // Only the dispute debit moves pool money. Reversal/credit entries
+    // (a dispute closed in the payer's favor is handled at close time)
+    // and unrelated adjustments are not debits.
+    if (balanceTransaction.amount >= 0) continue;
+    debitCount += 1;
+    principalDebitedCents += Math.abs(balanceTransaction.amount);
+    feeCents += balanceTransaction.fee;
+    netDebitedCents += Math.abs(balanceTransaction.net);
+  }
+
+  if (debitCount === 0) complete = false;
+  if (principalDebitedCents !== dispute.amount) complete = false;
+  return {
+    disputeAmountCents: dispute.amount,
+    principalDebitedCents,
+    feeCents,
+    netDebitedCents,
     complete,
   };
 }
