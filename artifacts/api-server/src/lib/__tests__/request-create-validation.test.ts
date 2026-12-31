@@ -66,6 +66,23 @@ describe("validateRequestCreateFields", () => {
     expect(validateRequestCreateFields({ ...valid })).toBeNull();
   });
 
+  it("caps Pay It Forward pool fronts at $30 per request", () => {
+    // PIF waterfall (adopted 2026-12-30): the pool fronts at most $30
+    // per request. The effective front is pay_it_forward_amount when
+    // present, else pledge_amount (resolvePifAmounts' precedence).
+    expect(validateRequestCreateFields({ ...valid, payment_type: "pay_it_forward", pay_it_forward_amount: 30 })).toBeNull();
+    expect(validateRequestCreateFields({ ...valid, payment_type: "pay_it_forward", pledge_amount: 30 })).toBeNull();
+    expect(validateRequestCreateFields({ ...valid, payment_type: "pay_it_forward", pay_it_forward_amount: 30.01 })).toMatch(/capped at \$30/);
+    expect(validateRequestCreateFields({ ...valid, payment_type: "pay_it_forward", pledge_amount: 75 })).toMatch(/Pay Now/);
+    // pay_it_forward_amount wins when both are supplied.
+    expect(validateRequestCreateFields({ ...valid, payment_type: "pay_it_forward", pay_it_forward_amount: 25, pledge_amount: 75 })).toBeNull();
+    // The cap is a pool-front bound, not an amount bound: Pay Now and
+    // typeless amounts above $30 are unaffected.
+    expect(validateRequestCreateFields({ ...valid, payment_type: "immediate", pay_it_forward_amount: 75 })).toBeNull();
+    expect(validateRequestCreateFields({ ...valid, payment_type: "goodwill", pledge_amount: 75 })).toBeNull();
+    expect(validateRequestCreateFields({ ...valid, pledge_amount: 75 })).toBeNull();
+  });
+
   it("rejects overlong description and neighborhood", () => {
     expect(validateRequestCreateFields({ ...valid, description: "x".repeat(5_001) })).toMatch(/Description/);
     expect(validateRequestCreateFields({ ...valid, neighborhood: "x".repeat(121) })).toMatch(/Neighborhood/);

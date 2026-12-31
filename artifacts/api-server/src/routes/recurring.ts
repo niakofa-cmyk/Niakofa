@@ -19,6 +19,7 @@ import { withPifReserveLock } from "../lib/pif-reserve-lock";
 import { isSensitiveCategory } from "@workspace/trust-tiers";
 import { computeNextFireAt, TIME_OF_DAY_PATTERN } from "../lib/recurring-schedule";
 import { RecurringPayAmount } from "../lib/money-amounts";
+import { PIF_FRONT_CAP } from "../lib/request-create-validation";
 import { CURRENT_TOS_VERSION } from "../lib/tos-waiver";
 import { moderateRequestText, moderationStorage, isHeldRequestModeration } from "../lib/post-moderation";
 import { recordContentModerationEvent } from "../lib/content-moderation-audit";
@@ -119,6 +120,22 @@ router.post("/recurring", requireAuth, requireApproved, async (req, res) => {
   if (data.payment_type !== "goodwill" && !(data.pay_it_forward_amount && data.pay_it_forward_amount >= 1)) {
     return res.status(400).json({
       error: "Enter an amount of at least $1 for Immediate Payment or Pay It Forward recurring requests, or choose Goodwill.",
+    });
+  }
+
+  // PIF front cap (PIF waterfall, adopted 2026-12-30): every occurrence a
+  // PIF subscription fires fronts the pool, so the subscription amount
+  // must satisfy the same $30 per-request front cap POST /requests
+  // enforces — otherwise recurring PIF would bypass the cap entirely.
+  if (
+    data.payment_type === "pay_it_forward" &&
+    (data.pay_it_forward_amount ?? 0) > PIF_FRONT_CAP
+  ) {
+    return res.status(400).json({
+      error:
+        `Pay It Forward fronts are capped at $${PIF_FRONT_CAP} per request — the Community Pool fronts at most $${PIF_FRONT_CAP} at a time. ` +
+        "Lower the amount, or choose Immediate Payment for a larger recurring amount.",
+      code: "pif_front_cap_exceeded",
     });
   }
 

@@ -15,6 +15,17 @@ export const MAX_REQUEST_AMOUNT = 10_000;
 // they never carry a Pay Now amount, so the floor never applies to them.
 export const PAID_REQUEST_MINIMUM = 5;
 
+// PIF waterfall (adopted 2026-12-30, payment redesign item 3): the
+// Community Pool fronts at most $30 per Pay It Forward request. The cap
+// bounds the revolving fronting reserve's exposure per neighbor and
+// matches the payout policy's $30 silence-release threshold — a front
+// above it could never auto-release and would strand helper pay behind
+// manual review. Larger help is still welcome as Pay Now (requester
+// funds it directly) or split across requests. Sponsors-first ordering
+// and the reserve bucket itself are later waterfall slices; this cap is
+// the per-request bound every front must satisfy regardless of source.
+export const PIF_FRONT_CAP = 30;
+
 export interface RequestCreateFields {
   title: string;
   description?: string | null;
@@ -80,6 +91,19 @@ export function validateRequestCreateFields(fields: RequestCreateFields): string
       `Pay Now needs an amount of at least $${PAID_REQUEST_MINIMUM} — nothing is secured behind a Pay Now request with no amount. ` +
       "Enter an amount, or post as Pay It Forward or Goodwill if you can't pay right now."
     );
+  }
+  // PIF front cap (see PIF_FRONT_CAP). For pay_it_forward the pool-front
+  // amount and the pledge are one fact (resolvePifAmounts picks
+  // pay_it_forward_amount first, then pledge_amount), so the effective
+  // front is whichever field carries the amount.
+  if (fields.payment_type === "pay_it_forward") {
+    const effectiveFront = fields.pay_it_forward_amount ?? fields.pledge_amount;
+    if (effectiveFront != null && effectiveFront > PIF_FRONT_CAP) {
+      return (
+        `Pay It Forward fronts are capped at $${PIF_FRONT_CAP} per request — the Community Pool fronts at most $${PIF_FRONT_CAP} at a time. ` +
+        "Lower the amount, split the help into smaller requests, or post as Pay Now for a larger amount."
+      );
+    }
   }
   // $5 Pay Now floor (see PAID_REQUEST_MINIMUM). Only an amount actually
   // being paid now is floored, and PIF/Goodwill amounts are pledges, not
