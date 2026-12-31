@@ -1,0 +1,12 @@
+-- P3 release state machine (payment panel item 5, 2026-12-30): Stripe
+-- charge disputes (chargebacks) had NO webhook handler, so a disputed
+-- Pay Now / Pay It Forward charge left the payment_transactions row in
+-- state "completed" — downstream funding gates kept treating disputed
+-- money as confirmed funding, and a helper wallet credited on success
+-- kept funds Stripe was clawing back.
+-- amount_disputed is the cumulative disputed-amount watermark, mirroring
+-- amount_refunded (migration 0125): dispute created/updated events carry
+-- the current disputed total, so webhook retries and amount changes
+-- apply only the delta. A won dispute resets it to 0; a lost dispute
+-- leaves it as the permanent record of the amount lost.
+ALTER TABLE payment_transactions ADD COLUMN IF NOT EXISTS amount_disputed real NOT NULL DEFAULT 0;

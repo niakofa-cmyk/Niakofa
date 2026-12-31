@@ -29,6 +29,7 @@ import { logger } from "../lib/logger";
 import { getStripeSecretKey, getStripeWebhookSecret } from "../lib/stripe-config";
 import { paymentLimiter } from "../middlewares/rate-limit";
 import { reversePoolContributionOnRefund } from "../lib/pool-contribution-refund";
+import { applyChargeDisputeCreated, applyChargeDisputeClosed } from "../lib/stripe-charge-dispute";
 import { z } from "zod";
 import { executeHelperPayout } from "../lib/payout-service";
 import { releaseHeldPayout } from "../lib/held-payout";
@@ -1264,6 +1265,68 @@ router.post("/stripe/webhook", async (req, res) => {
           { request_id: txRow.request_id, pi: piId, amount: incrementalRefund, cumulative_amount: refundAmountCents / 100 },
           "Stripe charge refunded — payment marked failed, request cancelled"
         );
+        break;
+      }
+
+      case "charge.dispute.created":
+      case "charge.dispute.updated": {
+        // A Stripe chargeback was opened (or its amount changed). Hold only
+        // the disputed amount: the payment row leaves state "completed" so
+        // confirmed-funding gates stop counting it, and the disputed delta
+        // is held back from the helper wallet / pool that the success
+        // credit landed in. See lib/stripe-charge-dispute.ts.
+        const dispute = event.data.object as Stripe.Dispute;
+        const piId = typeof dispute.payment_intent === "string"
+          ? dispute.payment_intent
+          : dispute.payment_intent?.id ?? null;
+        if (!piId) break;
+        const chargeId = typeof dispute.charge === "string"
+          ? dispute.charge
+          : dispute.charge?.id ?? "";
+        const disputeResult = await applyChargeDisputeCreated({
+          stripePaymentIntentId: piId,
+          stripeChargeId: chargeId,
+          disputeId: dispute.id,
+          disputeAmountCents: Math.max(0, Number(dispute.amount) || 0),
+        });
+        if (!disputeResult.matched) {
+          logger.warn(
+            { pi: piId, dispute_id: dispute.id },
+            "charge.dispute: no matching payment transaction — dispute not applied (may be a pool contribution or external charge)",
+          );
+        } else if (disputeResult.applied) {
+          broadcast({
+            type: "payment_disputed",
+            payload: { payment_intent_id: piId, amount: disputeResult.amount },
+          });
+        }
+        break;
+      }
+
+      case "charge.dispute.closed": {
+        // Won: restore the held amount in full. Lost: the hold taken at
+        // creation becomes final and a full loss fails the payment.
+        const dispute = event.data.object as Stripe.Dispute;
+        const piId = typeof dispute.payment_intent === "string"
+          ? dispute.payment_intent
+          : dispute.payment_intent?.id ?? null;
+        if (!piId) break;
+        const chargeId = typeof dispute.charge === "string"
+          ? dispute.charge
+          : dispute.charge?.id ?? "";
+        const disputeResult = await applyChargeDisputeClosed({
+          stripePaymentIntentId: piId,
+          stripeChargeId: chargeId,
+          disputeId: dispute.id,
+          disputeAmountCents: Math.max(0, Number(dispute.amount) || 0),
+          status: dispute.status ?? "",
+        });
+        if (disputeResult.applied) {
+          broadcast({
+            type: "payment_dispute_closed",
+            payload: { payment_intent_id: piId, amount: disputeResult.amount, status: dispute.status },
+          });
+        }
         break;
       }
 
