@@ -239,6 +239,22 @@ describe("24h auto-release worker wiring (P3 slice 3)", () => {
     expect(worker).toContain("PAYOUT_AUTO_RELEASE_BATCH");
   });
 
+  it("pre-filters rows the policy would hold forever so they cannot starve the batch", () => {
+    // Unverified arrival on an unconfirmed completion: hold_arrival_unverified
+    // never clears with time, so the scan must not spend batch slots on it.
+    expect(worker).toContain("NOT LIKE 'unverified%'");
+    // A fully-holding active dispute (unquantified, or quantified amounts
+    // covering the whole payout) holds everything until it resolves.
+    expect(worker).toContain("ACTIVE_DISPUTE_STATUSES");
+    expect(worker).toContain("disputesTable.disputed_amount");
+    expect(worker).toContain("IS NULL");
+    // Already paid in full: completed payout operations covering the
+    // amount mean the release helper would transfer nothing.
+    expect(worker).toContain("payoutOperationsTable");
+    expect(worker).toContain("payoutOperationsTable.state");
+    expect(worker).toContain("'completed'");
+  });
+
   it("is started at boot and registered in the worker registry", () => {
     expect(scheduler).toContain("export function startPayoutAutoReleaseWorker");
     expect(index).toContain("startPayoutAutoReleaseWorker()");
