@@ -21,7 +21,7 @@ describe("Community Social V4 architecture", () => {
   test("primary Community navigation is a dock, with the other destinations in the menu", () => {
     assert.match(shellCss, /\.nk-community-dock/);
     assert.equal((shell.match(/key: "/g) || []).length >= 3, true);
-    assert.match(shell, /aria-label=\{item\.label\}/);
+    assert.match(shell, /aria-label=\{tx\(item\.label\)\}/);
     assert.match(shell, /icon: BookOpen/);
     assert.match(shell, /icon: Users\b/);
     assert.match(shell, /icon: Globe2/);

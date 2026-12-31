@@ -56,32 +56,35 @@ interface CommunitySocialShellProps {
 }
 
 // Launch primary dock: Home, Moments, People, Exchange, Profile.
+// Labels/descriptions are English source strings rendered through tx(k(...))
+// at the render site so the dock and menu follow the app language (the
+// sidebar already did; the community dock was hard-coded English — item 12a).
 const primaryNav = [
-  { key: "home" as const, label: "Home", icon: House },
-  { key: "moments" as const, label: "Moments", icon: Clapperboard },
-  { key: "people" as const, label: "People", icon: Users },
-  { key: "exchange" as const, label: "Exchange", icon: ShoppingBag },
-  { key: "profile" as const, label: "Profile", icon: UserRound },
+  { key: "home" as const, label: k("Home"), icon: House },
+  { key: "moments" as const, label: k("Moments"), icon: Clapperboard },
+  { key: "people" as const, label: k("People"), icon: Users },
+  { key: "exchange" as const, label: k("Exchange"), icon: ShoppingBag },
+  { key: "profile" as const, label: k("Profile"), icon: UserRound },
 ];
 
 const menuItems = [
-  { href: "/community/people", label: "People", description: "Neighbors you can reach", icon: Users },
-  { href: "/community/exchange", label: "Exchange", description: "Give, ask, and trade nearby", icon: ShoppingBag },
-  { href: "/notifications", label: "Notifications", description: "What needs your attention", icon: Bell },
+  { href: "/community/people", label: k("People"), description: k("Neighbors you can reach"), icon: Users },
+  { href: "/community/exchange", label: k("Exchange"), description: k("Give, ask, and trade nearby"), icon: ShoppingBag },
+  { href: "/notifications", label: k("Notifications"), description: k("What needs your attention"), icon: Bell },
   // Hubs/Diaspora/Family/Legacy/Kids deferred for launch (feature-flags.ts):
   // hidden from this menu, routes and records preserved.
   ...(isLaunchFeatureEnabled("diaspora")
-    ? [{ href: "/community/hubs", label: "Hubs", description: "Your local and diaspora communities", icon: Globe2 }]
+    ? [{ href: "/community/hubs", label: k("Hubs"), description: k("Your local and diaspora communities"), icon: Globe2 }]
     : []),
-  { href: "/community/requests", label: "Requests", description: "Give or receive help", icon: BriefcaseBusiness },
-  { href: "/community/pool", label: "Community Pool", description: "Fund pay-it-forward help", icon: HeartHandshake },
-  { href: "/community/services", label: "Services", description: "Skills and offers", icon: Wrench },
-  { href: "/community/spirals", label: "Spirals", description: "Live community conversations", icon: UsersRound },
-  { href: "/community/media", label: "Media", description: "Photos and shared moments", icon: ImageIcon },
-  ...(isLaunchFeatureEnabled("diaspora") ? [{ href: "/diaspora", label: "Diaspora", description: "Global cultural communities", icon: Globe2 }] : []),
-  ...(isLaunchFeatureEnabled("familyLegacy") ? [{ href: "/diaspora/family", label: "Family", description: "Family spaces and memories", icon: UsersRound }] : []),
-  ...(isLaunchFeatureEnabled("familyLegacy") ? [{ href: "/diaspora/timeline", label: "Legacy", description: "Preserve stories across generations", icon: BookOpen }] : []),
-  ...(isLaunchFeatureEnabled("kids") ? [{ href: "/kids/", label: "Niakofa Kids", description: "Stories, imagination, and family-friendly projects", icon: Baby }] : []),
+  { href: "/community/requests", label: k("Requests"), description: k("Give or receive help"), icon: BriefcaseBusiness },
+  { href: "/community/pool", label: k("Community Pool"), description: k("Fund pay-it-forward help"), icon: HeartHandshake },
+  { href: "/community/services", label: k("Services"), description: k("Skills and offers"), icon: Wrench },
+  { href: "/community/spirals", label: k("Spirals"), description: k("Live community conversations"), icon: UsersRound },
+  { href: "/community/media", label: k("Media"), description: k("Photos and shared moments"), icon: ImageIcon },
+  ...(isLaunchFeatureEnabled("diaspora") ? [{ href: "/diaspora", label: k("Diaspora"), description: k("Global cultural communities"), icon: Globe2 }] : []),
+  ...(isLaunchFeatureEnabled("familyLegacy") ? [{ href: "/diaspora/family", label: k("Family"), description: k("Family spaces and memories"), icon: UsersRound }] : []),
+  ...(isLaunchFeatureEnabled("familyLegacy") ? [{ href: "/diaspora/timeline", label: k("Legacy"), description: k("Preserve stories across generations"), icon: BookOpen }] : []),
+  ...(isLaunchFeatureEnabled("kids") ? [{ href: "/kids/", label: "Niakofa Kids", description: k("Stories, imagination, and family-friendly projects"), icon: Baby }] : []),
 ];
 
 function NavIcon({ item }: { item: (typeof primaryNav)[number] }) {
@@ -175,8 +178,8 @@ export function CommunitySocialShell({
               <input
                 value={searchValue}
                 onChange={(event) => onSearch(event.target.value)}
-                placeholder="Search Niakofa"
-                aria-label="Search Niakofa Community"
+                placeholder={tx(k("Search Niakofa"))}
+                aria-label={tx(k("Search Niakofa Community"))}
                 className="h-11 w-full rounded-full bg-muted pl-10 pr-4 text-sm outline-none ring-0 focus:bg-background focus:ring-2 focus:ring-primary/20"
               />
             </label>
@@ -186,7 +189,7 @@ export function CommunitySocialShell({
             <button
               type="button"
               onClick={() => setSearchOpen((value) => !value)}
-              aria-label={searchOpen ? "Close Community search" : "Search Community"}
+              aria-label={searchOpen ? tx(k("Close Community search")) : tx(k("Search Community"))}
               aria-expanded={searchOpen}
               className="nk-community-v4-icon-button md:hidden"
             >
@@ -201,7 +204,7 @@ export function CommunitySocialShell({
             <button
               type="button"
               onClick={() => setMenuOpen(true)}
-              aria-label="Open Community menu"
+              aria-label={tx(k("Open Community menu"))}
               aria-expanded={menuOpen}
               className="nk-community-v4-icon-button"
             >
@@ -221,8 +224,8 @@ export function CommunitySocialShell({
               <input
                 value={searchValue}
                 onChange={(event) => onSearch(event.target.value)}
-                placeholder="Search Niakofa"
-                aria-label="Search Niakofa Community"
+                placeholder={tx(k("Search Niakofa"))}
+                aria-label={tx(k("Search Niakofa Community"))}
                 autoFocus
                 className="h-11 w-full rounded-full bg-muted pl-10 pr-4 text-sm outline-none focus:bg-background"
               />
@@ -236,7 +239,7 @@ export function CommunitySocialShell({
         <div className="w-full min-w-0">{children}</div>
       </main>
 
-      <nav aria-label="Community primary navigation" className="nk-community-dock">
+      <nav aria-label={tx(k("Community primary navigation"))} className="nk-community-dock">
         <RiverPatternBand className="nk-river-pattern-band nk-river-pattern-band--community-footer" />
         {primaryNav.map((item) => {
           const selected = active === item.key;
@@ -245,23 +248,23 @@ export function CommunitySocialShell({
               key={item.key}
               type="button"
               onClick={() => navigate(item.key)}
-              aria-label={item.label}
+              aria-label={tx(item.label)}
               aria-current={selected ? "page" : undefined}
               data-active={selected}
               className="nk-community-v4-social-item"
             >
               <NavIcon item={item} />
-              <span>{item.label}</span>
+              <span>{tx(item.label)}</span>
             </button>
           );
         })}
       </nav>
 
       {menuOpen && (
-        <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label="Community menu">
+        <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label={tx(k("Community menu"))}>
           <button
             type="button"
-            aria-label="Close Community menu"
+            aria-label={tx(k("Close Community menu"))}
             className="absolute inset-0 bg-black/45"
             onClick={() => setMenuOpen(false)}
           />
@@ -269,15 +272,15 @@ export function CommunitySocialShell({
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div>
                 <p className="text-[11px] font-black uppercase tracking-[0.18em] text-primary">Niakofa</p>
-                <h2 className="text-xl font-black">Community</h2>
+                <h2 className="text-xl font-black">{tx(k("Community"))}</h2>
               </div>
-              <button type="button" ref={menuCloseRef} onClick={() => setMenuOpen(false)} aria-label="Close menu" className="nk-community-v4-icon-button">
+              <button type="button" ref={menuCloseRef} onClick={() => setMenuOpen(false)} aria-label={tx(k("Close menu"))} className="nk-community-v4-icon-button">
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             <p className="mt-4 px-2 pb-2 text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">
-              Niakofa features
+              {tx(k("Niakofa features"))}
             </p>
             <div className="grid gap-1">
               {menuItems.map((item) => {
@@ -296,8 +299,8 @@ export function CommunitySocialShell({
                       <Icon className="h-5 w-5" />
                     </span>
                     <span className="min-w-0">
-                      <span className="block text-sm font-bold">{item.label}</span>
-                      <span className="block text-xs text-muted-foreground">{item.description}</span>
+                      <span className="block text-sm font-bold">{tx(item.label)}</span>
+                      <span className="block text-xs text-muted-foreground">{tx(item.description)}</span>
                     </span>
                   </button>
                 );
@@ -305,9 +308,9 @@ export function CommunitySocialShell({
             </div>
 
             <div className="mt-5 rounded-2xl border border-border bg-muted/40 p-4">
-              <p className="text-xs font-bold">The dock stays simple. The village stays whole.</p>
+              <p className="text-xs font-bold">{tx(k("The dock stays simple. The village stays whole."))}</p>
               <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-                Home, Moments, People, Exchange, and Profile stay on the dock. Requests, Services, Spirals, and Media stay here.
+                {tx(k("Home, Moments, People, Exchange, and Profile stay on the dock. Requests, Services, Spirals, and Media stay here."))}
               </p>
             </div>
           </aside>

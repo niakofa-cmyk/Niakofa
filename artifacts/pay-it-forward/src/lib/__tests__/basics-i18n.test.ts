@@ -17,6 +17,7 @@ const FILES = [
    "components/community/CommunityMomentsExperience.tsx",
    "components/community/CommunityHomeLaunchPanel.tsx",
    "components/community/CommunitySocialShell.tsx",
+   "components/community/CommunityMoreDirectory.tsx",
    "components/community/CreatorInsightsPanel.tsx",
    "components/community/CommunityStoryRail.tsx",
     "components/community/CommunityStoryVisual.tsx",
@@ -246,6 +247,22 @@ describe("Spanish basics", () => {
 
   it("has Spanish labels for conditional Spark composer branches", () => {
     expect(DYNAMIC_KEYS.filter((key) => !(key in basicsEs))).toEqual([]);
+  });
+
+  it("translates the community dock and Spirals, and keeps Home/Dashboard distinct", () => {
+    // Item 12(a): the community dock rendered hard-coded English while the
+    // sidebar translated, "Spirals" stayed English, and the sidebar showed
+    // two "Inicio" entries (Home and Dashboard).
+    for (const label of ["Home", "Moments", "People", "Exchange", "Profile"]) {
+      expect(basicsEs[label]).toBeTruthy();
+      expect(basicsEs[label]).not.toBe(label);
+    }
+    expect(basicsEs["Spirals"]).toBe("Espirales");
+    expect(basicsEs["Dashboard"]).not.toBe(basicsEs["Home"]);
+    const shell = src("components/community/CommunitySocialShell.tsx");
+    expect(shell).toContain("tx(item.label)");
+    expect(shell).not.toContain('<span>{item.label}</span>');
+    expect(src("i18n.ts")).toContain('circles: "Espirales"');
   });
 
   it("leaves payment type names in English", () => {
