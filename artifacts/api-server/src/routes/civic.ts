@@ -13,6 +13,7 @@ import { getMapboxToken } from "../lib/mapbox-config.js";
 import { GetCivicResourcesNearbyQueryParams, GetCivicNeedsNearbyQueryParams } from "@workspace/api-zod";
 import { isCivicFinalCostWithinEstimate, isNonNegativeExactCentAmount } from "../lib/money-amounts";
 import { parseCivicPortalRequestBody } from "../lib/civic-portal-request";
+import { getGuaranteedMinimum } from "../lib/community-pool";
 import { roundCoordinate, serializeCivicNeedLocation } from "../lib/civic-need-location";
 import { blockedCivicNeedExclusion, blockedRequestDiscoveryExclusion, isBlockedBetween } from "../lib/user-blocks";
 import { civicPosterStandingAllowsDiscovery, discoverableCivicPosterCondition } from "../lib/civic-need-discovery-standing";
@@ -663,6 +664,10 @@ router.post("/civic/portal/requests", requireAuth, requireApproved, generalApiLi
   if (!parsed.ok) return res.status(400).json({ error: parsed.error });
   const fields = parsed.value;
 
+  // Floor lock (migration 0211): lock the compensation floor at posting,
+  // same as POST /requests, using this request's hours estimate + category.
+  const lockedCompensationFloor = await getGuaranteedMinimum(fields.estimated_hours, fields.category);
+
   const [created] = await db.insert(requestsTable).values({
     title: fields.title,
     description: fields.description,
@@ -676,6 +681,7 @@ router.post("/civic/portal/requests", requireAuth, requireApproved, generalApiLi
     neighborhood: fields.neighborhood,
     government_sponsor_id: sponsor.id,
     estimated_hours: fields.estimated_hours,
+    compensation_floor_amount: lockedCompensationFloor,
     moderation_status: "approved", // gov-sponsor requests bypass heuristic moderation
   } as typeof requestsTable.$inferInsert).returning();
 

@@ -441,6 +441,24 @@ export async function getGuaranteedMinimum(
   }
 }
 
+/**
+ * Pure: the floor a completion is calculated against. A request posted
+ * since the floor lock (migration 0211) carries its posting-time floor in
+ * `compensation_floor_amount` — that locked value wins, so pool-setting
+ * changes after posting never move what the task was worth when the
+ * requester posted it. Legacy rows (NULL / invalid locked value) fall
+ * back to the live-computed floor.
+ */
+export function resolveCompletionFloor(
+  lockedFloorAmount: number | null | undefined,
+  liveFloor: number,
+): number {
+  if (lockedFloorAmount != null && Number.isFinite(lockedFloorAmount) && lockedFloorAmount >= 0) {
+    return roundMoney(lockedFloorAmount);
+  }
+  return liveFloor;
+}
+
 export async function getPoolBalance(communityId?: number | null): Promise<number> {
   let query = db
     .select({ balance: sql<number>`COALESCE(SUM(${communityPoolLedgerTable.amount}), 0)::float8` })

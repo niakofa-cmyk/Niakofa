@@ -77,10 +77,11 @@ let db: unknown;
 let getHourlyMinimumRate: (communityId?: number | null) => Promise<number>;
 let getGuaranteedMinimum: (estimatedHours?: number | null, category?: string | null) => Promise<number>;
 let getCategoryFloorMultiplier: (category?: string | null) => number;
+let resolveCompletionFloor: (locked: number | null | undefined, live: number) => number;
 
 beforeAll(async () => {
   ({ db } = await import("@workspace/db"));
-  ({ getHourlyMinimumRate, getGuaranteedMinimum, getCategoryFloorMultiplier } = await import("../lib/community-pool.js"));
+  ({ getHourlyMinimumRate, getGuaranteedMinimum, getCategoryFloorMultiplier, resolveCompletionFloor } = await import("../lib/community-pool.js"));
 });
 
 beforeEach(() => {
@@ -201,5 +202,36 @@ describe("getGuaranteedMinimum — category component (payment redesign item 1)"
     (db.limit as jest.Mock)
       .mockImplementationOnce(() => Promise.resolve([{ value: "12" }]));
     await expect(getGuaranteedMinimum(null, "legal_aid")).resolves.toBe(18); // $12 * 1.5
+  });
+});
+
+describe("resolveCompletionFloor — floor locked at posting (payment redesign item 1)", () => {
+  /**
+   * Migration 0211: requests posted since the lock carry their
+   * posting-time floor in compensation_floor_amount. Completion must use
+   * that locked value even when today's live floor differs (pool settings
+   * changed after posting); legacy rows without a lock use the live floor.
+   */
+  it("uses the locked floor when one was stored at posting, ignoring the live floor", () => {
+    expect(resolveCompletionFloor(27.5, 40)).toBe(27.5);
+    expect(resolveCompletionFloor(27.5, 12)).toBe(27.5);
+  });
+
+  it("honours a locked floor of $0 (a valid stored value, not a missing one)", () => {
+    expect(resolveCompletionFloor(0, 40)).toBe(0);
+  });
+
+  it("falls back to the live floor for legacy rows with no lock", () => {
+    expect(resolveCompletionFloor(null, 40)).toBe(40);
+    expect(resolveCompletionFloor(undefined, 40)).toBe(40);
+  });
+
+  it("falls back to the live floor when the stored value is invalid", () => {
+    expect(resolveCompletionFloor(Number.NaN, 40)).toBe(40);
+    expect(resolveCompletionFloor(-5, 40)).toBe(40);
+  });
+
+  it("rounds the locked floor to whole cents", () => {
+    expect(resolveCompletionFloor(27.505, 40)).toBe(27.51);
   });
 });

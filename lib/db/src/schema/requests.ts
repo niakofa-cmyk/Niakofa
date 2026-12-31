@@ -63,6 +63,13 @@ export const requestsTable = pgTable("help_requests", {
   // Optional requester-supplied effort estimate. Used for livable-wage scaling
   // when the guaranteed minimum is tied to task duration rather than a flat floor.
   estimated_hours: real("estimated_hours"),
+  // Compensation floor locked at posting (migration 0211, payment redesign
+  // item 1): the category+duration floor in force when the request was
+  // posted, stored on the row so later pool-setting changes cannot move
+  // what this request's completion top-up is calculated against. Null on
+  // rows posted before the lock existed — completion falls back to the
+  // live computation for those.
+  compensation_floor_amount: real("compensation_floor_amount"),
   // Hardship / forgiveness self-service (migration 0040)
   // Requesters who cannot pay back their PIF pledge can submit a hardship request
   // explaining their situation. Admins review via GET /api/admin/hardship-requests

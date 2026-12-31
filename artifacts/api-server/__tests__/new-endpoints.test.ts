@@ -180,6 +180,7 @@ jest.unstable_mockModule("../src/lib/community-pool.js", () => ({
   syncHubReservedBalance:    jest.fn().mockResolvedValue(undefined),
   getPoolBalance:            jest.fn().mockResolvedValue(0),
   getGuaranteedMinimum:      jest.fn().mockResolvedValue(0),
+  resolveCompletionFloor:    jest.fn((locked: number | null | undefined, live: number) => locked ?? live),
   isPoolEnabled:             jest.fn().mockResolvedValue(false),
   queuePendingMinimum:       jest.fn().mockResolvedValue(undefined),
   maybeAlertLowBalance:      jest.fn().mockResolvedValue(undefined),
