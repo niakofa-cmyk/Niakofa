@@ -20,11 +20,13 @@ describe("helper dashboard load failure", () => {
     assert.match(page, /nearbyStale = nearbyError && openNearby\.length > 0/);
     assert.match(page, /showing the last loaded list/);
   });
-  test("failed active-claims and earnings loads are not silently empty", () => {
+  test("failed active-claims and help-history loads are not silently empty", () => {
     assert.match(page, /activeLoadFailed = activeError && myActiveRequests\.length === 0/);
     assert.match(page, /Couldn't load your active claims/);
-    assert.match(page, /transactionsError && !hasEarningsHistory/);
-    assert.match(page, /Couldn't load your earnings history/);
+    // §11.2 (2026-12-31): the earnings-projection card is gone; the
+    // transactions load failure is surfaced on the mutual-aid card instead.
+    assert.match(page, /transactionsError && \(/);
+    assert.match(page, /Couldn't load your help history/);
     assert.match(page, /refetchActive\(\)/);
     assert.match(page, /refetchTransactions\(\)/);
   });

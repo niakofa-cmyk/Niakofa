@@ -781,7 +781,7 @@ export default function WalletScreen() {
                     : "text-muted-foreground"
                 }`}
               >
-                {translate(tab === "activity" ? k("Activity") : k("Earnings"))}
+                {translate(tab === "activity" ? k("Activity") : k("Received"))}
               </button>
             ))}
           </div>
@@ -1275,7 +1275,7 @@ export default function WalletScreen() {
               </div>
             </div>
             <div className="bg-primary/10 border border-primary/30 rounded-2xl p-4 text-center">
-              <div className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">{translate(k("Total Lifetime Earnings"))}</div>
+              <div className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">{translate(k("Total Received"))}</div>
               <div className="text-3xl font-black text-primary">${(totalEarned + totalTips).toFixed(2)}</div>
             </div>
 
@@ -1290,7 +1290,7 @@ export default function WalletScreen() {
                 <div className="bg-card border border-primary/30 rounded-xl p-3.5 space-y-2">
                   <div className="text-sm font-bold">{translate(k("Connect your bank to receive payouts"))}</div>
                   <p className="text-xs text-muted-foreground">
-                    {translate(k("Immediate-pay earnings stay in your goodwill balance until you connect a bank account via Stripe."))}
+                    {translate(k("Amounts a neighbor secured for your help stay in your goodwill balance until you connect a bank account via Stripe."))}
                   </p>
                   <Button className="w-full h-11 font-black text-sm" onClick={handleStripeOnboard} disabled={stripeOnboarding}>
                     {stripeOnboarding ? (
@@ -1306,7 +1306,7 @@ export default function WalletScreen() {
             {/* Earnings transaction list */}
             <div>
               <h2 className="text-sm font-black uppercase tracking-widest text-muted-foreground mb-3 flex items-center gap-2">
-                <TrendingUp className="w-4 h-4 text-green-400" /> Earnings History
+                <TrendingUp className="w-4 h-4 text-green-400" /> Received History
               </h2>
               {txLoading && (
                 <div className="flex items-center justify-center py-8 text-muted-foreground gap-2">
@@ -1316,7 +1316,7 @@ export default function WalletScreen() {
               )}
               {!txLoading && earningsTransactions.length === 0 && (
                 <div className="text-center py-8 text-muted-foreground text-sm">
-                  {translate(k("No earnings yet. Complete a paid job to see them here."))}
+                  {translate(k("Nothing received yet. When a neighbor or the pool covers a cost of your helping, it shows here."))}
                 </div>
               )}
               <div className="space-y-2">

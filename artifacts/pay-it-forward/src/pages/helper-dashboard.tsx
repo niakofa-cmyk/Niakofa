@@ -13,7 +13,7 @@ import type { HelpRequest, HelperLocation, Transaction } from "@workspace/api-cl
 import { useQueryClient } from "@tanstack/react-query";
 import {
   ChevronLeft, Activity, Star, MapPin, Clock, Heart, Award, Wrench, Zap,
-  Filter, DollarSign, Coins, TrendingUp, Flame, Users, Wifi, WifiOff,
+  Filter, DollarSign, Coins, Flame, Users, Wifi, WifiOff,
   Navigation, RefreshCw, CheckCircle2, AlertCircle,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -214,35 +214,12 @@ export default function HelperDashboardScreen() {
   const helpCount = currentUser.help_count ?? 0;
   const trustScore = currentUser.trust_score ?? 0;
 
-  // Earnings projections — based on this helper's own historical average per
-  // completed task. When they have no history yet, fall back to their real
-  // county (or platform) floor rate — never an arbitrary made-up
-  // number — so the projection is always grounded in real, server-sourced data.
+  const nearbyOpenCount = openNearby.length;
+
+  // Past help record (streak + impact feed) — historical transactions only;
+  // never used to project future pay (free mutual-aid design §11.2).
   const allTxs = transactions as Transaction[];
   const earnedTxs = allTxs.filter((t: Transaction) => t.type === "earned" || (t.type as string) === "tip_received");
-  const hasEarningsHistory = earnedTxs.length > 0;
-  const fallbackHourlyRate = wageInfo?.minimum_hourly_rate ?? 15;
-  const avgPerTask = hasEarningsHistory
-    ? earnedTxs.reduce((s: number, t: Transaction) => s + t.amount, 0) / earnedTxs.length
-    : fallbackHourlyRate;
-
-  // Tier 1 — "right now": every open request actually nearby this instant.
-  // 100% live data, capped so the number stays plausible for a single day.
-  const nearbyOpenCount = Math.min(openNearby.length, 10);
-
-  // Tier 2 — "a typical day for you": derived from this helper's own history
-  // (distinct days with at least one completed task ÷ total completed tasks).
-  // With fewer than 2 distinct active days, there isn't enough history to
-  // trust an average, so it falls back to a clearly-labeled conservative
-  // estimate instead of pretending to be a personalized number.
-  const distinctEarnedDays = new Set(earnedTxs.map(t => new Date(t.created_at).toDateString())).size;
-  const tasksPerTypicalDay = distinctEarnedDays >= 2
-    ? Math.max(1, Math.round(earnedTxs.length / distinctEarnedDays))
-    : 3;
-  const typicalDayIsEstimate = distinctEarnedDays < 2;
-
-  const projectionNearby = avgPerTask * nearbyOpenCount;
-  const projectionTypical = avgPerTask * tasksPerTypicalDay;
 
   // Streak: count consecutive days with at least one earned transaction
   const earnedDates = new Set<string>(earnedTxs.map((t: Transaction) => new Date(t.created_at).toDateString()));
@@ -258,13 +235,6 @@ export default function HelperDashboardScreen() {
   }
 
   const recentImpact = earnedTxs.slice(0, 5);
-  const pifTxs = allTxs.filter((t: Transaction) =>
-    (t.description ?? "").toLowerCase().includes("pool") ||
-    (t.description ?? "").toLowerCase().includes("pay-it-forward") ||
-    (t.description ?? "").toLowerCase().includes("pif")
-  );
-  const pifTotal = pifTxs.reduce((s: number, t: Transaction) => s + t.amount, 0);
-
   const handleClaim = (req: HelpRequest) => {
     claimMutation.mutate(
       { id: req.id, data: { helper_id: currentUser.id } },
@@ -407,47 +377,24 @@ export default function HelperDashboardScreen() {
           </div>
         )}
 
-        {/* Daily Earnings Projection — grounded in this helper's real history
-            (or their real county floor rate when they have none)
-            and the actual open requests nearby right now. No made-up numbers. */}
-        <div className="bg-gradient-to-br from-green-500/20 via-green-500/5 to-background border border-green-500/30 rounded-2xl p-4 space-y-3">
-          <div className="flex items-center gap-2 mb-1">
-            <TrendingUp className="w-4 h-4 text-green-400" />
-            <span className="text-xs font-black uppercase tracking-widest text-green-400">Before You Start — Today's Earning Potential</span>
+        {/* Mutual aid, not paid work (free mutual-aid design \u00a711.2):
+            helping is given freely \u2014 no earnings projection is shown.
+            The pool may cover documented real costs of helping, never wages. */}
+        <div className="bg-card border border-border rounded-2xl p-4 space-y-2">
+          <div className="flex items-center gap-2">
+            <Heart className="w-4 h-4 text-primary" />
+            <span className="text-xs font-black uppercase tracking-widest text-primary">Before You Start \u2014 Help Is Given Freely</span>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="bg-background/50 rounded-xl p-3 text-center">
-              <div className="text-xs text-muted-foreground mb-1">
-                {nearbyOpenCount > 0 ? `${nearbyOpenCount} open nearby now` : "Nothing open nearby yet"}
-              </div>
-              <div className="text-2xl font-black text-green-400 tabular-nums">~${projectionNearby.toFixed(0)}</div>
-              <div className="text-[10px] text-muted-foreground">if you claim what's live right now</div>
-            </div>
-            <div className="bg-background/50 rounded-xl p-3 text-center">
-              <div className="text-xs text-muted-foreground mb-1">
-                {typicalDayIsEstimate ? "A typical day (est.)" : "Your typical day"}
-              </div>
-              <div className="text-2xl font-black text-green-400 tabular-nums">~${projectionTypical.toFixed(0)}</div>
-              <div className="text-[10px] text-muted-foreground">
-                {typicalDayIsEstimate ? `based on ~${tasksPerTypicalDay} tasks` : `${tasksPerTypicalDay} tasks, your own average`}
-              </div>
-            </div>
-          </div>
-          <div className="text-[10px] text-muted-foreground/70 text-center">
-            {transactionsError && !hasEarningsHistory
-              ? "Couldn't load your earnings history — this estimate may not reflect your completed tasks."
-              : hasEarningsHistory
-              ? `Based on your average of ${avgPerTask.toFixed(2)}/task across ${earnedTxs.length} completed task${earnedTxs.length === 1 ? "" : "s"}.`
-              : `No completed tasks yet — estimate uses the ${fallbackHourlyRate.toFixed(2)}/hr community floor rate.`}
-          </div>
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            {nearbyOpenCount > 0
+              ? `${nearbyOpenCount} neighbor${nearbyOpenCount === 1 ? " is" : "s are"} asking for help nearby right now.`
+              : "No neighbors are asking for help nearby right now \u2014 check back soon."}{" "}
+            Helping is voluntary and unpaid; the community pool can cover documented real costs of helping, never wages.
+          </p>
           {transactionsError && (
-            <div className="text-center">
-              <button onClick={() => void refetchTransactions()} style={{ touchAction: "manipulation" }} className="min-h-11 px-4 text-xs font-black text-green-400 underline underline-offset-2">Try again</button>
-            </div>
-          )}
-          {pifTotal > 0 && (
-            <div className="text-[11px] text-green-400/70 text-center tabular-nums">
-              ${pifTotal.toFixed(2)} earned from the PIF community pool so far
+            <div className="text-center space-y-1">
+              <div className="text-[11px] text-muted-foreground">Couldn't load your help history — your streak and impact record may be incomplete.</div>
+              <button onClick={() => void refetchTransactions()} style={{ touchAction: "manipulation" }} className="min-h-11 px-4 text-xs font-black text-primary underline underline-offset-2">Try again</button>
             </div>
           )}
         </div>

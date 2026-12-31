@@ -15,6 +15,7 @@ const requestActive = readFileSync(new URL("../../pages/request-active.tsx", imp
 const requestNew = readFileSync(new URL("../../pages/request-new.tsx", import.meta.url), "utf8");
 const communityPoolView = readFileSync(new URL("../../components/community/CommunityPoolView.tsx", import.meta.url), "utf8");
 const poolHealthStrip = readFileSync(new URL("../../components/PoolHealthStrip.tsx", import.meta.url), "utf8");
+const wallet = readFileSync(new URL("../../pages/wallet.tsx", import.meta.url), "utf8");
 
 describe("request payment badge copy", () => {
   it("labels Pay Now requests as Pay Now, never Paid", () => {
@@ -76,6 +77,30 @@ describe("request payment badge copy", () => {
     expect(communityPoolView).not.toContain("to guarantee helper pay");
     expect(poolHealthStrip).not.toContain("Helper guarantee");
     expect(poolHealthStrip).not.toContain("guaranteed helper payments");
+  });
+
+  // Free mutual-aid copy sweep \u00a711.2 remainder (adopted 2026-12-31):
+  // helping is given freely, so in-app surfaces must not project or label
+  // pay as "earnings". Historical money a helper actually received stays
+  // visible in the wallet as a record \u2014 labeled "Received", never earnings.
+  it("helper dashboard shows no earnings projection", () => {
+    expect(helperDashboard).not.toContain("Earning Potential");
+    expect(helperDashboard).not.toContain("projectionNearby");
+    expect(helperDashboard).not.toContain("earned from the PIF community pool");
+    expect(helperDashboard).toContain("Help Is Given Freely");
+  });
+
+  it("request card and pool strip never frame secured funds as earnings or helper pay", () => {
+    expect(card).not.toContain("Est. earnings");
+    expect(card).toContain("Funds secured:");
+    expect(poolHealthStrip).not.toContain("funded helper payments");
+    expect(poolHealthStrip).toContain("documented real costs of helping");
+  });
+
+  it("wallet labels the helper money record Received, not Earnings", () => {
+    expect(wallet).not.toContain('k("Total Lifetime Earnings")');
+    expect(wallet).not.toContain('k("Earnings")');
+    expect(wallet).toContain('k("Total Received")');
   });
 
   it("active-request Help Chain never promises pool pay without a pledge", () => {

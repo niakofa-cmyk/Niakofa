@@ -151,11 +151,12 @@ export function RequestCard({
           {request.payment_type === 'pay_it_forward' && request.pledge_amount != null && (
             <span className="text-xs text-muted-foreground">Pledges ${request.pledge_amount.toFixed(2)}</span>
           )}
-          {/* Projected earnings line — visible to helpers so they know
-              what this job is worth before committing. For immediate jobs
-              this is the offered amount; for PIF jobs we show only the
-              estimated duration (the pledge line above states the committed
-              amount). Pay is advertised only once it is actually secured —
+          {/* Secured-funds line — visible to helpers before committing.
+              For immediate jobs this is the amount actually secured for
+              the request (never framed as "earnings": helping is mutual
+              aid, given freely); for PIF jobs we show only the estimated
+              duration (the pledge line above states the committed
+              amount). Funds are advertised only once actually secured —
               never as an hours × rate projection. */}
           {helperModeActive && (
             <span className="text-[10px] text-primary/80 font-bold">
@@ -164,7 +165,7 @@ export function RequestCard({
                 // always surfaced by every API shape — cast defensively.
                 const estHours = (request as HelpRequest & { estimated_hours?: number | null }).estimated_hours;
                 if (request.payment_type === 'immediate' && request.pay_it_forward_amount != null) {
-                  return `Est. earnings: ${request.pay_it_forward_amount.toFixed(2)}`;
+                  return `Funds secured: $${request.pay_it_forward_amount.toFixed(2)}`;
                 }
                 if (estHours != null && estHours > 0) {
                   // Duration only — no dollar estimate. Under secured-funding
