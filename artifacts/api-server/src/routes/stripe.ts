@@ -22,6 +22,7 @@ import { isHeldRequestModeration } from "../lib/post-moderation";
 import { sendPushToUser, sendPushToNearbyHelpers, nearbyRequestAlert } from "./push";
 import { wasRequestFronted, recordPoolContributionSettlement, getPoolBalance, processPendingMinimums, syncHubReservedBalance } from "../lib/community-pool";
 import {
+  getStripeDisputeNetBreakdown,
   getStripeRefundNetBreakdown,
   getStripeSettlementBreakdown,
 } from "../lib/stripe-settlement";
@@ -1303,13 +1304,56 @@ router.post("/stripe/webhook", async (req, res) => {
           // Pool contributions have no payment_transactions row; they are
           // recorded in community_pool_financial_events. Hold the disputed
           // net out of the pool ledger instead of dropping the dispute.
+          // Government-budget receipts additionally require the disputed
+          // principal verified from the dispute's Balance Transactions
+          // (the webhook payload alone never moves sponsor money); when
+          // the breakdown cannot be verified the hold defers to manual
+          // reconciliation, as before.
+          const [governmentReceipt] = await db
+            .select({ id: governmentBudgetReceiptsTable.id })
+            .from(governmentBudgetReceiptsTable)
+            .where(eq(governmentBudgetReceiptsTable.stripe_payment_intent_id, piId))
+            .limit(1);
+          let verifiedPrincipalCents: number | undefined;
+          if (governmentReceipt && stripe) {
+            try {
+              const disputeBreakdown = await getStripeDisputeNetBreakdown(stripe, dispute.id);
+              if (disputeBreakdown.complete) {
+                verifiedPrincipalCents = disputeBreakdown.principalDebitedCents;
+              } else {
+                logger.warn(
+                  { pi: piId, dispute_id: dispute.id, receipt_id: governmentReceipt.id },
+                  "charge.dispute: government receipt dispute breakdown incomplete — hold deferred to reconciliation",
+                );
+              }
+            } catch (error) {
+              logger.warn(
+                { error, pi: piId, dispute_id: dispute.id, receipt_id: governmentReceipt.id },
+                "charge.dispute: could not verify government receipt dispute breakdown — hold deferred to reconciliation",
+              );
+            }
+          }
           const poolDispute = await applyPoolContributionDisputeCreated({
             stripePaymentIntentId: piId,
             stripeChargeId: chargeId,
             disputeId: dispute.id,
             disputeAmountCents: Math.max(0, Number(dispute.amount) || 0),
+            ...(verifiedPrincipalCents != null ? { verifiedPrincipalCents } : {}),
           });
           disputeResult = poolDispute;
+          if (governmentReceipt && poolDispute.matched && !poolDispute.deferredExactNet) {
+            // Mirror the verified hold onto the receipt so the
+            // allocation gate stops counting disputed sponsor money as
+            // usable (usable = net − refunded − disputed, verified).
+            await db
+              .update(governmentBudgetReceiptsTable)
+              .set({
+                net_disputed_cents: poolDispute.cumulativeHeldCents,
+                dispute_net_verified: true,
+                updated_at: new Date(),
+              })
+              .where(eq(governmentBudgetReceiptsTable.id, governmentReceipt.id));
+          }
           if (poolDispute.applied) {
             const balance = await getPoolBalance();
             broadcast({ type: "pool_updated", payload: { balance } });
@@ -1356,6 +1400,46 @@ router.post("/stripe/webhook", async (req, res) => {
             status: dispute.status ?? "",
           });
           disputeResult = poolDispute;
+          if (poolDispute.matched && !poolDispute.deferredExactNet) {
+            const [governmentReceipt] = await db
+              .select({
+                id: governmentBudgetReceiptsTable.id,
+                gross_amount_cents: governmentBudgetReceiptsTable.gross_amount_cents,
+              })
+              .from(governmentBudgetReceiptsTable)
+              .where(eq(governmentBudgetReceiptsTable.stripe_payment_intent_id, piId))
+              .limit(1);
+            if (governmentReceipt) {
+              if (dispute.status === "won") {
+                // Hold restored in the ledger; the receipt counts the
+                // money as usable again.
+                await db
+                  .update(governmentBudgetReceiptsTable)
+                  .set({
+                    net_disputed_cents: 0,
+                    dispute_net_verified: false,
+                    updated_at: new Date(),
+                  })
+                  .where(eq(governmentBudgetReceiptsTable.id, governmentReceipt.id));
+              } else if (dispute.status === "lost") {
+                // The hold is final. A full loss also fails the
+                // receipt's settlement, mirroring a full refund, so it
+                // drops out of usable receipts entirely.
+                const fullyDisputed = Math.max(0, Number(dispute.amount) || 0)
+                  >= governmentReceipt.gross_amount_cents
+                  && governmentReceipt.gross_amount_cents > 0;
+                await db
+                  .update(governmentBudgetReceiptsTable)
+                  .set({
+                    net_disputed_cents: poolDispute.cumulativeHeldCents,
+                    dispute_net_verified: true,
+                    ...(fullyDisputed ? { settlement_status: "failed" } : {}),
+                    updated_at: new Date(),
+                  })
+                  .where(eq(governmentBudgetReceiptsTable.id, governmentReceipt.id));
+              }
+            }
+          }
           if (poolDispute.applied) {
             const balance = await getPoolBalance();
             broadcast({ type: "pool_updated", payload: { balance } });

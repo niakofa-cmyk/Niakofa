@@ -19,11 +19,17 @@
  *   - A dispute WON restores the full held net (positive `dispute-won:`
  *     adjustment); a dispute LOST makes the hold final (no money moves)
  *     and a full loss marks the financial event settlement "failed".
- *   - Government-budget contributions are NOT auto-held: like the
- *     refund path, their net reversal requires the exact Balance
- *     Transaction breakdown, which a dispute webhook does not carry.
- *     They return matched-but-unapplied so the caller can log them for
- *     reconciliation instead of silently dropping them.
+ *   - Government-budget contributions are auto-held ONLY with a
+ *     Stripe-verified principal: like the refund path, their net hold
+ *     requires the exact Balance Transaction breakdown, which a dispute
+ *     webhook does not carry. The caller fetches it
+ *     (getStripeDisputeNetBreakdown) and passes verifiedPrincipalCents;
+ *     without it, government receipts return matched-but-unapplied so
+ *     the caller can log them for reconciliation instead of silently
+ *     dropping them. With it, the hold is the receipt's verified net
+ *     scaled by the verified debited principal — deterministic
+ *     arithmetic on Stripe-verified figures, never a fee guess (the
+ *     dispute fee is a platform cost and is never held from the pool).
  *   - The contributor's wallet-history row mirrors the ledger hold at
  *     gross proportion (same formula as the refund path) and is skipped
  *     for government budgets, whose receipts belong to the sponsor
@@ -74,6 +80,14 @@ export interface PoolContributionDisputeParams {
   disputeId: string;
   /** Current total disputed amount on the charge, in cents. */
   disputeAmountCents: number;
+  /**
+   * Government-budget receipts only: the disputed principal Stripe
+   * actually debited, verified from the dispute's Balance Transactions
+   * (getStripeDisputeNetBreakdown). Required before a government
+   * receipt may be auto-held; omit it and the receipt defers to manual
+   * reconciliation exactly as before.
+   */
+  verifiedPrincipalCents?: number;
 }
 
 export interface PoolContributionDisputeOutcome {
@@ -84,10 +98,15 @@ export interface PoolContributionDisputeOutcome {
   /** True when the contribution is a government-budget receipt whose
    *  exact-net reversal is deferred to reconciliation. */
   deferredExactNet: boolean;
+  /** Total net cents held for this contribution after the call
+   *  (0 after a won restore; the final held total after a loss). The
+   *  webhook mirrors this onto the government receipt row so the
+   *  allocation gate stops counting disputed money as usable. */
+  cumulativeHeldCents: number;
 }
 
 const NOT_MATCHED: PoolContributionDisputeOutcome = {
-  matched: false, applied: false, amount: 0, deferredExactNet: false,
+  matched: false, applied: false, amount: 0, deferredExactNet: false, cumulativeHeldCents: 0,
 };
 
 /**
@@ -162,18 +181,31 @@ export async function applyPoolContributionDisputeCreated(
     if (!event) return NOT_MATCHED;
 
     const scope = await loadContributionScope(tx, event.community_pool_ledger_id);
-    if (scope.government_budget_id != null) {
+    const isGovernment = scope.government_budget_id != null;
+    if (isGovernment && params.verifiedPrincipalCents == null) {
       logger.warn(
         { pi: piId, dispute_id: disputeId },
         "Pool contribution dispute on a government-budget receipt — exact-net hold deferred to reconciliation",
       );
-      return { matched: true, applied: false, amount: 0, deferredExactNet: true };
+      return { matched: true, applied: false, amount: 0, deferredExactNet: true, cumulativeHeldCents: 0 };
     }
 
-    const desiredCents = poolDisputeDesiredHoldCents(event.net_amount_cents, event.gross_amount_cents, disputedCents);
+    // Government receipts hold against the Balance-Transaction-verified
+    // debited principal; member contributions against the webhook's
+    // disputed total. Both scale the settled net by the disputed share
+    // of the verified gross charge.
+    const basisCents = isGovernment
+      ? sanitizeCents(params.verifiedPrincipalCents ?? 0)
+      : disputedCents;
+    const desiredCents = poolDisputeDesiredHoldCents(event.net_amount_cents, event.gross_amount_cents, basisCents);
     const priorCents = await priorDisputeHeldCents(tx, piId);
     const deltaCents = poolDisputeHoldDeltaCents(priorCents, desiredCents);
-    if (deltaCents <= 0) return { matched: true, applied: false, amount: 0, deferredExactNet: false };
+    if (deltaCents <= 0) {
+      return {
+        matched: true, applied: false, amount: 0, deferredExactNet: false,
+        cumulativeHeldCents: Math.max(priorCents, desiredCents),
+      };
+    }
     const delta = deltaCents / 100;
 
     const holdKey = `dispute:${piId}:${disputeId}:${disputedCents}`;
@@ -191,9 +223,14 @@ export async function applyPoolContributionDisputeCreated(
       })
       .onConflictDoNothing()
       .returning({ id: communityPoolLedgerTable.id });
-    if (!hold) return { matched: true, applied: false, amount: 0, deferredExactNet: false };
+    if (!hold) {
+      return {
+        matched: true, applied: false, amount: 0, deferredExactNet: false,
+        cumulativeHeldCents: priorCents,
+      };
+    }
 
-    if (event.user_id != null) {
+    if (event.user_id != null && !isGovernment) {
       await tx
         .insert(transactionsTable)
         .values({
@@ -220,7 +257,10 @@ export async function applyPoolContributionDisputeCreated(
       { pi: piId, dispute_id: disputeId, held: delta, cumulative_disputed: disputedCents / 100 },
       "Stripe dispute on pool contribution — disputed net held from pool ledger",
     );
-    return { matched: true, applied: true, amount: delta, deferredExactNet: false };
+    return {
+      matched: true, applied: true, amount: delta, deferredExactNet: false,
+      cumulativeHeldCents: priorCents + deltaCents,
+    };
   });
 }
 
@@ -256,12 +296,18 @@ export async function applyPoolContributionDisputeClosed(
     if (!event) return NOT_MATCHED;
 
     const scope = await loadContributionScope(tx, event.community_pool_ledger_id);
-    if (scope.government_budget_id != null) {
-      return { matched: true, applied: false, amount: 0, deferredExactNet: true };
-    }
+    const isGovernment = scope.government_budget_id != null;
 
     const heldCents = await priorDisputeHeldCents(tx, piId);
-    if (heldCents <= 0) return { matched: true, applied: false, amount: 0, deferredExactNet: false };
+    if (heldCents <= 0) {
+      // Nothing was auto-held. For a government receipt that means the
+      // creation hold deferred (no verified breakdown), so the close
+      // defers too; a member contribution with no hold is a plain no-op.
+      return {
+        matched: true, applied: false, amount: 0,
+        deferredExactNet: isGovernment, cumulativeHeldCents: 0,
+      };
+    }
     const held = heldCents / 100;
 
     if (status === "lost") {
@@ -278,7 +324,10 @@ export async function applyPoolContributionDisputeClosed(
         { pi: piId, dispute_id: disputeId, lost: held },
         "Stripe dispute on pool contribution LOST — held net is final",
       );
-      return { matched: true, applied: true, amount: held, deferredExactNet: false };
+      return {
+        matched: true, applied: true, amount: held, deferredExactNet: false,
+        cumulativeHeldCents: heldCents,
+      };
     }
 
     // Won: restore the hold in full.
@@ -297,9 +346,14 @@ export async function applyPoolContributionDisputeClosed(
       })
       .onConflictDoNothing()
       .returning({ id: communityPoolLedgerTable.id });
-    if (!restore) return { matched: true, applied: false, amount: 0, deferredExactNet: false };
+    if (!restore) {
+      return {
+        matched: true, applied: false, amount: 0, deferredExactNet: false,
+        cumulativeHeldCents: heldCents,
+      };
+    }
 
-    if (event.user_id != null) {
+    if (event.user_id != null && !isGovernment) {
       await tx
         .insert(transactionsTable)
         .values({
@@ -325,6 +379,9 @@ export async function applyPoolContributionDisputeClosed(
       { pi: piId, dispute_id: disputeId, restored: held },
       "Stripe dispute on pool contribution WON — held net restored to pool ledger",
     );
-    return { matched: true, applied: true, amount: held, deferredExactNet: false };
+    return {
+      matched: true, applied: true, amount: held, deferredExactNet: false,
+      cumulativeHeldCents: 0,
+    };
   });
 }

@@ -112,6 +112,8 @@ interface FundingReceipt {
   net_amount: string;
   net_refunded_amount: string;
   net_after_refunds: string | null;
+  net_disputed_amount: string;
+  net_after_disputes: string | null;
   refund_net_verified: boolean;
   status: string;
   settlement_status: string;
@@ -1063,6 +1065,12 @@ export default function CivicPortalPage() {
                             <div><p className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">Stripe fee</p><p className="mt-1 font-mono font-semibold">{formatMoney(receipt.stripe_fee_amount)}</p></div>
                             <div><p className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">Refunded</p><p className="mt-1 font-mono font-semibold">{formatMoney(receipt.refunded_amount)}</p></div>
                             <div><p className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">Net after refunds</p><p className="mt-1 font-mono font-semibold">{receipt.net_after_refunds == null ? "Awaiting Stripe" : formatMoney(receipt.net_after_refunds)}</p></div>
+                            {receipt.net_disputed_amount !== "0.00" && (
+                              <div><p className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">Dispute hold</p><p className="mt-1 font-mono font-semibold">{formatMoney(receipt.net_disputed_amount)}</p></div>
+                            )}
+                            {receipt.net_disputed_amount !== "0.00" && (
+                              <div><p className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">Net after disputes</p><p className="mt-1 font-mono font-semibold">{receipt.net_after_disputes == null ? "Awaiting Stripe" : formatMoney(receipt.net_after_disputes)}</p></div>
+                            )}
                           </div>
                         </article>
                       ))}
