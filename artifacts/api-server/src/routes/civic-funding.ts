@@ -28,6 +28,7 @@ import {
 } from "../lib/stripe-settlement";
 import { reversePoolContributionOnRefund } from "../lib/pool-contribution-refund";
 import { computeSponsorAnchorStatus } from "../lib/sponsor-anchor";
+import { HELP_CATEGORIES, HELP_CATEGORY_LABELS, type HelpCategory } from "@workspace/trust-tiers";
 
 const router = Router();
 const MAX_BUDGET_CENTS = 100_000_000_00; // $100,000,000.00
@@ -512,6 +513,7 @@ router.get("/civic/funding/budgets", requireAuth, requireApproved, generalApiLim
       name: governmentBudgetsTable.name,
       fiscal_year: governmentBudgetsTable.fiscal_year,
       appropriation_reference: governmentBudgetsTable.appropriation_reference,
+      category: governmentBudgetsTable.category,
       authorized_amount: governmentBudgetsTable.authorized_amount,
       status: governmentBudgetsTable.status,
       created_at: governmentBudgetsTable.created_at,
@@ -600,6 +602,7 @@ router.get("/civic/funding/report", requireAuth, requireApproved, generalApiLimi
         name: governmentBudgetsTable.name,
         fiscal_year: governmentBudgetsTable.fiscal_year,
         appropriation_reference: governmentBudgetsTable.appropriation_reference,
+        category: governmentBudgetsTable.category,
         authorized_amount: governmentBudgetsTable.authorized_amount,
         status: governmentBudgetsTable.status,
         created_at: governmentBudgetsTable.created_at,
@@ -790,6 +793,21 @@ router.get("/civic/funding/report", requireAuth, requireApproved, generalApiLimi
   // by construction; refunds/disputes lower the total and can revoke it.
   const anchor = computeSponsorAnchorStatus("approved", receiptRows);
 
+  // Sponsor-a-category totals (item 11e): committed amounts grouped by the
+  // funded request's category, so a category budget's ring-fence is visible
+  // in the same report that carries the sponsor's funding totals. The
+  // per-category figures sum to committed_amount by construction.
+  const categoryTotalsCents = new Map<string, number>();
+  for (const allocation of allocations) {
+    categoryTotalsCents.set(
+      allocation.request_category,
+      (categoryTotalsCents.get(allocation.request_category) ?? 0) + asCents(allocation.amount),
+    );
+  }
+  const category_totals = [...categoryTotalsCents.entries()]
+    .map(([category, cents]) => ({ category, committed_amount: dollars(cents) }))
+    .sort((a, b) => a.category.localeCompare(b.category));
+
   return res.json({
     summary: {
       anchor_status: anchor.anchor_status,
@@ -806,6 +824,7 @@ router.get("/civic/funding/report", requireAuth, requireApproved, generalApiLimi
       usable_received_amount: dollars(activeUsableReceipts),
       transfer_amount: dollars(transferAmount),
       bank_paid_amount: dollars(bankPaidAmount),
+      category_totals,
     },
     receipts: receiptRows.map((receipt) => ({
       ...receipt,
@@ -837,11 +856,13 @@ router.post("/civic/funding/budgets", requireAuth, requireApproved, generalApiLi
     name?: unknown;
     fiscal_year?: unknown;
     appropriation_reference?: unknown;
+    category?: unknown;
     authorized_amount?: unknown;
   };
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const fiscalYearInput = typeof body.fiscal_year === "string" ? body.fiscal_year.trim() : "";
   const reference = typeof body.appropriation_reference === "string" ? body.appropriation_reference.trim() : "";
+  const categoryInput = typeof body.category === "string" ? body.category.trim().toLowerCase() : "";
   const cents = toCents(body.authorized_amount);
 
   if (!name || name.length > 120) return res.status(400).json({ error: "Budget name is required and must be 120 characters or fewer." });
@@ -856,6 +877,12 @@ router.post("/civic/funding/budgets", requireAuth, requireApproved, generalApiLi
   const isGovernment = sponsor.entity_type === "government";
   if (isGovernment && !reference) return res.status(400).json({ error: "Appropriation reference is required for government sponsors and must be 120 characters or fewer." });
   if (reference.length > 120) return res.status(400).json({ error: "Appropriation reference must be 120 characters or fewer." });
+  // Sponsor-a-category restriction (item 11e): optional; when given it must
+  // be a real help category so allocations can be matched against request
+  // categories. Absent means the budget funds any category.
+  if (categoryInput && !(HELP_CATEGORIES as readonly string[]).includes(categoryInput)) {
+    return res.status(400).json({ error: `Category must be one of: ${HELP_CATEGORIES.join(", ")} — or omitted so the budget funds any category.` });
+  }
   if (cents == null) return res.status(400).json({ error: "Authorized amount must be a positive amount with no more than two decimal places (up to $100,000,000)." });
 
   try {
@@ -866,6 +893,7 @@ router.post("/civic/funding/budgets", requireAuth, requireApproved, generalApiLi
         name,
         fiscal_year: fiscalYear,
         appropriation_reference: reference || null,
+        category: categoryInput || null,
         authorized_amount: dollars(cents),
         created_by_user_id: userId,
       })
@@ -967,6 +995,7 @@ router.post("/civic/funding/allocations", requireAuth, requireApproved, generalA
           id: governmentBudgetsTable.id,
           name: governmentBudgetsTable.name,
           fiscal_year: governmentBudgetsTable.fiscal_year,
+          category: governmentBudgetsTable.category,
           authorized_amount: governmentBudgetsTable.authorized_amount,
           status: governmentBudgetsTable.status,
         })
@@ -995,6 +1024,14 @@ router.post("/civic/funding/allocations", requireAuth, requireApproved, generalA
       if (!lockedRequest) return { ok: false as const, error: "Community request not found.", status: 404 as const };
       if (lockedRequest.status !== "open" && lockedRequest.status !== "claimed") {
         return { ok: false as const, error: "Only open or claimed community requests can receive a new public funding approval.", status: 409 as const };
+      }
+      // Sponsor-a-category guard (item 11e): a category-restricted budget
+      // funds only requests in that category. Category and jurisdiction are
+      // independent filters — both must pass. Settlement needs no matching
+      // change: it draws only from allocations created under this guard.
+      if (budget.category != null && lockedRequest.category !== budget.category) {
+        const label = HELP_CATEGORY_LABELS[budget.category as HelpCategory] ?? budget.category;
+        return { ok: false as const, error: `This budget only funds ${label} requests.`, status: 409 as const };
       }
 
       const [committedRow] = await tx
@@ -1053,6 +1090,7 @@ router.post("/civic/funding/allocations", requireAuth, requireApproved, generalA
         allocation: {
           ...created,
           budget_name: budget.name,
+          budget_category: budget.category,
           fiscal_year: budget.fiscal_year,
           request_title: lockedRequest.title,
           request_category: lockedRequest.category,
