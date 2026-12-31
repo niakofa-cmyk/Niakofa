@@ -229,6 +229,7 @@ const ALL_ACCOUNTS: AccountDef[] = [
       name: "Helper Test Account",
       account_type: "individual",
       is_helper: true,
+      is_disposable_test_account: true,
       helper_status: "approved",
       approval_status: "approved",
       is_suspended: false,
@@ -262,6 +263,7 @@ const ALL_ACCOUNTS: AccountDef[] = [
     repairFields: {
       account_type: "individual",
       is_helper: true,
+      is_disposable_test_account: true,
       helper_status: "approved",
       approval_status: "approved",
       is_suspended: false,
@@ -290,6 +292,7 @@ const ALL_ACCOUNTS: AccountDef[] = [
     insertFields: {
       name: "User Test Account",
       account_type: "individual",
+      is_disposable_test_account: true,
       is_suspended: false,
       approval_status: "approved",
       // Same Fort Worth home base as the helper account — see note above.
@@ -299,6 +302,7 @@ const ALL_ACCOUNTS: AccountDef[] = [
     },
     repairFields: {
       account_type: "individual",
+      is_disposable_test_account: true,
       is_suspended: false,
       approval_status: "approved",
       token_version: 0,

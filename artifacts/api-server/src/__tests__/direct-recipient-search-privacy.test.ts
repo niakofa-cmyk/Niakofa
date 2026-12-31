@@ -23,6 +23,12 @@ describe("direct recipient search privacy", () => {
     expect(directMessages).not.toContain("ilike(usersTable.email");
   });
 
+  it("excludes disposable test accounts from the directory", () => {
+    expect(directMessages).toContain(
+      "eq(usersTable.is_disposable_test_account, false)",
+    );
+  });
+
   it("lists and messages only active accounts", () => {
     expect(directMessages).toContain(
       'eq(usersTable.deletion_status, "active")',
