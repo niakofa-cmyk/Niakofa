@@ -81,7 +81,8 @@ test("public copy makes no monitoring or response-time promises", () => {
   assert.match(pages, /support@niakofa\.com/);
   assert.match(pages, /privacy@niakofa\.com/);
   assert.match(pages, /cancellation and refund rules are in effect now/i);
-  assert.match(pages, /platform fee is \$0/);
+  // Free mutual-aid model adopted 2026-12-31 superseded the paid-model
+  // "platform fee is $0" line: help is free, so there is no fee to quote.
 });
 
 test("branded 404 links public pages", () => {
@@ -101,4 +102,20 @@ test("public page variants normalize trailing slash and case", () => {
   assert.match(app, /publicPageSlugForPathname\(normalizedPathname\)/);
   assert.match(appContext, /normalizePublicPathname\(location\)/);
   assert.match(appContext, /normalizedLocation === p/);
+});
+
+test("public pitch copy is mutual-aid, never paid-help (free mutual-aid design §11.2)", () => {
+  // Adopted 2026-12-31: help is given freely; gratitude goes to the pool in
+  // the helper's honor. The public About/Help pages and the helper pitch on
+  // login/profile must not promise pay or earnings for helping.
+  const profile = read("../../pages/profile.tsx");
+  assert.match(pages, /Help on Niakofa is given freely/);
+  assert.match(pages, /in your helper's honor/);
+  assert.match(pages, /Nobody earns or is promised pay for helping/);
+  assert.doesNotMatch(pages, /Pay Now pays your helper directly/);
+  assert.doesNotMatch(pages, /helpers keep 100% of the accepted compensation/);
+  assert.doesNotMatch(login, /get paid for completed help/);
+  assert.match(login, /help is given freely, never for pay/);
+  assert.doesNotMatch(profile, /help requests and get paid/);
+  assert.match(profile, /helping is voluntary and\s+unpaid/);
 });

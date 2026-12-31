@@ -1722,8 +1722,8 @@ export default function ProfileScreen() {
               <div className="bg-card border border-border rounded-2xl p-4">
                 <div className="font-bold">Become a Helper</div>
                 <p className="text-sm text-muted-foreground mt-1 mb-3">
-                  Apply to start receiving nearby help requests and get paid — a quick approval
-                  step comes first so requesters and other helpers can trust who they're working with.
+                  Apply to start receiving nearby help requests — helping is voluntary and
+                  unpaid, and a quick approval step comes first so requesters and other helpers can trust who they're working with.
                 </p>
                 <Button onClick={() => setLocation("/helper-onboarding")} className="w-full">
                   Apply to Become a Helper
