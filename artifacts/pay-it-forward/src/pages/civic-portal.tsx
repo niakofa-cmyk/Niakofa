@@ -43,6 +43,7 @@ interface GovSponsorApp {
   county: string;
   state: string;
   city: string | null;
+  entity_type?: string;
   approval_status: "pending" | "approved" | "rejected";
   created_at: string;
 }
@@ -64,7 +65,7 @@ interface Budget {
   id: number;
   name: string;
   fiscal_year: string;
-  appropriation_reference: string;
+  appropriation_reference: string | null;
   authorized_amount: string;
   status: "active" | "closed";
   created_at: string;
@@ -341,8 +342,11 @@ export default function CivicPortalPage() {
   const submitBudget = async (event: React.FormEvent) => {
     event.preventDefault();
     const amount = Number(budgetForm.authorized_amount);
+    // Appropriation references are government-only; other sponsor types
+    // identify a budget by its name (the campaign/purpose name).
+    const referenceRequired = !sponsor?.entity_type || sponsor.entity_type === "government";
     if (!budgetForm.name.trim() || !budgetForm.fiscal_year.trim() ||
-      !budgetForm.appropriation_reference.trim() || !Number.isFinite(amount) || amount <= 0) {
+      (referenceRequired && !budgetForm.appropriation_reference.trim()) || !Number.isFinite(amount) || amount <= 0) {
       toast({ title: "Complete all budget authorization fields", variant: "destructive" });
       return;
     }
@@ -836,7 +840,7 @@ export default function CivicPortalPage() {
               <form onSubmit={submitBudget} className="rounded-xl border border-cyan-200 bg-cyan-50/50 p-4 sm:p-5">
                 <div className="mb-4">
                   <h3 className="text-sm font-bold">Record a budget authorization</h3>
-                  <p className="mt-1 text-xs text-muted-foreground">Enter the official appropriation reference. This creates an authorization record, not a payment.</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{(!sponsor.entity_type || sponsor.entity_type === "government") ? "Enter the official appropriation reference. This creates an authorization record, not a payment." : "Name the campaign or purpose this budget funds. This creates an authorization record, not a payment."}</p>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="space-y-1.5 text-xs font-semibold">
@@ -848,8 +852,8 @@ export default function CivicPortalPage() {
                     <Input data-testid="input-budget-fiscal-year" value={budgetForm.fiscal_year} onChange={e => setBudgetForm(v => ({ ...v, fiscal_year: e.target.value }))} maxLength={20} required placeholder="e.g. FY 2026" />
                   </label>
                   <label className="space-y-1.5 text-xs font-semibold">
-                    Appropriation reference
-                    <Input data-testid="input-budget-appropriation-reference" value={budgetForm.appropriation_reference} onChange={e => setBudgetForm(v => ({ ...v, appropriation_reference: e.target.value }))} maxLength={100} required placeholder="Resolution, line item, or ordinance" />
+                    {(!sponsor.entity_type || sponsor.entity_type === "government") ? "Appropriation reference" : "Reference (optional)"}
+                    <Input data-testid="input-budget-appropriation-reference" value={budgetForm.appropriation_reference} onChange={e => setBudgetForm(v => ({ ...v, appropriation_reference: e.target.value }))} maxLength={100} required={!sponsor.entity_type || sponsor.entity_type === "government"} placeholder={(!sponsor.entity_type || sponsor.entity_type === "government") ? "Resolution, line item, or ordinance" : "Grant, campaign, or donor note"} />
                   </label>
                   <label className="space-y-1.5 text-xs font-semibold">
                     Authorized amount (USD)
@@ -919,7 +923,7 @@ export default function CivicPortalPage() {
                       <div data-testid="state-budgets-empty" className="rounded-xl border border-dashed border-border bg-muted/25 px-4 py-6 text-center">
                         <Banknote className="mx-auto h-7 w-7 text-muted-foreground/60" />
                         <p className="mt-2 text-sm font-semibold">No budget authorizations yet</p>
-                        <p className="mt-1 text-xs text-muted-foreground">Record an authorization with its appropriation reference to begin.</p>
+                        <p className="mt-1 text-xs text-muted-foreground">Record an authorization to begin.</p>
                       </div>
                     ) : (
                       <div className="space-y-2">
@@ -932,7 +936,9 @@ export default function CivicPortalPage() {
                                   <span data-testid={`status-budget-${budget.id}`} className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${budget.status === "active" ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>{budget.status}</span>
                                   <span className="text-xs text-muted-foreground">{budget.fiscal_year}</span>
                                 </div>
-                                <p data-testid={`text-appropriation-${budget.id}`} className="mt-1 break-words text-[11px] text-muted-foreground">Reference: {budget.appropriation_reference}</p>
+                                {budget.appropriation_reference && (
+                                  <p data-testid={`text-appropriation-${budget.id}`} className="mt-1 break-words text-[11px] text-muted-foreground">Reference: {budget.appropriation_reference}</p>
+                                )}
                               </div>
                               {budget.status === "active" && (
                                 <Button data-testid={`button-close-budget-${budget.id}`} size="sm" variant="outline" className="min-h-11 text-xs" onClick={() => void closeBudget(budget)}>Close budget</Button>
