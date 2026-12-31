@@ -1608,14 +1608,14 @@ export default function ActiveRequestScreen() {
               <span className="text-xs font-black text-primary uppercase tracking-wider">Help Chain</span>
             </div>
             <p className="text-[11px] text-muted-foreground leading-relaxed">
-              The Community Pool pays the helper when this task completes. The requester may choose a Pay It Forward pledge, but it is not required. Any pledge follows the existing two-year repayment and trust-score lifecycle.
+              For Pay It Forward, the Community Pool fronts the requester's pledge to the helper when this task completes, and the requester's repayment replenishes the pool. With no pledge, this task is Goodwill — community support, not paid work. Any pledge follows the existing two-year repayment and trust-score lifecycle.
             </p>
-            {isHelper && (
+            {isHelper && (request.pay_it_forward_amount ?? 0) > 0 && (
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <div className="bg-background/60 rounded-xl p-2.5 text-center">
                   <div className="text-lg">⚡</div>
-                  <div className="text-[10px] font-black mt-0.5">Instant Pay</div>
-                  <div className="text-[9px] text-muted-foreground">Pool pays you on completion</div>
+                  <div className="text-[10px] font-black mt-0.5">Pool Front</div>
+                  <div className="text-[9px] text-muted-foreground">Pledge fronted by the pool on completion, when funded</div>
                 </div>
                 <div className="bg-background/60 rounded-xl p-2.5 text-center">
                   <div className="text-lg">💙</div>
