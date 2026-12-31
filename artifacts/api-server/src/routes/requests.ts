@@ -26,7 +26,7 @@ import { requestCreationLimiter, requestClaimLimiter, adminLimiter } from "../mi
 import { resolveRequestPaymentType } from "../lib/request-payment-type";
 import { enqueuePayoutRetry } from "../lib/queue";
 import { sendPushToNearbyHelpers, sendPushToAllHelpers, sendPushToUser, nearbyRequestAlert, type PushPayload } from "./push";
-import { payHelpersFromPool, getGuaranteedMinimum, getUnrestrictedPoolBalance, isPoolEnabled, maybeAlertLowBalance, getHourlyMinimumRate, roundMoney, resolveHelperClaimScope } from "../lib/community-pool";
+import { payHelpersFromPool, getGuaranteedMinimum, getUnrestrictedPoolBalance, isPoolEnabled, maybeAlertLowBalance, roundMoney, resolveHelperClaimScope } from "../lib/community-pool";
 import { checkPifReserve } from "../lib/pool-reserve";
 import { withPifReserveLock } from "../lib/pif-reserve-lock";
 import { broadcastLeaderboardUpdate } from "./leaderboard";
@@ -1015,9 +1015,10 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
 
   // Floor lock (payment redesign item 1, migration 0211): compute the
   // category+duration compensation floor NOW, at posting, and store it on
-  // the row. Completion tops up against this locked value, so a later
-  // admin change to the pool floor settings cannot move what this task
-  // was worth when the requester posted it.
+  // the row. The locked value is a record of what the task was worth at
+  // posting — completion pays only secured funds and never tops up
+  // against it — so a later admin change to the pool floor settings
+  // cannot move it.
   const lockedCompensationFloor = await getGuaranteedMinimum(estimatedHours, parsed.data.category ?? "other");
 
   const insertRequest = (executor: Pick<typeof db, "insert">) => executor.insert(requestsTable).values({
@@ -1095,24 +1096,11 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
     reason: modReason,
   });
 
-  // ── Livable-wage floor transparency ────────────────────────────────────────
-  // Compute the expected pool-backed floor for this request so the frontend
-  // can show a helpful subsidy notice: "The Community Pool will top your
-  // helper's pay up to $X (livable wage floor)." This is non-blocking —
-  // the request is created regardless of whether the offered amount meets
-  // the floor. The pool guarantees the floor at completion time.
-  let livableWageInfo: { floor: number; hourly_rate: number; subsidy_expected: boolean } | null = null;
-  if (parsed.data.payment_type === "pay_it_forward" && estimatedHours && estimatedHours > 0) {
-    try {
-      const hourlyRate = await getHourlyMinimumRate();
-      const floor = Math.round(estimatedHours * hourlyRate * 100) / 100;
-      const offeredAmount = pifAmounts.pay_it_forward_amount ?? 0;
-      livableWageInfo = { floor, hourly_rate: hourlyRate, subsidy_expected: offeredAmount < floor };
-    } catch (error) {
-      logHandledFailure("requests.optional-wage-info", error);
-    }
-  }
-
+  // No pool-subsidy notice is attached to the created request: the
+  // guaranteed-minimum top-up was retired (secured-funding stacking,
+  // payment redesign item 1), so the pool does not top a helper's pay up
+  // to the floor at completion. The locked compensation_floor_amount on
+  // the row is the only floor fact a client needs.
   const enriched = {
     ...request,
     requester_name: null,
@@ -1120,7 +1108,6 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
     helper_name: null,
     distance_miles: null,
     estimated_duration_min: null,
-    ...(livableWageInfo ? { livable_wage_info: livableWageInfo } : {}),
   };
   if (request.status === "pending_payment" || isHeldRequestModeration(request)) {
     // Held until payment confirms (webhook broadcasts on flip to open) or,

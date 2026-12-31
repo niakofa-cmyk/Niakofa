@@ -30,4 +30,10 @@ describe("secured-funding stack — automatic pool top-up retired at completion"
   it("the compensation floor is still locked on the request at posting", () => {
     expect(requestsSrc).toContain("compensation_floor_amount: lockedCompensationFloor");
   });
+
+  it("request creation attaches no pool-subsidy expectation to the response", () => {
+    expect(requestsSrc).not.toContain("livable_wage_info");
+    expect(requestsSrc).not.toContain("subsidy_expected");
+    expect(requestsSrc).not.toContain("pool guarantees the floor");
+  });
 });
