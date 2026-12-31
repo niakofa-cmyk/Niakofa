@@ -4571,6 +4571,8 @@ function OrgsTab({ authed }: { authed: boolean }) {
     id: number; entity_name: string; entity_type?: string; county: string; state: string;
     contact_name: string; contact_email: string; description: string | null;
     approval_status: string; created_at: string;
+    anchor_status?: string; is_anchor?: boolean;
+    settled_verified_amount?: string; anchor_threshold_amount?: string;
     submitter_name?: string | null; submitter_email?: string | null;
   }[]>([]);
   const [loading, setLoading] = useState(true);
@@ -4722,8 +4724,18 @@ function OrgsTab({ authed }: { authed: boolean }) {
                       <p className="text-[10px] text-muted-foreground/70">Submitted by {g.submitter_name} · {fmtDate(g.created_at)}</p>
                     )}
                     {g.description && <p className="text-[11px] text-muted-foreground/80 mt-1 leading-relaxed">{g.description}</p>}
+                    {g.approval_status === "approved" && (
+                      <p className="text-[10px] text-muted-foreground/70">
+                        Settled &amp; verified: ${g.settled_verified_amount ?? "0.00"} of ${g.anchor_threshold_amount ?? "250.00"} anchor threshold
+                      </p>
+                    )}
                   </div>
-                  {statusBadge(g.approval_status)}
+                  <div className="flex flex-col items-end gap-1">
+                    {statusBadge(g.approval_status)}
+                    {g.is_anchor && (
+                      <span className="text-[10px] font-black text-emerald-600 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">Anchor</span>
+                    )}
+                  </div>
                 </div>
                 <ActionButtons id={g.id} kind="g" status={g.approval_status} />
                 {g.approval_status === "approved" && (

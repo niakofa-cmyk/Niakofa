@@ -14,6 +14,9 @@
  * POST /gov-sponsors/:id/fund and /subsidize-pledge endpoints credited
  * spendable pool money from a typed-in amount with no payment, receipt, or
  * external reference, and were retired 2026-12-31 (sponsor money integrity).
+ * Sponsor list reads (mine + admin) also carry the COMPUTED anchor status
+ * (item 11d, lib/sponsor-anchor.ts): anchor only while settled,
+ * receipt-verified funds are at or above the $250 threshold.
  * GET    /admin/gov-sponsors              — list all (admin only)
  * PATCH  /admin/gov-sponsors/:id/approve  — approve or reject (admin only)
  */
@@ -21,9 +24,70 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/authz";
-import { db, governmentSponsorsTable, governmentSponsorMembersTable, usersTable } from "@workspace/db";
-import { and, eq, sql } from "drizzle-orm";
+import { db, governmentSponsorsTable, governmentSponsorMembersTable, governmentBudgetReceiptsTable, usersTable } from "@workspace/db";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { logger } from "../lib/logger";
+import {
+  computeSponsorAnchorStatuses,
+  type SponsorAnchorStatus,
+  type SponsorReceiptForAnchor,
+} from "../lib/sponsor-anchor";
+
+/**
+ * Anchor status (item 11d) for a batch of sponsors: computed on read from
+ * each sponsor's settled, receipt-verified budget receipts — never stored,
+ * so refunds/disputes revoke it automatically. Sponsors with no receipts
+ * resolve to a zero settled total.
+ */
+async function anchorStatusesForSponsors(
+  sponsors: readonly { id: number; approval_status: string }[],
+): Promise<Map<number, SponsorAnchorStatus>> {
+  if (sponsors.length === 0) return new Map();
+  const receiptRows = await db
+    .select({
+      government_sponsor_id: governmentBudgetReceiptsTable.government_sponsor_id,
+      status: governmentBudgetReceiptsTable.status,
+      settlement_status: governmentBudgetReceiptsTable.settlement_status,
+      net_amount_cents: governmentBudgetReceiptsTable.net_amount_cents,
+      amount_refunded_cents: governmentBudgetReceiptsTable.amount_refunded_cents,
+      net_refunded_cents: governmentBudgetReceiptsTable.net_refunded_cents,
+      refund_net_verified: governmentBudgetReceiptsTable.refund_net_verified,
+      net_disputed_cents: governmentBudgetReceiptsTable.net_disputed_cents,
+      dispute_net_verified: governmentBudgetReceiptsTable.dispute_net_verified,
+    })
+    .from(governmentBudgetReceiptsTable)
+    .where(inArray(
+      governmentBudgetReceiptsTable.government_sponsor_id,
+      sponsors.map((sponsor) => sponsor.id),
+    ));
+  const bySponsor = new Map<number, SponsorReceiptForAnchor[]>();
+  for (const row of receiptRows) {
+    const list = bySponsor.get(row.government_sponsor_id) ?? [];
+    list.push(row);
+    bySponsor.set(row.government_sponsor_id, list);
+  }
+  return computeSponsorAnchorStatuses(sponsors, bySponsor);
+}
+
+function withAnchor<T extends { id: number; approval_status: string }>(
+  row: T,
+  anchor: SponsorAnchorStatus | undefined,
+): T & {
+  anchor_status: string;
+  is_anchor: boolean;
+  settled_verified_amount: string;
+  anchor_threshold_amount: string;
+} {
+  const settled = anchor?.settled_verified_cents ?? 0;
+  const threshold = anchor?.anchor_threshold_cents ?? 0;
+  return {
+    ...row,
+    anchor_status: anchor?.anchor_status ?? "sponsor",
+    is_anchor: anchor?.is_anchor ?? false,
+    settled_verified_amount: (settled / 100).toFixed(2),
+    anchor_threshold_amount: (threshold / 100).toFixed(2),
+  };
+}
 import { adminLimiter, generalApiLimiter } from "../middlewares/rate-limit";
 
 const router = Router();
@@ -132,7 +196,8 @@ router.get("/gov-sponsors/mine", requireAuth, async (req, res) => {
     .from(governmentSponsorsTable)
     .where(eq(governmentSponsorsTable.submitted_by_user_id, userId))
     .orderBy(governmentSponsorsTable.created_at);
-  return res.json(rows);
+  const anchors = await anchorStatusesForSponsors(rows);
+  return res.json(rows.map((row) => withAnchor(row, anchors.get(row.id))));
 });
 
 // ── GET /admin/gov-sponsors — list all applications (admin only) ─────────────
@@ -170,7 +235,8 @@ router.get(
         eq(governmentSponsorsTable.submitted_by_user_id, usersTable.id),
       )
       .orderBy(governmentSponsorsTable.created_at);
-    return res.json(rows);
+    const anchors = await anchorStatusesForSponsors(rows);
+    return res.json(rows.map((row) => withAnchor(row, anchors.get(row.id))));
   },
 );
 

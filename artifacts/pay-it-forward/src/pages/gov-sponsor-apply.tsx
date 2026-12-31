@@ -39,6 +39,10 @@ interface GovSponsorApp {
   state: string;
   approval_status: "pending" | "approved" | "rejected";
   created_at: string;
+  anchor_status?: string;
+  is_anchor?: boolean;
+  settled_verified_amount?: string;
+  anchor_threshold_amount?: string;
 }
 
 const US_STATES = [
@@ -191,6 +195,13 @@ export default function GovSponsorApplyPage() {
                   <p className="text-xs text-muted-foreground">
                     {ENTITY_TYPE_LABELS[app.entity_type ?? "government"]} · {app.county}, {app.state}
                   </p>
+                  {app.approval_status === "approved" && (
+                    <p className="text-xs text-muted-foreground">
+                      {app.is_anchor
+                        ? "Anchor sponsor — settled & verified funding reached the anchor threshold."
+                        : `Settled & verified so far: $${app.settled_verified_amount ?? "0.00"} of $${app.anchor_threshold_amount ?? "250.00"} toward anchor status.`}
+                    </p>
+                  )}
                 </div>
                 {statusBadge(app.approval_status)}
               </div>
