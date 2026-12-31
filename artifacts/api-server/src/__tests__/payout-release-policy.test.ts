@@ -110,4 +110,47 @@ describe("release-policy wiring in routes/requests.ts (P3 slice 2)", () => {
     expect(gate).toContain("hasOpenDispute(request.id)");
     expect(gate).toContain("evaluatePayoutRelease(");
   });
+
+  it("the release-gated helper is exported for the auto-release worker", () => {
+    expect(src).toContain("export async function releaseImmediatePayoutIfReleasable");
+  });
+});
+
+describe("24h auto-release worker wiring (P3 slice 3)", () => {
+  const scheduler = readFileSync("src/lib/scheduler.ts", "utf8");
+  const index = readFileSync("src/index.ts", "utf8");
+  const worker = scheduler.slice(
+    scheduler.indexOf("export async function processPayoutAutoReleases"),
+    scheduler.indexOf("export function startPayoutAutoReleaseWorker"),
+  );
+
+  it("scans only unconfirmed completions past the 24h backstop", () => {
+    expect(worker).toContain('eq(requestsTable.status, "completed")');
+    expect(worker).toContain('eq(requestsTable.payment_type, "immediate")');
+    expect(worker).toContain("isNull(requestsTable.requester_confirmed_at)");
+    expect(worker).toContain("RELEASE_AUTO_AFTER_MS");
+    expect(worker).toContain("lte(requestsTable.completed_at, cutoff)");
+  });
+
+  it("never scans above the silence threshold — silence cannot release big money", () => {
+    expect(worker).toContain("lte(requestsTable.pay_it_forward_amount, RELEASE_SILENCE_MAX_AMOUNT)");
+  });
+
+  it("hands every candidate to the release-gated helper instead of transferring directly", () => {
+    expect(worker).toContain("releaseImmediatePayoutIfReleasable(request)");
+    expect(worker).not.toContain("executeHelperPayout");
+    expect(worker).not.toContain("transfers.create");
+  });
+
+  it("only scans helpers who can actually be paid, in a bounded oldest-first batch", () => {
+    expect(worker).toContain("eq(stripeAccountsTable.payouts_enabled, true)");
+    expect(worker).toContain("orderBy(asc(requestsTable.completed_at))");
+    expect(worker).toContain("PAYOUT_AUTO_RELEASE_BATCH");
+  });
+
+  it("is started at boot and registered in the worker registry", () => {
+    expect(scheduler).toContain("export function startPayoutAutoReleaseWorker");
+    expect(index).toContain("startPayoutAutoReleaseWorker()");
+    expect(index).toContain('workerStarted("payout-auto-release"');
+  });
 });
