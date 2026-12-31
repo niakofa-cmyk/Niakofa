@@ -82,6 +82,77 @@ describe("evaluatePayoutRelease (payout P3 — adopted release policy)", () => {
     expect(r.releasable).toBe(false);
     expect(r.decision).toBe("hold_pending_window");
   });
+
+  it("no dispute: releasable_amount is the full amount", () => {
+    const r = evaluatePayoutRelease({ ...base, requesterConfirmedAt: hoursLater(1), now: hoursLater(1) });
+    expect(r.releasable_amount).toBe(15);
+  });
+});
+
+describe("evaluatePayoutRelease — amount-level dispute splitting", () => {
+  it("a quantified dispute holds only its amount; confirmation releases the undisputed remainder", () => {
+    const r = evaluatePayoutRelease({ ...base, amount: 25, disputedAmount: 10, requesterConfirmedAt: hoursLater(1), now: hoursLater(1) });
+    expect(r.decision).toBe("release_partial_dispute");
+    expect(r.releasable).toBe(true);
+    expect(r.releasable_amount).toBe(15);
+  });
+
+  it("the backstop releases the undisputed remainder after 24h", () => {
+    const r = evaluatePayoutRelease({ ...base, amount: 25, disputedAmount: 10, now: hoursLater(25) });
+    expect(r.decision).toBe("release_partial_dispute");
+    expect(r.releasable_amount).toBe(15);
+  });
+
+  it("the silence threshold applies to the undisputed portion, not the contested total", () => {
+    // $40 total, $15 contested -> $25 undisputed is at/below the $30
+    // threshold, so the backstop may release it on silence.
+    const r = evaluatePayoutRelease({ ...base, amount: 40, disputedAmount: 15, now: hoursLater(25) });
+    expect(r.decision).toBe("release_partial_dispute");
+    expect(r.releasable_amount).toBe(25);
+    // $40 total, $5 contested -> $35 undisputed stays admin-check held.
+    const held = evaluatePayoutRelease({ ...base, amount: 40, disputedAmount: 5, now: hoursLater(25) });
+    expect(held.decision).toBe("hold_admin_check");
+    expect(held.releasable).toBe(false);
+  });
+
+  it("a dispute contesting the full amount holds everything", () => {
+    const r = evaluatePayoutRelease({ ...base, amount: 25, disputedAmount: 25, requesterConfirmedAt: hoursLater(1), now: hoursLater(1) });
+    expect(r.decision).toBe("hold_dispute_open");
+    expect(r.releasable).toBe(false);
+    expect(r.releasable_amount).toBe(0);
+  });
+
+  it("an unquantified open dispute (disputeOpen) holds everything even with a quantified sum present", () => {
+    const r = evaluatePayoutRelease({ ...base, amount: 25, disputeOpen: true, disputedAmount: 5, requesterConfirmedAt: hoursLater(1), now: hoursLater(1) });
+    expect(r.decision).toBe("hold_dispute_open");
+    expect(r.releasable).toBe(false);
+  });
+
+  it("a quantified dispute does not release the remainder before the window or without confirmation", () => {
+    const r = evaluatePayoutRelease({ ...base, amount: 25, disputedAmount: 10, now: hoursLater(3) });
+    expect(r.decision).toBe("hold_pending_window");
+    expect(r.releasable).toBe(false);
+  });
+
+  it("an unverified arrival still holds the undisputed remainder", () => {
+    const r = evaluatePayoutRelease({ ...base, amount: 25, disputedAmount: 10, arrivalEvidenceStatus: "unverified_too_far", now: hoursLater(48) });
+    expect(r.decision).toBe("hold_arrival_unverified");
+    expect(r.releasable).toBe(false);
+  });
+});
+
+describe("dispute-close release trigger (routes/disputes.ts)", () => {
+  const src = readFileSync("src/routes/disputes.ts", "utf8");
+
+  it("closing a dispute re-evaluates the payout release for the request", () => {
+    expect(src).toContain("releaseImmediatePayoutIfReleasable(request)");
+    expect(src).toContain('await import("./requests.js")');
+  });
+
+  it("filing a dispute accepts and stores a quantified disputed_amount", () => {
+    expect(src).toContain("disputed_amount: parsed.data.disputed_amount ?? null");
+    expect(src).toContain("Disputed amount exceeds the amount this request pays.");
+  });
 });
 
 describe("release-policy wiring in routes/requests.ts (P3 slice 2)", () => {
@@ -107,8 +178,17 @@ describe("release-policy wiring in routes/requests.ts (P3 slice 2)", () => {
 
   it("the release evaluation checks for an open dispute", () => {
     const gate = src.slice(src.indexOf("async function releaseImmediatePayoutIfReleasable"), src.indexOf('"/requests/:id/complete"'));
-    expect(gate).toContain("hasOpenDispute(request.id)");
+    expect(gate).toContain("getOpenDisputeHold(request.id)");
     expect(gate).toContain("evaluatePayoutRelease(");
+  });
+
+  it("amount-level splitting transfers only the undisputed tranche, idempotently", () => {
+    const gate = src.slice(src.indexOf("async function releaseImmediatePayoutIfReleasable"), src.indexOf('"/requests/:id/complete"'));
+    expect(gate).toContain("payoutOperationsTable");
+    expect(gate).toContain("-tranche-${targetCents}");
+    expect(gate).toContain("alreadyPaidCents");
+    // An in-flight tranche blocks a second transfer rather than racing it.
+    expect(gate).toContain('op.state === "claimed"');
   });
 
   it("the release-gated helper is exported for the auto-release worker", () => {

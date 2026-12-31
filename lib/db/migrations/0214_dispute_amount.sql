@@ -1,0 +1,11 @@
+-- Payout P3, amount-level dispute splitting (adopted 2026-12-30:
+-- "disputes pause only the disputed amount; release the undisputed
+-- portion"). Until now a dispute carried no amount, so the payout
+-- release policy could only hold the ENTIRE payout while any dispute
+-- was open. disputed_amount records the dollar portion of the request
+-- amount the filer contests; the release policy holds only that
+-- portion and lets the undisputed remainder follow the normal release
+-- rules. NULL = unquantified dispute = the full amount stays held
+-- (existing rows and filers who don't specify an amount keep the
+-- pre-split, conservative behavior).
+ALTER TABLE disputes ADD COLUMN IF NOT EXISTS disputed_amount real;

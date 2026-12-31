@@ -70,6 +70,7 @@ jest.unstable_mockModule("@workspace/db", () => ({
   diasporaHubsTable:       { id: "id", community_id: "community_id", name: "name", reserved_balance: "reserved_balance" },
   communitiesTable:        { id: "id", name: "name", county: "county", state: "state" },
   stripeAccountsTable:     { id: "id", user_id: "user_id", payouts_enabled: "payouts_enabled", stripe_account_id: "stripe_account_id" },
+  payoutOperationsTable: { id: "id", request_id: "request_id", helper_id: "helper_id", amount_cents: "amount_cents", state: "state", operation_key: "operation_key" },
   requestHelpersTable:     { id: "id", request_id: "request_id", helper_id: "helper_id" },
   ratingsTable:            { id: "id" },
   reportsTable:            { id: "id" },

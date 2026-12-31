@@ -1,4 +1,4 @@
-import { pgTable, serial, text, integer, timestamp, index } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, integer, real, timestamp, index } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -9,6 +9,11 @@ export const disputesTable = pgTable("disputes", {
   against_user:  integer("against_user"),
   reason:        text("reason").notNull(),
   details:       text("details"),
+  // Amount-level dispute hold (P3, adopted 2026-12-30: "disputes pause
+  // only the disputed amount"): the dollar portion of the request amount
+  // this dispute contests. NULL = the filer did not quantify it, so the
+  // FULL amount stays held (the pre-split behavior, and the safe default).
+  disputed_amount: real("disputed_amount"),
   status:        text("status").notNull().default("open"),
   resolution:    text("resolution"),
   resolved_by:   integer("resolved_by"),
@@ -26,6 +31,7 @@ export const insertDisputeSchema = createInsertSchema(disputesTable).omit({
   reason: z.string().min(10, "Please describe the issue (min 10 characters)").max(500),
   details: z.string().max(2000).optional(),
   against_user: z.number().int().positive().optional(),
+  disputed_amount: z.number().positive().optional(),
 });
 
 export type InsertDispute = z.infer<typeof insertDisputeSchema>;
