@@ -283,6 +283,10 @@ router.get("/messages/direct/users", requireAuth, requireApproved, generalApiLim
       eq(usersTable.approval_status, "approved"),
       eq(usersTable.is_suspended, false),
       eq(usersTable.deletion_status, "active"),
+      // Disposable test accounts are verification fixtures, not neighbors:
+      // they never appear in the member directory / recipient search
+      // (item 12c). Admins still see them in the admin user list.
+      eq(usersTable.is_disposable_test_account, false),
       // No settings row means the toggle was never touched (visible),
       // matching lib/profile-visibility.ts semantics.
       or(

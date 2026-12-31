@@ -60,6 +60,9 @@ router.get("/messages/people", requireAuth, requireApproved, generalApiLimiter, 
       eq(usersTable.approval_status, "approved"),
       eq(usersTable.is_suspended, false),
       eq(usersTable.deletion_status, "active"),
+      // Disposable test accounts are verification fixtures, not neighbors:
+      // they never appear in the member directory (item 12c).
+      eq(usersTable.is_disposable_test_account, false),
       // No settings row means the toggle was never touched (visible),
       // matching lib/profile-visibility.ts semantics.
       or(

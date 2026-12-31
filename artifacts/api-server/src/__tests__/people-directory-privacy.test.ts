@@ -32,6 +32,12 @@ describe("people directory privacy", () => {
     );
   });
 
+  it("excludes disposable test accounts from the directory", () => {
+    expect(messagesSocial).toContain(
+      "eq(usersTable.is_disposable_test_account, false)",
+    );
+  });
+
   it("lists only active accounts", () => {
     expect(messagesSocial).toContain(
       'eq(usersTable.deletion_status, "active")',
