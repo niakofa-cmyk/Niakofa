@@ -31,6 +31,7 @@ import { applyUnifiedRealtimeEvent, createConversationState, markConversationRea
 import type { UnifiedRealtimeEvent } from "@/lib/unifiedRealtime";
 import { wsGetConnectionSnapshot, wsSubscribe, wsSubscribeConnection, type WsEvent, type WsConnectionState } from "@/lib/wsClient";
 import { k, useBasics } from "@/lib/basics";
+import { backToAppTarget } from "@/lib/previous-location";
 
 type DirectUser = { id: number; name: string; avatar_url: string | null };
 type MessageSearchResult = { conversation_id: number; message_id: number; sender_id: number; sender_name: string; sender_avatar: string | null; body: string; created_at: string | null; peer?: DirectUser };
@@ -786,7 +787,7 @@ export default function MessagesPage() {
         <>
           <div className="mx-auto hidden w-full max-w-[82rem] items-center justify-between px-3 pb-2 pt-3 lg:flex">
             <div className="flex items-center gap-2">
-              <button type="button" onClick={() => navigate("/")} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-bold text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={tx(k("Back to Niakofa app"))}>
+              <button type="button" onClick={() => navigate(backToAppTarget())} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-bold text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={tx(k("Back to Niakofa app"))}>
                 <ArrowLeft className="h-4 w-4" /> Niakofa
               </button>
               <span className="text-border">/</span>
@@ -809,7 +810,7 @@ export default function MessagesPage() {
                 onCompose={() => setShowNewMessage(true)}
                 onNotifications={() => setShowMobileNotifications(true)}
                 onMenu={() => setShowMobileMenu(true)}
-                onBackToApp={() => navigate("/")}
+                onBackToApp={() => navigate(backToAppTarget())}
                 onCommunity={() => navigate("/community")}
               />
               <NotificationsDrawer open={showMobileNotifications} onClose={() => setShowMobileNotifications(false)} />
