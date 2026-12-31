@@ -207,6 +207,11 @@ export default function RequestDetailScreen() {
                    : "Goodwill"}
               </span>
             </div>
+            {((request as typeof request & { sponsor_funded_amount?: number | null }).sponsor_funded_amount ?? 0) > 0 && (
+              <div className="text-xs text-muted-foreground mt-1">
+                {tx(k("Sponsor funded"))}: ${(request as typeof request & { sponsor_funded_amount?: number | null }).sponsor_funded_amount!.toFixed(2)} {tx(k("secured"))}
+              </div>
+            )}
           </div>
           {request.neighborhood && (
             <div className="bg-card border border-border rounded-2xl p-3 col-span-2">

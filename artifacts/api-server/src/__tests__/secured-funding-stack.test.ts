@@ -37,6 +37,11 @@ describe("secured-funding stack — automatic pool top-up retired at completion"
     expect(createValidationSrc).toContain('fields.payment_type === "immediate" && fields.pay_it_forward_amount == null');
   });
 
+  it("request reads advertise approved sponsor funding as secured funds", () => {
+    expect(requestsSrc).toContain("getApprovedSponsorFundingByRequestIds");
+    expect(requestsSrc).toContain("sponsor_funded_amount");
+  });
+
   it("request creation attaches no pool-subsidy expectation to the response", () => {
     expect(requestsSrc).not.toContain("livable_wage_info");
     expect(requestsSrc).not.toContain("subsidy_expected");

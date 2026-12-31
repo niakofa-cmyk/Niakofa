@@ -220,6 +220,8 @@ export const coreSurfacesEs: Record<string, string> = {
   "This request involves care for a vulnerable person. Only Verified Helpers who have completed identity verification or passed a background check can claim it.": "Esta solicitud requiere cuidar a una persona vulnerable. Solo los ayudantes verificados que hayan completado la verificación de identidad o aprobado una revisión de antecedentes pueden aceptarla.",
   "Category": "Categoría",
   "Payment": "Pago",
+  "Sponsor funded": "Financiado por un patrocinador",
+  "secured": "garantizado",
   "Location": "Ubicación",
   "Helper": "Ayudante",
   "Posted by": "Publicada por",

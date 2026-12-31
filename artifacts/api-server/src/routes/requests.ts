@@ -63,6 +63,7 @@ import { moderatePostText, moderateRequestText, moderationStorage, isHeldRequest
 import { recordContentModerationEvent } from "../lib/content-moderation-audit";
 import { blockedRequestDiscoveryExclusion, isBlockedBetween, requestChatCounterpartId } from "../lib/user-blocks";
 import { validateRequestCreateFields } from "../lib/request-create-validation";
+import { getApprovedSponsorFundingByRequestIds } from "../lib/request-sponsor-funding";
 import { resolvePifAmounts } from "../lib/request-pif-amounts";
 import { classifyTipKeyReuse, isValidTipOperationKey } from "../lib/tip-idempotency";
 import { classifyPledgeRepayKeyReuse } from "../lib/pledge-repay-idempotency";
@@ -600,6 +601,11 @@ router.get("/requests", requireAuth, async (req, res) => {
     : [];
   const userMap = Object.fromEntries(users.map(u => [u.id, u]));
 
+  // Secured-funding stack: approved sponsor allocations are secured funds
+  // standing behind these requests — advertise the total (amount only,
+  // never the sponsor's identity) alongside the requester's amount.
+  const sponsorFunding = await getApprovedSponsorFundingByRequestIds(rows.map(r => r.id));
+
   return res.json(rows.map(r => {
     // Only the requester, assigned helper, and admins see exact coordinates.
     // Every other authenticated caller gets the same ~100m jitter regardless
@@ -628,7 +634,10 @@ router.get("/requests", requireAuth, async (req, res) => {
       // Allowlist only: the raw row carries hardship notes, Stripe
       // travel-auth ids, operation keys, moderation internals, and
       // pledge repayment state that non-participants must never see.
-      return toNonParticipantRequest({ ...r, lat: fLat, lng: fLng }, extras);
+      return {
+        ...toNonParticipantRequest({ ...r, lat: fLat, lng: fLng }, extras),
+        sponsor_funded_amount: sponsorFunding.get(r.id) ?? 0,
+      };
     }
     // Participants still never get the raw row: the helper must not see
     // the requester's hardship note / pledge state / travel-auth amounts,
@@ -641,6 +650,7 @@ router.get("/requests", requireAuth, async (req, res) => {
       lat: fLat,
       lng: fLng,
       ...extras,
+      sponsor_funded_amount: sponsorFunding.get(r.id) ?? 0,
       distance_miles: null,
       estimated_duration_min: null,
     };
@@ -1226,10 +1236,17 @@ router.get("/requests/:id", requireAuth, async (req, res) => {
     requester_avatar: requester?.avatar_url ?? null,
     helper_name: helperName,
   };
+  // Secured-funding stack: advertise approved sponsor funding (amount
+  // only) standing behind this request, same as the list read.
+  const sponsorFunding = await getApprovedSponsorFundingByRequestIds([request.id]);
+  const sponsorFundedAmount = sponsorFunding.get(request.id) ?? 0;
   if (!hasFullAccess) {
     // Allowlist only — see toNonParticipantRequest. The raw row must
     // never reach a non-participant, whatever the urgency.
-    return res.json(toNonParticipantRequest({ ...request, lat, lng }, extras));
+    return res.json({
+      ...toNonParticipantRequest({ ...request, lat, lng }, extras),
+      sponsor_funded_amount: sponsorFundedAmount,
+    });
   }
   return res.json({
     ...toParticipantRequest(
@@ -1239,6 +1256,7 @@ router.get("/requests/:id", requireAuth, async (req, res) => {
     lat,
     lng,
     ...extras,
+    sponsor_funded_amount: sponsorFundedAmount,
     distance_miles: null,
     estimated_duration_min: null,
   });
