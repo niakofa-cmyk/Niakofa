@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, civicResourcesTable, civicSuggestionsTable, governmentSponsorsTable, requestsTable, communitiesTable, civicNeedsTable, civicInvoicesTable, usersTable } from "@workspace/db";
+import { db, civicResourcesTable, civicSuggestionsTable, governmentSponsorsTable, governmentSponsorMembersTable, requestsTable, communitiesTable, civicNeedsTable, civicInvoicesTable, usersTable } from "@workspace/db";
 import { eq, and, desc, sql, isNotNull } from "drizzle-orm";
 import { requireAuth, requireApproved } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/authz";
@@ -58,7 +58,32 @@ async function getApprovedSponsor(userId: number) {
       ),
     )
     .limit(1);
-  return sponsor ?? null;
+  if (sponsor) return sponsor;
+  // Sponsor members/roles (11c slice 3): an ACTIVE member of an approved
+  // sponsor resolves the same sponsor for civic portal/needs routes.
+  // Pending/removed memberships confer nothing.
+  const [viaMembership] = await db
+    .select({
+      id: governmentSponsorsTable.id,
+      entity_name: governmentSponsorsTable.entity_name,
+      county: governmentSponsorsTable.county,
+      state: governmentSponsorsTable.state,
+      city: governmentSponsorsTable.city,
+    })
+    .from(governmentSponsorMembersTable)
+    .innerJoin(
+      governmentSponsorsTable,
+      eq(governmentSponsorMembersTable.government_sponsor_id, governmentSponsorsTable.id),
+    )
+    .where(
+      and(
+        eq(governmentSponsorMembersTable.user_id, userId),
+        eq(governmentSponsorMembersTable.status, "active"),
+        eq(governmentSponsorsTable.approval_status, "approved"),
+      ),
+    )
+    .limit(1);
+  return viaMembership ?? null;
 }
 
 const CIVIC_TTL = 3600; // 1 hour — civic resources change rarely

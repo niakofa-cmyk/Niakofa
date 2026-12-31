@@ -64,6 +64,7 @@ jest.unstable_mockModule("@workspace/db", () => ({
   griotStoriesTable:       { id: "id", author_id: "author_id", hub_id: "hub_id", status: "status" },
   civicNeedsTable:         { id: "id", title: "title", status: "status", lat: "lat", lng: "lng", government_sponsor_id: "government_sponsor_id", description: "description", category: "category", estimated_cost: "estimated_cost", due_date: "due_date", claimed_by_user_id: "claimed_by_user_id", claimed_at: "claimed_at", completed_at: "completed_at", created_at: "created_at", address: "address" },
   governmentSponsorsTable: { id: "id", user_id: "user_id", entity_name: "entity_name", county: "county", state: "state" },
+  governmentSponsorMembersTable: { id: "id", government_sponsor_id: "government_sponsor_id", user_id: "user_id", role: "role", status: "status" },
   systemSettingsTable:     { key: "key", value: "value" },
   communityPoolLedgerTable: { id: "id", amount: "amount", hub_id: "hub_id", community_id: "community_id", type: "type", request_id: "request_id", user_id: "user_id", description: "description", created_at: "created_at" },
   communityPoolFinancialEventsTable: {},

@@ -21,7 +21,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/authz";
-import { db, governmentSponsorsTable, usersTable } from "@workspace/db";
+import { db, governmentSponsorsTable, governmentSponsorMembersTable, usersTable } from "@workspace/db";
 import { and, eq, sql } from "drizzle-orm";
 import { logger } from "../lib/logger";
 import { adminLimiter, generalApiLimiter } from "../middlewares/rate-limit";
@@ -209,6 +209,26 @@ router.patch(
       .returning();
 
     if (!updated) return res.status(404).json({ error: "Application not found." });
+
+    // Sponsor members/roles (11c slice 3): on approval the submitter
+    // becomes the sponsor's owner member, so the roster has exactly one
+    // owner from day one (0219 backfills pre-existing sponsors the same
+    // way). Re-approval after rejection reactivates the owner row.
+    if (approval_status === "approved") {
+      await db
+        .insert(governmentSponsorMembersTable)
+        .values({
+          government_sponsor_id: updated.id,
+          user_id: updated.submitted_by_user_id,
+          role: "owner",
+          status: "active",
+          accepted_at: new Date(),
+        })
+        .onConflictDoUpdate({
+          target: [governmentSponsorMembersTable.government_sponsor_id, governmentSponsorMembersTable.user_id],
+          set: { role: "owner", status: "active", accepted_at: new Date(), updated_at: new Date() },
+        });
+    }
 
     logger.info(
       { gov_sponsor_id: sponsorId, approval_status, reviewer: reviewerId },
