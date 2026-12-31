@@ -66,7 +66,8 @@ import { validateRequestCreateFields } from "../lib/request-create-validation";
 import { findOutstandingPifFront, PIF_IN_FLIGHT_STATUSES } from "../lib/pif-outstanding-front";
 import { evaluatePifFrontThrottle, pifRequiredReserveDollars } from "../lib/pif-pool-health-throttle";
 import { evaluatePifWeeklyCap, PIF_WEEKLY_WINDOW_DAYS, sumPifFrontsInWindow } from "../lib/pif-weekly-cap";
-import { getApprovedSponsorFundingByRequestIds } from "../lib/request-sponsor-funding";
+import { getApprovedSponsorAllocations, getApprovedSponsorFundingByRequestIds } from "../lib/request-sponsor-funding";
+import { planPifFront } from "../lib/pif-waterfall";
 import { resolvePifAmounts } from "../lib/request-pif-amounts";
 import { classifyTipKeyReuse, isValidTipOperationKey } from "../lib/tip-idempotency";
 import { classifyPledgeRepayKeyReuse } from "../lib/pledge-repay-idempotency";
@@ -2789,6 +2790,18 @@ router.post("/requests/:id/complete", requireAuth, requireApproved, async (req, 
             : shareAmount,
         }));
 
+        // PIF waterfall at settlement: sponsors FIRST, pool SECOND.
+        // Approved sponsor allocations behind this request settle
+        // against their own budget reserves before the pool fronts a
+        // cent; the helpers still receive the full pledge. Hub-scoped
+        // requests keep the hub-reserve path (sponsor budgets are
+        // community-scoped), so legs are only planned for non-hub
+        // requests. A sponsor-read failure returns no allocations and
+        // the pool fronts the full pledge, exactly as before.
+        const frontPlan = request.hub_id == null
+          ? planPifFront(pledge, await getApprovedSponsorAllocations(request.id))
+          : null;
+
         const frontOutcome = await payHelpersFromPool({
           entryType: "helper_front",
           requestId: request.id,
@@ -2796,6 +2809,7 @@ router.post("/requests/:id/complete", requireAuth, requireApproved, async (req, 
           shares,
           communityId: helperBefore?.community_id ?? null,
           hubId: request.hub_id ?? null,
+          sponsorLegs: frontPlan?.sponsor_legs.map((leg) => ({ budgetId: leg.budget_id, amount: leg.amount })),
         });
         if (frontOutcome === "paid") {
           await db.insert(paymentTransactionsTable).values({
@@ -2805,10 +2819,16 @@ router.post("/requests/:id/complete", requireAuth, requireApproved, async (req, 
             amount: pledge,
             state: "sponsored",
             payment_type: "pay_it_forward",
-            sponsored_by: "community_pool",
-            notes: coHelperIds.length > 0
-              ? `Community Pool fronted helper payment at completion, split equally across ${participantIds.length} helpers — requester repayment replenishes the pool`
-              : "Community Pool fronted helper payment at completion — requester repayment replenishes the pool",
+            sponsored_by: frontPlan && frontPlan.sponsor_total >= pledge
+              ? "government_sponsor"
+              : frontPlan && frontPlan.sponsor_total > 0
+                ? "sponsor_and_community_pool"
+                : "community_pool",
+            notes: frontPlan && frontPlan.sponsor_total > 0
+              ? `PIF waterfall at completion: sponsors funded $${frontPlan.sponsor_total.toFixed(2)} first${frontPlan.pool_portion > 0 ? `, Community Pool fronted the remaining $${frontPlan.pool_portion.toFixed(2)}` : ""} — requester repayment replenishes the pool`
+              : coHelperIds.length > 0
+                ? `Community Pool fronted helper payment at completion, split equally across ${participantIds.length} helpers — requester repayment replenishes the pool`
+                : "Community Pool fronted helper payment at completion — requester repayment replenishes the pool",
           });
           broadcast({
             type: "pool_front_paid",
