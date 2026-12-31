@@ -138,6 +138,7 @@ jest.unstable_mockModule("../lib/community-pool.js", () => ({
   payHelperFromPool: jest.fn().mockResolvedValue({ outcome: "ok" }),
   payHelpersFromPool: jest.fn().mockResolvedValue({ outcome: "ok" }),
   getGuaranteedMinimum: jest.fn().mockResolvedValue(0),
+  getPoolBalance: jest.fn().mockResolvedValue(0),
   resolveCompletionFloor: jest.fn((locked: number | null | undefined, live: number) => locked ?? live),
   isPoolEnabled: jest.fn().mockResolvedValue(false),
   queuePendingMinimum: jest.fn().mockResolvedValue(undefined),
@@ -146,6 +147,7 @@ jest.unstable_mockModule("../lib/community-pool.js", () => ({
   roundMoney: jest.fn((amount: number) => amount),
   resolveHelperClaimScope: jest.fn().mockResolvedValue({ ok: true }),
   getUnrestrictedPoolBalance: jest.fn().mockResolvedValue(0),
+  getPoolReservePolicy: jest.fn().mockResolvedValue({ helpersCovered: 10, guaranteedHours: 4, safetyMultiplier: 1.25 }),
   reverseCancellationPoolPayout: jest.fn().mockResolvedValue({ ok: true }),
 }));
 

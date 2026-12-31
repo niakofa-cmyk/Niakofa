@@ -26,7 +26,7 @@ import { requestCreationLimiter, requestClaimLimiter, adminLimiter } from "../mi
 import { resolveRequestPaymentType } from "../lib/request-payment-type";
 import { enqueuePayoutRetry } from "../lib/queue";
 import { sendPushToNearbyHelpers, sendPushToAllHelpers, sendPushToUser, nearbyRequestAlert, type PushPayload } from "./push";
-import { payHelpersFromPool, getGuaranteedMinimum, getUnrestrictedPoolBalance, isPoolEnabled, maybeAlertLowBalance, roundMoney, resolveHelperClaimScope } from "../lib/community-pool";
+import { payHelpersFromPool, getGuaranteedMinimum, getUnrestrictedPoolBalance, getPoolBalance, getPoolReservePolicy, getHourlyMinimumRate, isPoolEnabled, maybeAlertLowBalance, roundMoney, resolveHelperClaimScope } from "../lib/community-pool";
 import { checkPifReserve } from "../lib/pool-reserve";
 import { withPifReserveLock } from "../lib/pif-reserve-lock";
 import { broadcastLeaderboardUpdate } from "./leaderboard";
@@ -64,6 +64,7 @@ import { recordContentModerationEvent } from "../lib/content-moderation-audit";
 import { blockedRequestDiscoveryExclusion, isBlockedBetween, requestChatCounterpartId } from "../lib/user-blocks";
 import { validateRequestCreateFields } from "../lib/request-create-validation";
 import { findOutstandingPifFront, PIF_IN_FLIGHT_STATUSES } from "../lib/pif-outstanding-front";
+import { evaluatePifFrontThrottle, pifRequiredReserveDollars } from "../lib/pif-pool-health-throttle";
 import { getApprovedSponsorFundingByRequestIds } from "../lib/request-sponsor-funding";
 import { resolvePifAmounts } from "../lib/request-pif-amounts";
 import { classifyTipKeyReuse, isValidTipOperationKey } from "../lib/tip-idempotency";
@@ -1024,6 +1025,52 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
     (pifAmounts.pay_it_forward_amount ?? 0) > 0 &&
     parsed.data.urgency !== "emergency" &&
     (await isPoolEnabled());
+
+  // ── PIF health-band throttle (waterfall, adopted 2026-12-30) ────────────
+  // New fronts shrink as the pool weakens: healthy band keeps the $30
+  // per-request cap, low band halves it to $15, and while the pool is
+  // critical no new self-serve front is posted (critical-band fronts are
+  // steward-approved only, and no steward path exists yet). Same
+  // conditions as the funded-reserve gate below — emergencies exempt,
+  // $0 PIF / Pay Now / Goodwill untouched. A health-lookup failure never
+  // blocks a post on its own: the funded-reserve gate under its lock is
+  // still the hard solvency check, so the throttle fails open and logs.
+  if (needsPifReserve) {
+    try {
+      const [throttleBalance, reservePolicy, hourlyRate] = await Promise.all([
+        getPoolBalance(),
+        getPoolReservePolicy(),
+        getHourlyMinimumRate(),
+      ]);
+      const throttle = evaluatePifFrontThrottle({
+        front: pifAmounts.pay_it_forward_amount!,
+        balance: throttleBalance,
+        requiredReserve: pifRequiredReserveDollars({
+          helpersCovered: reservePolicy.helpersCovered,
+          guaranteedHours: reservePolicy.guaranteedHours,
+          safetyMultiplier: reservePolicy.safetyMultiplier,
+          hourlyRate,
+        }),
+      });
+      if (!throttle.allowed) {
+        return res.status(403).json({
+          error:
+            throttle.band === "critical"
+              ? "The Community Pool's health is critical right now, so new Pay It Forward fronts are paused until the pool recovers — " +
+                "fronts protect helper pay, and the pool won't promise money it may not have. " +
+                "You can still post this as Pay Now or Goodwill now."
+              : `The Community Pool's health is low right now, so new Pay It Forward fronts are capped at $${throttle.cap.toFixed(2)} until the pool recovers. ` +
+                "Lower the amount, or post this as Pay Now or Goodwill now.",
+          code: "pif_pool_health_throttle",
+          pool_health_band: throttle.band,
+          pool_health_pct: throttle.pool_health_pct,
+          front_cap: throttle.cap,
+        });
+      }
+    } catch (err) {
+      logger.warn({ err }, "PIF health-band throttle lookup failed — continuing to the funded-reserve gate");
+    }
+  }
 
   // ── Content moderation ─────────────────────────────────────────────────────
   // Emergency requests bypass screening entirely — life safety cannot wait for
