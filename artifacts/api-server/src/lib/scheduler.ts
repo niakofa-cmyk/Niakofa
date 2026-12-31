@@ -27,11 +27,14 @@ import {
   mediaProcessingJobsTable,
   requestsTable,
   stripeAccountsTable,
+  disputesTable,
+  payoutOperationsTable,
 } from "@workspace/db";
 import { logHandledFailure } from "./handled-failure";
 import { randomUUID } from "node:crypto";
 import { eq, and, inArray, isNull, isNotNull, asc, lt, lte, sql } from "drizzle-orm";
 import { RELEASE_AUTO_AFTER_MS, RELEASE_SILENCE_MAX_AMOUNT } from "./payout-release-policy";
+import { ACTIVE_DISPUTE_STATUSES } from "./dispute-cashout-hold";
 import Stripe from "stripe";
 import { sendPushToUser } from "../routes/push";
 import { logger } from "./logger";
@@ -606,6 +609,19 @@ async function processExchangeDigest(now = new Date()): Promise<void> {
 // re-scanning a row is safe. Candidates are restricted to helpers with
 // a payouts-enabled Stripe account so unpayable rows cannot starve the
 // bounded batch.
+//
+// Batch-starvation guard: the pre-filter ALSO excludes every row the
+// release policy would hold for a non-time reason on an unconfirmed
+// completion, plus rows already paid in full. Without this, the oldest
+// 50 rows could be permanently held rows (an unverified arrival only
+// the requester can clear, a dispute contesting the full amount) or
+// already-settled rows, re-scanned every hour forever while releasable
+// rows behind them never enter the batch. The helper still re-evaluates
+// the full policy per candidate, so a race (dispute filed or payout
+// completed between scan and release) is decided by the policy, not by
+// this filter. Partially disputed rows stay candidates: their
+// undisputed remainder is at or below the scan's silence threshold and
+// may release.
 const PAYOUT_AUTO_RELEASE_INTERVAL_MS = 60 * 60 * 1000;
 const PAYOUT_AUTO_RELEASE_BATCH = 50;
 
@@ -626,6 +642,34 @@ export async function processPayoutAutoReleases(now = new Date()): Promise<numbe
       lte(requestsTable.pay_it_forward_amount, RELEASE_SILENCE_MAX_AMOUNT),
       eq(stripeAccountsTable.payouts_enabled, true),
       isNotNull(stripeAccountsTable.stripe_account_id),
+      // An unverified arrival verdict holds an unconfirmed completion
+      // indefinitely (evaluatePayoutRelease: hold_arrival_unverified) —
+      // only requester confirmation can clear it, and confirmed rows
+      // are not this worker's candidates.
+      sql`(${requestsTable.arrival_evidence_status} IS NULL OR ${requestsTable.arrival_evidence_status} NOT LIKE 'unverified%')`,
+      // A fully-holding active dispute (unquantified, or quantified
+      // amounts covering the whole payout) holds everything until the
+      // dispute resolves; dispute-close re-evaluates the release then.
+      sql`NOT EXISTS (
+        SELECT 1 FROM ${disputesTable}
+        WHERE ${disputesTable.request_id} = ${requestsTable.id}
+          AND ${disputesTable.status} IN (${sql.join(ACTIVE_DISPUTE_STATUSES.map((s) => sql`${s}`), sql`, `)})
+          AND ${disputesTable.disputed_amount} IS NULL
+      )`,
+      sql`COALESCE((
+        SELECT SUM(${disputesTable.disputed_amount}) FROM ${disputesTable}
+        WHERE ${disputesTable.request_id} = ${requestsTable.id}
+          AND ${disputesTable.status} IN (${sql.join(ACTIVE_DISPUTE_STATUSES.map((s) => sql`${s}`), sql`, `)})
+      ), 0) < ${requestsTable.pay_it_forward_amount}`,
+      // Already paid in full (single transfer or completed tranches):
+      // the release helper would transfer nothing, so the row must not
+      // occupy a batch slot on every hourly scan.
+      sql`COALESCE((
+        SELECT SUM(${payoutOperationsTable.amount_cents}) FROM ${payoutOperationsTable}
+        WHERE ${payoutOperationsTable.request_id} = ${requestsTable.id}
+          AND ${payoutOperationsTable.helper_id} = ${requestsTable.helper_id}
+          AND ${payoutOperationsTable.state} = 'completed'
+      ), 0) < ROUND(${requestsTable.pay_it_forward_amount} * 100)`,
     ))
     .orderBy(asc(requestsTable.completed_at))
     .limit(PAYOUT_AUTO_RELEASE_BATCH);
