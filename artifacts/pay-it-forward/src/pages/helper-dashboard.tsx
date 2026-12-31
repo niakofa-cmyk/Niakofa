@@ -70,7 +70,7 @@ export default function HelperDashboardScreen() {
   const initRef = useRef(false);
   const connPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // ── Your Guaranteed Wage card ──────────────────────────────────────────────
+  // ── Community floor rate card ─────────────────────────────────────────────
   // Fetches this helper's county wage floor (their community_id's override, or
   // the global platform rate if their county hasn't set one). Public endpoint,
   // no auth needed — mirrors the fetch pattern used on the county impact page.
@@ -216,7 +216,7 @@ export default function HelperDashboardScreen() {
 
   // Earnings projections — based on this helper's own historical average per
   // completed task. When they have no history yet, fall back to their real
-  // county (or platform) guaranteed-minimum rate — never an arbitrary made-up
+  // county (or platform) floor rate — never an arbitrary made-up
   // number — so the projection is always grounded in real, server-sourced data.
   const allTxs = transactions as Transaction[];
   const earnedTxs = allTxs.filter((t: Transaction) => t.type === "earned" || (t.type as string) === "tip_received");
@@ -408,7 +408,7 @@ export default function HelperDashboardScreen() {
         )}
 
         {/* Daily Earnings Projection — grounded in this helper's real history
-            (or their real county guaranteed-minimum rate when they have none)
+            (or their real county floor rate when they have none)
             and the actual open requests nearby right now. No made-up numbers. */}
         <div className="bg-gradient-to-br from-green-500/20 via-green-500/5 to-background border border-green-500/30 rounded-2xl p-4 space-y-3">
           <div className="flex items-center gap-2 mb-1">
@@ -438,7 +438,7 @@ export default function HelperDashboardScreen() {
               ? "Couldn't load your earnings history — this estimate may not reflect your completed tasks."
               : hasEarningsHistory
               ? `Based on your average of ${avgPerTask.toFixed(2)}/task across ${earnedTxs.length} completed task${earnedTxs.length === 1 ? "" : "s"}.`
-              : `No completed tasks yet — estimate uses your ${fallbackHourlyRate.toFixed(2)}/hr guaranteed minimum.`}
+              : `No completed tasks yet — estimate uses the ${fallbackHourlyRate.toFixed(2)}/hr community floor rate.`}
           </div>
           {transactionsError && (
             <div className="text-center">
@@ -452,9 +452,9 @@ export default function HelperDashboardScreen() {
           )}
         </div>
 
-        {/* Your Guaranteed Wage — surfaces the county livable-wage floor so the
-            "paid a livable wage for thinking of others" promise is a visible,
-            specific number rather than a hidden calculation. */}
+        {/* Community floor rate — surfaces the rate used to set a request's
+            compensation floor at posting. It is a floor record, not a pay
+            promise: helpers are paid only from funds secured for a request. */}
         {wageInfo?.minimum_hourly_rate != null && wageInfo.minimum_hourly_rate > 0 && (
           <div className="bg-card border border-border rounded-2xl p-4 flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-primary/15 flex items-center justify-center shrink-0">
@@ -462,16 +462,16 @@ export default function HelperDashboardScreen() {
             </div>
             <div className="flex-1 min-w-0">
               <div className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-                Your Guaranteed Wage
+                Community Floor Rate
               </div>
               <div className="text-lg font-black text-foreground tabular-nums">
-                ${wageInfo.minimum_hourly_rate.toFixed(2)}/hr minimum
+                ${wageInfo.minimum_hourly_rate.toFixed(2)}/hr floor rate
               </div>
               <div className="text-[10px] text-muted-foreground mt-0.5 leading-relaxed">
                 {wageInfo.hourly_rate_is_county_override
                   ? `${wageInfo.name ?? "Your county"} set this rate for timed tasks`
                   : "Platform-wide rate — your county hasn't set its own floor yet"}
-                {" "}· based on a single-adult cost-of-living estimate. Pool health can affect the amount.
+                {" "}· used to set a request's floor when it's posted. You're paid from the funds secured for each request — the floor itself isn't a pay guarantee.
               </div>
             </div>
           </div>

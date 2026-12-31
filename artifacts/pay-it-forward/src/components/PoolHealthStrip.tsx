@@ -103,7 +103,7 @@ export function PoolHealthStrip({ stats }: { stats: PoolHealthStats }) {
       </div>
 
       <p className="text-[10px] text-muted-foreground leading-relaxed">
-        Helper guarantee ${stats.minimum_hourly_rate.toFixed(0)}/hr · reserve covers{" "}
+        Community floor rate ${stats.minimum_hourly_rate.toFixed(0)}/hr · reserve covers{" "}
         {stats.reserve_policy.helpers_covered} helpers up to {stats.reserve_policy.guaranteed_hours}h each,
         including a {safetyPercent}% safety margin. Current balance covers roughly{" "}
         {formatCurrency(stats.coverage_helper_hours)} helper-hours at that rate.
@@ -114,7 +114,7 @@ export function PoolHealthStrip({ stats }: { stats: PoolHealthStats }) {
           <AlertTriangle className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${statusConfig.text}`} aria-hidden="true" />
           <div className="text-[10px] text-muted-foreground leading-relaxed">
             {stats.pool_status === "critical"
-              ? `Only $${formatCurrency(stats.spendable)} is available for new guaranteed helper payments — reserve is not fully covered.`
+              ? `Only $${formatCurrency(stats.spendable)} is available for new funded helper payments — reserve is not fully covered.`
               : `Spendable funds are running low. New contributions help keep the ${stats.reserve_policy.helpers_covered}-helper reserve intact.`}
           </div>
         </div>

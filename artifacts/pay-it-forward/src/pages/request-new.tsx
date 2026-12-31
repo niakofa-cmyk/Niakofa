@@ -928,8 +928,8 @@ export default function NewRequestScreen() {
 
                     <p className="text-[10px] text-muted-foreground leading-relaxed">
                       {outsideCoverage
-                        ? "You can still post your request and neighbors can help directly — it just won't be backed by a guaranteed-minimum pool until your county joins."
-                        : "Detected from your pin · This pool guarantees helpers a livable-wage minimum the moment your task completes."}
+                        ? "You can still post your request and neighbors can help directly — the Community Pool just isn't active in your county yet, so it can't fund pay-it-forward help there."
+                        : "Detected from your pin · This pool can fund pay-it-forward help here when its balance covers the amount — helpers are only promised what's actually funded."}
                     </p>
 
                     {outsideCoverage && (

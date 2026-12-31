@@ -12,6 +12,9 @@ const card = readFileSync(new URL("../../components/RequestCard.tsx", import.met
 const browse = readFileSync(new URL("../../pages/requests-browse.tsx", import.meta.url), "utf8");
 const helperDashboard = readFileSync(new URL("../../pages/helper-dashboard.tsx", import.meta.url), "utf8");
 const requestActive = readFileSync(new URL("../../pages/request-active.tsx", import.meta.url), "utf8");
+const requestNew = readFileSync(new URL("../../pages/request-new.tsx", import.meta.url), "utf8");
+const communityPoolView = readFileSync(new URL("../../components/community/CommunityPoolView.tsx", import.meta.url), "utf8");
+const poolHealthStrip = readFileSync(new URL("../../components/PoolHealthStrip.tsx", import.meta.url), "utf8");
 
 describe("request payment badge copy", () => {
   it("labels Pay Now requests as Pay Now, never Paid", () => {
@@ -47,6 +50,32 @@ describe("request payment badge copy", () => {
   it("request card shows PIF duration without an unsecured dollar estimate", () => {
     expect(card).not.toContain("est. $");
     expect(card).not.toContain("* 15");
+  });
+
+  // The top-up retirement (PR #124) removed the mechanism behind every
+  // remaining "pool guarantees the floor" surface: the request form's pool
+  // card, the helper dashboard's wage card, and the pool health copy must
+  // describe the floor rate as a posting-time record and the pool as
+  // funding only what its secured balance covers — never a guarantee.
+  it("request form pool card never promises a pool-guaranteed wage", () => {
+    expect(requestNew).not.toContain("pool guarantees helpers");
+    expect(requestNew).not.toContain("guaranteed-minimum pool");
+    expect(requestNew).toContain("only promised what's actually funded");
+  });
+
+  it("helper dashboard presents the floor rate without calling it guaranteed pay", () => {
+    expect(helperDashboard).not.toContain("Your Guaranteed Wage");
+    expect(helperDashboard).not.toContain("guaranteed minimum");
+    expect(helperDashboard).toContain("Community Floor Rate");
+    expect(helperDashboard).toContain("isn't a pay guarantee");
+  });
+
+  it("pool health copy never calls helper pay guaranteed", () => {
+    expect(communityPoolView).not.toContain("covers guaranteed helper pay");
+    expect(communityPoolView).not.toContain("keep helper pay guaranteed");
+    expect(communityPoolView).not.toContain("to guarantee helper pay");
+    expect(poolHealthStrip).not.toContain("Helper guarantee");
+    expect(poolHealthStrip).not.toContain("guaranteed helper payments");
   });
 
   it("active-request Help Chain never promises pool pay without a pledge", () => {

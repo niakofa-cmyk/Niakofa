@@ -167,10 +167,10 @@ export function CommunityPoolView() {
 
   const statusCopy =
     stats.pool_status === "healthy"
-      ? "Healthy — the reserve covers guaranteed helper pay."
+      ? "Healthy — the pool can fund pay-it-forward help as requests come in."
       : stats.pool_status === "low"
-        ? "Running low — contributions help keep helper pay guaranteed."
-        : "Critical — the pool needs funding to guarantee helper pay.";
+        ? "Running low — contributions help the pool fund more pay-it-forward help."
+        : "Critical — the pool needs funding before it can fund more pay-it-forward help.";
 
   return (
     <div className="space-y-3">
