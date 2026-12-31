@@ -1,0 +1,64 @@
+import { and, eq, inArray } from "drizzle-orm";
+import { db, governmentRequestFundingTable } from "@workspace/db";
+import { logger } from "./logger";
+
+// Secured-funding stacking (payment redesign item 1, adopted 2026-12-30):
+// a request's funding stack is requester + sponsor + authorized pool
+// allocation, and only secured funds are advertised. Approved government
+// sponsor allocations are cash-backed at approval time (civic-funding
+// checks confirmed receipts before committing) and the payout gate
+// already counts them as secured funding — but no request read ever
+// surfaced them, so a helper weighing a claim saw only the requester's
+// amount and could not tell that sponsor money stood behind the request.
+// These helpers expose the approved-allocation total per request (an
+// amount only — never the sponsor's identity, which stays opt-in per
+// the pool public-figure tightening).
+
+export interface SponsorFundingRow {
+  request_id: number;
+  amount: string | number;
+  status: string;
+}
+
+/** Sum APPROVED sponsor allocations per request, rounded to cents. */
+export function sumApprovedSponsorFunding(rows: SponsorFundingRow[]): Map<number, number> {
+  const totals = new Map<number, number>();
+  for (const row of rows) {
+    if (row.status !== "approved") continue;
+    const amount = Number(row.amount);
+    if (!Number.isFinite(amount) || amount <= 0) continue;
+    totals.set(row.request_id, (totals.get(row.request_id) ?? 0) + amount);
+  }
+  for (const [requestId, total] of totals) {
+    totals.set(requestId, Math.round(total * 100) / 100);
+  }
+  return totals;
+}
+
+/**
+ * Approved sponsor funding totals for a set of requests. Display-only:
+ * a read failure omits the sponsor leg rather than failing the request
+ * read or overstating what is secured.
+ */
+export async function getApprovedSponsorFundingByRequestIds(
+  requestIds: number[],
+): Promise<Map<number, number>> {
+  if (requestIds.length === 0) return new Map();
+  try {
+    const rows = await db
+      .select({
+        request_id: governmentRequestFundingTable.request_id,
+        amount: governmentRequestFundingTable.amount,
+        status: governmentRequestFundingTable.status,
+      })
+      .from(governmentRequestFundingTable)
+      .where(and(
+        inArray(governmentRequestFundingTable.request_id, requestIds),
+        eq(governmentRequestFundingTable.status, "approved"),
+      ));
+    return sumApprovedSponsorFunding(rows);
+  } catch (err) {
+    logger.warn({ err, request_count: requestIds.length }, "sponsor funding read failed — omitting sponsor amounts from request views");
+    return new Map();
+  }
+}
