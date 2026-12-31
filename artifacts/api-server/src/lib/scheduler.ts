@@ -25,10 +25,13 @@ import {
   exchangeDigestDeliveriesTable,
   mediaAssetsTable,
   mediaProcessingJobsTable,
+  requestsTable,
+  stripeAccountsTable,
 } from "@workspace/db";
 import { logHandledFailure } from "./handled-failure";
 import { randomUUID } from "node:crypto";
-import { eq, and, inArray, isNull, lt, lte, sql } from "drizzle-orm";
+import { eq, and, inArray, isNull, isNotNull, asc, lt, lte, sql } from "drizzle-orm";
+import { RELEASE_AUTO_AFTER_MS, RELEASE_SILENCE_MAX_AMOUNT } from "./payout-release-policy";
 import Stripe from "stripe";
 import { sendPushToUser } from "../routes/push";
 import { logger } from "./logger";
@@ -588,6 +591,71 @@ async function processExchangeDigest(now = new Date()): Promise<void> {
       logger.warn({ err, user_id: recipient.id }, "exchange-digest: delivery failed; retry state recorded");
     }
   }
+}
+
+// ── Payout auto-release worker (P3 slice 3) ─────────────────────────────────
+// Hourly scan for the adopted 24h auto-release backstop: completed
+// immediate-pay requests the requester never confirmed, completed at
+// least RELEASE_AUTO_AFTER_MS ago, at or below the silence threshold
+// (above it, money NEVER releases on silence — it waits for requester
+// confirmation or an admin check). The scan is only a pre-filter: every
+// candidate is handed to releaseImmediatePayoutIfReleasable in
+// routes/requests.ts, which re-evaluates the full policy (open dispute,
+// unverified arrival, confirmation) before any Stripe transfer, and the
+// transfer itself is idempotent via its payout_operations key, so
+// re-scanning a row is safe. Candidates are restricted to helpers with
+// a payouts-enabled Stripe account so unpayable rows cannot starve the
+// bounded batch.
+const PAYOUT_AUTO_RELEASE_INTERVAL_MS = 60 * 60 * 1000;
+const PAYOUT_AUTO_RELEASE_BATCH = 50;
+
+export async function processPayoutAutoReleases(now = new Date()): Promise<number> {
+  const cutoff = new Date(now.getTime() - RELEASE_AUTO_AFTER_MS);
+  const rows = await db
+    .select({ request: requestsTable })
+    .from(requestsTable)
+    .innerJoin(stripeAccountsTable, eq(stripeAccountsTable.user_id, requestsTable.helper_id))
+    .where(and(
+      eq(requestsTable.status, "completed"),
+      eq(requestsTable.payment_type, "immediate"),
+      isNull(requestsTable.requester_confirmed_at),
+      isNotNull(requestsTable.helper_id),
+      isNotNull(requestsTable.completed_at),
+      lte(requestsTable.completed_at, cutoff),
+      sql`${requestsTable.pay_it_forward_amount} > 0`,
+      lte(requestsTable.pay_it_forward_amount, RELEASE_SILENCE_MAX_AMOUNT),
+      eq(stripeAccountsTable.payouts_enabled, true),
+      isNotNull(stripeAccountsTable.stripe_account_id),
+    ))
+    .orderBy(asc(requestsTable.completed_at))
+    .limit(PAYOUT_AUTO_RELEASE_BATCH);
+
+  if (rows.length === 0) return 0;
+  const { releaseImmediatePayoutIfReleasable } = await import("../routes/requests");
+  let released = 0;
+  for (const { request } of rows) {
+    try {
+      await releaseImmediatePayoutIfReleasable(request);
+      released += 1;
+    } catch (err) {
+      logger.error({ err, request_id: request.id }, "payout-auto-release: release attempt failed — continuing");
+    }
+  }
+  logger.info({ candidates: rows.length, attempted: released }, "payout-auto-release: backstop scan complete");
+  return rows.length;
+}
+
+/** Start the payout auto-release worker. Runs every hour. */
+export function startPayoutAutoReleaseWorker(): () => void {
+  processPayoutAutoReleases().then(() => workerRan("payout-auto-release", true)).catch(() => { workerRan("payout-auto-release", false); });
+  const interval = setInterval(() => {
+    processPayoutAutoReleases().then(() => workerRan("payout-auto-release", true)).catch(() => { workerRan("payout-auto-release", false); });
+  }, PAYOUT_AUTO_RELEASE_INTERVAL_MS);
+  logger.info({ intervalMs: PAYOUT_AUTO_RELEASE_INTERVAL_MS }, "scheduler: payout auto-release worker started");
+  return () => {
+    clearInterval(interval);
+    logger.info("scheduler: payout auto-release worker stopped");
+  };
 }
 
 async function processExchangeMaintenance(): Promise<void> {

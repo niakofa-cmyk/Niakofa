@@ -2134,7 +2134,8 @@ router.post("/requests/:id/cancel", requireAuth, async (req, res) => {
 // arrival, or an open dispute). The transfer fires when the requester
 // confirms completion (confirm-completion route) — executeHelperPayout is
 // idempotent via its payout_operations key, so a repeat attempt after a
-// failure is safe. The 24h auto-release worker is the next P3 slice.
+// failure is safe. The 24h auto-release worker (P3 slice 3,
+// lib/scheduler.ts processPayoutAutoReleases) is the remaining trigger.
 // Internal pool/wallet ledger credits at completion are unchanged: they
 // are reversible ledger entries (dispute clawbacks already exist); only
 // the external Stripe transfer is release-gated.
@@ -2237,7 +2238,7 @@ async function attemptImmediateStripePayout(request: typeof requestsTable.$infer
 
 }
 
-async function releaseImmediatePayoutIfReleasable(request: typeof requestsTable.$inferSelect): Promise<void> {
+export async function releaseImmediatePayoutIfReleasable(request: typeof requestsTable.$inferSelect): Promise<void> {
   if (request.payment_type !== "immediate" || !(request.pay_it_forward_amount && request.pay_it_forward_amount > 0)) return;
   const evaluation = evaluatePayoutRelease({
     completedAt: request.completed_at,
@@ -2790,8 +2791,8 @@ router.post("/requests/:id/complete", requireAuth, requireApproved, async (req, 
 // is also the non-GPS fallback evidence for an unverified arrival verdict.
 // Slice 1 recorded the signal (requester_confirmed_at); slice 2 makes
 // this endpoint the release trigger for the deferred Stripe transfer
-// (see releaseImmediatePayoutIfReleasable). The 24h auto-release worker
-// for unconfirmed completions is the remaining P3 slice.
+// (see releaseImmediatePayoutIfReleasable). Slice 3 adds the 24h
+// auto-release worker for unconfirmed completions (lib/scheduler.ts).
 // Requester-only and idempotent: a repeat confirmation returns the row
 // unchanged instead of moving the timestamp.
 router.post("/requests/:id/confirm-completion", requireAuth, requireApproved, async (req, res) => {

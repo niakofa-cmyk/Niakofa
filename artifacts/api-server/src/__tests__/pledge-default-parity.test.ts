@@ -105,6 +105,8 @@ jest.unstable_mockModule("@workspace/db", () => ({
     exchange_digest_timezone: "exchange_digest_timezone",
   },
   walletCashoutsTable: { id: "id", user_id: "user_id", status: "status" },
+  // scheduler imports this for the payout auto-release worker (P3 slice 3).
+  stripeAccountsTable: { id: "id", user_id: "user_id", payouts_enabled: "payouts_enabled", stripe_account_id: "stripe_account_id" },
   paymentTransactionsTable: { id: "id", request_id: "request_id", state: "state" },
   transactionsTable: { id: "id", user_id: "user_id" },
   ratingsTable: { id: "id", request_id: "request_id", stars: "stars" },

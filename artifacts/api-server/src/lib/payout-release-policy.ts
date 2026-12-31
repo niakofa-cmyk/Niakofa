@@ -20,9 +20,11 @@
  * (POST /requests/:id/confirm-completion stamps requester_confirmed_at).
  * Slice 2 consumes the decision in routes/requests.ts: completion defers
  * the external Stripe transfer, and confirm-completion triggers it when
- * this policy releases. The 24h auto-release worker for unconfirmed
- * completions is the remaining consumer. Keeping the decision pure means
- * every consumer shares exactly one definition of "releasable".
+ * this policy releases. Slice 3 is the 24h auto-release worker in
+ * lib/scheduler.ts (processPayoutAutoReleases), which scans unconfirmed
+ * completions past the backstop and calls the same release-gated helper.
+ * Keeping the decision pure means every consumer shares exactly one
+ * definition of "releasable".
  */
 
 export const RELEASE_AUTO_AFTER_MS = 24 * 60 * 60 * 1000;

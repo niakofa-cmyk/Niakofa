@@ -4,7 +4,7 @@ import { logger } from "./lib/logger";
 import { getStripeSecretKey, getStripeWebhookSecret } from "./lib/stripe-config";
 import { initWebSocketServer, stopHeartbeat } from "./lib/ws-hub";
 import { attachWarForMarsSocketProxy, rejectDeferredGameSockets } from "./lib/war-for-mars-socket-proxy";
-import { startScheduledPaymentReminder, startPifNudgeWorker, startPledgeDefaultWorker, startCashoutReconciliation, startNet30InvoiceReminderWorker, startCommunityStoryCleanupWorker, startExchangeMaintenanceWorker, startScheduledAccountPurgeWorker } from "./lib/scheduler";
+import { startScheduledPaymentReminder, startPifNudgeWorker, startPledgeDefaultWorker, startCashoutReconciliation, startNet30InvoiceReminderWorker, startCommunityStoryCleanupWorker, startExchangeMaintenanceWorker, startScheduledAccountPurgeWorker, startPayoutAutoReleaseWorker } from "./lib/scheduler";
 import { startPoolStripeReconciliationMonitor } from "./lib/ledger-stripe-drift";
 import {
   isRedisConfigured,
@@ -254,6 +254,8 @@ server.listen(port, async () => {
   startCommunityStoryCleanupWorker(); workerStarted("community-story-cleanup", "Community Story Cleanup", false);
   startExchangeMaintenanceWorker(); workerStarted("exchange-maintenance", "Exchange Maintenance", false);
   startScheduledAccountPurgeWorker(); workerStarted("account-purge", "Scheduled Account Purge", false);
+  // Payout P3 slice 3 — 24h auto-release backstop for unconfirmed completions
+  startPayoutAutoReleaseWorker(); workerStarted("payout-auto-release", "Payout Auto-Release", false);
   startCancellationLifecycleWorker(); workerStarted("cancellation-lifecycle", "Cancellation Lifecycle", false);
   // Recurring requests — fire any due recurring requests every hour
   processRecurringRequests().catch((err: unknown) =>
