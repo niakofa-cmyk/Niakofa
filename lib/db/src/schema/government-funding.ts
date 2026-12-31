@@ -20,7 +20,9 @@ export const governmentBudgetsTable = pgTable("government_budgets", {
     .references(() => governmentSponsorsTable.id, { onDelete: "restrict" }),
   name: text("name").notNull(),
   fiscal_year: text("fiscal_year").notNull(),
-  appropriation_reference: text("appropriation_reference").notNull(),
+  // Required by the API for government sponsors only (migration 0218):
+  // non-government budgets are identified by their name (campaign/purpose).
+  appropriation_reference: text("appropriation_reference"),
   authorized_amount: numeric("authorized_amount", { precision: 12, scale: 2 }).notNull(),
   status: text("status").notNull().default("active"),
   created_by_user_id: integer("created_by_user_id")

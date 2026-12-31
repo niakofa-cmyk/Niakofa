@@ -33,6 +33,7 @@ const MAX_PAYMENT_CENTS = 10_000_000; // $100,000.00 per Stripe receipt
 type ApprovedSponsor = {
   id: number;
   entity_name: string;
+  entity_type: string;
   county: string;
   state: string;
   city: string | null;
@@ -62,6 +63,7 @@ async function approvedSponsorForUser(userId: number): Promise<ApprovedSponsor |
     .select({
       id: governmentSponsorsTable.id,
       entity_name: governmentSponsorsTable.entity_name,
+      entity_type: governmentSponsorsTable.entity_type,
       county: governmentSponsorsTable.county,
       state: governmentSponsorsTable.state,
       city: governmentSponsorsTable.city,
@@ -803,7 +805,14 @@ router.post("/civic/funding/budgets", requireAuth, requireApproved, generalApiLi
   const fiscalYearMatch = fiscalYearInput.match(/^(?:FY\s*)?(\d{4}(?:-\d{2})?)$/i);
   if (!fiscalYearMatch) return res.status(400).json({ error: "Fiscal year must be a year such as 2026 or FY 2026-27." });
   const fiscalYear = `FY ${fiscalYearMatch[1]}`;
-  if (!reference || reference.length > 120) return res.status(400).json({ error: "Appropriation reference is required and must be 120 characters or fewer." });
+  // Appropriation references document public spending authority, so they
+  // stay required for government sponsors. Non-government sponsors (business,
+  // faith, individual) have no appropriation: the budget name is the
+  // campaign/purpose name, and a reference is accepted only as an optional
+  // note (stored as null when absent, migration 0218).
+  const isGovernment = sponsor.entity_type === "government";
+  if (isGovernment && !reference) return res.status(400).json({ error: "Appropriation reference is required for government sponsors and must be 120 characters or fewer." });
+  if (reference.length > 120) return res.status(400).json({ error: "Appropriation reference must be 120 characters or fewer." });
   if (cents == null) return res.status(400).json({ error: "Authorized amount must be a positive amount with no more than two decimal places (up to $100,000,000)." });
 
   try {
@@ -813,7 +822,7 @@ router.post("/civic/funding/budgets", requireAuth, requireApproved, generalApiLi
         government_sponsor_id: sponsor.id,
         name,
         fiscal_year: fiscalYear,
-        appropriation_reference: reference,
+        appropriation_reference: reference || null,
         authorized_amount: dollars(cents),
         created_by_user_id: userId,
       })
