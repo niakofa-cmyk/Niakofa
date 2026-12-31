@@ -55,6 +55,7 @@ import { isCompletedActivityHidden } from "../lib/activity-sharing";
 import { TipWalletBody, isExactCentAmount } from "../lib/money-amounts";
 import { CURRENT_TOS_VERSION } from "../lib/tos-waiver";
 import { evaluateArrivalEvidence } from "../lib/arrival-gate";
+import { evaluatePayoutOnboardingGate } from "../lib/payout-onboarding-gate";
 import { sendReceipt } from "../lib/mailer";
 import { moderatePostText, moderateRequestText, moderationStorage, isHeldRequestModeration } from "../lib/post-moderation";
 import { recordContentModerationEvent } from "../lib/content-moderation-audit";
@@ -1342,7 +1343,7 @@ router.post("/requests/:id/claim", requireAuth, requireApproved, requestClaimLim
   // Emergency requests bypass this check by design (consistent with the
   // rest of the urgency-based bypass pattern used elsewhere in this file).
   const [existingFull] = await db
-    .select({ lat: requestsTable.lat, lng: requestsTable.lng, urgency: requestsTable.urgency, category: requestsTable.category, requester_id: requestsTable.requester_id, helper_id: requestsTable.helper_id, status: requestsTable.status, hub_id: requestsTable.hub_id, moderation_status: requestsTable.moderation_status, moderation_reason: requestsTable.moderation_reason })
+    .select({ lat: requestsTable.lat, lng: requestsTable.lng, urgency: requestsTable.urgency, category: requestsTable.category, requester_id: requestsTable.requester_id, helper_id: requestsTable.helper_id, status: requestsTable.status, hub_id: requestsTable.hub_id, moderation_status: requestsTable.moderation_status, moderation_reason: requestsTable.moderation_reason, payment_type: requestsTable.payment_type, pay_it_forward_amount: requestsTable.pay_it_forward_amount })
     .from(requestsTable)
     .where(eq(requestsTable.id, pParsed.data.id))
     .limit(1);
@@ -1433,6 +1434,37 @@ router.post("/requests/:id/claim", requireAuth, requireApproved, requestClaimLim
         required_tier: "verified",
         current_tier: gate.tier,
         identity_cleared: gate.identity_cleared,
+      });
+    }
+  }
+
+  // Payout P3 (panel item 4): a paid Pay Now ("immediate") request pays its
+  // helper ONLY via a Stripe Connect transfer at completion. Without a
+  // payout-ready account that transfer silently skips and no retry can
+  // recover it, so the helper would work unpaid. Refuse the claim here —
+  // the last point where refusing costs nobody work. Pool-paid
+  // pay_it_forward and goodwill requests are not gated (see
+  // lib/payout-onboarding-gate.ts). The account lookup only runs for paid
+  // immediate requests, so other claims make no extra query.
+  if (existingFull && existingFull.payment_type === "immediate" && (existingFull.pay_it_forward_amount ?? 0) > 0) {
+    const [payoutAcct] = await db
+      .select({ stripe_account_id: stripeAccountsTable.stripe_account_id, payouts_enabled: stripeAccountsTable.payouts_enabled })
+      .from(stripeAccountsTable)
+      .where(eq(stripeAccountsTable.user_id, helperId))
+      .limit(1);
+    const payoutGate = evaluatePayoutOnboardingGate({
+      paymentType: existingFull.payment_type,
+      amount: existingFull.pay_it_forward_amount,
+      stripeAccount: payoutAcct ?? null,
+    });
+    if (!payoutGate.allowed) {
+      return res.status(403).json({
+        error:
+          "This is a paid request, and helpers are paid through their payout account. " +
+          `To claim it, please ${payoutGate.missing} first — you can do that from your Wallet. ` +
+          "Once payouts are set up, you can claim paid requests.",
+        code: "payout_onboarding_required",
+        payout_onboarding_status: payoutGate.status,
       });
     }
   }
