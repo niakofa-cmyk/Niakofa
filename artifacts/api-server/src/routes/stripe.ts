@@ -29,7 +29,8 @@ import { logger } from "../lib/logger";
 import { getStripeSecretKey, getStripeWebhookSecret } from "../lib/stripe-config";
 import { paymentLimiter } from "../middlewares/rate-limit";
 import { reversePoolContributionOnRefund } from "../lib/pool-contribution-refund";
-import { applyChargeDisputeCreated, applyChargeDisputeClosed } from "../lib/stripe-charge-dispute";
+import { applyChargeDisputeCreated, applyChargeDisputeClosed, disputeHoldFromPool } from "../lib/stripe-charge-dispute";
+import { applyPoolContributionDisputeCreated, applyPoolContributionDisputeClosed } from "../lib/pool-contribution-dispute";
 import { z } from "zod";
 import { executeHelperPayout } from "../lib/payout-service";
 import { releaseHeldPayout } from "../lib/held-payout";
@@ -1145,7 +1146,16 @@ router.post("/stripe/webhook", async (req, res) => {
             existing.helper_id &&
             (existing.payment_type === "pay_it_forward" || existing.payment_type === "tip")
           ) {
-            const fronted = await wasRequestFronted(existing.request_id);
+            // Only a Pay It Forward repayment on a pool-fronted request
+            // replenished the pool; tips ALWAYS credit the helper wallet
+            // on Stripe success, even on fronted requests — a tip refund
+            // must never debit the pool (same rule as PR #121 disputes).
+            const fronted = disputeHoldFromPool(
+              existing.payment_type,
+              existing.payment_type === "pay_it_forward"
+                ? await wasRequestFronted(existing.request_id)
+                : false,
+            );
             if (!fronted) {
               // Do not cap at zero: if this credit was already cashed out, the
               // negative wallet is an explicit refund debt. wallet/cashout
@@ -1283,16 +1293,32 @@ router.post("/stripe/webhook", async (req, res) => {
         const chargeId = typeof dispute.charge === "string"
           ? dispute.charge
           : dispute.charge?.id ?? "";
-        const disputeResult = await applyChargeDisputeCreated({
+        let disputeResult = await applyChargeDisputeCreated({
           stripePaymentIntentId: piId,
           stripeChargeId: chargeId,
           disputeId: dispute.id,
           disputeAmountCents: Math.max(0, Number(dispute.amount) || 0),
         });
         if (!disputeResult.matched) {
+          // Pool contributions have no payment_transactions row; they are
+          // recorded in community_pool_financial_events. Hold the disputed
+          // net out of the pool ledger instead of dropping the dispute.
+          const poolDispute = await applyPoolContributionDisputeCreated({
+            stripePaymentIntentId: piId,
+            stripeChargeId: chargeId,
+            disputeId: dispute.id,
+            disputeAmountCents: Math.max(0, Number(dispute.amount) || 0),
+          });
+          disputeResult = poolDispute;
+          if (poolDispute.applied) {
+            const balance = await getPoolBalance();
+            broadcast({ type: "pool_updated", payload: { balance } });
+          }
+        }
+        if (!disputeResult.matched) {
           logger.warn(
             { pi: piId, dispute_id: dispute.id },
-            "charge.dispute: no matching payment transaction — dispute not applied (may be a pool contribution or external charge)",
+            "charge.dispute: no matching payment transaction or pool contribution — dispute not applied (external charge)",
           );
         } else if (disputeResult.applied) {
           broadcast({
@@ -1314,13 +1340,27 @@ router.post("/stripe/webhook", async (req, res) => {
         const chargeId = typeof dispute.charge === "string"
           ? dispute.charge
           : dispute.charge?.id ?? "";
-        const disputeResult = await applyChargeDisputeClosed({
+        let disputeResult = await applyChargeDisputeClosed({
           stripePaymentIntentId: piId,
           stripeChargeId: chargeId,
           disputeId: dispute.id,
           disputeAmountCents: Math.max(0, Number(dispute.amount) || 0),
           status: dispute.status ?? "",
         });
+        if (!disputeResult.matched) {
+          const poolDispute = await applyPoolContributionDisputeClosed({
+            stripePaymentIntentId: piId,
+            stripeChargeId: chargeId,
+            disputeId: dispute.id,
+            disputeAmountCents: Math.max(0, Number(dispute.amount) || 0),
+            status: dispute.status ?? "",
+          });
+          disputeResult = poolDispute;
+          if (poolDispute.applied) {
+            const balance = await getPoolBalance();
+            broadcast({ type: "pool_updated", payload: { balance } });
+          }
+        }
         if (disputeResult.applied) {
           broadcast({
             type: "payment_dispute_closed",
