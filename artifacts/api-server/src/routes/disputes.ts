@@ -48,13 +48,18 @@ router.post(
       reason:       z.string().min(10).max(500),
       details:      z.string().max(2000).optional(),
       against_user: z.number().int().positive().optional(),
+      // Optional contested amount: when given, the payout release holds
+      // only this portion and the undisputed remainder can still pay
+      // out. Omitted = the full amount stays held while the dispute is
+      // open (conservative default).
+      disputed_amount: z.number().positive().max(100000).optional(),
     });
     const parsed = bodySchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: "Invalid body", issues: parsed.error.issues });
 
     // Validate the request exists and involves this user
     const [helpRequest] = await db
-      .select({ id: requestsTable.id, status: requestsTable.status, requester_id: requestsTable.requester_id, helper_id: requestsTable.helper_id })
+      .select({ id: requestsTable.id, status: requestsTable.status, requester_id: requestsTable.requester_id, helper_id: requestsTable.helper_id, pay_it_forward_amount: requestsTable.pay_it_forward_amount })
       .from(requestsTable)
       .where(eq(requestsTable.id, requestId))
       .limit(1);
@@ -80,6 +85,15 @@ router.post(
       return res.status(400).json({ error: "This request has not been accepted yet — disputes apply to in-progress or completed requests" });
     }
 
+    // A quantified dispute cannot contest more than the request pays.
+    if (
+      parsed.data.disputed_amount != null &&
+      (helpRequest.pay_it_forward_amount == null ||
+        parsed.data.disputed_amount > helpRequest.pay_it_forward_amount)
+    ) {
+      return res.status(400).json({ error: "Disputed amount exceeds the amount this request pays." });
+    }
+
     // Insert — the unique index prevents a second active dispute from the same user
     try {
       const [dispute] = await db
@@ -90,6 +104,7 @@ router.post(
           against_user: parties.againstUser ?? undefined,
           reason:       parsed.data.reason,
           details:      parsed.data.details ?? null,
+          disputed_amount: parsed.data.disputed_amount ?? null,
           status:       "open",
         })
         .returning();
@@ -278,6 +293,26 @@ router.patch(
       }).catch((err) => {
         logger.warn({ err, dispute_id: disputeId, opened_by: existing.opened_by }, "dispute: push notification failed (best-effort)");
       });
+
+      // Closing the dispute can unblock (the rest of) the payout: with
+      // amount-level splitting the previously contested portion becomes
+      // releasable under the normal policy. Re-evaluate through the
+      // same release-gated helper every other trigger uses; it is
+      // tranche-aware and idempotent, so this never double-pays.
+      // Dynamic import avoids a routes<->routes module cycle.
+      try {
+        const [request] = await db
+          .select()
+          .from(requestsTable)
+          .where(eq(requestsTable.id, existing.request_id))
+          .limit(1);
+        if (request && request.status === "completed") {
+          const { releaseImmediatePayoutIfReleasable } = await import("./requests.js");
+          await releaseImmediatePayoutIfReleasable(request);
+        }
+      } catch (err) {
+        logger.warn({ err, dispute_id: disputeId, request_id: existing.request_id }, "dispute: payout release re-evaluation failed (best-effort)");
+      }
     }
 
     return res.json({ dispute: updated });

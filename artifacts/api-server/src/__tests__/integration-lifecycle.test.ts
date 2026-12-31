@@ -81,6 +81,7 @@ jest.unstable_mockModule("@workspace/db", () => {
     userSettingsTable: { id: "id", user_id: "user_id", max_travel_miles: "max_travel_miles" },
     transactionsTable: { id: "id", user_id: "user_id", request_id: "request_id", type: "type", amount: "amount", description: "description" },
     stripeAccountsTable: { id: "id", user_id: "user_id", payouts_enabled: "payouts_enabled", stripe_account_id: "stripe_account_id" },
+    payoutOperationsTable: { id: "id", request_id: "request_id", helper_id: "helper_id", amount_cents: "amount_cents", state: "state", operation_key: "operation_key" },
     paymentTransactionsTable: { id: "id", request_id: "request_id", helper_id: "helper_id", requester_id: "requester_id", amount: "amount", state: "state", payment_type: "payment_type", stripe_transfer_id: "stripe_transfer_id", notes: "notes" },
     governmentRequestFundingTable: { id: "id", request_id: "request_id", status: "status", amount: "amount" },
     ratingsTable: { id: "id", request_id: "request_id", rater_id: "rater_id", ratee_id: "ratee_id", stars: "stars", review: "review", role: "role" },

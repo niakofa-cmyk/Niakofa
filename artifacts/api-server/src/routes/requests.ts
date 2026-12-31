@@ -5,7 +5,7 @@ import { requireAuth, requireApproved } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/authz";
 import { isActiveApprovedAdmin } from "../lib/admin-standing";
 import { logHandledFailure } from "../lib/handled-failure";
-import { db, requestsTable, usersTable, transactionsTable, stripeAccountsTable, disputesTable, paymentTransactionsTable, governmentRequestFundingTable, requestHelpersTable, userSettingsTable, businessesTable, businessMembersTable, systemSettingsTable, communityPoolLedgerTable, ratingsTable, hubCommunityLeadersTable, chatMessagesTable, reportsTable } from "@workspace/db";
+import { db, requestsTable, usersTable, transactionsTable, stripeAccountsTable, disputesTable, payoutOperationsTable, paymentTransactionsTable, governmentRequestFundingTable, requestHelpersTable, userSettingsTable, businessesTable, businessMembersTable, systemSettingsTable, communityPoolLedgerTable, ratingsTable, hubCommunityLeadersTable, chatMessagesTable, reportsTable } from "@workspace/db";
 import { scheduledPaymentsTable, mediaAssetsTable, requestMessageAttachmentsTable } from "@workspace/db/schema";
 import { eq, and, isNull, sql, inArray, desc, or, isNotNull } from "drizzle-orm";
 import {
@@ -2139,23 +2139,37 @@ router.post("/requests/:id/cancel", requireAuth, async (req, res) => {
 // Internal pool/wallet ledger credits at completion are unchanged: they
 // are reversible ledger entries (dispute clawbacks already exist); only
 // the external Stripe transfer is release-gated.
-async function hasOpenDispute(requestId: number): Promise<boolean> {
-  const [row] = await db.select({ id: disputesTable.id }).from(disputesTable)
-    .where(and(eq(disputesTable.request_id, requestId), eq(disputesTable.status, "open")))
-    .limit(1);
-  return !!row;
+/**
+ * Open-dispute hold summary for the release policy (amount-level
+ * splitting): an open dispute that did not quantify an amount holds the
+ * FULL payout (disputeOpen); quantified open disputes hold only the sum
+ * of their contested amounts, and the undisputed remainder can release.
+ */
+async function getOpenDisputeHold(requestId: number): Promise<{ disputeOpen: boolean; disputedAmount: number }> {
+  const rows = await db.select({ disputed_amount: disputesTable.disputed_amount }).from(disputesTable)
+    .where(and(eq(disputesTable.request_id, requestId), eq(disputesTable.status, "open")));
+  let disputedAmount = 0;
+  for (const row of rows) {
+    if (row.disputed_amount == null) return { disputeOpen: true, disputedAmount: 0 };
+    disputedAmount += row.disputed_amount;
+  }
+  return { disputeOpen: false, disputedAmount };
 }
 
-async function attemptImmediateStripePayout(request: typeof requestsTable.$inferSelect): Promise<void> {
+async function attemptImmediateStripePayout(
+  request: typeof requestsTable.$inferSelect,
+  override?: { amountDollars: number; operationKey: string },
+): Promise<void> {
   const helperId = request.helper_id;
   if (helperId == null) return;
+  const payoutAmount = override?.amountDollars ?? request.pay_it_forward_amount;
   // ── Real Stripe payout for immediate-pay completed requests ───────────────
   // Only fires when: payment_type === "immediate", amount > 0, Stripe configured,
   // and helper has a Connect account with payouts enabled.
   if (
     request.payment_type === "immediate" &&
-    request.pay_it_forward_amount &&
-    request.pay_it_forward_amount > 0 &&
+    payoutAmount &&
+    payoutAmount > 0 &&
     _stripe
   ) {
     let stripeAcct: typeof stripeAccountsTable.$inferSelect | undefined;
@@ -2171,7 +2185,7 @@ async function attemptImmediateStripePayout(request: typeof requestsTable.$infer
       } else if (!stripeAcct.payouts_enabled) {
         logger.info({ helper_id: helperId, request_id: request.id }, "Payouts disabled for helper account");
       } else if (stripeAcct.stripe_account_id) {
-        const amountCents = Math.round(request.pay_it_forward_amount * 100);
+        const amountCents = Math.round(payoutAmount * 100);
         const platformFeeCents = 0; // Helpers keep 100% of accepted compensation; any platform fee is requester-side
 
         logger.info({ 
@@ -2190,6 +2204,7 @@ async function attemptImmediateStripePayout(request: typeof requestsTable.$infer
           platform_fee_cents: platformFeeCents,
           stripe_account_id: stripeAcct.stripe_account_id,
           request_title: request.title,
+          ...(override ? { operation_key: override.operationKey } : {}),
         }, 1, _stripe);
 
         logger.info({ 
@@ -2219,7 +2234,7 @@ async function attemptImmediateStripePayout(request: typeof requestsTable.$infer
       
       // Enqueue for exponential-backoff retry via BullMQ (up to 5 attempts)
       if (stripeAcct?.stripe_account_id) {
-        const amountCents = Math.round((request.pay_it_forward_amount ?? 0) * 100);
+        const amountCents = Math.round((payoutAmount ?? 0) * 100);
         const platformFeeCents = 0;
         enqueuePayoutRetry({
           request_id:         request.id,
@@ -2229,6 +2244,7 @@ async function attemptImmediateStripePayout(request: typeof requestsTable.$infer
           platform_fee_cents: platformFeeCents,
           stripe_account_id:  stripeAcct.stripe_account_id,
           request_title:      request.title,
+          ...(override ? { operation_key: override.operationKey } : {}),
         }).catch((err) => {
           logger.error({ err, request_id: request.id }, "Failed to enqueue payout retry");
         });
@@ -2240,18 +2256,61 @@ async function attemptImmediateStripePayout(request: typeof requestsTable.$infer
 
 export async function releaseImmediatePayoutIfReleasable(request: typeof requestsTable.$inferSelect): Promise<void> {
   if (request.payment_type !== "immediate" || !(request.pay_it_forward_amount && request.pay_it_forward_amount > 0)) return;
+  const hold = await getOpenDisputeHold(request.id);
   const evaluation = evaluatePayoutRelease({
     completedAt: request.completed_at,
     requesterConfirmedAt: request.requester_confirmed_at,
     arrivalEvidenceStatus: request.arrival_evidence_status,
     amount: request.pay_it_forward_amount,
-    disputeOpen: await hasOpenDispute(request.id),
+    disputeOpen: hold.disputeOpen,
+    disputedAmount: hold.disputedAmount,
   });
   if (!evaluation.releasable) {
     logger.info({ request_id: request.id, helper_id: request.helper_id, decision: evaluation.decision }, "Stripe payout deferred by release policy");
     return;
   }
-  await attemptImmediateStripePayout(request);
+
+  const fullCents = Math.round(request.pay_it_forward_amount * 100);
+  const targetCents = Math.round(evaluation.releasable_amount * 100);
+  if (request.helper_id == null) return;
+  const operations = await db
+    .select({ amount_cents: payoutOperationsTable.amount_cents, state: payoutOperationsTable.state, operation_key: payoutOperationsTable.operation_key })
+    .from(payoutOperationsTable)
+    .where(and(
+      eq(payoutOperationsTable.request_id, request.id),
+      eq(payoutOperationsTable.helper_id, request.helper_id),
+    ));
+  const hasTranche = operations.some((op) => op.operation_key.includes("-tranche-"));
+  if (targetCents >= fullCents && !hasTranche) {
+    // Full release and no tranche was ever paid: the original
+    // single-transfer path, unchanged (idempotent on its default key,
+    // including when the full payout already completed before any
+    // dispute was filed).
+    await attemptImmediateStripePayout(request);
+    return;
+  }
+
+  // Tranche release (dispute-split, or topping up after one): transfer
+  // only the releasable target minus what earlier tranches already
+  // completed. Each tranche carries its own payout_operations key
+  // keyed by the releasable target, so a later release (dispute closed,
+  // remainder now releasable) tops up exactly the difference and a
+  // repeat evaluation is idempotent.
+  const alreadyPaidCents = operations
+    .filter((op) => op.state === "completed")
+    .reduce((sum, op) => sum + op.amount_cents, 0);
+  if (operations.some((op) => op.state === "claimed")) {
+    // A tranche transfer is in flight; wait for it to settle rather
+    // than risk a second transfer racing it.
+    logger.info({ request_id: request.id, helper_id: request.helper_id, decision: evaluation.decision }, "Stripe payout tranche deferred — earlier tranche still in flight");
+    return;
+  }
+  const trancheCents = targetCents - alreadyPaidCents;
+  if (trancheCents <= 0) return;
+  await attemptImmediateStripePayout(request, {
+    amountDollars: trancheCents / 100,
+    operationKey: `payout-${request.id}-${request.helper_id}-tranche-${targetCents}`,
+  });
 }
 
 router.post("/requests/:id/complete", requireAuth, requireApproved, async (req, res) => {
