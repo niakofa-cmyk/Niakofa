@@ -182,6 +182,17 @@ describe("release-policy wiring in routes/requests.ts (P3 slice 2)", () => {
     expect(gate).toContain("evaluatePayoutRelease(");
   });
 
+  it("the dispute hold counts under_review disputes as active, not just open", () => {
+    const hold = src.slice(src.indexOf("async function getOpenDisputeHold"), src.indexOf("async function attemptImmediateStripePayout"));
+    // The hold must use the shared active-status set (open + under_review,
+    // also used by the wallet cashout hold) — an eq(status, "open")-only
+    // query let auto-release pay out during admin dispute review.
+    expect(hold).toContain("ACTIVE_DISPUTE_STATUSES");
+    expect(hold).toContain("inArray(disputesTable.status");
+    expect(hold).not.toContain('eq(disputesTable.status, "open")');
+    expect(src).toContain('from "../lib/dispute-cashout-hold"');
+  });
+
   it("amount-level splitting transfers only the undisputed tranche, idempotently", () => {
     const gate = src.slice(src.indexOf("async function releaseImmediatePayoutIfReleasable"), src.indexOf('"/requests/:id/complete"'));
     expect(gate).toContain("payoutOperationsTable");

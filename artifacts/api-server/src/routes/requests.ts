@@ -57,6 +57,7 @@ import { CURRENT_TOS_VERSION } from "../lib/tos-waiver";
 import { evaluateArrivalEvidence } from "../lib/arrival-gate";
 import { evaluatePayoutOnboardingGate } from "../lib/payout-onboarding-gate";
 import { evaluatePayoutRelease } from "../lib/payout-release-policy";
+import { ACTIVE_DISPUTE_STATUSES } from "../lib/dispute-cashout-hold";
 import { sendReceipt } from "../lib/mailer";
 import { moderatePostText, moderateRequestText, moderationStorage, isHeldRequestModeration } from "../lib/post-moderation";
 import { recordContentModerationEvent } from "../lib/content-moderation-audit";
@@ -2140,14 +2141,18 @@ router.post("/requests/:id/cancel", requireAuth, async (req, res) => {
 // are reversible ledger entries (dispute clawbacks already exist); only
 // the external Stripe transfer is release-gated.
 /**
- * Open-dispute hold summary for the release policy (amount-level
- * splitting): an open dispute that did not quantify an amount holds the
- * FULL payout (disputeOpen); quantified open disputes hold only the sum
- * of their contested amounts, and the undisputed remainder can release.
+ * Active-dispute hold summary for the release policy (amount-level
+ * splitting): an active dispute (status "open" OR "under_review" —
+ * ACTIVE_DISPUTE_STATUSES, the same set the wallet cashout hold uses)
+ * that did not quantify an amount holds the FULL payout (disputeOpen);
+ * quantified active disputes hold only the sum of their contested
+ * amounts, and the undisputed remainder can release. Counting only
+ * "open" let the 24h auto-release worker pay out while an admin had a
+ * dispute under review.
  */
 async function getOpenDisputeHold(requestId: number): Promise<{ disputeOpen: boolean; disputedAmount: number }> {
   const rows = await db.select({ disputed_amount: disputesTable.disputed_amount }).from(disputesTable)
-    .where(and(eq(disputesTable.request_id, requestId), eq(disputesTable.status, "open")));
+    .where(and(eq(disputesTable.request_id, requestId), inArray(disputesTable.status, [...ACTIVE_DISPUTE_STATUSES])));
   let disputedAmount = 0;
   for (const row of rows) {
     if (row.disputed_amount == null) return { disputeOpen: true, disputedAmount: 0 };
