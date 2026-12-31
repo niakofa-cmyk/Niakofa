@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import {
-  LocateFixed, Layers, Car, MapPinPlus, Plus, Minus, Sparkles,
+  LocateFixed, Layers, Car, MapPinPlus, Compass, Sparkles,
 } from "lucide-react";
 import { useAnimationPreference, useOsReducedMotion } from "@/hooks/useAnimationPreference";
 import { useAppContext } from "@/lib/AppContext";
@@ -14,14 +14,18 @@ import { Z_CONTROLS } from "@/lib/zLayers";
 /**
  * MapControlsPanel — the map screen's floating chrome:
  *
- *   • A vertical stack of round icon buttons, bottom-RIGHT — orientation
- *     (heading-up/north-up, icon-only), recenter-on-me, and optional +/−
- *     zoom buttons for users who prefer tapping over pinch gestures.
+ *   • A minimal vertical stack, bottom-RIGHT (map declutter step 3,
+ *     2026-12-31): a compass that appears ONLY while the map is rotated
+ *     away from north (tap resets north) above recenter-on-me. The
+ *     orientation cycle and the +/− zoom buttons that used to live in
+ *     this stack were decluttered out — orientation moved into the
+ *     settings Drawer below; zoom is pinch (and mouse wheel) only.
  *
- *   • A settings Drawer (filters + layers + legend) opened externally via
- *     AppContext.mapSettingsOpen. The Sankofa bird menu in BottomNav is the
- *     sole trigger — there is no left-corner settings button. This keeps the
- *     entire left side of the map free for the bird button that owns it.
+ *   • A settings Drawer (filters + layers + search radius + orientation
+ *     + legend) opened externally via AppContext.mapSettingsOpen. The
+ *     Sankofa bird menu in BottomNav is the sole trigger — there is no
+ *     left-corner settings button. This keeps the entire left side of
+ *     the map free for the bird button that owns it.
  *
  * Renders at Z_CONTROLS, above BestMatchCard (Z_CARD) and BottomSheet
  * (Z_SHEET). All filter/layer/orientation/zoom state still lives in map.tsx
@@ -97,15 +101,21 @@ interface MapControlsPanelProps {
   controlsRecede?: boolean;
   /** Count of open emergency requests that exist in the unfiltered set but
    *  are excluded from the map by the active category/urgency filter. A
-   *  filtered-out emergency pin is otherwise a silent gap — the stats pill
-   *  still counts it, but nothing tells the helper an active filter is the
-   *  reason they can't see it. Surfaced as a nudge in the settings sheet
-   *  and a stronger (destructive, pulsing) badge on the trigger button. */
+   *  filtered-out emergency pin is otherwise a silent gap — the counts
+   *  still include it, but nothing tells the helper an active filter is
+   *  the reason they can't see it. Surfaced as a nudge in the settings
+   *  sheet and a stronger (destructive, pulsing) badge on the trigger. */
   hiddenEmergencyCount?: number;
-  /** Zoom in one level — classic +/- buttons for users who can't pinch-zoom */
-  onZoomIn?: () => void;
-  /** Zoom out one level */
-  onZoomOut?: () => void;
+  /** Current search radius in miles (Settings value or session override). */
+  radiusMiles: number;
+  /** Session-only radius override — the drawer's radius selector replaced
+   *  the floating legend card in declutter step 3. */
+  onRadiusChange: (miles: number) => void;
+  /** Current map bearing in degrees; the right-stack compass renders only
+   *  while this is meaningfully non-zero (map rotated away from north). */
+  mapBearing: number;
+  /** Reset the map to north-up (also returns orientation mode to north-up). */
+  onResetNorth: () => void;
 }
 
 export function MapControlsPanel({
@@ -125,8 +135,10 @@ export function MapControlsPanel({
   onRequestHere,
   controlsRecede = false,
   hiddenEmergencyCount = 0,
-  onZoomIn,
-  onZoomOut,
+  radiusMiles,
+  onRadiusChange,
+  mapBearing,
+  onResetNorth,
 }: MapControlsPanelProps) {
   const { mapSettingsOpen, setMapSettingsOpen } = useAppContext();
   const { categoryFilter, onCategoryFilterChange, urgencyFilter, onUrgencyFilterChange,
@@ -193,13 +205,13 @@ export function MapControlsPanel({
         </div>
       )}
 
-      {/* Orientation / recenter / zoom — right-edge vertical stack.
-          Orientation is icon-only (no text label) so it reads as one visual
-          family with recenter and zoom buttons. Same recede treatment as the
-          settings button. Groups:
-            • orientation + recenter (navigation controls) — gap-2.5
-            • zoom pill (separate concern) — separated by gap-3.5 from above
-          Each button is w-12 h-12 to match the settings button on the left. */}
+      {/* Right-edge stack (declutter step 3): compass + recenter only.
+          The compass renders ONLY while the map is rotated away from
+          north (|bearing| > 1°) and tapping it resets north; at rest the
+          stack is just the recenter button. The orientation cycle moved
+          into the settings drawer and the +/− zoom pill was removed
+          (pinch / wheel zoom remain). Same recede treatment as the
+          settings button. Buttons are w-12 h-12 to match it. */}
       <div
         className={`absolute right-3 flex flex-col gap-2.5 transition-all duration-200 ${
           controlsRecede ? "opacity-0 translate-x-16 pointer-events-none" : "opacity-100 translate-x-0"
@@ -207,54 +219,35 @@ export function MapControlsPanel({
         style={{ bottom: PERCH_BOTTOM, zIndex: Z_CONTROLS }}
         aria-hidden={controlsRecede}
       >
-        {/* Navigation group: orientation lock + recenter */}
-        <div className="flex flex-col gap-2.5">
-          <OrientationToggle mode={orientMode} onToggle={onToggleOrientation} iconOnly />
-
+        {Math.abs(((mapBearing % 360) + 360) % 360) > 1 && Math.abs(((mapBearing % 360) + 360) % 360) < 359 && (
           <button
-            onClick={onRecenter}
-            disabled={!recenterEnabled}
+            onClick={onResetNorth}
             tabIndex={controlsRecede ? -1 : 0}
             style={{ touchAction: "manipulation" }}
-            className={`w-12 h-12 flex items-center justify-center rounded-full shadow-lg transition-all shrink-0 ${
-              !recenterEnabled
-                ? "bg-card/60 text-muted-foreground/40 cursor-not-allowed border border-border/40"
-                : isOffCenter
-                ? "bg-primary text-background border border-primary/60 shadow-[0_0_12px_rgba(0,212,255,0.3)] active:scale-95"
-                : "bg-card/95 text-muted-foreground border border-border backdrop-blur-md active:scale-95"
-            }`}
-            aria-label="Recenter on my location"
+            className="w-12 h-12 flex items-center justify-center rounded-full shadow-lg bg-card/95 text-foreground border border-border backdrop-blur-md active:scale-95 transition-transform shrink-0"
+            aria-label="Reset north"
+            title="Reset north"
           >
-            <LocateFixed className="w-5 h-5" />
+            <Compass className="w-5 h-5" style={{ transform: `rotate(${-mapBearing}deg)` }} />
           </button>
-        </div>
-
-        {/* Zoom group: +/- pill — classic tap zoom for users who prefer it
-            over pinch gestures, and for accessibility. Separated from the
-            navigation group above so the two concerns are visually distinct.
-            Only rendered when handlers are wired. */}
-        {(onZoomIn || onZoomOut) && (
-          <div className="flex flex-col mt-1 rounded-2xl overflow-hidden shadow-lg border border-border/80 backdrop-blur-md">
-            <button
-              onClick={onZoomIn}
-              tabIndex={controlsRecede ? -1 : 0}
-              style={{ touchAction: "manipulation" }}
-              className="w-12 h-12 flex items-center justify-center bg-card/95 text-foreground active:bg-muted/80 transition-colors border-b border-border/80"
-              aria-label="Zoom in"
-            >
-              <Plus className="w-[18px] h-[18px]" />
-            </button>
-            <button
-              onClick={onZoomOut}
-              tabIndex={controlsRecede ? -1 : 0}
-              style={{ touchAction: "manipulation" }}
-              className="w-12 h-12 flex items-center justify-center bg-card/95 text-foreground active:bg-muted/80 transition-colors"
-              aria-label="Zoom out"
-            >
-              <Minus className="w-[18px] h-[18px]" />
-            </button>
-          </div>
         )}
+
+        <button
+          onClick={onRecenter}
+          disabled={!recenterEnabled}
+          tabIndex={controlsRecede ? -1 : 0}
+          style={{ touchAction: "manipulation" }}
+          className={`w-12 h-12 flex items-center justify-center rounded-full shadow-lg transition-all shrink-0 ${
+            !recenterEnabled
+              ? "bg-card/60 text-muted-foreground/40 cursor-not-allowed border border-border/40"
+              : isOffCenter
+              ? "bg-primary text-background border border-primary/60 shadow-[0_0_12px_rgba(0,212,255,0.3)] active:scale-95"
+              : "bg-card/95 text-muted-foreground border border-border backdrop-blur-md active:scale-95"
+          }`}
+          aria-label="Recenter on my location"
+        >
+          <LocateFixed className="w-5 h-5" />
+        </button>
       </div>
 
       {/* Map settings sheet — merges the old separate Filters and Layers
@@ -373,6 +366,29 @@ export function MapControlsPanel({
                   </span>
                 </button>
               </div>
+            </div>
+
+            {/* Search radius — moved here from the floating legend card
+                deleted in declutter step 3. Session-only override; the
+                Settings value applies again next visit. The "approximate
+                areas only" privacy note travels with it: pins never show
+                exact addresses. */}
+            <div className="border-t border-border pt-3">
+              <p className="text-[9px] font-black uppercase tracking-wider text-muted-foreground mb-1.5">Search radius</p>
+              <div className="flex gap-1" role="group" aria-label="Search radius in miles">
+                {[5, 15, 25, 50].map(mi => (
+                  <button key={mi} type="button" aria-pressed={radiusMiles === mi} onClick={() => onRadiusChange(mi)} className={`min-h-11 min-w-11 px-2 rounded-xl text-xs font-bold ${radiusMiles === mi ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"}`}>{mi} mi</button>
+                ))}
+              </div>
+              <p className="text-[10px] text-muted-foreground mt-1.5 leading-snug">Approximate areas only — pins never show exact addresses.</p>
+            </div>
+
+            {/* Orientation — the three-mode cycle that used to sit in the
+                right-edge stack; declutter step 3 moved it here so the
+                stack carries only compass + recenter. */}
+            <div className="border-t border-border pt-3">
+              <p className="text-[9px] font-black uppercase tracking-wider text-muted-foreground mb-1.5">Orientation</p>
+              <OrientationToggle mode={orientMode} onToggle={onToggleOrientation} />
             </div>
 
             <div className="border-t border-border pt-2 pb-2">

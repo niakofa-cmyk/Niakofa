@@ -5,7 +5,6 @@ import { useLocation } from "wouter";
 import Map, { AttributionControl, Marker, Source, Layer } from "react-map-gl/mapbox";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { useAppContext } from "@/lib/AppContext";
-import { safeStorage } from "@/lib/safeStorage";
 import { getIpLocation, detectMapLanguage, localizeMapLabels } from "@/lib/locale-utils";
 import {
   useGetNearbyRequests, useGetOnlineHelpers, useClaimRequest,
@@ -37,14 +36,13 @@ import { CivicResourceMarker } from "@/components/CivicResourceMarker";
 import { BestMatchCard } from "@/components/BestMatchCard";
 import { lineStringToFeatureCollection, type MapGeoJSONFeatureCollection } from "@/lib/map-geojson";
 import {
-  MapPin, Wifi, WifiOff, Users, Activity, AlertTriangle,
-  Navigation2, LocateFixed, Plus, Compass,
-  Search, X as XIcon, Loader2, Building2, Landmark,
+  MapPin, AlertTriangle,
+  LocateFixed, Plus, Compass,
+  Search, X as XIcon, Loader2,
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { useWebSocket } from "@/lib/useWebSocket";
 import { k, useBasics } from "@/lib/basics";
-import { wsIsConnected } from "@/lib/wsClient";
 import { useTerrain } from "@/hooks/useTerrain";
 import { useFusedHeading } from "@/hooks/useFusedHeading";
 import { usePositionHeading } from "@/hooks/usePositionHeading";
@@ -52,7 +50,6 @@ import { useHeadingWithHold } from "@/hooks/useHeadingWithHold";
 import { useMapOrientation } from "@/hooks/useMapOrientation";
 import { useTweenedPosition } from "@/hooks/useTweenedPosition";
 import { usePulse } from "@/hooks/usePulse";
-import { LastUpdated } from "@/components/LastUpdated";
 import { RequestListView } from "@/components/RequestListView";
 import { MapControlsPanel } from "@/components/MapControlsPanel";
 import { MapAnimNudge } from "@/components/MapAnimNudge";
@@ -109,42 +106,6 @@ const CLUSTER_MAX_ZOOM = 12;
 // place.  request-active.tsx uses the same exports.
 
 
-// Compact chip used inside the collapsed live-stats pill — icon + bare
-// number, no visible label (the pill is meant to be glanced at, not read).
-// `label` still lands as a native title tooltip on desktop/long-press, and
-// backs an sr-only span, so a first-time helper isn't left guessing what
-// each icon means with zero onboarding — without adding permanent visual
-// clutter to the collapsed state.
-function StatCompact({ icon, value, colorClass, pulse = false, label }: {
-  icon: React.ReactNode; value: number; colorClass: string; pulse?: boolean; label: string;
-}) {
-  return (
-    <span
-      title={label}
-      className={`flex items-center gap-1 text-[10px] font-bold tabular-nums ${colorClass} ${pulse ? "animate-pulse" : ""}`}
-    >
-      {icon}
-      {value}
-      <span className="sr-only">{label}</span>
-    </span>
-  );
-}
-
-// Full row used inside the expanded live-stats card — icon + number + label,
-// each in its own rounded pill. Shares the same icon/value pairing as
-// StatCompact above so the collapsed and expanded views can't drift apart
-// (e.g. one showing helpers and the other showing requests by mistake).
-function StatRow({ icon, label, colorClass, bgClass, pulse = false }: {
-  icon: React.ReactNode; label: string; colorClass: string; bgClass: string; pulse?: boolean;
-}) {
-  return (
-    <div className={`flex items-center gap-1.5 backdrop-blur-md border px-2.5 py-1.5 rounded-full shadow-lg ${bgClass} ${pulse ? "animate-pulse" : ""}`}>
-      {icon}
-      <span className={`text-[10px] font-bold tabular-nums ${colorClass}`}>{label}</span>
-    </div>
-  );
-}
-
 function pickBestMatch(requests: HelpRequest[]): HelpRequest | null {
   if (requests.length === 0) return null;
   const urgencyScore: Record<string, number> = { emergency: 100, high: 50, medium: 20, low: 5 };
@@ -169,31 +130,6 @@ export default function MapScreen() {
   const [mapError, setMapError] = useState<string | null>(() =>
     !MAPBOX_TOKEN ? "Mapbox token not supplied" : null
   );
-  const [wsConnected, setWsConnected] = useState(() => wsIsConnected());
-  // Live-stats overlay — collapsed by default to a single compact pill
-  // (connection dot + open-request count + emergency flag, the numbers a
-  // helper actually glances at first). Tapping expands it into the full
-  // breakdown (helper count, en-route, freshness/refresh). Previously this
-  // was up to 5 separately-stacked pills shown at all times, and tapping
-  // hid the whole stack with no way to bring it back short of reloading —
-  // collapse/expand replaces that dead end.
-  const [statsExpanded, setStatsExpanded] = useState(false);
-  // First-time onboarding for the collapsed stats pill: it's icon+number
-  // only by design (a glance, not a read), which means a first-time helper
-  // has zero context for what each icon means. Auto-open the full breakdown
-  // once per device on first visit, then let it self-collapse after a few
-  // seconds — no separate tooltip UI to build/maintain, and it reuses the
-  // exact same expanded card a returning user gets by tapping.
-  useEffect(() => {
-    let seen = true;
-    seen = safeStorage.local.getItem("niakofa_stats_pill_seen") === "1";
-    if (seen) return;
-    setStatsExpanded(true);
-    const timer = setTimeout(() => setStatsExpanded(false), 4500);
-    safeStorage.local.setItem("niakofa_stats_pill_seen", "1");
-    return () => clearTimeout(timer);
-     
-  }, []);
   const [bestMatchDismissed, setBestMatchDismissed] = useState<number | null>(null);
 
   // ── SankofaBird micro-reaction state ─────────────────────────────────────
@@ -317,6 +253,10 @@ export default function MapScreen() {
   }, []);
   // mapZoom drives the cluster / individual-marker toggle
   const [mapZoom, setMapZoom] = useState(() => myLocation ? 13.5 : 2);
+  // Current map bearing (degrees). Drives the decluttered right stack's
+  // compass, which only appears while the map is rotated away from north
+  // (map build step 3). Synced on move/rotate end in handleMapLoad.
+  const [mapBearing, setMapBearing] = useState(0);
   // isOffCenter turns true when the user pans away from their location
   const [isOffCenter, setIsOffCenter] = useState(false);
   const prevHelperMode = useRef(false);
@@ -387,7 +327,7 @@ export default function MapScreen() {
   const settingsRadiusMiles = helperModeActive
     ? (userSettings?.max_travel_miles ?? userSettings?.service_radius_miles ?? DEFAULT_RADIUS_MILES)
     : (userSettings?.service_radius_miles ?? DEFAULT_RADIUS_MILES);
-  // Session-only radius override from the map legend selector; null = use Settings.
+  // Session-only radius override from the Map Settings drawer selector; null = use Settings.
   const [radiusOverride, setRadiusOverride] = useState<number | null>(null);
   const radiusMiles = radiusOverride ?? settingsRadiusMiles;
 
@@ -412,7 +352,7 @@ export default function MapScreen() {
     // expired requests forever. React Query pauses this in background tabs.
     { query: { enabled: !!queryCenter, refetchInterval: 60_000, queryKey: getGetNearbyRequestsQueryKey({ lat: queryCenter?.lat ?? 0, lng: queryCenter?.lng ?? 0, radius_miles: radiusMiles }), placeholderData: keepPreviousData } }
   );
-  const { isSuccess: requestsLoaded, dataUpdatedAt: requestsUpdatedAt, refetch: refetchRequests, isFetching: requestsFetching } = requestsQuery;
+  const { isSuccess: requestsLoaded } = requestsQuery;
   // placeholderData only covers the gap between two *successful* fetches —
   // if the new fetch itself errors, React Query's `data` collapses to
   // undefined anyway. The extra last-good-value tracking in
@@ -543,7 +483,6 @@ export default function MapScreen() {
     const eventType = unified?.eventType ?? event.type;
     const payload = unified?.payload ?? event.payload;
     if (eventType === "connected") {
-      setWsConnected(true);
       // Missed WS events during a disconnect (however brief) are gone for
       // good — deltas like REQUEST_CREATED/REQUEST_COMPLETED that fired while
       // we were offline never replay. A full resync on every reconnect is
@@ -777,23 +716,6 @@ export default function MapScreen() {
     setTimeout(() => setBirdAccepted(false), 1500);
   }, []);
 
-  // Explicit +/- zoom buttons — brought back at the map screen's request as
-  // a right-edge control, same as the classic Mapbox NavigationControl, for
-  // users who don't think to pinch-zoom (or can't, on a device with a stuck
-  // multi-touch digitizer).
-  const handleZoomIn = useCallback(() => {
-    if (!mapRef.current) return;
-    mapRef.current.zoomIn({ duration: 200 });
-    haptic("light");
-  }, []);
-  const handleZoomOut = useCallback(() => {
-    if (!mapRef.current) return;
-    mapRef.current.zoomOut({ duration: 200 });
-    haptic("light");
-  }, []);
-
-  // "Search this area" — re-query requests/helpers centered on wherever the
-  // map is currently panned, instead of always the user's own location.
   const searchThisArea = useCallback(() => {
     if (!mapRef.current) return;
     const center = mapRef.current.getCenter();
@@ -870,6 +792,7 @@ export default function MapScreen() {
 
     mapRef.current?.on("moveend", () => {
       const map = mapRef.current;
+      if (map) setMapBearing(map.getBearing());
       const loc = myLocationRef.current ?? ipFallbackRef.current;
       if (!map || !loc) return;
       const center = map.getCenter();
@@ -976,7 +899,7 @@ export default function MapScreen() {
   const safeRequests = Array.isArray(liveRequests) ? liveRequests : [];
   const safeHelpers = Array.isArray(liveHelpers) ? liveHelpers : [];
   const openRequestsAll = safeRequests.filter(r => r.status === "open");
-  // emergencyRequests/stats pills always reflect the FULL open set, regardless
+  // emergencyRequests always reflects the FULL open set, regardless
   // of category/urgency filtering — filters narrow what's shown on the map,
   // they shouldn't hide the fact that an emergency exists nearby.
   const emergencyRequests = openRequestsAll.filter(r => r.urgency === "emergency");
@@ -990,9 +913,9 @@ export default function MapScreen() {
     return true;
   });
   // An active category/urgency filter can silently drop an emergency pin off
-  // the map — the stats pill still counts it (emergencyRequests is computed
+  // the map — the counts still include it (emergencyRequests is computed
   // from the unfiltered set above), but nothing on screen told a helper WHY
-  // an emergency they can see in the stats isn't visible as a pin. Surfaced
+  // an emergency they know about isn't visible as a pin. Surfaced
   // as a nudge in the settings sheet (see MapControlsPanel's
   // hiddenEmergencyCount prop) rather than silently — a helper with a
   // "medical" category filter active shouldn't be the one person who
@@ -1254,7 +1177,7 @@ export default function MapScreen() {
   const [communityPanelOpen, setCommunityPanelOpen] = useState(false);
 
   return (
-    <div className="relative w-full h-[calc(100dvh-var(--nk-pattern-frame-height))] overflow-hidden bg-background">
+    <div className="nk-map-screen relative w-full h-[100dvh] overflow-hidden bg-background">
       {/* TopBar overlays the map — must be absolute so map fills full 100dvh */}
       <div className="absolute inset-x-0 top-0" style={{ zIndex: Z_TOPBAR }}>
         <TopBar
@@ -1379,15 +1302,11 @@ export default function MapScreen() {
         />
       )}
 
-      {/* Merged top status band — the contextual mapStatus message and the
-          live-stats pill used to be two independently-positioned elements
-          sharing the same horizontal band (status left-4..right-20, stats
-          right-4) — they never literally overlapped, but they were still
-          two separate "status about the map" surfaces competing for the
-          same real estate. Now they're two children of ONE flex row: the
-          message (if any) takes the left/flex-1 side, the stats pill anchors
-          the right side, both inside a single container at a single z-index —
-          the same "fold into one unit" treatment BestMatchCard got. */}
+      {/* Top status band — the contextual mapStatus message only. The
+          live-stats pill that used to share this band was removed in the
+          map declutter pass (map build step 3, 2026-12-31): counts now
+          live in the screen-reader summary below and in the sheet, not in
+          a visual pill competing with the pin layer. */}
       <div className="absolute top-20 left-4 right-4 flex items-start justify-between gap-2" style={{ zIndex: Z_CHROME }}>
       <div className="flex-1 min-w-0 flex justify-start">
       {mapStatus && (
@@ -1469,11 +1388,9 @@ export default function MapScreen() {
       )}
       </div>
 
-      {/* Screen-reader-only live summary — the stats pill above is purely
-          visual (small numbers a sighted user glances at); without this, a
-          screen-reader user gets no announcement when counts change. Kept
-          separate from the visual pill so it isn't affected by its
-          collapsed/expanded state. */}
+      {/* Screen-reader-only live summary — with the visual live-stats
+          pill removed (declutter step 3), this aria-live region is how
+          counts reach screen-reader users when they change. */}
       <div className="sr-only" aria-live="polite">
         {helperModeActive
           ? <>
@@ -1489,109 +1406,6 @@ export default function MapScreen() {
         }
       </div>
 
-      {/* Live stats — right side of the merged status band above. Collapsed
-          to one compact pill by default (connection dot + open-request
-          count + an emergency flag when relevant — the numbers that matter
-          at a glance) so the map isn't fighting the pin layer underneath it
-          for attention. Tap expands a small card with the full breakdown;
-          tap again collapses it back. No longer independently positioned —
-          it's the right-hand child of the same flex row as the status
-          message, sharing one z-index and one container. */}
-      <div className="flex flex-col items-end gap-1.5 shrink-0">
-        <button
-          type="button"
-          onClick={() => setStatsExpanded(v => !v)}
-          aria-expanded={statsExpanded}
-          aria-label={tx(k("Live stats"))}
-          style={{ touchAction: "manipulation" }}
-          className={`flex items-center gap-2 backdrop-blur-md border px-3 py-1.5 rounded-full shadow-lg transition-colors active:scale-95 ${
-            wsConnected ? "bg-card/90 border-border" : "bg-warning text-warning-foreground border-warning-foreground"
-          }`}
-        >
-          {wsConnected
-            ? <Wifi className="w-3 h-3 text-success shrink-0" />
-            : <WifiOff className="w-3 h-3 shrink-0" />}
-          {helperModeActive ? (
-            <>
-              <StatCompact icon={<Activity className="w-3 h-3" />} value={openRequests.length} colorClass="text-primary" label="Open requests nearby" />
-              <StatCompact icon={<Users className="w-3 h-3" />} value={displayHelpers.length} colorClass="text-primary" label="Helpers online" />
-              {emergencyRequests.length > 0 && (
-                <StatCompact icon={<AlertTriangle className="w-3 h-3" />} value={emergencyRequests.length} colorClass="rounded bg-warning px-1 text-warning-foreground" pulse label="Emergency requests" />
-              )}
-            </>
-          ) : (
-            <>
-              <StatCompact icon={<Users className="w-3 h-3" />} value={displayHelpers.length} colorClass="rounded bg-success px-1 text-success-foreground" label="Helpers online" />
-              <StatCompact icon={<Building2 className="w-3 h-3" />} value={communityNeeds.length} colorClass="text-primary" label="Civic needs nearby" />
-            </>
-          )}
-        </button>
-
-        {statsExpanded && (
-          <div className="flex flex-col gap-1 items-end">
-            <div className={`flex items-center gap-1.5 backdrop-blur-md border px-2.5 py-1.5 rounded-full shadow-lg ${
-              wsConnected ? "bg-success text-success-foreground border-success" : "bg-destructive text-destructive-foreground border-destructive"
-            }`}>
-              <span className="text-[10px] font-bold uppercase tracking-wider">
-                {wsConnected ? "Live" : "Reconnecting"}
-              </span>
-            </div>
-            <StatRow
-              icon={<Users className="w-3 h-3 text-primary" />}
-              label={`${displayHelpers.length} helper${displayHelpers.length !== 1 ? "s" : ""} online`}
-              colorClass="text-primary" bgClass="bg-card/90 border-border"
-            />
-            {helperModeActive ? (
-              <>
-                <StatRow
-                  icon={<Activity className="w-3 h-3 text-primary" />}
-                  label={`${openRequests.length} open request${openRequests.length !== 1 ? "s" : ""}`}
-                  colorClass="text-primary" bgClass="bg-card/90 border-border"
-                />
-                {emergencyRequests.length > 0 && (
-                  <StatRow
-                    icon={<AlertTriangle className="w-3 h-3 text-warning-foreground" />}
-                    label={`${emergencyRequests.length} emergency`}
-                    colorClass="text-warning-foreground" bgClass="bg-warning border-warning-foreground" pulse
-                  />
-                )}
-              </>
-            ) : (
-              <>
-                <StatRow
-                  icon={<Building2 className="w-3 h-3 text-primary" />}
-                  label={`${communityNeeds.length} civic need${communityNeeds.length !== 1 ? "s" : ""}`}
-                  colorClass="text-primary" bgClass="bg-card/90 border-border"
-                />
-                <StatRow
-                  icon={<Landmark className="w-3 h-3 text-info-foreground" />}
-                  label={`${communityResources.length} resource${communityResources.length !== 1 ? "s" : ""}`}
-                  colorClass="text-info-foreground" bgClass="bg-info border-info"
-                />
-              </>
-            )}
-            {activeHelperRoute && (
-              <StatRow
-                icon={<Navigation2 className="w-3 h-3 text-primary" />}
-                label="En Route"
-                colorClass="text-primary" bgClass="bg-primary/10 border-primary/30"
-              />
-            )}
-            {/* Freshness indicator + manual refresh — shared LastUpdated
-                component used elsewhere (Griot Globe, hub-leader dashboard)
-                so every polling screen in the app reads the same way. */}
-            {requestsLoaded && (
-              <div onClick={(e) => e.stopPropagation()}>
-                <LastUpdated
-                  lastUpdated={requestsUpdatedAt > 0 ? new Date(requestsUpdatedAt) : null}
-                  refreshing={requestsFetching}
-                  onRefresh={() => { refetchRequests(); refetchHelpers(); }}
-                />
-              </div>
-            )}
-          </div>
-        )}
-      </div>
       </div>
 
       {/* Map fallback — shown when token missing OR WebGL unavailable.
@@ -1719,7 +1533,9 @@ export default function MapScreen() {
           longitude: myLocation?.lng ?? ipFallback?.lng ?? 0,
           latitude: myLocation?.lat ?? ipFallback?.lat ?? 0,
           zoom: myLocation ? 13.5 : ipFallback ? ipFallback.zoom : 2,
-          pitch: 45,
+          // Declutter step 3: the settled local map rests FLAT (0° pitch).
+          // The globe entry / fly-in (pages/globe.tsx) is untouched.
+          pitch: 0,
           bearing: 0,
         }}
         onLoad={handleMapLoad}
@@ -2006,21 +1822,6 @@ export default function MapScreen() {
           only needs actual map layers/markers as children; plain overlay
           chrome works identically either way and reads clearer split out. */}
       {!mapError && viewMode === "map" && (
-        <div aria-label={tx(k("Map legend and search radius"))} className="absolute left-3 bottom-28 z-20 bg-card/95 backdrop-blur-xl border border-border rounded-2xl px-3 py-2.5 shadow-lg max-w-[220px]">
-          <p className="text-[11px] font-bold text-foreground mb-1.5">{tx(k("Approximate areas only"))}</p>
-          <ul className="space-y-1 text-xs text-muted-foreground">
-            <li className="flex items-center gap-2"><span aria-hidden="true" className="w-3 h-3 rounded-full bg-[var(--river-teal)] shrink-0" />{tx(k("Help request"))}</li>
-            <li className="flex items-center gap-2"><span aria-hidden="true" className="w-3 h-3 rounded-full bg-[var(--river-teal)] shrink-0" />{tx(k("Helper / neighbor"))}</li>
-            <li className="flex items-center gap-2"><span aria-hidden="true" className="w-3 h-3 rounded-full bg-primary shrink-0" />{tx(k("Resource / civic"))}</li>
-          </ul>
-          <div className="flex gap-1 mt-2" role="group" aria-label={tx(k("Search radius in miles"))}>
-            {[5, 15, 25, 50].map(mi => (
-              <button key={mi} type="button" aria-pressed={radiusMiles === mi} onClick={() => setRadiusOverride(mi)} className={`min-h-11 min-w-11 px-2 rounded-xl text-xs font-bold ${radiusMiles === mi ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"}`}>{tx(k("{{miles}} mi"), { miles: mi })}</button>
-            ))}
-          </div>
-        </div>
-      )}
-      {!mapError && viewMode === "map" && (
         <MapControlsPanel
           helperModeActive={helperModeActive}
           mode={helperModeActive ? "helper" : "community"}
@@ -2056,8 +1857,10 @@ export default function MapScreen() {
           onRequestHere={!helperModeActive ? handleRequestHere : undefined}
           controlsRecede={(sheetExpanded && helperModeActive && openRequests.length > 0) || mapNavOpen}
           hiddenEmergencyCount={hiddenEmergencyCount}
-          onZoomIn={handleZoomIn}
-          onZoomOut={handleZoomOut}
+          radiusMiles={radiusMiles}
+          onRadiusChange={setRadiusOverride}
+          mapBearing={mapBearing}
+          onResetNorth={() => setOrientMode("north-up")}
         />
       )}
 
@@ -2071,14 +1874,7 @@ export default function MapScreen() {
           sheet defaulting to collapsed (96px peek) there's no real estate
           conflict, and a helper shouldn't lose their top-pick prompt just
           because the sheet also has content. */}
-      {/* !statsExpanded: worst-case top-of-screen audit — on a short viewport
-          (iPhone SE-height and similar) TopBar + a merged status/stats band
-          + a fully expanded stats breakdown can run tall enough to approach
-          this card's bottom-44 anchor. The expanded stats detail is a brief,
-          user-triggered overlay, so it takes priority and this recedes
-          rather than risking an overlap; it reappears the instant stats
-          collapse back to the pill. */}
-      {showBestMatch && !mapError && !statsExpanded && viewMode === "map" && (
+      {showBestMatch && !mapError && viewMode === "map" && (
         <BestMatchCard
           key={bestMatch.id}
           bestMatch={bestMatch}

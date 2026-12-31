@@ -26,6 +26,10 @@
 }
 /* Page sticky headers stick below the frame, not under it. */
 #root .sticky.top-0 { top: var(--nk-pattern-frame-height); }
+/* Map exemption (declutter step 3, 2026-12-31): the full-screen map screen
+   is exempt from the pattern band — while it is mounted the app-top band
+   is hidden and the map fills the full viewport height (h-[100dvh]). */
+#root:has(.nk-map-screen) .nk-river-pattern-band--app-top { display: none; }
 #root [role="dialog"] .sticky.top-0 { top: 0; }
 .nk-river-pattern-band--community-footer,
 .nk-river-pattern-band--mobile-footer {
