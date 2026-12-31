@@ -92,6 +92,7 @@ jest.unstable_mockModule("@workspace/db", () => {
     walletCashoutsTable: { id: "id", user_id: "user_id" },
     transactionsTable: { id: "id", user_id: "user_id" },
     reportsTable: { id: "id", type: "type", reported_request_id: "reported_request_id", reporter_id: "reporter_id", status: "status", created_at: "created_at" },
+    disputesTable: { id: "id", request_id: "request_id", status: "status" },
     directMessageBlocksTable: { blocker_id: "blocker_id", blocked_id: "blocked_id" },
   };
 });

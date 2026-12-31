@@ -1,4 +1,5 @@
 import { describe, it, expect } from "@jest/globals";
+import { readFileSync } from "node:fs";
 import {
   evaluatePayoutRelease,
   RELEASE_AUTO_AFTER_MS,
@@ -80,5 +81,33 @@ describe("evaluatePayoutRelease (payout P3 — adopted release policy)", () => {
     const r = evaluatePayoutRelease({ ...base, completedAt: null, now: hoursLater(100) });
     expect(r.releasable).toBe(false);
     expect(r.decision).toBe("hold_pending_window");
+  });
+});
+
+describe("release-policy wiring in routes/requests.ts (P3 slice 2)", () => {
+  const src = readFileSync("src/routes/requests.ts", "utf8");
+
+  it("the Stripe transfer is attempted only inside the release-gated helper", () => {
+    expect(src.match(/executeHelperPayout\(/g)).toHaveLength(1);
+    const attemptFn = src.slice(src.indexOf("async function attemptImmediateStripePayout"));
+    expect(attemptFn.indexOf("executeHelperPayout(")).toBeGreaterThanOrEqual(0);
+    expect(attemptFn.indexOf("executeHelperPayout(")).toBeLessThan(attemptFn.indexOf("async function releaseImmediatePayoutIfReleasable"));
+  });
+
+  it("completion defers the transfer through the release policy, never directly", () => {
+    const completeRoute = src.slice(src.indexOf('"/requests/:id/complete"'), src.indexOf('"/requests/:id/confirm-completion"'));
+    expect(completeRoute).toContain("releaseImmediatePayoutIfReleasable(request)");
+    expect(completeRoute).not.toContain("attemptImmediateStripePayout");
+  });
+
+  it("requester confirmation triggers the deferred transfer attempt", () => {
+    const confirmRoute = src.slice(src.indexOf('"/requests/:id/confirm-completion"'), src.indexOf('"/requests/:id/rate"'));
+    expect(confirmRoute).toContain("releaseImmediatePayoutIfReleasable(updated)");
+  });
+
+  it("the release evaluation checks for an open dispute", () => {
+    const gate = src.slice(src.indexOf("async function releaseImmediatePayoutIfReleasable"), src.indexOf('"/requests/:id/complete"'));
+    expect(gate).toContain("hasOpenDispute(request.id)");
+    expect(gate).toContain("evaluatePayoutRelease(");
   });
 });

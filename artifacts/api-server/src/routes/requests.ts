@@ -5,7 +5,7 @@ import { requireAuth, requireApproved } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/authz";
 import { isActiveApprovedAdmin } from "../lib/admin-standing";
 import { logHandledFailure } from "../lib/handled-failure";
-import { db, requestsTable, usersTable, transactionsTable, stripeAccountsTable, paymentTransactionsTable, governmentRequestFundingTable, requestHelpersTable, userSettingsTable, businessesTable, businessMembersTable, systemSettingsTable, communityPoolLedgerTable, ratingsTable, hubCommunityLeadersTable, chatMessagesTable, reportsTable } from "@workspace/db";
+import { db, requestsTable, usersTable, transactionsTable, stripeAccountsTable, disputesTable, paymentTransactionsTable, governmentRequestFundingTable, requestHelpersTable, userSettingsTable, businessesTable, businessMembersTable, systemSettingsTable, communityPoolLedgerTable, ratingsTable, hubCommunityLeadersTable, chatMessagesTable, reportsTable } from "@workspace/db";
 import { scheduledPaymentsTable, mediaAssetsTable, requestMessageAttachmentsTable } from "@workspace/db/schema";
 import { eq, and, isNull, sql, inArray, desc, or, isNotNull } from "drizzle-orm";
 import {
@@ -56,6 +56,7 @@ import { TipWalletBody, isExactCentAmount } from "../lib/money-amounts";
 import { CURRENT_TOS_VERSION } from "../lib/tos-waiver";
 import { evaluateArrivalEvidence } from "../lib/arrival-gate";
 import { evaluatePayoutOnboardingGate } from "../lib/payout-onboarding-gate";
+import { evaluatePayoutRelease } from "../lib/payout-release-policy";
 import { sendReceipt } from "../lib/mailer";
 import { moderatePostText, moderateRequestText, moderationStorage, isHeldRequestModeration } from "../lib/post-moderation";
 import { recordContentModerationEvent } from "../lib/content-moderation-audit";
@@ -2124,6 +2125,134 @@ router.post("/requests/:id/cancel", requireAuth, async (req, res) => {
   });
 });
 
+
+// ── Payout P3 slice 2: the external Stripe transfer for a completed
+// immediate-pay request, gated on the adopted release policy
+// (lib/payout-release-policy). Completion alone no longer releases money:
+// at completion time the policy is evaluated and the transfer is DEFERRED
+// (requester not yet confirmed, 24h backstop not yet elapsed, unverified
+// arrival, or an open dispute). The transfer fires when the requester
+// confirms completion (confirm-completion route) — executeHelperPayout is
+// idempotent via its payout_operations key, so a repeat attempt after a
+// failure is safe. The 24h auto-release worker is the next P3 slice.
+// Internal pool/wallet ledger credits at completion are unchanged: they
+// are reversible ledger entries (dispute clawbacks already exist); only
+// the external Stripe transfer is release-gated.
+async function hasOpenDispute(requestId: number): Promise<boolean> {
+  const [row] = await db.select({ id: disputesTable.id }).from(disputesTable)
+    .where(and(eq(disputesTable.request_id, requestId), eq(disputesTable.status, "open")))
+    .limit(1);
+  return !!row;
+}
+
+async function attemptImmediateStripePayout(request: typeof requestsTable.$inferSelect): Promise<void> {
+  const helperId = request.helper_id;
+  if (helperId == null) return;
+  // ── Real Stripe payout for immediate-pay completed requests ───────────────
+  // Only fires when: payment_type === "immediate", amount > 0, Stripe configured,
+  // and helper has a Connect account with payouts enabled.
+  if (
+    request.payment_type === "immediate" &&
+    request.pay_it_forward_amount &&
+    request.pay_it_forward_amount > 0 &&
+    _stripe
+  ) {
+    let stripeAcct: typeof stripeAccountsTable.$inferSelect | undefined;
+    try {
+      [stripeAcct] = await db
+        .select()
+        .from(stripeAccountsTable)
+        .where(eq(stripeAccountsTable.user_id, helperId))
+        .limit(1);
+
+      if (!stripeAcct) {
+        logger.warn({ helper_id: helperId, request_id: request.id }, "No Stripe account found for helper");
+      } else if (!stripeAcct.payouts_enabled) {
+        logger.info({ helper_id: helperId, request_id: request.id }, "Payouts disabled for helper account");
+      } else if (stripeAcct.stripe_account_id) {
+        const amountCents = Math.round(request.pay_it_forward_amount * 100);
+        const platformFeeCents = 0; // Helpers keep 100% of accepted compensation; any platform fee is requester-side
+
+        logger.info({ 
+          helper_id: helperId, 
+          request_id: request.id,
+          amount_usd: (amountCents / 100).toFixed(2),
+          platform_fee_usd: (platformFeeCents / 100).toFixed(2)
+        }, "Processing Stripe transfer");
+
+        const { executeHelperPayout } = await import("../lib/payout-service");
+        const transfer = await executeHelperPayout({
+          request_id: request.id,
+          helper_id: helperId,
+          requester_id: request.requester_id,
+          amount_cents: amountCents,
+          platform_fee_cents: platformFeeCents,
+          stripe_account_id: stripeAcct.stripe_account_id,
+          request_title: request.title,
+        }, 1, _stripe);
+
+        logger.info({ 
+          helper_id: helperId, 
+          request_id: request.id,
+          transfer_id: transfer.id,
+          amount_transferred: ((amountCents - platformFeeCents) / 100).toFixed(2)
+        }, "Stripe transfer completed successfully");
+
+        broadcast({
+          type: "payout_sent",
+          payload: {
+            helper_id: helperId,
+            amount: (amountCents - platformFeeCents) / 100,
+            transfer_id: transfer.id,
+          },
+        });
+      }
+    } catch (err: unknown) {
+      // Non-fatal — wallet was already credited, but payout must be retried
+      logger.error({ 
+        err, 
+        request_id: request.id,
+        helper_id: helperId,
+        stripe_account_id: stripeAcct?.stripe_account_id
+      }, "Stripe payout failed — enqueuing retry");
+      
+      // Enqueue for exponential-backoff retry via BullMQ (up to 5 attempts)
+      if (stripeAcct?.stripe_account_id) {
+        const amountCents = Math.round((request.pay_it_forward_amount ?? 0) * 100);
+        const platformFeeCents = 0;
+        enqueuePayoutRetry({
+          request_id:         request.id,
+          helper_id:          helperId,
+          requester_id:       request.requester_id,
+          amount_cents:       amountCents,
+          platform_fee_cents: platformFeeCents,
+          stripe_account_id:  stripeAcct.stripe_account_id,
+          request_title:      request.title,
+        }).catch((err) => {
+          logger.error({ err, request_id: request.id }, "Failed to enqueue payout retry");
+        });
+      }
+    }
+  }
+
+}
+
+async function releaseImmediatePayoutIfReleasable(request: typeof requestsTable.$inferSelect): Promise<void> {
+  if (request.payment_type !== "immediate" || !(request.pay_it_forward_amount && request.pay_it_forward_amount > 0)) return;
+  const evaluation = evaluatePayoutRelease({
+    completedAt: request.completed_at,
+    requesterConfirmedAt: request.requester_confirmed_at,
+    arrivalEvidenceStatus: request.arrival_evidence_status,
+    amount: request.pay_it_forward_amount,
+    disputeOpen: await hasOpenDispute(request.id),
+  });
+  if (!evaluation.releasable) {
+    logger.info({ request_id: request.id, helper_id: request.helper_id, decision: evaluation.decision }, "Stripe payout deferred by release policy");
+    return;
+  }
+  await attemptImmediateStripePayout(request);
+}
+
 router.post("/requests/:id/complete", requireAuth, requireApproved, async (req, res) => {
   const helperId = req.authenticatedUserId!;
   const completionOperationKey = String(req.header("Idempotency-Key") ?? "").trim();
@@ -2607,92 +2736,10 @@ router.post("/requests/:id/complete", requireAuth, requireApproved, async (req, 
     logger.error({ err, request_id: request.id, helper_id: helperId }, "Community pool payment step failed");
   }
 
-  // ── Real Stripe payout for immediate-pay completed requests ───────────────
-  // Only fires when: payment_type === "immediate", amount > 0, Stripe configured,
-  // and helper has a Connect account with payouts enabled.
-  if (
-    request.payment_type === "immediate" &&
-    request.pay_it_forward_amount &&
-    request.pay_it_forward_amount > 0 &&
-    _stripe
-  ) {
-    let stripeAcct: typeof stripeAccountsTable.$inferSelect | undefined;
-    try {
-      [stripeAcct] = await db
-        .select()
-        .from(stripeAccountsTable)
-        .where(eq(stripeAccountsTable.user_id, helperId))
-        .limit(1);
-
-      if (!stripeAcct) {
-        logger.warn({ helper_id: helperId, request_id: request.id }, "No Stripe account found for helper");
-      } else if (!stripeAcct.payouts_enabled) {
-        logger.info({ helper_id: helperId, request_id: request.id }, "Payouts disabled for helper account");
-      } else if (stripeAcct.stripe_account_id) {
-        const amountCents = Math.round(request.pay_it_forward_amount * 100);
-        const platformFeeCents = 0; // Helpers keep 100% of accepted compensation; any platform fee is requester-side
-
-        logger.info({ 
-          helper_id: helperId, 
-          request_id: request.id,
-          amount_usd: (amountCents / 100).toFixed(2),
-          platform_fee_usd: (platformFeeCents / 100).toFixed(2)
-        }, "Processing Stripe transfer");
-
-        const { executeHelperPayout } = await import("../lib/payout-service");
-        const transfer = await executeHelperPayout({
-          request_id: request.id,
-          helper_id: helperId,
-          requester_id: request.requester_id,
-          amount_cents: amountCents,
-          platform_fee_cents: platformFeeCents,
-          stripe_account_id: stripeAcct.stripe_account_id,
-          request_title: request.title,
-        }, 1, _stripe);
-
-        logger.info({ 
-          helper_id: helperId, 
-          request_id: request.id,
-          transfer_id: transfer.id,
-          amount_transferred: ((amountCents - platformFeeCents) / 100).toFixed(2)
-        }, "Stripe transfer completed successfully");
-
-        broadcast({
-          type: "payout_sent",
-          payload: {
-            helper_id: helperId,
-            amount: (amountCents - platformFeeCents) / 100,
-            transfer_id: transfer.id,
-          },
-        });
-      }
-    } catch (err: unknown) {
-      // Non-fatal — wallet was already credited, but payout must be retried
-      logger.error({ 
-        err, 
-        request_id: request.id,
-        helper_id: helperId,
-        stripe_account_id: stripeAcct?.stripe_account_id
-      }, "Stripe payout failed — enqueuing retry");
-      
-      // Enqueue for exponential-backoff retry via BullMQ (up to 5 attempts)
-      if (stripeAcct?.stripe_account_id) {
-        const amountCents = Math.round((request.pay_it_forward_amount ?? 0) * 100);
-        const platformFeeCents = 0;
-        enqueuePayoutRetry({
-          request_id:         request.id,
-          helper_id:          helperId,
-          requester_id:       request.requester_id,
-          amount_cents:       amountCents,
-          platform_fee_cents: platformFeeCents,
-          stripe_account_id:  stripeAcct.stripe_account_id,
-          request_title:      request.title,
-        }).catch((err) => {
-          logger.error({ err, request_id: request.id }, "Failed to enqueue payout retry");
-        });
-      }
-    }
-  }
+  // Payout P3 slice 2: the Stripe transfer is release-gated — completion
+  // by the helper alone no longer moves external money (see
+  // releaseImmediatePayoutIfReleasable above).
+  await releaseImmediatePayoutIfReleasable(request);
 
   const enriched = { ...request, requester_name: null, requester_avatar: null, helper_name: null, distance_miles: null, estimated_duration_min: null };
   broadcastRequestEvent("REQUEST_COMPLETED", "request_updated", enriched);
@@ -2741,9 +2788,10 @@ router.post("/requests/:id/complete", requireAuth, requireApproved, async (req, 
 // releases a payout on this confirmation — with a 24h auto-release
 // backstop below the silence threshold — and the requester's confirmation
 // is also the non-GPS fallback evidence for an unverified arrival verdict.
-// This endpoint only RECORDS the signal (requester_confirmed_at); the
-// release worker that consumes the policy decision is the next P3 slice,
-// mirroring how P1 recorded the arrival verdict before P3 consumes it.
+// Slice 1 recorded the signal (requester_confirmed_at); slice 2 makes
+// this endpoint the release trigger for the deferred Stripe transfer
+// (see releaseImmediatePayoutIfReleasable). The 24h auto-release worker
+// for unconfirmed completions is the remaining P3 slice.
 // Requester-only and idempotent: a repeat confirmation returns the row
 // unchanged instead of moving the timestamp.
 router.post("/requests/:id/confirm-completion", requireAuth, requireApproved, async (req, res) => {
@@ -2783,6 +2831,13 @@ router.post("/requests/:id/confirm-completion", requireAuth, requireApproved, as
   }
 
   logger.info({ request_id: requestId, requester_id: requesterId }, "Requester confirmed completion (payout release signal recorded)");
+  // Payout P3 slice 2: confirmation is the release trigger — attempt the
+  // deferred Stripe transfer now (policy re-evaluated inside; an open
+  // dispute still holds it). Failures are non-fatal to the confirmation:
+  // the transfer attempt enqueues its own retry, and a repeat confirmation
+  // replays this attempt safely (idempotent payout operation).
+  await releaseImmediatePayoutIfReleasable(updated).catch((err: unknown) =>
+    logger.error({ err, request_id: requestId }, "Deferred payout release attempt failed after confirmation"));
   return res.json(toParticipantRequest({ ...updated }, "requester"));
 });
 
