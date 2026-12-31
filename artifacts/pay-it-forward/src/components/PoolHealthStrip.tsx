@@ -114,7 +114,7 @@ export function PoolHealthStrip({ stats }: { stats: PoolHealthStats }) {
           <AlertTriangle className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${statusConfig.text}`} aria-hidden="true" />
           <div className="text-[10px] text-muted-foreground leading-relaxed">
             {stats.pool_status === "critical"
-              ? `Only $${formatCurrency(stats.spendable)} is available for new funded helper payments — reserve is not fully covered.`
+              ? `Only $${formatCurrency(stats.spendable)} is available to cover documented real costs of helping — reserve is not fully covered.`
               : `Spendable funds are running low. New contributions help keep the ${stats.reserve_policy.helpers_covered}-helper reserve intact.`}
           </div>
         </div>
