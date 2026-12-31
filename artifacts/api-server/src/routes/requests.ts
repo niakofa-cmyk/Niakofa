@@ -65,6 +65,7 @@ import { blockedRequestDiscoveryExclusion, isBlockedBetween, requestChatCounterp
 import { validateRequestCreateFields } from "../lib/request-create-validation";
 import { findOutstandingPifFront, PIF_IN_FLIGHT_STATUSES } from "../lib/pif-outstanding-front";
 import { evaluatePifFrontThrottle, pifRequiredReserveDollars } from "../lib/pif-pool-health-throttle";
+import { evaluatePifWeeklyCap, PIF_WEEKLY_WINDOW_DAYS, sumPifFrontsInWindow } from "../lib/pif-weekly-cap";
 import { getApprovedSponsorFundingByRequestIds } from "../lib/request-sponsor-funding";
 import { resolvePifAmounts } from "../lib/request-pif-amounts";
 import { classifyTipKeyReuse, isValidTipOperationKey } from "../lib/tip-idempotency";
@@ -966,6 +967,53 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
           "You can still post this as Pay Now or Goodwill now.",
         code: "pif_outstanding_front",
         outstanding_request_id: outstandingFront.id,
+      });
+    }
+  }
+
+  // ── PIF weekly pool-draw cap (waterfall, adopted 2026-12-30) ────────────
+  // The per-request cap limits extraction per job and the one-outstanding
+  // rule above limits concurrency, but neither stops repeat small-job
+  // draining by a requester who completes and repays quickly. The weekly
+  // cap bounds the total fronted for one requester over a rolling 7 days
+  // at $90 (3 × the $30 per-request cap — a derived figure, flagged to
+  // DeAndre). Cancelled requests never drew on the pool and don't count;
+  // a $0 PIF post carries no front and is never blocked here.
+  if (
+    parsed.data.payment_type === "pay_it_forward" &&
+    (pifAmounts.pay_it_forward_amount ?? 0) > 0
+  ) {
+    const windowStart = new Date(Date.now() - PIF_WEEKLY_WINDOW_DAYS * 24 * 60 * 60 * 1000);
+    const weeklyRows = await db
+      .select({
+        status: requestsTable.status,
+        pay_it_forward_amount: requestsTable.pay_it_forward_amount,
+        pledge_amount: requestsTable.pledge_amount,
+        created_at: requestsTable.created_at,
+      })
+      .from(requestsTable)
+      .where(
+        and(
+          eq(requestsTable.requester_id, req.authenticatedUserId!),
+          eq(requestsTable.payment_type, "pay_it_forward"),
+          sql`${requestsTable.created_at} >= ${windowStart}`,
+        )
+      );
+    const weeklyVerdict = evaluatePifWeeklyCap({
+      front: pifAmounts.pay_it_forward_amount!,
+      frontedInWindow: sumPifFrontsInWindow(weeklyRows, new Date()),
+    });
+    if (!weeklyVerdict.allowed) {
+      return res.status(403).json({
+        error:
+          `The Community Pool has fronted $${weeklyVerdict.fronted_in_window.toFixed(2)} for your Pay It Forward requests in the last ${PIF_WEEKLY_WINDOW_DAYS} days — ` +
+          `the weekly limit is $${weeklyVerdict.weekly_cap.toFixed(2)} per neighbor, so the reserve can keep helping everyone. ` +
+          "Once some of that week rolls off you can post another Pay It Forward request. " +
+          "You can still post this as Pay Now or Goodwill now.",
+        code: "pif_weekly_cap_exceeded",
+        fronted_in_window: weeklyVerdict.fronted_in_window,
+        weekly_cap: weeklyVerdict.weekly_cap,
+        window_days: PIF_WEEKLY_WINDOW_DAYS,
       });
     }
   }
