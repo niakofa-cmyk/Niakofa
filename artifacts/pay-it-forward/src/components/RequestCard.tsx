@@ -153,9 +153,10 @@ export function RequestCard({
           )}
           {/* Projected earnings line — visible to helpers so they know
               what this job is worth before committing. For immediate jobs
-              this is the offered amount; for PIF jobs we show an estimate
-              based on estimated hours (if any). An estimate is not a
-              guarantee: pay is only secured once it is actually funded. */}
+              this is the offered amount; for PIF jobs we show only the
+              estimated duration (the pledge line above states the committed
+              amount). Pay is advertised only once it is actually secured —
+              never as an hours × rate projection. */}
           {helperModeActive && (
             <span className="text-[10px] text-primary/80 font-bold">
               {(() => {
@@ -166,7 +167,11 @@ export function RequestCard({
                   return `Est. earnings: ${request.pay_it_forward_amount.toFixed(2)}`;
                 }
                 if (estHours != null && estHours > 0) {
-                  return `~${estHours}h · est. $${(estHours * 15).toFixed(2)}`;
+                  // Duration only — no dollar estimate. Under secured-funding
+                  // stacking (payment redesign item 1) an hours × rate figure
+                  // would advertise pay that is not secured for this request;
+                  // the pledge line above states the actual committed amount.
+                  return `~${estHours}h`;
                 }
                 return "Goodwill / community support";
               })()}

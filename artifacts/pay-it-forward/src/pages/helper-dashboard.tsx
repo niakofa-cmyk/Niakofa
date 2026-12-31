@@ -703,25 +703,28 @@ export default function HelperDashboardScreen() {
                           ${((req as HelpRequest & { pay_it_forward_amount?: number }).pay_it_forward_amount!).toFixed(2)}
                         </div>
                       ) : (req as HelpRequest & { payment_type?: string }).payment_type === "pay_it_forward" ? (
-                        <div
-                          className="flex flex-col items-end gap-0.5"
-                          title={`Pool guarantees at least ${(wageInfo?.minimum_hourly_rate ?? 15).toFixed(2)}/hr — your projected pay for this task`}
-                        >
+                        <div className="flex flex-col items-end gap-0.5">
                           <div className="flex items-center gap-0.5 text-[10px] font-black text-primary bg-primary/10 border border-primary/20 px-1.5 py-0.5 rounded-full">
                             <Coins className="w-2.5 h-2.5" />
-                            Pool pays
+                            Pay It Forward
                           </div>
-                          {/* Projected earnings: hourly_rate × estimated_hours.
-                              Falls back to 1.0 hr only when the requester didn't provide
-                              an estimate — prefixed with "~" so helpers can tell the
-                              difference between a real estimate and a default. */}
+                          {/* Secured-funding stacking (payment redesign item 1,
+                              adopted 2026-12-30): only secured funds may be
+                              advertised to helpers. A PIF pledge is a promise
+                              to repay, not money in hand — the pool front is
+                              not reserved at broadcast — so show the pledge
+                              itself (or the estimated duration), never a
+                              projected dollar figure or a pool guarantee. */}
                           {(() => {
+                            const pledge = (req as HelpRequest & { pledge_amount?: number | null }).pledge_amount;
                             const hours = (req as HelpRequest & { estimated_hours?: number }).estimated_hours;
-                            const rate = wageInfo?.minimum_hourly_rate ?? 15;
-                            const proj = rate * (hours ?? 1);
                             return (
                               <div className="text-[9px] text-muted-foreground tabular-nums">
-                                {hours ? `~${proj.toFixed(2)} (${hours}h)` : `~${proj.toFixed(2)} est.`}
+                                {pledge != null && pledge > 0
+                                  ? `Pledges $${pledge.toFixed(2)}${hours ? ` · ~${hours}h` : ""}`
+                                  : hours
+                                    ? `~${hours}h · Goodwill / community support`
+                                    : "Goodwill / community support"}
                               </div>
                             );
                           })()}
