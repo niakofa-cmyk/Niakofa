@@ -27,7 +27,11 @@ describe("no leaderboard or rewards", () => {
   it("sends no live ranking, hides scores from other members, and pays no tier multiplier", () => {
     expect(source("../routes/leaderboard.ts")).toMatch(/if \(!isFeatureEnabled\("REWARDS"\)\) return;/);
     expect(source("../routes/users.ts")).toContain("trust_score: showScores ? user.trust_score : null");
-    expect(source("../lib/community-pool.ts")).toContain('isFeatureEnabled("REWARDS") ? getTierWageMultiplier(tier) : 1');
+    // Adopted 2026-12-30 (payment redesign item 1): the compensation floor
+    // carries NO tier multiplier at all — stronger than gating it behind
+    // REWARDS. community-pool.ts must not reference the tier wage
+    // multiplier in any form.
+    expect(source("../lib/community-pool.ts")).not.toContain("getTierWageMultiplier");
   });
 
   it("ranks only helpers in good standing, in entries and cities alike", () => {
