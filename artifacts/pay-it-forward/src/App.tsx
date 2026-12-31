@@ -17,6 +17,7 @@ import { KidsHomePage, WarForMarsLandingPage } from "@/pages/kids";
 import { DeferredFeaturePage } from "@/pages/deferred-feature";
 import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { captureReturnToFromLocation } from "@/lib/return-to";
+import { noteLocationChange } from "@/lib/previous-location";
 import { PUBLIC_PAGE_SLUGS, publicPageSlugForPathname } from "@/lib/public-paths";
 import { DirectMessageAlias } from "@/pages/direct-message-alias";
 import { RiverPatternBand } from "@/components/community/RiverPatternBand";
@@ -207,6 +208,13 @@ function AppContent() {
 
 function RoutedApp() {
   const [location] = useLocation();
+
+  // Track the last non-Messages screen so Messages' "Back to Niakofa app"
+  // returns there instead of always landing on the root map.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    noteLocationChange(`${window.location.pathname}${window.location.search}`);
+  }, [location]);
   const pathname = (typeof window !== "undefined" ? window.location.pathname : location)
     .replace(/\/+$/, "") || "/";
   const isKidsHome = pathname === "/kids";
