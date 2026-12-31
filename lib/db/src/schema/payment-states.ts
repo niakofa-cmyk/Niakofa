@@ -29,6 +29,12 @@ export const paymentTransactionsTable = pgTable("payment_transactions", {
   // so this lets webhook retries and partial refunds apply only the delta.
   amount_refunded: real("amount_refunded").notNull().default(0),
 
+  // Cumulative amount currently disputed (chargeback) with Stripe, migration
+  // 0212. Dispute events carry the current disputed total, so the same
+  // watermark/delta discipline as amount_refunded applies. Reset to 0 when
+  // a dispute is won; left in place when lost (the money is gone).
+  amount_disputed: real("amount_disputed").notNull().default(0),
+
   // Optional sponsor reference (county pool, nonprofit, etc.)
   sponsored_by: text("sponsored_by"),
 

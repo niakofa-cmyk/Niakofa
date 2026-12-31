@@ -344,6 +344,8 @@ const FINANCIAL_BROADCAST_TYPES = new Set([
   "tip_paid",
   "payment_completed",
   "payment_refunded",
+  "payment_disputed",
+  "payment_dispute_closed",
   "payouts_enabled",
   "payment_confirmed",
   "PAYMENT_CONFIRMED",

@@ -105,6 +105,8 @@ export type WsEventType =
   | "wallet_cashout"
   | "wallet_cashout_reversed"
   | "payment_refunded"
+  | "payment_disputed"
+  | "payment_dispute_closed"
   // Admin real-time notifications — new accounts / applications needing review
   | "new_account_pending"
   | "new_helper_application"
