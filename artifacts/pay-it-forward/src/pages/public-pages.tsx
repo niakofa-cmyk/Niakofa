@@ -59,7 +59,7 @@ const PAGES: Record<string, { title: string; intro: string; body: React.ReactNod
           <p><strong className="text-foreground">Ask.</strong> Describe the help you need and where, in one of the Exchange help categories.</p>
           <p><strong className="text-foreground">Match.</strong> Nearby approved helpers see the request and can claim it. You and your helper coordinate in job-linked messages.</p>
           <p><strong className="text-foreground">Help.</strong> Meet, get the help done, and confirm completion in the app.</p>
-          <p><strong className="text-foreground">Pay it forward.</strong> Pay Now pays your helper directly. Pay It Forward is shown as funded only when the community pool has reserved the full amount first. Goodwill help is voluntary, with no promised pay.</p>
+          <p><strong className="text-foreground">Pay it forward.</strong> Help on Niakofa is given freely — neighbors are never paid for helping. If you want to say thanks with money, it goes to the community pool in your helper's honor, so the next neighbor's real costs can be covered. The helper receives the honor; the village receives the money.</p>
         </Section>
         <Section title="Where Niakofa is starting">
           <p>Niakofa is being built first for Fort Worth and Tarrant County, with a controlled, invitation-only pilot before any wider launch. Accounts are reviewed before approval, and exact locations are shared only with the people matched to a request.</p>
@@ -82,8 +82,8 @@ const PAGES: Record<string, { title: string; intro: string; body: React.ReactNod
         <Section title="How do I request help?">
           <p>Sign in, then tap the + button on the map screen. Describe what you need, pick a category, and set your location. Nearby helpers will be notified.</p>
         </Section>
-        <Section title="How does payment work?">
-          <p>Pay Now pays your helper directly, and helpers keep 100% of the accepted compensation — the platform fee is $0 at launch. A Pay It Forward request is shown as funded only after the community pool reserves the full amount. Goodwill help has no guaranteed payment. Cancellation and refund rules are in effect now and are on the <Link href="/cancellation-terms" className="font-semibold text-primary underline-offset-2 hover:underline">cancellation terms page</Link>.</p>
+        <Section title="Does helping cost or pay anything?">
+          <p>Help is free — Niakofa is mutual aid, not paid work. Nobody earns or is promised pay for helping. The community pool exists to cover documented real costs of helping (never wages), and gratitude contributions go to the pool in a helper's honor — never to the helper as payment. Cancellation and refund rules are in effect now and are on the <Link href="/cancellation-terms" className="font-semibold text-primary underline-offset-2 hover:underline">cancellation terms page</Link>.</p>
         </Section>
         <Section title="How do I become a helper?">
           <p>Create an account and apply as a helper. Once approved, toggle Helper Mode on in the top bar of the map screen and you will start seeing nearby requests you can claim.</p>
