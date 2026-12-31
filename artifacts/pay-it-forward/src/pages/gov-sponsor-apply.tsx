@@ -22,9 +22,19 @@ import { useAppContext } from "@/lib/AppContext";
 
 const BASE = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
 
+type SponsorEntityType = "government" | "business" | "faith" | "individual";
+
+const ENTITY_TYPE_LABELS: Record<SponsorEntityType, string> = {
+  government: "Government / county",
+  business: "Local business",
+  faith: "Faith community",
+  individual: "Individual patron",
+};
+
 interface GovSponsorApp {
   id: number;
   entity_name: string;
+  entity_type?: SponsorEntityType;
   county: string;
   state: string;
   approval_status: "pending" | "approved" | "rejected";
@@ -51,6 +61,7 @@ export default function GovSponsorApplyPage() {
 
   const [form, setForm] = useState({
     entity_name: "",
+    entity_type: "government" as SponsorEntityType,
     county: "",
     state: "TX",
     city: "",
@@ -85,7 +96,7 @@ export default function GovSponsorApplyPage() {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4 px-4">
         <Landmark className="w-12 h-12 text-muted-foreground" />
-        <p className="text-muted-foreground text-sm">Please sign in to apply as a government sponsor.</p>
+        <p className="text-muted-foreground text-sm">Please sign in to apply as a community sponsor.</p>
         <Button onClick={() => setLocation("/")}>Go Home</Button>
       </div>
     );
@@ -121,7 +132,7 @@ export default function GovSponsorApplyPage() {
       });
 
       setMyApps(prev => [{ ...data, ...form, approval_status: "pending", created_at: new Date().toISOString() } as GovSponsorApp, ...prev]);
-      setForm({ entity_name: "", county: "", state: "TX", city: "", contact_name: "", contact_email: "", contact_phone: "", description: "", website_url: "" });
+      setForm({ entity_name: "", entity_type: "government", county: "", state: "TX", city: "", contact_name: "", contact_email: "", contact_phone: "", description: "", website_url: "" });
     } catch (err) {
       toast({ title: "Submission failed", description: String(err), variant: "destructive" });
     } finally {
@@ -149,9 +160,9 @@ export default function GovSponsorApplyPage() {
         <div>
           <h1 className="text-base font-black uppercase tracking-wider flex items-center gap-2">
             <Landmark className="w-4 h-4 text-primary" />
-            Government Sponsor
+            Community Sponsor
           </h1>
-          <p className="text-[11px] text-muted-foreground">Apply as a county/government pool sponsor</p>
+          <p className="text-[11px] text-muted-foreground">Apply as a pool sponsor — government, business, faith, or individual</p>
         </div>
       </div>
 
@@ -159,12 +170,13 @@ export default function GovSponsorApplyPage() {
 
         {/* Explainer */}
         <div className="rounded-2xl bg-primary/5 border border-primary/20 p-4 space-y-2">
-          <p className="text-sm font-bold text-foreground">What is a Government Sponsor?</p>
+          <p className="text-sm font-bold text-foreground">What is a Community Sponsor?</p>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            County health departments, housing authorities, and government-affiliated nonprofits can
-            sponsor the Niakofa Community Pool — a fund that fronts payment to helpers so vulnerable
-            residents never have to wait for help due to payment timing. Approved sponsors are listed
-            publicly in the pool transparency ledger.
+            County health departments, housing authorities, local businesses, faith communities, and
+            individual patrons can sponsor the Niakofa Community Pool — a fund that fronts payment to
+            helpers so vulnerable residents never have to wait for help due to payment timing.
+            Sponsors are recognized publicly only with their permission, and only after their
+            funding has settled.
           </p>
         </div>
 
@@ -176,7 +188,9 @@ export default function GovSponsorApplyPage() {
               <div key={app.id} className="rounded-xl border border-border bg-card p-3 flex items-center justify-between gap-2">
                 <div>
                   <p className="text-sm font-bold">{app.entity_name}</p>
-                  <p className="text-xs text-muted-foreground">{app.county}, {app.state}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {ENTITY_TYPE_LABELS[app.entity_type ?? "government"]} · {app.county}, {app.state}
+                  </p>
                 </div>
                 {statusBadge(app.approval_status)}
               </div>
@@ -205,6 +219,23 @@ export default function GovSponsorApplyPage() {
         ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
           <p className="text-xs font-black uppercase tracking-wider text-muted-foreground">New Application</p>
+
+          <div className="space-y-1">
+            <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+              Sponsor Type <span className="text-destructive">*</span>
+            </label>
+            <select
+              name="entity_type"
+              value={form.entity_type}
+              onChange={handleChange}
+              className="w-full h-11 px-3 rounded-md border border-input bg-background text-sm"
+              required
+            >
+              {(Object.keys(ENTITY_TYPE_LABELS) as SponsorEntityType[]).map(t => (
+                <option key={t} value={t}>{ENTITY_TYPE_LABELS[t]}</option>
+              ))}
+            </select>
+          </div>
 
           <div className="space-y-1">
             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
@@ -324,8 +355,8 @@ export default function GovSponsorApplyPage() {
           </Button>
 
           <p className="text-[11px] text-muted-foreground text-center leading-relaxed">
-            All applications are reviewed by the Niakofa team. Approved sponsors are named
-            publicly in the pool transparency ledger. Your contact info is used for coordination only.
+            All applications are reviewed by the Niakofa team. Sponsors are recognized publicly
+            only with permission, after funding settles. Your contact info is used for coordination only.
           </p>
         </form>
         )}

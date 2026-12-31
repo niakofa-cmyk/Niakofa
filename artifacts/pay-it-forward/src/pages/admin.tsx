@@ -4568,7 +4568,7 @@ function OrgsTab({ authed }: { authed: boolean }) {
     approval_status: string; created_at: string;
   }[]>([]);
   const [govSponsors, setGovSponsors] = useState<{
-    id: number; entity_name: string; county: string; state: string;
+    id: number; entity_name: string; entity_type?: string; county: string; state: string;
     contact_name: string; contact_email: string; description: string | null;
     approval_status: string; created_at: string;
     submitter_name?: string | null; submitter_email?: string | null;
@@ -4716,7 +4716,7 @@ function OrgsTab({ authed }: { authed: boolean }) {
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="text-sm font-bold">{g.entity_name}</p>
-                    <p className="text-[11px] text-muted-foreground">{g.county}, {g.state}</p>
+                    <p className="text-[11px] text-muted-foreground">{g.entity_type ?? "government"} · {g.county}, {g.state}</p>
                     <p className="text-[11px] text-muted-foreground">{g.contact_name} · {g.contact_email}</p>
                     {g.submitter_name && (
                       <p className="text-[10px] text-muted-foreground/70">Submitted by {g.submitter_name} · {fmtDate(g.created_at)}</p>

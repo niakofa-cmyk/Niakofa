@@ -3,15 +3,29 @@ import { createInsertSchema } from "drizzle-zod";
 import type { z } from "zod/v4";
 
 /**
- * government_sponsors — applications from county/government entities to sponsor
- * the Niakofa community pool. Follows the same approval-queue pattern as businesses.
+ * government_sponsors — applications from entities to sponsor the Niakofa
+ * community pool. Follows the same approval-queue pattern as businesses.
  *
- * Migration: 0029_government_sponsors.sql
+ * Migration: 0029_government_sponsors.sql; entity_type added by
+ * 0217_sponsor_entity_type.sql (sponsor generalization, item 11c slice 1):
+ * the sponsor model is no longer government-only — a business, faith group,
+ * or individual patron can hold a sponsor identity as an entity in its own
+ * right. Existing rows default to 'government', which is what they are.
  */
+export const SPONSOR_ENTITY_TYPES = [
+  "government",
+  "business",
+  "faith",
+  "individual",
+] as const;
+export type SponsorEntityType = (typeof SPONSOR_ENTITY_TYPES)[number];
+
 export const governmentSponsorsTable = pgTable("government_sponsors", {
   id: serial("id").primaryKey(),
   // Official entity name (e.g. "Tarrant County Health Department")
   entity_name: text("entity_name").notNull(),
+  // Sponsor entity type: government | business | faith | individual
+  entity_type: text("entity_type").notNull().default("government"),
   // County/region this entity represents (e.g. "Tarrant", "Dallas", "Harris")
   county: text("county").notNull(),
   // State abbreviation (e.g. "TX")
