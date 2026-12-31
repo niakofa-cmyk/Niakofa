@@ -63,6 +63,7 @@ import { moderatePostText, moderateRequestText, moderationStorage, isHeldRequest
 import { recordContentModerationEvent } from "../lib/content-moderation-audit";
 import { blockedRequestDiscoveryExclusion, isBlockedBetween, requestChatCounterpartId } from "../lib/user-blocks";
 import { validateRequestCreateFields } from "../lib/request-create-validation";
+import { findOutstandingPifFront, PIF_IN_FLIGHT_STATUSES } from "../lib/pif-outstanding-front";
 import { getApprovedSponsorFundingByRequestIds } from "../lib/request-sponsor-funding";
 import { resolvePifAmounts } from "../lib/request-pif-amounts";
 import { classifyTipKeyReuse, isValidTipOperationKey } from "../lib/tip-idempotency";
@@ -922,6 +923,50 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
         "You have 5 active requests already. " +
         "Please wait for one to complete before creating another — this keeps the map accurate for everyone.",
     });
+  }
+
+  // ── PIF one outstanding front per requester (waterfall, adopted 2026-12-30) ──
+  // The pool fronts one PIF request per neighbor at a time: while a
+  // previous front is still in flight or its pledge is unpaid, a second
+  // PIF front waits. This is stricter than the soft cap below (which
+  // stays as a backstop for completed-unpaid counts); Pay Now and
+  // Goodwill are always available as the path back, and a $0 PIF post
+  // carries no front so it is never blocked here.
+  if (
+    parsed.data.payment_type === "pay_it_forward" &&
+    (pifAmounts.pay_it_forward_amount ?? 0) > 0
+  ) {
+    const pifRows = await db
+      .select({
+        id: requestsTable.id,
+        status: requestsTable.status,
+        pledge_status: requestsTable.pledge_status,
+        pay_it_forward_amount: requestsTable.pay_it_forward_amount,
+        pledge_amount: requestsTable.pledge_amount,
+        pledge_paid: requestsTable.pledge_paid,
+      })
+      .from(requestsTable)
+      .where(
+        and(
+          eq(requestsTable.requester_id, req.authenticatedUserId!),
+          eq(requestsTable.payment_type, "pay_it_forward"),
+          or(
+            inArray(requestsTable.status, [...PIF_IN_FLIGHT_STATUSES]),
+            eq(requestsTable.status, "completed"),
+          ),
+        )
+      );
+    const outstandingFront = findOutstandingPifFront(pifRows);
+    if (outstandingFront) {
+      return res.status(403).json({
+        error:
+          "You already have a Pay It Forward front outstanding — the Community Pool fronts one request at a time per neighbor. " +
+          "Once that request is repaid or resolved (or cancelled, if it hasn't been helped yet), you can post another Pay It Forward request. " +
+          "You can still post this as Pay Now or Goodwill now.",
+        code: "pif_outstanding_front",
+        outstanding_request_id: outstandingFront.id,
+      });
+    }
   }
 
   // ── PIF outstanding pledge soft cap ───────────────────────────────────────
