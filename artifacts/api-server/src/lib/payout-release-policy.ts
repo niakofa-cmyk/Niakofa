@@ -17,11 +17,12 @@
  *     ground: the gate did not exist when it arrived.
  *
  * This module only DECIDES. Slice 1 records the confirmation signal
- * (POST /requests/:id/confirm-completion stamps requester_confirmed_at);
- * the completion path still pays inline today, and the release worker
- * that consumes this decision is the next P3 slice. Keeping the decision
- * pure means that worker, the admin check, and tests all share exactly
- * one definition of "releasable".
+ * (POST /requests/:id/confirm-completion stamps requester_confirmed_at).
+ * Slice 2 consumes the decision in routes/requests.ts: completion defers
+ * the external Stripe transfer, and confirm-completion triggers it when
+ * this policy releases. The 24h auto-release worker for unconfirmed
+ * completions is the remaining consumer. Keeping the decision pure means
+ * every consumer shares exactly one definition of "releasable".
  */
 
 export const RELEASE_AUTO_AFTER_MS = 24 * 60 * 60 * 1000;
