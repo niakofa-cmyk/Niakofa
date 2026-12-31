@@ -554,6 +554,21 @@ export default function NewRequestScreen() {
       });
       return;
     }
+    if (paymentType === "pay_it_forward") {
+      // Server enforces this too (PIF waterfall front cap): the pool
+      // fronts at most $30 per PIF request. The form collects the PIF
+      // amount as pledge_amount, falling back to pay_it_forward_amount —
+      // the same effective amount the server caps.
+      const pifAmount = values.pay_it_forward_amount ?? values.pledge_amount ?? 0;
+      if (pifAmount > 30) {
+        toast({
+          title: "Pay It Forward is capped at $30 per request",
+          description: "The Community Pool fronts at most $30 at a time. Lower the amount, split the help into smaller requests, or post as Pay Now for a larger amount.",
+          variant: "destructive",
+        });
+        return;
+      }
+    }
     if (!cancellationTermsAccepted) {
       toast({
         title: "Review and accept the cancellation terms",
