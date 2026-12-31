@@ -968,7 +968,7 @@ export function CommunityMomentsExperience({
       await muteAuthorMutation.mutateAsync({ id: spark.author_user_id });
       await queryClient.invalidateQueries({ queryKey: getGetCommunityStoryMutedAuthorsQueryKey() });
       setActionMenuSparkId(null);
-      setModerationNotice(`Moments from ${spark.author.name || "this author"} are now hidden.`);
+      setModerationNotice(ui("Moments from {{name}} are now hidden.").replace("{{name}}", spark.author.name || ui("this author")));
       setRetry((value) => value + 1);
     } catch (reason) {
       setInteractionError(reason instanceof Error ? reason.message : "Could not mute this author.");
@@ -995,8 +995,8 @@ export function CommunityMomentsExperience({
   const blockAuthor = async (spark: MomentSpark) => {
     const authorId = spark.author_user_id;
     if (blockPendingAuthorId !== null || authorId === viewerId) return;
-    const authorName = spark.author.name || "this author";
-    if (!window.confirm(`Block ${authorName}? Blocking also prevents direct messages between you and this account.`)) return;
+    const authorName = spark.author.name || ui("this author");
+    if (!window.confirm(ui("Block {{name}}? Blocking also prevents direct messages between you and this account.").replace("{{name}}", authorName))) return;
     setBlockPendingAuthorId(authorId);
     setInteractionError("");
     try {
@@ -1007,7 +1007,7 @@ export function CommunityMomentsExperience({
       setSparks(remaining);
       setActiveIndex(Math.min(Math.max(0, activeIndex - removedBeforeActive), Math.max(0, remaining.length - 1)));
       setActionMenuSparkId(null);
-      setModerationNotice(`${authorName} was blocked. Their Moments were removed from this feed.`);
+      setModerationNotice(ui("{{name}} was blocked. Their Moments were removed from this feed.").replace("{{name}}", authorName));
     } catch (reason) {
       setInteractionError(reason instanceof Error ? reason.message : "Could not block this author.");
     } finally {
@@ -1406,7 +1406,7 @@ export function CommunityMomentsExperience({
                         role={activeMomentVideoState?.status === "failed" ? "alert" : "status"}
                         data-testid={`status-moment-reel-${spark.id}`}>
                          {ui(activeMomentVideoState?.status === "failed"
-                           ? `Camera reel stitching failed${activeMomentVideoState.failureCode ? ` (${activeMomentVideoState.failureCode})` : ""}. The original clips remain attached to this Moment; the author can retry stitching from the Studio.`
+                           ? ui("Camera reel stitching failed{{code}}. The original clips remain attached to this Moment; the author can retry stitching from the Studio.").replace("{{code}}", activeMomentVideoState.failureCode ? ` (${activeMomentVideoState.failureCode})` : "")
                            : "Camera reel is being stitched. Its original clips remain attached to this Moment.")}
                       </div>
                     )}
