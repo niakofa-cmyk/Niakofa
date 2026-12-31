@@ -27,6 +27,7 @@ import {
   getStripeSettlementBreakdown,
 } from "../lib/stripe-settlement";
 import { reversePoolContributionOnRefund } from "../lib/pool-contribution-refund";
+import { computeSponsorAnchorStatus } from "../lib/sponsor-anchor";
 
 const router = Router();
 const MAX_BUDGET_CENTS = 100_000_000_00; // $100,000,000.00
@@ -782,8 +783,19 @@ router.get("/civic/funding/report", requireAuth, requireApproved, generalApiLimi
   const bankPaidAmount = allocationsWithReconciliation
     .reduce((sum, allocation) => sum + asCents(allocation.bank_paid_amount), 0);
 
+  // Anchor status (item 11d): computed from ALL of this sponsor's settled,
+  // receipt-verified receipts — not just active budgets — because anchor
+  // recognizes money that actually settled through the sponsor account.
+  // The resolver above only returns approved sponsors, so approval is met
+  // by construction; refunds/disputes lower the total and can revoke it.
+  const anchor = computeSponsorAnchorStatus("approved", receiptRows);
+
   return res.json({
     summary: {
+      anchor_status: anchor.anchor_status,
+      is_anchor: anchor.is_anchor,
+      settled_verified_amount: dollars(anchor.settled_verified_cents),
+      anchor_threshold_amount: dollars(anchor.anchor_threshold_cents),
       authorized_amount: dollars(authorized),
       committed_amount: dollars(committed),
       available_amount: dollars(Math.max(0, activeAvailable)),

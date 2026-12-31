@@ -134,6 +134,10 @@ interface FundingReport {
     usable_received_amount: string;
     transfer_amount: string;
     bank_paid_amount: string;
+    anchor_status?: string;
+    is_anchor?: boolean;
+    settled_verified_amount?: string;
+    anchor_threshold_amount?: string;
   };
   receipts: FundingReceipt[];
   allocations: Allocation[];
@@ -897,6 +901,7 @@ export default function CivicPortalPage() {
                       { label: "Helper transfers", value: report.summary.transfer_amount, tone: "text-cyan-900" },
                       { label: "Bank payouts confirmed", value: report.summary.bank_paid_amount, tone: "text-violet-900" },
                       { label: "Completed service value", value: report.summary.completed_service_value, tone: "text-cyan-900" },
+                      { label: report.summary.is_anchor ? "Anchor sponsor — settled & verified" : `Settled toward anchor (${formatMoney(report.summary.anchor_threshold_amount ?? "250.00")})`, value: report.summary.settled_verified_amount ?? "0.00", tone: "text-emerald-900" },
                     ].map(metric => (
                       <div key={metric.label} className="rounded-xl border border-border bg-background p-3.5">
                         <p className="text-[10px] font-bold uppercase leading-snug tracking-wider text-muted-foreground">{metric.label}</p>
