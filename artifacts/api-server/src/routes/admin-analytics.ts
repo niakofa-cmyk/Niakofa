@@ -15,7 +15,6 @@ import { broadcast, disconnectUserSockets, sendToUser } from "../lib/ws-hub";
 import { getSystemSettings, setSystemSettings, getUserById } from "../lib/db-helpers";
 import { cacheGet, cacheSet } from "../lib/cache";
 import { requestNia } from "../lib/nia-client";
-import { isValidPoolGuaranteedMinimum, isValidPoolMinimumHourlyRate } from "../lib/money-amounts";
 import { approvalStatusRevokesSession } from "../lib/account-approval-revocation";
 
 const router = Router();
@@ -814,27 +813,31 @@ router.post("/admin/bootstrap", authLimiter, async (req, res) => {
 });
 
 // ── Community Pool Settings ────────────────────────────────────────────────
-// GET /admin/pool-settings — read current pool config (enabled flag + wage floors).
-// PATCH /admin/pool-settings — update one or more settings atomically.
+// GET /admin/pool-settings — read the pool on/off flag.
+// PATCH /admin/pool-settings — update the pool on/off flag.
 //
-// These three keys drive every payout the pool makes. Putting them behind
-// requireAdmin() means the app can change live values without a redeploy.
+// Free mutual-aid design §11 item 2.6: the guaranteed-minimum wage-floor
+// settings are retired from this surface — helping is never paid, so there
+// is no helper wage or guaranteed minimum for an admin to set. The retired
+// keys are rejected explicitly so a stale client learns they are gone
+// instead of silently writing a paid-model setting. The pool engine's own
+// reads of any previously stored values are untouched by this slice, and
+// stored production values stay owner-gated. The pool on/off flag stays:
+// the pool survives as the documented-cost fund, and putting it behind
+// requireAdmin() means the app can pause it without a redeploy.
+
+const RETIRED_POOL_WAGE_SETTING_KEYS = [
+  "pool_minimum_hourly_rate",
+  "pool_guaranteed_minimum",
+] as const;
 
 router.get("/admin/pool-settings", requireAuth, requireAdmin(), adminLimiter, async (_req, res) => {
   try {
     const map = await getSystemSettings([
       "pool_enabled",
-      "pool_minimum_hourly_rate",
-      "pool_guaranteed_minimum",
     ]);
-    const hourlyRate = parseFloat(map["pool_minimum_hourly_rate"] ?? "");
-    const flatMinimum = parseFloat(map["pool_guaranteed_minimum"] ?? "");
     return res.json({
       pool_enabled: map["pool_enabled"] !== "false",
-      pool_minimum_hourly_rate: Number.isFinite(hourlyRate) && hourlyRate > 0 ? hourlyRate : 15,
-      // 0 is a valid stored flat minimum (hourly-only floor) — the old
-      // `|| 20` reported it back to admins as $20.
-      pool_guaranteed_minimum: Number.isFinite(flatMinimum) && flatMinimum >= 0 ? flatMinimum : 20,
     });
   } catch (err) {
     logger.error({ err }, "admin: failed to read pool settings");
@@ -845,34 +848,28 @@ router.get("/admin/pool-settings", requireAuth, requireAdmin(), adminLimiter, as
 router.patch("/admin/pool-settings", requireAuth, requireAdmin(), adminLimiter, async (req, res) => {
   const body = req.body as {
     pool_enabled?: boolean;
-    pool_minimum_hourly_rate?: number;
-    pool_guaranteed_minimum?: number;
+    pool_minimum_hourly_rate?: unknown;
+    pool_guaranteed_minimum?: unknown;
   };
+
+  for (const key of RETIRED_POOL_WAGE_SETTING_KEYS) {
+    if (body[key] !== undefined) {
+      return res.status(400).json({
+        error: `${key} is retired: under the free mutual-aid model there is no guaranteed minimum or helper wage to set.`,
+      });
+    }
+  }
 
   const updates: Array<{ key: string; value: string }> = [];
 
   if (typeof body.pool_enabled === "boolean") {
     updates.push({ key: "pool_enabled", value: body.pool_enabled ? "true" : "false" });
   }
-  if (typeof body.pool_minimum_hourly_rate === "number") {
-    if (!isValidPoolMinimumHourlyRate(body.pool_minimum_hourly_rate)) {
-      return res.status(400).json({ error: "pool_minimum_hourly_rate must be a positive whole-cent amount ≤ 999" });
-    }
-    updates.push({ key: "pool_minimum_hourly_rate", value: String(body.pool_minimum_hourly_rate) });
-  }
-  if (typeof body.pool_guaranteed_minimum === "number") {
-    if (!isValidPoolGuaranteedMinimum(body.pool_guaranteed_minimum)) {
-      return res.status(400).json({ error: "pool_guaranteed_minimum must be a whole-cent amount ≥ 0 and ≤ 9999" });
-    }
-    updates.push({ key: "pool_guaranteed_minimum", value: String(body.pool_guaranteed_minimum) });
-  }
 
   if (updates.length === 0) {
-    return res.status(400).json({ error: "No valid fields provided. Send at least one of: pool_enabled, pool_minimum_hourly_rate, pool_guaranteed_minimum" });
+    return res.status(400).json({ error: "No valid fields provided. Send: pool_enabled" });
   }
 
-  // Use setSystemSettings for a single atomic transaction: if either the
-  // pool_enabled flag or a wage floor fails to write, neither is committed.
   const settingsObj: Record<string, string> = {};
   for (const { key, value } of updates) settingsObj[key] = value;
   await setSystemSettings(settingsObj);
