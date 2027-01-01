@@ -18,14 +18,6 @@ import { Z_TOPBAR, Z_MODAL } from "@/lib/zLayers";
 
 const EMERGENCY_RESOURCES = [
   {
-    id: "911",
-    label: "Call 911",
-    sub: "Police, Fire, Medical Emergency",
-    href: "tel:911",
-    color: "bg-destructive/20 border-destructive/40 hover:border-destructive text-destructive",
-    Icon: Phone,
-  },
-  {
     id: "crisis",
     label: "Crisis Text Line",
     sub: "Text HOME to 741741 — free, 24/7",
@@ -184,17 +176,30 @@ function SOSModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                 ) : (
                   <>
                     <p className="text-sm text-muted-foreground leading-relaxed">
-                      If you feel unsafe during a help exchange, use these options immediately.
+                      If anyone is in immediate danger, call 911 first. Niakofa&apos;s SOS alert is supplemental only — it notifies your emergency contacts and Niakofa moderators, and it does not contact emergency services.
                     </p>
 
-                    {/* SOS primary button */}
+                    {/* 911 is the first and largest action: real emergencies go
+                        to emergency services, not to the platform. */}
+                    <a
+                      href="tel:911"
+                      className="w-full bg-destructive text-white font-black h-14 rounded-2xl flex items-center justify-center gap-3 transition-all shadow-[0_0_20px_rgba(255,50,50,0.4)] active:scale-95 relative overflow-hidden"
+                    >
+                      <Phone className="w-5 h-5" />
+                      Call 911 — Emergency Services
+                    </a>
+
+                    {/* Niakofa SOS alert — secondary and supplemental */}
                     <button
                       onClick={handleEmergency}
-                      className="w-full bg-destructive text-white font-black h-14 rounded-2xl flex items-center justify-center gap-3 transition-all shadow-[0_0_20px_rgba(255,50,50,0.4)] active:scale-95 relative overflow-hidden"
+                      className="w-full bg-destructive/10 border border-destructive/40 text-destructive font-black h-14 rounded-2xl flex items-center justify-center gap-3 transition-all active:scale-95 relative overflow-hidden"
                     >
                       <ShieldAlert className="w-5 h-5" />
                       {countdown > 0 ? `Sending in ${countdown}… tap to cancel` : "SOS — Alert Contacts & Moderators"}
                     </button>
+                    <p className="text-[10px] text-muted-foreground text-center">
+                      Supplemental only — the SOS alert does not call 911.
+                    </p>
                     {countdown > 0 && (
                       <button
                         onClick={cancelSOS}
@@ -246,11 +251,11 @@ interface TopBarProps {
   /** Map-only: toggle between the pin map and the accessible sortable list. */
   viewMode?: "map" | "list";
   onToggleView?: () => void;
-  /** Community (non-helper) map mode swaps the left SOS button for a Civic
-   *  Portal icon. The center shows the Nia orb (dormant) rather than a
-   *  "Search this area" pill — that pill was confusing since search is
-   *  already on the right side. Omit (default false) to keep the standard
-   *  SOS + Nia-orb/helper-toggle row. */
+  /** Community (non-helper) map mode adds a Civic Portal icon to the
+   *  right-side group. The left slot is ALWAYS the SOS button, in every
+   *  mode — a safety control is never swapped out. The center shows the
+   *  Nia orb (dormant) rather than a "Search this area" pill — that pill
+   *  was confusing since search is already on the right side. */
   communityMapMode?: boolean;
   onCivicPortalClick?: () => void;
   /** Community panel — hamburger icon appears on right when provided. Tap
@@ -304,26 +309,18 @@ export function TopBar({
         style={{ zIndex: Z_TOPBAR }}
       >
         <div className="flex items-center justify-between pointer-events-auto">
-          {communityMapMode && !helperModeActive ? (
-            <button
-              onClick={onCivicPortalClick}
-              aria-label="Civic portal — browse county needs"
-              style={{ touchAction: "manipulation" }}
-              className="w-11 h-11 rounded-full flex items-center justify-center bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 active:scale-95 transition-all shadow-lg"
-            >
-              <Building2 className="w-[18px] h-[18px]" />
-            </button>
-          ) : (
-            <button
-              onClick={() => setSosOpen(true)}
-              aria-label="SOS — emergency safety options"
-              title="SOS"
-              style={{ touchAction: "manipulation" }}
-              className="w-11 h-11 rounded-full flex items-center justify-center bg-destructive/15 border border-destructive/40 text-destructive active:bg-destructive/25 active:scale-95 transition-all shadow-lg"
-            >
-              <ShieldAlert className="w-[18px] h-[18px]" />
-            </button>
-          )}
+          {/* SOS is always the left slot, in every map mode — a safety
+              control must never be swapped out. The Civic Portal button
+              lives in the right-side group in community map mode. */}
+          <button
+            onClick={() => setSosOpen(true)}
+            aria-label="SOS — emergency safety options"
+            title="SOS"
+            style={{ touchAction: "manipulation" }}
+            className="w-11 h-11 rounded-full flex items-center justify-center bg-destructive/15 border border-destructive/40 text-destructive active:bg-destructive/25 active:scale-95 transition-all shadow-lg"
+          >
+            <ShieldAlert className="w-[18px] h-[18px]" />
+          </button>
 
           {/* Center slot: helper toggle (helper mode) or Nia orb everywhere
               else. Community map mode used to show a "Search this area" pill
@@ -381,6 +378,16 @@ export function TopBar({
               hamburger menu when communityMapMode is active (opens the
               helpers + civic needs panel that was previously at the bottom). */}
           <div className="flex items-center gap-2">
+            {communityMapMode && !helperModeActive && onCivicPortalClick && (
+              <button
+                onClick={onCivicPortalClick}
+                aria-label="Civic portal — browse county needs"
+                style={{ touchAction: "manipulation" }}
+                className="w-11 h-11 rounded-full flex items-center justify-center bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 active:scale-95 transition-all shadow-lg"
+              >
+                <Building2 className="w-[18px] h-[18px]" />
+              </button>
+            )}
             {communityMapMode && !helperModeActive && onCommunityPanel && (
               <button
                 onClick={onCommunityPanel}
