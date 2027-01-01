@@ -1,4 +1,5 @@
 import { processPendingMinimums, maybeAlertLowBalance } from "../lib/community-pool";
+import { isMoneyMovementEnabled } from "../lib/launch-flags";
 import { logger } from "../lib/logger";
 
 /**
@@ -13,7 +14,10 @@ const INTERVAL_MS = 10 * 60 * 1000;
 export function startPoolMinimumsWorker(): void {
   const tick = async () => {
     try {
-      const paid = await processPendingMinimums();
+      // §11 item 2.65 money gate: paying queued guaranteed minimums moves
+      // pool money, so it waits while money movement is off for the pilot.
+      // The low-balance alert is informational and still runs.
+      const paid = isMoneyMovementEnabled() ? await processPendingMinimums() : 0;
       if (paid > 0) {
         logger.info({ paid }, "pool-minimums-worker: backfilled queued guaranteed minimums");
       }

@@ -141,6 +141,9 @@ beforeAll(async () => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  // These tests exercise the worker with money movement ON (§11 item
+  // 2.65 gate); the gate-off behavior is pinned separately below.
+  process.env.FEATURE_MONEY_MOVEMENT = "true";
   paymentValues.length = 0;
   earningValues.length = 0;
   operationFailureValues.length = 0;
@@ -177,6 +180,14 @@ const job = {
 };
 
 describe("payout worker restart idempotency", () => {
+  it("discards the job without transferring while the §11 item 2.65 money gate is off", async () => {
+    delete process.env.FEATURE_MONEY_MOVEMENT;
+    const gateJob = { ...job, discard: jest.fn() };
+    await processPayout(gateJob);
+    expect(gateJob.discard).toHaveBeenCalled();
+    expect(stripeTransferCreate).not.toHaveBeenCalled();
+  });
+
   it("rejects any helper deduction instead of transferring a reduced amount", async () => {
     await expect(processPayout({
       ...job,

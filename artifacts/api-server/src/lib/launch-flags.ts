@@ -12,10 +12,20 @@ export type ServerFeature =
   | "FAMILY_LEGACY_UPLOADS"
   | "NIA_GENERAL"
   | "NIA_CORE_ASSIST"
+  | "MONEY_MOVEMENT"
   | "REWARDS";
 
 export function isFeatureEnabled(feature: ServerFeature): boolean {
   return process.env[`FEATURE_${feature}`] === "true";
+}
+
+/**
+ * §11 item 2.65 money gate: money movement is OFF unless the owner has
+ * explicitly set FEATURE_MONEY_MOVEMENT=true. Routes enforce it through
+ * middlewares/money-gate; money workers check it directly.
+ */
+export function isMoneyMovementEnabled(): boolean {
+  return isFeatureEnabled("MONEY_MOVEMENT");
 }
 
 /** Hub leadership earns no trust while Griot Hubs are deferred. */

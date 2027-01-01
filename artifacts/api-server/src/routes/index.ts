@@ -74,6 +74,7 @@ import contentModerationRouter from "./content-moderation";
 import { stampLocationUpdatedAt } from "../middlewares/stamp-location-updated-at";
 import { messageActivityAudit } from "../middlewares/message-activity-audit";
 import { launchGate } from "../middlewares/launch-gate";
+import { moneyGate } from "../middlewares/money-gate";
 
 const router: IRouter = Router();
 
@@ -88,6 +89,7 @@ router.use((req, _res, next) => {
 });
 
 router.use(launchGate);
+router.use(moneyGate);
 router.use(healthRouter);
 router.use(mediaCertProbeRouter);
 router.use(verificationRouter);

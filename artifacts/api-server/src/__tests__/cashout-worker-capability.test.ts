@@ -90,6 +90,9 @@ beforeAll(async () => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  // These tests exercise the worker with money movement ON (§11 item
+  // 2.65 gate); the gate-off behavior is pinned separately below.
+  process.env.FEATURE_MONEY_MOVEMENT = "true";
   restoredWalletValues.length = 0;
   ledgerValues.length = 0;
   selectResults = [
@@ -99,6 +102,18 @@ beforeEach(() => {
 });
 
 describe("cashout worker recipient capability handling", () => {
+  it("moves no money while the §11 item 2.65 money gate is off", async () => {
+    delete process.env.FEATURE_MONEY_MOVEMENT;
+    const job = {
+      data: { cashout_id: 7, user_id: 20, amount_cents: 500, stripe_account_id: "acct_recipient" },
+      attemptsMade: 1,
+      opts: { attempts: 5 },
+      discard: jest.fn(),
+    };
+    await expect(processCashout(job)).rejects.toThrow("money movement is off");
+    expect(transferCreate).not.toHaveBeenCalled();
+  });
+
   it("discards retries and restores the reserved wallet exactly once", async () => {
     const capabilityError = Object.assign(
       new Error("recipient capability missing"),
