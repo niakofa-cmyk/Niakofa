@@ -47,8 +47,8 @@ import type { TrustTier } from "@workspace/trust-tiers";
 import { stripTags } from "../lib/sanitize";
 import { logger } from "../lib/logger";
 import { getStripeSecretKey } from "../lib/stripe-config";
-import { cancellationFeesEnabled, settleRequestCancellation } from "../lib/cancellation-settlement";
-import { CANCELLATION_POLICY_VERSION, checkNoShowEvidence } from "../lib/cancellation-policy";
+import { settleRequestCancellation } from "../lib/cancellation-settlement";
+import { CANCELLATION_POLICY_VERSION } from "../lib/cancellation-policy";
 import { isCompletedActivityHidden } from "../lib/activity-sharing";
 import { isExactCentAmount } from "../lib/money-amounts";
 import { CURRENT_TOS_VERSION } from "../lib/tos-waiver";
@@ -1618,26 +1618,10 @@ router.post("/requests/:id/no-show", requireAuth, requireApproved, async (req, r
   const [current] = await db.select().from(requestsTable).where(eq(requestsTable.id, requestId)).limit(1);
   if (!current) return res.status(404).json({ error: "Request not found" });
   if (current.helper_id !== helperId) return res.status(403).json({ error: "Only the assigned helper can report a no-show." });
-  if (!cancellationFeesEnabled()) {
-    return res.status(409).json({ error: "No-show settlement is not available yet." });
-  }
-  if (current.status === "completed" || current.status === "cancelled") {
-    return res.status(409).json({ error: "Request is already closed." });
-  }
-  const ev = checkNoShowEvidence({
-    arrivedAt: current.arrived_at,
-    noShowNotifiedAt: current.no_show_notified_at,
-    workStartedAt: current.work_started_at,
-  });
-  if (!ev.ok) return res.status(409).json({ error: ev.reason });
-  const [updated] = await db.update(requestsTable)
-    .set({ status: "cancelled", cancelled_at: new Date(), updated_at: new Date() })
-    .where(and(eq(requestsTable.id, requestId), eq(requestsTable.helper_id, helperId), eq(requestsTable.status, "arrived")))
-    .returning();
-  if (!updated) return res.status(409).json({ error: "Request could not be closed as no-show." });
-  const settlement = await settleRequestCancellation({ request: current, actor: "no_show", stripeClient: _stripe ?? undefined });
-  broadcastRequestEvent("REQUEST_CANCELLED", "request_updated", updated);
-  return res.json({ ...toParticipantRequest({ ...updated }, "helper"), settlement: settlement.policy, refund_initiated: settlement.refund.refunded > 0 });
+  // Money penalties are retired (§11 item 6): a no-show carries no money
+  // settlement under the free mutual-aid model — it is a conduct matter,
+  // handled through reporting and standing, never a fee.
+  return res.status(409).json({ error: "No-show money settlement is retired: helping is free mutual aid, so a no-show carries no money penalty." });
 });
 
 // ─── Cancel ───────────────────────────────────────────────────────────────────
@@ -1848,34 +1832,9 @@ router.post("/requests/:id/cancel", requireAuth, async (req, res) => {
 
   let updated;
 
-  if (isHelper && existing.work_started_at && cancellationFeesEnabled()) {
-    // Half-done work is not re-dispatched: close it and hold the money until
-    // an administrator decides the completed share.
-    const [closed] = await db
-      .update(requestsTable)
-      .set({ status: "cancelled", cancelled_at: new Date(), updated_at: new Date(), last_cancelled_by_helper_id: callerId })
-      .where(and(
-        eq(requestsTable.id, requestId),
-        eq(requestsTable.helper_id, callerId),
-        sql`${requestsTable.status} NOT IN ('completed', 'cancelled')`,
-      ))
-      .returning();
-    if (!closed) return res.status(409).json({ error: "Request could not be released — it may have already changed state." });
-    const settlement = await settleRequestCancellation({ request: closed, actor: "helper", reason: cancelReason, stripeClient: _stripe ?? undefined });
-    if (settlement.status === "needs_review") {
-      for (const userId of new Set([closed.requester_id, callerId])) {
-        sendPushToUser(userId, {
-          title: "Cancellation review opened",
-          body: "Submit relevant completed-work records within 48 hours. A reminder arrives after 24 hours; an administrator decides within 5 business days.",
-          requestId,
-          notifType: "task_accepted",
-        }).catch((err) => logger.warn({ err, requestId, userId }, "cancellation review notice push failed"));
-      }
-    }
-    broadcastRequestEvent("REQUEST_CANCELLED", "request_updated", closed);
-    return res.json({ ...toParticipantRequest({ ...closed }, "helper"), settlement_status: settlement.status, message: "Work stopped. Submit completed-work evidence within 48 hours." });
-  }
-
+  // Money penalties are retired (§11 item 6): a helper who stops — even after
+  // work has started — simply releases the request below; no money is held
+  // for an administrator to split, because helping is never paid.
   if (isHelper) {
     if (
       existing.cancellation_policy_version === CANCELLATION_POLICY_VERSION &&
@@ -2037,16 +1996,8 @@ router.post("/requests/:id/cancel", requireAuth, async (req, res) => {
     reason: cancelReason,
     stripeClient: _stripe ?? undefined,
   });
-  if (settlement.status === "needs_review" && updated.helper_id != null) {
-    for (const userId of new Set([updated.requester_id, updated.helper_id])) {
-      sendPushToUser(userId, {
-        title: "Cancellation review opened",
-        body: "Submit relevant completed-work records within 48 hours. A reminder arrives after 24 hours; an administrator decides within 5 business days.",
-        requestId,
-        notifType: "task_accepted",
-      }).catch((err) => logger.warn({ err, requestId, userId }, "cancellation review notice push failed"));
-    }
-  }
+  // No "needs_review" branch: money penalties are retired (§11 item 6), so a
+  // requester withdrawal settles as a full refund with no review hold.
   const refund = settlement.refund;
   logger.info({ request_id: requestId, requester_id: callerId, settlement: settlement.policy, refund }, "Requester withdrew request");
   return res.json({

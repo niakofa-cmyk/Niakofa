@@ -24,13 +24,14 @@ import { logger } from "./logger";
 import { getStripeSecretKey } from "./stripe-config";
 
 /**
- * Partial refunds and cancellation fees apply only once the terms wording has
- * been reviewed and published. Until the operator sets this, a requester
- * cancellation refunds in full and the computed schedule is only recorded.
+ * RETIRED (§11 item 6, free mutual-aid model): cancellation money penalties
+ * are removed server-side. There is no switch that can enable them — a
+ * cancellation never withholds a fee, never pays an arrival/no-show fee, and
+ * a requester cancellation always refunds in full. The settlement functions
+ * below that resolve or dispute held rows serve ONLY settlement rows created
+ * before this retirement; settleRequestCancellation can no longer create
+ * such rows (every new settlement is recorded as "fees_disabled").
  */
-export function cancellationFeesEnabled(): boolean {
-  return process.env["CANCELLATION_FEES_ENABLED"] === "true";
-}
 
 export interface SettlementRequest {
   id: number;
@@ -290,8 +291,11 @@ async function moveMoney(input: {
  */
 export async function settleRequestCancellation(input: SettleCancellationInput): Promise<SettleCancellationOutput> {
   const { request, actor } = input;
-  const enabled = cancellationFeesEnabled() &&
-    request.cancellation_policy_version === CANCELLATION_POLICY_VERSION;
+  // Money penalties are retired (§11 item 6): fees are permanently disabled,
+  // so every new settlement takes the full-refund path and moves no fee,
+  // arrival, or travel money. The policy result is computed and recorded
+  // for the record only.
+  const enabled = false;
   const paymentType = paymentTypeOf(request);
   const grossCents = Math.max(0, Math.round((request.pay_it_forward_amount ?? 0) * 100));
 
@@ -461,9 +465,9 @@ export interface ResolveSettlementInput {
   stripeClient?: Stripe;
 }
 
-/** Administrator decision for a held settlement. Claimed atomically, so it runs once. */
+/** Administrator decision for a held settlement. Claimed atomically, so it runs once.
+ * Legacy rows only: new settlements can no longer enter "needs_review". */
 export async function resolveHeldSettlement(input: ResolveSettlementInput): Promise<{ ok: boolean; error?: string; status?: string }> {
-  if (!cancellationFeesEnabled()) return { ok: false, error: "Cancellation fees are not enabled." };
   const [row] = await db
     .select()
     .from(requestCancellationSettlementsTable)
@@ -705,7 +709,7 @@ export async function resolveCancellationDispute(input: {
   note?: string;
   stripeClient?: Stripe;
 }): Promise<{ ok: boolean; error?: string; status?: string }> {
-  if (!cancellationFeesEnabled()) return { ok: false, error: "Cancellation fees are not enabled." };
+  // Legacy rows only: new settlements can no longer enter a disputed state.
   const [row] = await db.select().from(requestCancellationSettlementsTable)
     .where(eq(requestCancellationSettlementsTable.id, input.settlementId)).limit(1);
   const allowedStatuses = ["dispute_pending", "disputed", "appeal_pending"];
