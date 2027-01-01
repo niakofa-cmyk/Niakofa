@@ -478,9 +478,13 @@ router.post("/stripe/webhook", async (req, res) => {
                 sql`${paymentTransactionsTable.state} != 'completed'`,
               ))
               .returning({ id: paymentTransactionsTable.id });
-            if (!claimed) return { claimed: false, pledgeCompleted: false };
+            if (!claimed) return { claimed: false };
 
-            const [pledgeRow] = await tx
+            // Money-blind standing (§11 item 6): this repayment updates the
+            // pledge balance only. Whether it completes the pledge is not
+            // derived and grants no trust score or standing — no payment
+            // can buy standing.
+            await tx
               .update(requestsTable)
               .set({
                 pledge_paid: sql`LEAST(
@@ -491,21 +495,7 @@ router.post("/stripe/webhook", async (req, res) => {
               .where(and(
                 eq(requestsTable.id, requestId),
                 sql`COALESCE(${requestsTable.pledge_paid}, 0) < COALESCE(${requestsTable.pay_it_forward_amount}, ${amount})`,
-              ))
-              .returning({
-                pledge_paid: requestsTable.pledge_paid,
-                pay_it_forward_amount: requestsTable.pay_it_forward_amount,
-              });
-            // The trust boost below is for honouring the pledge in full.
-            // Granting it on every partial Stripe repayment let a requester
-            // split one repayment into many tiny payments and farm +2 trust
-            // each time (same bug fixed on the self-service repay route).
-            // Only the payment that reaches the full pledged amount counts;
-            // the guarded update returns no row once already fully paid.
-            const pledgeCompleted =
-              pledgeRow != null &&
-              (pledgeRow.pledge_paid ?? 0) >=
-                (pledgeRow.pay_it_forward_amount ?? amount) - 0.005;
+              ));
 
             if (fronted) {
               const [frontLedger] = await tx
@@ -567,28 +557,11 @@ router.post("/stripe/webhook", async (req, res) => {
                   : "Niakofa contribution (Stripe)",
               });
             }
-            return { claimed: true, pledgeCompleted };
+            return { claimed: true };
           });
           if (!settlement.claimed) {
             logger.info({ pi: pi.id }, "payment_intent.succeeded: repayment already claimed — skipping");
             break;
-          }
-
-          // Requester reputation boost for honouring their pledge on time.
-          // +2 trust points (capped at 80 — same ceiling as helper completions).
-          // Runs OUTSIDE the main transaction so a trust-score write failure
-          // never rolls back the financial records.
-          if (txRow.requester_id && settlement.pledgeCompleted) {
-            await db
-              .update(usersTable)
-              .set({
-                trust_score: sql`LEAST(80, COALESCE(${usersTable.trust_score}, 0) + 2)`,
-              })
-              .where(eq(usersTable.id, txRow.requester_id));
-            logger.info(
-              { requester_id: txRow.requester_id, request_id: requestId },
-              "trust_score +2 for voluntary pledge repayment",
-            );
           }
 
           if (fronted) {

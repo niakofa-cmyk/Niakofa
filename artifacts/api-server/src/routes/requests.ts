@@ -3269,7 +3269,6 @@ router.post("/requests/:id/pledge-repay", requireAuth, async (req, res) => {
   // pledge_repayment is backed by real Stripe-verified funds — not a raw
   // client-supplied number.
   let updated: { pledge_paid: number | null; pledge_status: string | null; pledge_amount: number | null } | undefined;
-  let priorPledgeStatus: string | null = request.pledge_status;
   try {
     const txResult = await db.transaction(async (tx) => {
       // Reserve the operation before touching the wallet. The unique index
@@ -3287,14 +3286,13 @@ router.post("/requests/:id/pledge-repay", requireAuth, async (req, res) => {
         }).returning({ id: transactionsTable.id });
         if (!reserved) throw Object.assign(new Error("already_processed"), { status: 200 });
       }
-      // Lock the pledge row and capture its status before this repayment
-      // transitions it. The trust boost below is only for reinstating a
-      // defaulted pledge (or fully repaying): without the prior status,
-      // every partial repayment on an already-active pledge earned +2, so
-      // splitting one repayment into many tiny payments farmed trust_score
-      // to the 100 cap.
-      const [lockedRequest] = await tx
-        .select({ pledge_status: requestsTable.pledge_status })
+      // Lock the pledge row for the duration of the transaction so
+      // concurrent repayments serialize on it. The lock captures no
+      // standing signal: under the free mutual-aid model a repayment is a
+      // legacy money movement only and changes no trust score or standing
+      // (money-blind standing, §11 item 6).
+      await tx
+        .select({ id: requestsTable.id })
         .from(requestsTable)
         .where(and(
           eq(requestsTable.id, requestId),
@@ -3302,7 +3300,6 @@ router.post("/requests/:id/pledge-repay", requireAuth, async (req, res) => {
         ))
         .limit(1)
         .for("update");
-      const lockedPriorPledgeStatus = lockedRequest?.pledge_status ?? request.pledge_status;
 
       // Verify the user has sufficient wallet balance (funded via Stripe webhook)
       const [requesterRow] = await tx.select({ wallet: usersTable.benevolence_wallet })
@@ -3413,10 +3410,9 @@ router.post("/requests/:id/pledge-repay", requireAuth, async (req, res) => {
         notes: `Self-service repayment — pledge ${row.pledge_status === "repaid" ? "fully paid" : "reinstated from defaulted"}`,
       });
 
-      return { rows, priorPledgeStatus: lockedPriorPledgeStatus };
+      return { rows };
     });
     [updated] = txResult.rows;
-    priorPledgeStatus = txResult.priorPledgeStatus;
   } catch (err) {
     if (err instanceof Error && err.message === "already_processed") {
       // The reservation collided with a stored row carrying this key. It
@@ -3464,25 +3460,10 @@ router.post("/requests/:id/pledge-repay", requireAuth, async (req, res) => {
   // 'repaid' = system-closed after full self-service repayment (NOT 'forgiven' — that's admin charity)
   const fullyPaid = updated.pledge_status === "repaid";
 
-  // Reward repayment with a visible trust-score boost so repayment history shows
-  // up in trust tiers — not just as protection against the -10 default penalty.
-  // +5 on full repayment; +2 only when this repayment reinstates a defaulted
-  // pledge to active. A partial repayment on an already-active pledge earns
-  // no boost — otherwise splitting a repayment into many tiny payments would
-  // farm +2 each time up to the cap.
-  // Both are capped at 100; the 80-cap only applies to the completion-volume bump.
-  if (fullyPaid) {
-    await db
-      .update(usersTable)
-      .set({ trust_score: sql`LEAST(100, COALESCE(${usersTable.trust_score}, 5) + 5)` })
-      .where(eq(usersTable.id, requesterId));
-  } else if (priorPledgeStatus === "defaulted" && updated.pledge_status === "active") {
-    // Reinstated from defaulted — partial signal, smaller boost
-    await db
-      .update(usersTable)
-      .set({ trust_score: sql`LEAST(100, COALESCE(${usersTable.trust_score}, 5) + 2)` })
-      .where(eq(usersTable.id, requesterId));
-  }
+  // Money-blind standing (§11 item 6): repaying a legacy pledge moves money
+  // only. It grants no trust-score boost — full repayment, reinstatement
+  // from defaulted, and partial repayment alike leave trust_score and every
+  // other standing input untouched, so no payment can buy standing.
 
   logger.info(
     { request_id: requestId, requester_id: requesterId, amount: safeAmount, new_status: updated.pledge_status, fully_paid: fullyPaid },
