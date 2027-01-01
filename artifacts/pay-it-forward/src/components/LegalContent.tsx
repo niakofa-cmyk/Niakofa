@@ -21,8 +21,8 @@ export function TermsContent() {
         <p>All users must treat each other with dignity and respect. Discrimination, harassment, or exploitative behavior will result in immediate account termination. Niakofa reserves the right to moderate, suspend, or remove accounts that violate community standards.</p>
       </section>
       <section>
-        <h3 className="font-black text-foreground mb-1">5. Payments &amp; Pay It Forward</h3>
-        <p>The community pool is funded voluntarily. Guaranteed minimums and tips are facilitated by the platform but Niakofa does not guarantee payment for any service. By accepting payment you agree to Stripe&apos;s terms of service.</p>
+        <h3 className="font-black text-foreground mb-1">5. Help &amp; the Community Cost Fund</h3>
+        <p>Help on Niakofa is given freely: helpers are volunteers, are never paid for their time, and no payment, tip, or guaranteed minimum is promised or owed for helping. The community cost fund is funded voluntarily and covers only documented out-of-pocket costs of helping (such as receipts and at-cost mileage), and only when a reimbursement is approved under the fund&apos;s written policy — a reimbursement repays an expense, is never payment for time, and is not promised or owed. Where a payment is processed, you agree to Stripe&apos;s terms of service.</p>
       </section>
       <section>
         <h3 className="font-black text-foreground mb-1">6. Changes to These Terms</h3>
