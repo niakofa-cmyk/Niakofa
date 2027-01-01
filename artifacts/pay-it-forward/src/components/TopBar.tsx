@@ -322,18 +322,31 @@ export function TopBar({
             <ShieldAlert className="w-[18px] h-[18px]" />
           </button>
 
-          {/* Center slot: helper toggle (helper mode) or Nia orb everywhere
-              else. Community map mode used to show a "Search this area" pill
-              here — that was removed because the address search icon on the
-              right already covers that action, and the pill confused users
-              into thinking it was the only way to search. */}
-          {helperModeActive ? (
+          {/* Center slot: helper toggle (approved helpers, BOTH states) or
+              the Nia orb everywhere else. §11 item 2.7 remainder: the switch
+              used to render only while helper mode was already ON, so an
+              approved helper could not turn it ON from the map at all. Now
+              approved helpers always get the switch here, with a visible
+              state label — "Online" while helping, "Resting" while off
+              (going offline is rest, not absence). Community map mode used
+              to show a "Search this area" pill here — that was removed
+              because the address search icon on the right already covers
+              that action, and the pill confused users into thinking it was
+              the only way to search. */}
+          {currentUser?.helper_status === "approved" ? (
             <div
-              className="flex items-center gap-2 pl-2.5 pr-1.5 py-1.5 rounded-full backdrop-blur-md border bg-green-500/20 border-green-500/50 shadow-[0_0_20px_rgba(34,197,94,0.2)]"
-              title="Helper Online"
+              className={`flex items-center gap-2 pl-2.5 pr-1.5 py-1.5 rounded-full backdrop-blur-md border ${
+                helperModeActive
+                  ? "bg-green-500/20 border-green-500/50 shadow-[0_0_20px_rgba(34,197,94,0.2)]"
+                  : "bg-card/80 border-border"
+              }`}
+              title={helperModeActive ? "Helper Online" : "Resting — tap the switch to go online and help"}
             >
-              <Label htmlFor="helper-mode" className="cursor-pointer select-none" aria-label="Helper Online — you're visible to nearby requesters">
-                <span className={`w-2 h-2 rounded-full bg-green-400 block${suppressed ? "" : " animate-pulse"}`} aria-hidden="true" />
+              <Label htmlFor="helper-mode" className="cursor-pointer select-none flex items-center gap-1.5" aria-label={helperModeActive ? "Helper Online — you're visible to nearby requesters" : "Resting — you're not visible to nearby requesters"}>
+                <span className={`w-2 h-2 rounded-full block ${helperModeActive ? `bg-green-400${suppressed ? "" : " animate-pulse"}` : "bg-muted-foreground"}`} aria-hidden="true" />
+                <span className="text-[11px] font-black uppercase tracking-wider">
+                  {helperModeActive ? "Online" : "Resting"}
+                </span>
               </Label>
               <Switch
                 id="helper-mode"
