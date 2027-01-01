@@ -22,6 +22,7 @@ const existingBasicsEs: Record<string, string> = {
   "Give, ask, and trade nearby": "Da, pide e intercambia cerca de ti",
   "What needs your attention": "Lo que necesita tu atención",
   "Requests": "Solicitudes",
+  "Report this request": "Reportar esta solicitud",
   "Community Pool": "Fondo comunitario",
   "Fund pay-it-forward help": "Financia la ayuda Pay It Forward",
   "Services": "Servicios",

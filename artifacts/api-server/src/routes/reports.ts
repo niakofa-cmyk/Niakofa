@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
   db,
   reportsTable,
+  requestsTable,
   usersTable,
   griotStoriesTable,
   communityStoriesTable,
@@ -87,6 +88,34 @@ router.post("/reports", requireAuth, async (req, res) => {
       ))
       .limit(1);
     if (existingReport) return res.status(409).json({ error: "You have already reported this Moment." });
+  }
+
+  if (reported_request_id) {
+    // A request report must target a real request the reporter does not own,
+    // mirroring the Moment rules above: a report against a deleted or
+    // never-existent request would sit in the steward queue unactionable,
+    // and a duplicate from the same reporter adds noise, not signal.
+    const [targetRequest] = await db.select({
+      id: requestsTable.id,
+      requester_id: requestsTable.requester_id,
+    }).from(requestsTable)
+      .where(eq(requestsTable.id, reported_request_id))
+      .limit(1);
+    if (!targetRequest) {
+      return res.status(404).json({ error: "Request not found." });
+    }
+    if (targetRequest.requester_id === reporter_id) {
+      return res.status(400).json({ error: "Cannot report your own request." });
+    }
+
+    const [existingReport] = await db.select({ id: reportsTable.id })
+      .from(reportsTable)
+      .where(and(
+        eq(reportsTable.reporter_id, reporter_id),
+        eq(reportsTable.reported_request_id, reported_request_id),
+      ))
+      .limit(1);
+    if (existingReport) return res.status(409).json({ error: "You have already reported this request." });
   }
 
   // Rate-limit: max 5 reports per user per 24 hours
