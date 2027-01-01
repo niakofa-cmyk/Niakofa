@@ -102,7 +102,14 @@ export function ReportModal({ reportedUserId, reportedRequestId, reportedCommuni
           variant: "destructive",
         });
       } else if (status === 409) {
-        toast({ title: "This Moment has already been reported", variant: "destructive" });
+        toast({
+          title: reportedCommunityStoryId
+            ? "This Moment has already been reported"
+            : reportedRequestId
+              ? "You have already reported this request"
+              : "You have already reported this",
+          variant: "destructive",
+        });
       } else {
         toast({ title: error instanceof Error ? error.message : "Could not submit report. Please try again.", variant: "destructive" });
       }

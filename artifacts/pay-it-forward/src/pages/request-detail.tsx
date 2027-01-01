@@ -2,7 +2,7 @@ import { reportClientSideEffectFailure } from "@/lib/client-error-reporting";
 
 import { useRef, useState } from "react";
 import { useRoute, useLocation } from "wouter";
-import { ChevronLeft, MapPin, Clock, DollarSign, Heart, Gift, AlertTriangle, Share2, Users, CheckCircle2, Navigation2, ShieldCheck } from "lucide-react";
+import { ChevronLeft, MapPin, Clock, DollarSign, Heart, Gift, AlertTriangle, Share2, Users, CheckCircle2, Navigation2, ShieldCheck, Flag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { motion } from "framer-motion";
 import { useGetRequest, useClaimRequest, getGetRequestQueryKey, getGetRequestsQueryKey } from "@workspace/api-client-react";
@@ -11,6 +11,7 @@ import { useAppContext } from "@/lib/AppContext";
 import { toast } from "@/hooks/use-toast";
 import { isSensitiveCategory } from "@workspace/trust-tiers";
 import { TipModal } from "@/components/TipModal";
+import { ReportModal } from "@/components/ReportModal";
 import { PaymentPrompt } from "@/components/request/PaymentPrompt";
 import { newOperationKey } from "@/lib/retryableMutation";
 import { RequestLifecycleTimeline } from "@/components/RequestLifecycleTimeline";
@@ -53,6 +54,7 @@ export default function RequestDetailScreen() {
   });
 
   const [showTip, setShowTip] = useState(false);
+  const [showReport, setShowReport] = useState(false);
   const claimOperationKey = useRef(newOperationKey("claim-request", requestId));
   const claimMutation = useClaimRequest({
     request: { headers: { "Idempotency-Key": claimOperationKey.current } },
@@ -304,6 +306,22 @@ export default function RequestDetailScreen() {
             </Button>
           )}
 
+          {/* Report this request — §11 item 2.5 reporting basics: the report
+              API has always accepted a request target, but no surface offered
+              it, so a suspicious or unsafe request could not be flagged from
+              the page where a neighbor encounters it. The requester never
+              sees it (the server also rejects self-reports). */}
+          {currentUser && !isRequester && (
+            <button
+              onClick={() => setShowReport(true)}
+              className="w-full min-h-11 flex items-center justify-center gap-2 rounded-2xl text-sm font-bold text-muted-foreground hover:text-foreground active:scale-[0.97] transition-all"
+              data-testid="button-report-request"
+            >
+              <Flag className="w-4 h-4" />
+              {tx(k("Report this request"))}
+            </button>
+          )}
+
           {/* Tip button — shown to the requester once a helper is assigned and
               the request is completed or arrived. Uses wallet balance. */}
           {isRequester && request.helper_id && (
@@ -319,6 +337,14 @@ export default function RequestDetailScreen() {
           )}
         </div>
       </div>
+
+      {showReport && currentUser && !isRequester && (
+        <ReportModal
+          reportedRequestId={requestId}
+          reportedName={request.title}
+          onClose={() => setShowReport(false)}
+        />
+      )}
 
       {showTip && request.helper_id && (
         <TipModal

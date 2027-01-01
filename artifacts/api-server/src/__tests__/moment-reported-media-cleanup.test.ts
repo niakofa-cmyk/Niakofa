@@ -6,6 +6,7 @@ import { deleteMomentAfterStrictMediaCleanup } from "../lib/moment-media-cleanup
 
 const table = (name: string) => ({ name });
 const reportsTable = table("reports");
+const requestsTable = table("requests");
 const usersTable = table("users");
 const griotStoriesTable = table("griot_stories");
 const communityStoriesTable = table("community_stories");
@@ -54,6 +55,7 @@ const db = {
 jest.unstable_mockModule("@workspace/db", () => ({
   db,
   reportsTable,
+  requestsTable,
   usersTable,
   griotStoriesTable,
   communityStoriesTable,
