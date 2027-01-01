@@ -48,7 +48,7 @@ export const circleControlLimiter = makeLimiter({
   windowMs: 15 * 60 * 1000,
   limit: 120,
   prefix: "circle-control",
-  message: { error: "You're interacting with Circles a little fast. Slow down for a moment." },
+  message: { error: "You're interacting with Spirals a little fast. Slow down for a moment." },
 });
 
 export const niaChatLimiter = makeLimiter({
