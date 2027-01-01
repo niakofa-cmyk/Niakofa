@@ -104,6 +104,22 @@ test("public page variants normalize trailing slash and case", () => {
   assert.match(appContext, /normalizedLocation === p/);
 });
 
+test("terms carry no paid-model language: no guaranteed minimums or tips (§11 item 2.6)", () => {
+  // Legacy-money disposition, slice 1: the Terms' section 5 used to say
+  // "Guaranteed minimums and tips are facilitated by the platform" — under
+  // the adopted free mutual-aid model there are no guaranteed minimums and
+  // no tips, and help is never paid. The cost fund repays documented
+  // out-of-pocket costs only, on approval under its written policy.
+  assert.doesNotMatch(legal, /Guaranteed minimums and tips are facilitated/);
+  assert.doesNotMatch(legal, /Payments & Pay It Forward/);
+  assert.match(legal, /Help &amp; the Community Cost Fund/);
+  assert.match(legal, /helpers are volunteers, are never paid for their time/);
+  assert.match(legal, /no payment, tip, or guaranteed minimum is promised or owed/);
+  assert.match(legal, /documented out-of-pocket costs of helping/);
+  assert.match(legal, /approved under the fund&apos;s written policy/);
+  assert.match(legal, /is never payment for time, and is not promised or owed/);
+});
+
 test("public pitch copy is mutual-aid, never paid-help (free mutual-aid design §11.2)", () => {
   // Adopted 2026-12-31: help is given freely; gratitude goes to the pool in
   // the helper's honor. The public About/Help pages and the helper pitch on
