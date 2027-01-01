@@ -18,6 +18,7 @@ const poolHealthStrip = readFileSync(new URL("../../components/PoolHealthStrip.t
 const wallet = readFileSync(new URL("../../pages/wallet.tsx", import.meta.url), "utf8");
 const bottomNav = readFileSync(new URL("../../components/BottomNav.tsx", import.meta.url), "utf8");
 const profile = readFileSync(new URL("../../pages/profile.tsx", import.meta.url), "utf8");
+const cancellationTerms = readFileSync(new URL("../../pages/cancellation-terms.tsx", import.meta.url), "utf8");
 const i18n = readFileSync(new URL("../../i18n.ts", import.meta.url), "utf8");
 
 describe("request payment badge copy", () => {
@@ -134,6 +135,20 @@ describe("request payment badge copy", () => {
   it("profile Payout Setup modal never calls received money earnings", () => {
     expect(profile).not.toContain("Earnings transfer directly to your bank account via Stripe.");
     expect(profile).toContain("Money you have received transfers directly to your bank account via Stripe.");
+  });
+
+  // Same 2.6 family: the cancellation terms described funded amounts as
+  // helper "compensation" — under the free mutual-aid model the page now
+  // frames itself as refunds and cost amounts only, never pay for time.
+  // Settlement mechanics (fees/allowances/reserve) are unchanged; their
+  // server-side disposition is §11 item 6.
+  it("cancellation terms never frame funded amounts as helper compensation", () => {
+    expect(cancellationTerms).not.toContain("accepted compensation");
+    expect(cancellationTerms).not.toContain("helper compensation");
+    expect(cancellationTerms).not.toContain("earns no allowance");
+    expect(cancellationTerms).toContain("no compensation for a helper's time is promised or owed");
+    expect(cancellationTerms).toContain("never pay for a helper's time");
+    expect(cancellationTerms).toContain("the full amount funded for the request");
   });
 
   it("active-request Help Chain never promises pool pay without a pledge", () => {
