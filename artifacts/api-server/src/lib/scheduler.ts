@@ -1,16 +1,14 @@
 /**
- * Scheduled Payment Reminder Worker
+ * Scheduler — interval workers owned by the API server (cleanup, account
+ * purge, cashout reconciliation, pool settlement, and friends).
  *
- * Runs every 6 hours. Finds pending scheduled_payments whose scheduled_date
- * has passed and sends a push notification reminder to the requester.
- *
- * This fulfils the promise made in wallet.tsx: "we'll remind you".
- * Users still control fulfillment via the "Pay Now" button, but they get
- * a nudge when their target date arrives.
+ * The former scheduled-payment reminder worker that lived here is RETIRED
+ * under the free mutual-aid model (§11 item 3): scheduled Pay It Forward
+ * contributions are voluntary and are never reminded, nudged, or treated
+ * as debts. See the retirement note further down this file.
  */
 import {
   db,
-  scheduledPaymentsTable,
   walletCashoutsTable,
   usersTable,
   userSettingsTable,
@@ -50,7 +48,6 @@ import { mediaStorageKeys } from "./media-cleanup";
 import { buildExchangeSparkAuditEvent } from "./exchange-spark-audit";
 import { deleteMomentAfterStrictMediaCleanup } from "./moment-media-cleanup";
 
-const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
 const STORY_CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
@@ -1266,88 +1263,19 @@ export function startScheduledAccountPurgeWorker(): () => void {
   };
 }
 
-async function processScheduledReminders(): Promise<void> {
-  const now = new Date();
-
-  let due: (typeof scheduledPaymentsTable.$inferSelect)[] = [];
-  try {
-    due = await db
-      .select()
-      .from(scheduledPaymentsTable)
-      .where(
-        and(
-          eq(scheduledPaymentsTable.status, "pending"),
-          lte(scheduledPaymentsTable.scheduled_date, now),
-          // Dedup: only send if never reminded OR last reminder was > 24 hours ago.
-          // Without this, a user who intends to pay later receives a new push every
-          // 6 hours indefinitely for the same payment — feels spammy and erodes trust.
-          // The column is added by migration 0042; IS NULL covers rows from before the migration.
-          sql`(${scheduledPaymentsTable.last_reminder_sent_at} IS NULL
-            OR ${scheduledPaymentsTable.last_reminder_sent_at} < NOW() - INTERVAL '24 hours')`
-        )
-      );
-  } catch (err) {
-    logger.error({ err }, "scheduler: failed to query scheduled_payments");
-    return;
-  }
-
-  if (due.length === 0) return;
-
-  logger.info({ count: due.length }, "scheduler: sending scheduled payment reminders");
-
-  for (const payment of due) {
-    const d = payment.scheduled_date.toLocaleDateString("en-US", {
-      month: "long",
-      day: "numeric",
-    });
-
-    const sent = await sendPushToUser(payment.user_id, {
-      title: "💙 Niakofa Reminder",
-      body: `Reminder: your $${payment.amount.toFixed(2)} contribution is due ${d}. Pay manually from Wallet; no card is charged automatically. The existing pledge lifecycle still applies.`,
-      urgency: "normal",
-      requestId: payment.request_id ?? undefined,
-      notifType: "pledge_reminders" as const,
-    }).then(() => true).catch(() => false);
-
-    // Record the send time so this payment isn't reminded again within 24 hours.
-    // Failure here is non-critical — worst case is one extra nudge on the next run.
-    if (sent) {
-      await db
-        .update(scheduledPaymentsTable)
-        .set({ last_reminder_sent_at: new Date() })
-        .where(eq(scheduledPaymentsTable.id, payment.id))
-        .catch(err => logger.warn({ err, payment_id: payment.id }, "scheduled-payment reminder: last_reminder_sent_at update failed — continuing"));
-    }
-  }
-}
-
-// ─── PIF pledge enforcement RETIRED (§11 item 3, free mutual-aid model) ──────
-// Pay It Forward carries NO repayment obligation: paying it forward is done
-// in kind, when the neighbor is able. The former pledge-default worker
-// (marked pledges 'defaulted' after a grace window and applied trust /
-// goodwill score penalties) and the former PIF repayment-nudge worker
-// (time-based repayment reminders citing trust-score rules) are removed.
-// Unpaid pledges are never defaulted, penalized, or nudged; standing is
-// money-blind. Historical pledge rows keep their recorded status — clearing
-// test pledges stays an owner-gated production data step.
+// ─── PIF pledge enforcement + repayment reminders RETIRED (§11 item 3) ─────
+// Pay It Forward carries NO repayment obligation under the free mutual-aid
+// model: paying it forward is done in kind, when the neighbor is able. The
+// former pledge-default worker (marked pledges 'defaulted' after a grace
+// window and applied trust / goodwill score penalties), the former PIF
+// repayment-nudge worker (time-based repayment reminders citing trust-score
+// rules), and the former scheduled-payment reminder worker (push reminders
+// that a scheduled contribution was "due", citing the pledge lifecycle) are
+// all removed. Unpaid pledges are never defaulted, penalized, or nudged;
+// standing is money-blind. Historical pledge rows keep their recorded
+// status — clearing test pledges stays an owner-gated production data step.
 // Voluntary contributions into the cost fund remain welcome and are never
 // tracked as debts.
-
-/** Start the scheduled payment reminder worker. Returns a cleanup function. */
-export function startScheduledPaymentReminder(): () => void {
-  // Run once immediately on server start, then every 6 hours
-  processScheduledReminders().then(() => workerRan("payment-reminder", true)).catch(() => { workerRan("payment-reminder", false); });
-  const interval = setInterval(() => {
-    processScheduledReminders().then(() => workerRan("payment-reminder", true)).catch(() => { workerRan("payment-reminder", false); });
-  }, SIX_HOURS_MS);
-
-  logger.info({ intervalMs: SIX_HOURS_MS }, "scheduler: scheduled payment reminder worker started");
-
-  return () => {
-    clearInterval(interval);
-    logger.info("scheduler: scheduled payment reminder worker stopped");
-  };
-}
 
 // ── Cashout Reconciliation Cron ───────────────────────────────────────────────
 // Runs every 10 minutes. Scans wallet_cashouts for stuck rows.
