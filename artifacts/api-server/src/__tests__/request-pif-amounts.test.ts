@@ -66,7 +66,8 @@ describe("resolvePifAmounts", () => {
     const recurring = await readFile(new URL("../routes/recurring.ts", import.meta.url), "utf8");
     expect(requests).toContain("resolvePifAmounts(");
     expect(requests).toContain("pay_it_forward_amount: pifAmounts.pay_it_forward_amount");
-    expect(requests).toContain("pledge: pifAmounts.pay_it_forward_amount!");
+    // (The "pledge:" reserve-check pin retired with the funded-reserve gate in §11 item 3 slice 5.)
+    expect(requests).toContain("pledge_amount: pifAmounts.pledge_amount");
     expect(recurring).toContain("resolvePifAmounts(");
     expect(recurring).toContain("pledge_amount: resolvePifAmounts(");
   });

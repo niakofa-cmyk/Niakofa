@@ -10,18 +10,13 @@ import { isHelperAvailableNow } from "../lib/matching";
 import { fuzzHelperCoords } from "../lib/helper-tracking";
 import { requireAuth, requireApproved } from "../middlewares/auth";
 import { db, recurringRequestsTable, requestsTable, usersTable, helperAvailabilityTable, userSettingsTable } from "@workspace/db";
-import { eq, and, desc, lte, inArray, ne, sql } from "drizzle-orm";
+import { eq, and, desc, lte, inArray, ne } from "drizzle-orm";
 import { logger } from "../lib/logger";
-import { getUnrestrictedPoolBalance, isPoolEnabled, getGuaranteedMinimum, getPoolBalance, getPoolReservePolicy, getHourlyMinimumRate } from "../lib/community-pool";
-import { evaluatePifWeeklyCap, PIF_WEEKLY_WINDOW_DAYS, sumPifFrontsInWindow } from "../lib/pif-weekly-cap";
-import { evaluatePifFrontThrottle, pifRequiredReserveDollars } from "../lib/pif-pool-health-throttle";
-import { checkPifReserve } from "../lib/pool-reserve";
+import { getGuaranteedMinimum } from "../lib/community-pool";
 import { resolvePifAmounts } from "../lib/request-pif-amounts";
-import { withPifReserveLock } from "../lib/pif-reserve-lock";
 import { isSensitiveCategory } from "@workspace/trust-tiers";
 import { computeNextFireAt, TIME_OF_DAY_PATTERN } from "../lib/recurring-schedule";
 import { RecurringPayAmount } from "../lib/money-amounts";
-import { PIF_FRONT_CAP } from "../lib/request-create-validation";
 import { CURRENT_TOS_VERSION } from "../lib/tos-waiver";
 import { moderateRequestText, moderationStorage, isHeldRequestModeration } from "../lib/post-moderation";
 import { recordContentModerationEvent } from "../lib/content-moderation-audit";
@@ -125,21 +120,9 @@ router.post("/recurring", requireAuth, requireApproved, async (req, res) => {
     });
   }
 
-  // PIF front cap (PIF waterfall, adopted 2026-12-30): every occurrence a
-  // PIF subscription fires fronts the pool, so the subscription amount
-  // must satisfy the same $30 per-request front cap POST /requests
-  // enforces — otherwise recurring PIF would bypass the cap entirely.
-  if (
-    data.payment_type === "pay_it_forward" &&
-    (data.pay_it_forward_amount ?? 0) > PIF_FRONT_CAP
-  ) {
-    return res.status(400).json({
-      error:
-        `Pay It Forward fronts are capped at $${PIF_FRONT_CAP} per request — the Community Pool fronts at most $${PIF_FRONT_CAP} at a time. ` +
-        "Lower the amount, or choose Immediate Payment for a larger recurring amount.",
-      code: "pif_front_cap_exceeded",
-    });
-  }
+  // PIF front cap RETIRED (§11 item 3, slice 5): a subscription amount is
+  // no longer capped by a pool front — completion fronts nothing, and the
+  // cost fund covers documented costs on receipt approval only.
 
   // ToS waiver gate, mirroring POST /requests: a recurring subscription in a
   // sensitive category auto-posts requests in that category, so it must not
@@ -616,142 +599,13 @@ export async function processRecurringRequests(): Promise<void> {
         );
         continue;
       }
-      // PIF funded reserve before dispatch (approved hybrid model), same
-      // gate as POST /requests, checked at fire time and under the same lock
-      // as the insert. An unfunded occurrence is skipped, the schedule
-      // advances (the next occurrence re-checks), and the requester is told.
-      // A disabled pool keeps the requester-repays-helper-later path.
-      const needsPifReserve =
-        sub.payment_type === "pay_it_forward" &&
-        (sub.pay_it_forward_amount ?? 0) > 0 &&
-        (await isPoolEnabled());
-
-      // ── PIF waterfall parity at fire time (fundraising package gap,
-      // 2026-12-31) ─────────────────────────────────────────────────────
-      // POST /requests enforces the per-request cap, the weekly pool-draw
-      // cap, and health-band throttling at creation. A recurring PIF
-      // subscription was only cap-checked at subscription creation, so
-      // its fires bypassed the other gates entirely — and a legacy
-      // subscription above the cap (or a cap lowered since) bypassed all
-      // of them. Fire time now enforces the same gates with the same
-      // helpers: a gated occurrence is skipped, the schedule advances
-      // (the next occurrence re-checks), and the requester is told why.
-      // Recurring occurrences carry no emergency urgency, so no emergency
-      // exemption applies here. $0 PIF / Pay Now / Goodwill occurrences
-      // carry no front and are never gated.
-      // (The one-outstanding-front gate that used to fire here retired
-      // with its POST /requests counterpart under §11 item 3 — posting is
-      // never conditioned on repayment under the free mutual-aid model.)
-      const pifFront = sub.pay_it_forward_amount ?? 0;
-      if (sub.payment_type === "pay_it_forward" && pifFront > 0) {
-        const skipPifGate = async (
-          gate: string,
-          title: string,
-          body: string,
-          fields: Record<string, unknown>,
-        ): Promise<void> => {
-          const nextFire = computeNextFireAt(sub.recurrence, sub.day_of_week, sub.time_of_day, now);
-          await db.update(recurringRequestsTable).set({ next_fire_at: nextFire })
-            .where(eq(recurringRequestsTable.id, sub.id));
-          await sendPushToUser(sub.user_id, {
-            title,
-            body,
-            urgency: "normal",
-            notifType: "task_accepted" as const,
-          }).catch(() => {
-            logger.warn({ recurringId: sub.id, gate }, "recurring-worker: PIF gate notice push failed");
-          });
-          logger.warn(
-            { recurringId: sub.id, gate, ...fields, nextFire },
-            "recurring-worker: skipped pay-it-forward occurrence at a waterfall gate",
-          );
-        };
-
-        // Per-request front cap — legacy subscriptions created before
-        // the cap (or above a future lower cap) must not fire over it.
-        if (pifFront > PIF_FRONT_CAP) {
-          await skipPifGate(
-            "pif_front_cap_exceeded",
-            "Recurring request not posted — Pay It Forward cap",
-            `"${sub.title}" wasn't posted: Pay It Forward fronts are capped at $${PIF_FRONT_CAP} per request, ` +
-              `and this subscription is set to $${pifFront.toFixed(2)}. Delete it and recreate it at or below the cap, ` +
-              "or choose Immediate Payment or Goodwill. The next scheduled occurrence will check again.",
-            { front: pifFront, cap: PIF_FRONT_CAP },
-          );
-          continue;
-        }
-
-        // Weekly pool-draw cap ($90 per rolling 7 days, same window and
-        // counting rules as POST /requests; cancelled never counts).
-        const weeklyWindowStart = new Date(now.getTime() - PIF_WEEKLY_WINDOW_DAYS * 24 * 60 * 60 * 1000);
-        const weeklyRows = await db
-          .select({
-            status: requestsTable.status,
-            pay_it_forward_amount: requestsTable.pay_it_forward_amount,
-            pledge_amount: requestsTable.pledge_amount,
-            created_at: requestsTable.created_at,
-          })
-          .from(requestsTable)
-          .where(
-            and(
-              eq(requestsTable.requester_id, sub.user_id),
-              eq(requestsTable.payment_type, "pay_it_forward"),
-              sql`${requestsTable.created_at} >= ${weeklyWindowStart}`,
-            )
-          );
-        const weeklyVerdict = evaluatePifWeeklyCap({
-          front: pifFront,
-          frontedInWindow: sumPifFrontsInWindow(weeklyRows, now),
-        });
-        if (!weeklyVerdict.allowed) {
-          await skipPifGate(
-            "pif_weekly_cap_exceeded",
-            "Recurring request not posted — weekly Pay It Forward limit",
-            `"${sub.title}" wasn't posted: the Community Pool has fronted $${weeklyVerdict.fronted_in_window.toFixed(2)} ` +
-              `for your Pay It Forward requests in the last ${PIF_WEEKLY_WINDOW_DAYS} days, and the weekly limit is ` +
-              `$${weeklyVerdict.weekly_cap.toFixed(2)} per neighbor. The next scheduled occurrence will check again.`,
-            { frontedInWindow: weeklyVerdict.fronted_in_window, weeklyCap: weeklyVerdict.weekly_cap },
-          );
-          continue;
-        }
-
-        // Health-band throttle — same conditions and fail-open posture
-        // as POST /requests: only when the funded-reserve gate applies,
-        // and a health-lookup failure never skips an occurrence on its
-        // own (the reserve gate under its lock remains the hard check).
-        if (needsPifReserve) {
-          try {
-            const [throttleBalance, reservePolicy, hourlyRate] = await Promise.all([
-              getPoolBalance(),
-              getPoolReservePolicy(),
-              getHourlyMinimumRate(),
-            ]);
-            const throttle = evaluatePifFrontThrottle({
-              front: pifFront,
-              balance: throttleBalance,
-              requiredReserve: pifRequiredReserveDollars({
-                helpersCovered: reservePolicy.helpersCovered,
-                guaranteedHours: reservePolicy.guaranteedHours,
-                safetyMultiplier: reservePolicy.safetyMultiplier,
-                hourlyRate,
-              }),
-            });
-            if (!throttle.allowed) {
-              await skipPifGate(
-                "pif_pool_health_throttle",
-                "Recurring request not posted — Community Pool health",
-                throttle.band === "critical"
-                  ? `"${sub.title}" wasn't posted: the Community Pool's health is critical right now, so new Pay It Forward fronts are paused until the pool recovers. The next scheduled occurrence will check again.`
-                  : `"${sub.title}" wasn't posted: the Community Pool's health is low right now, so new Pay It Forward fronts are capped at $${throttle.cap.toFixed(2)} until the pool recovers. The next scheduled occurrence will check again.`,
-                { band: throttle.band, poolHealthPct: throttle.pool_health_pct, cap: throttle.cap },
-              );
-              continue;
-            }
-          } catch (err) {
-            logger.warn({ err, recurringId: sub.id }, "recurring-worker: PIF health-band throttle lookup failed — continuing to the funded-reserve gate");
-          }
-        }
-      }
+      // PIF creation-time fund gates RETIRED at fire time too (§11 item 3,
+      // slice 5): the funded-reserve gate, per-request front cap, weekly
+      // pool-draw cap and health-band throttle all sized an occurrence by
+      // the amount the pool would front at completion. Completion fronts
+      // nothing — the cost fund covers documented costs on receipt
+      // approval — so an occurrence posts like any other help request and
+      // the pool's balance or health never skips it.
 
       // Same moderation screen as POST /requests: severe matches are held
       // from helpers until admin review; soft flags go live flagged.
@@ -800,64 +654,12 @@ export async function processRecurringRequests(): Promise<void> {
         neighborhood: sub.neighborhood ?? undefined,
         pay_it_forward_amount: sub.pay_it_forward_amount ?? undefined,
         // PIF split-brain guard (same as POST /requests): a recurring PIF
-        // occurrence must carry its repayment pledge too, or the pledge
-        // lifecycle never engages for money the pool fronted at completion.
+        // occurrence carries one consistent amount in both columns.
         pledge_amount: resolvePifAmounts(sub.payment_type as "immediate" | "pay_it_forward" | "goodwill", sub.pay_it_forward_amount, null).pledge_amount ?? undefined,
       }).returning();
 
-      const inserted = !needsPifReserve
-        ? { rows: await insertOccurrence(db) }
-        : await withPifReserveLock(async (tx) => {
-          const [outstanding] = await db
-            .select({
-              total: sql<number>`COALESCE(SUM(${requestsTable.pay_it_forward_amount}), 0)::float8`,
-              allowance: sql<number>`COALESCE(SUM(GREATEST(
-                LEAST(COALESCE(${requestsTable.pay_it_forward_amount}, 0) * 0.1, 10),
-                LEAST(COALESCE(${requestsTable.pay_it_forward_amount}, 0) * 0.25, 15)
-              )), 0)::float8`,
-            })
-            .from(requestsTable)
-            .where(
-              and(
-                eq(requestsTable.payment_type, "pay_it_forward"),
-                inArray(requestsTable.status, ["open", "claimed", "en_route", "arrived"]),
-              )
-            );
-          const reserve = checkPifReserve({
-            pledge: sub.pay_it_forward_amount!,
-            unrestrictedBalance: await getUnrestrictedPoolBalance(),
-            outstandingPledges: outstanding?.total ?? 0,
-            outstandingAllowances: outstanding?.allowance ?? 0,
-          });
-            return reserve.funded ? { rows: await insertOccurrence(tx) } : { rows: null, available: reserve.available };
-          });
-      if (!inserted.rows) {
-        const nextFire = computeNextFireAt(sub.recurrence, sub.day_of_week, sub.time_of_day, now);
-        await db.update(recurringRequestsTable).set({
-          next_fire_at: nextFire,
-        }).where(eq(recurringRequestsTable.id, sub.id));
-        await sendPushToUser(sub.user_id, {
-          title: "Recurring request not posted — pool funding",
-          body:
-            `"${sub.title}" wasn't posted: the Community Pool can currently fund up to ` +
-            `$${inserted.available!.toFixed(2)} for pay-it-forward, below this request's ` +
-            `$${sub.pay_it_forward_amount!.toFixed(2)}. Lower the amount, or post it as ` +
-            "Pay Now or Goodwill. The next scheduled occurrence will check again.",
-          urgency: "normal",
-          notifType: "task_accepted" as const,
-        }).catch(() => {
-          logger.warn(
-            { recurringId: sub.id },
-            "recurring-worker: unfunded-PIF notice push failed",
-          );
-        });
-        logger.warn(
-          { recurringId: sub.id, pledge: sub.pay_it_forward_amount, available: inserted.available!, nextFire },
-          "recurring-worker: skipped unfunded pay-it-forward occurrence",
-        );
-        continue;
-      }
-      const [newReq] = inserted.rows;
+      const insertedRows = await insertOccurrence(db);
+      const [newReq] = insertedRows;
        await recordContentModerationEvent({
          contentType: "request",
          contentId: newReq.id,
