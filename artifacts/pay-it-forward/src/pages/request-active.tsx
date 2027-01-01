@@ -12,12 +12,11 @@ import { authHeaders } from "@/lib/auth";
 import { detectVoiceLocale, pickBestVoice, detectUnits, detectMapLanguage } from "@/lib/locale-utils";
 import { useGetRequest, useGetRequests, useGetRoute, useMarkEnRoute, useMarkArrived, useGetUserSettings, getGetRequestQueryKey, getGetRequestsQueryKey, getGetRouteQueryKey, getGetUserSettingsQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, DollarSign, Star, Navigation2, Clock, AlertTriangle, Share2, CheckCircle2, Car, PersonStanding, Bike, Volume2, VolumeX } from "lucide-react";
+import { ChevronLeft, Star, Navigation2, Clock, AlertTriangle, Share2, CheckCircle2, Car, PersonStanding, Bike, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
 import { NavigationOverlay } from "@/components/NavigationOverlay";
 import { InAppChat } from "@/components/InAppChat";
-import { TipModal } from "@/components/TipModal";
 import { RatingModal } from "@/components/RatingModal";
 import { SafetyPanel } from "@/components/SafetyPanel";
 import { getToken } from "@/lib/auth";
@@ -158,8 +157,6 @@ export default function ActiveRequestScreen() {
   const [routingProfile, setRoutingProfile] = useState<"driving" | "walking" | "cycling">("driving");
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const mapRef = useRef<MapRef>(null);
-  const [showTip, setShowTip] = useState(false);
-  const [_tipShown, _setTipShown] = useState(false);
   const [showRating, setShowRating] = useState(false);
   const [cancelLoading, setCancelLoading] = useState(false);
   const [showCancelReasonPicker, setShowCancelReasonPicker] = useState(false);
@@ -837,8 +834,6 @@ export default function ActiveRequestScreen() {
   );
 
   const currentStep = routeData?.steps?.[currentStepIndex] ?? null;
-  const earnAmount = request.payment_type === "immediate" && request.pay_it_forward_amount
-    ? request.pay_it_forward_amount : null;
 
   // ── Anticipatory turn direction for the SankofaBird ──────────────────────
   // The bird glances toward the upcoming maneuver BEFORE the instruction fires —
@@ -906,12 +901,6 @@ export default function ActiveRequestScreen() {
           </div>
         )}
 
-        {earnAmount && (
-          <div className="flex items-center gap-1.5 bg-green-500/20 backdrop-blur-md border border-green-500/40 px-3 py-1.5 rounded-full shadow-lg">
-            <DollarSign className="w-3 h-3 text-green-400" />
-            <span className="text-xs font-black text-green-400">+${earnAmount.toFixed(2)}</span>
-          </div>
-        )}
         {request.payment_type === "goodwill" && (
           <div className="flex items-center gap-1.5 bg-purple-500/20 backdrop-blur-md border border-purple-500/40 px-3 py-1.5 rounded-full shadow-lg">
             <Star className="w-3 h-3 text-purple-400" />
@@ -1462,15 +1451,6 @@ export default function ActiveRequestScreen() {
           </p>
         )}
 
-        {/* Tip button — shown to requester once request is completed */}
-        {isCompleted && !isHelper && request.helper_id && request.helper_name && (
-          <button
-            onClick={() => setShowTip(true)}
-            className="w-full mt-2 flex items-center justify-center gap-2 py-3 rounded-2xl border border-yellow-500/30 bg-yellow-500/10 text-yellow-400 text-sm font-black active:scale-[0.97] transition-all"
-          >
-            💛 Send a Tip to {request.helper_name}
-          </button>
-        )}
         {request.payment_type === "pay_it_forward" && (
           <p className="text-center text-xs text-muted-foreground mt-2">
             💙 Community Pool request — requester pledges are optional
@@ -1661,14 +1641,6 @@ export default function ActiveRequestScreen() {
           </div>
         )}
       </div>
-
-      {showTip && request.helper_name && request.helper_id && (
-        <TipModal
-          requestId={requestId}
-          helperName={request.helper_name}
-          onClose={() => setShowTip(false)}
-        />
-      )}
 
       <AnimatePresence>
         {showRating && currentUser && (
