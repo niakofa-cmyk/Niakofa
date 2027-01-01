@@ -1512,6 +1512,51 @@ function PayoutSetup({ userId }: { userId: number }) {
   );
 }
 
+// ── Helper Mode (§11 item 2.7 remainder) ─────────────────────────────────────
+// The mode toggle itself, in Settings: until now the switch lived only on
+// the map TopBar (and only while already ON) and on Profile, so a helper
+// who landed in Settings had no way to change mode. This is the same single
+// switch every other surface uses — AppContext's setter, including its
+// offline-with-active-job confirmation. OFF is framed as REST, per the
+// panel burnout refinement: resting is a labeled, respected state.
+function HelperModeSettings() {
+  const tx = useBasics();
+  const { helperModeActive, setHelperModeActive, activeRequestId } = useAppContext();
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <span
+            className={`w-2.5 h-2.5 rounded-full shrink-0 ${helperModeActive ? "bg-green-400" : "bg-muted-foreground"}`}
+            aria-hidden="true"
+          />
+          <div className="min-w-0">
+            <div className="text-sm font-bold leading-tight">
+              {helperModeActive ? tx("You're online") : tx("You're resting")}
+            </div>
+            <div className="text-xs text-muted-foreground mt-0.5">
+              {helperModeActive
+                ? tx("Neighbors nearby can see you and ask for your help.")
+                : tx("Neighbors can't see you as available. Rest is part of helping — go online again whenever you're ready.")}
+            </div>
+          </div>
+        </div>
+        <Switch
+          checked={helperModeActive}
+          onCheckedChange={setHelperModeActive}
+          className="data-[state=checked]:bg-green-500 shrink-0"
+          aria-label={tx("Helper online")}
+        />
+      </div>
+      {activeRequestId != null && (
+        <p className="text-xs text-muted-foreground px-1">
+          {tx("You have an active job. Going offline asks for confirmation first, and the job stays yours — you can return to it from Helping or the map.")}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function AppearanceSettings() {
   const tx = useBasics();
   return (
@@ -1648,8 +1693,19 @@ export default function SettingsPage() {
     },
   ];
 
+  if (currentUser?.helper_status === "approved") {
+    sections.splice(2, 0, {
+      id: "helper-mode",
+      title: tx("Helper Mode"),
+      icon: HeartHandshake,
+      component: HelperModeSettings,
+      description: tx("Go online to help, or rest — you choose when"),
+      group: "helper",
+    });
+  }
+
   if (currentUser?.is_helper) {
-    sections.splice(2, 0,
+    sections.splice(3, 0,
       {
         id: "helper-settings",
         title: tx("Helper Settings"),

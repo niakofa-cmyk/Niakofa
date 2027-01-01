@@ -345,7 +345,10 @@ export function BottomNav() {
             )}
           </AnimatePresence>
 
-          {/* The locked color-pop master remains the map-menu toggle. */}
+          {/* The locked color-pop master remains the map-menu toggle.
+              §11 item 2.7 remainder: the button now carries a VISIBLE
+              "Menu" label under the bird — an unlabeled floating logo
+              gave new users no hint that it opens navigation. */}
           <button
             onClick={() => setMapNavOpen(!mapNavOpen)}
             aria-label={mapNavOpen ? tx("Close navigation") : tx("Open navigation menu")}
@@ -356,7 +359,7 @@ export function BottomNav() {
               touchAction: "manipulation",
               width: 56, height: 56,
               borderRadius: 18,
-              display: "flex", alignItems: "center", justifyContent: "center",
+              display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
               position: "relative", overflow: "hidden",
               transition: "all 0.18s ease",
             }}
@@ -364,9 +367,12 @@ export function BottomNav() {
             {mapNavOpen
               ? <X className="w-5 h-5" aria-hidden="true" />
               : (
-                <img src="/brand/niakofa-logo-master-128.webp" alt="" aria-hidden="true" className="nk-river-logo-image relative h-10 w-10" />
+                <img src="/brand/niakofa-logo-master-128.webp" alt="" aria-hidden="true" className="nk-river-logo-image relative h-7 w-7" />
               )
             }
+            <span className="text-[9px] font-black uppercase tracking-widest leading-none mt-0.5" aria-hidden="true">
+              {tx("Menu")}
+            </span>
             {/* Unread badge */}
             {!mapNavOpen && unreadCount > 0 && (
               <span

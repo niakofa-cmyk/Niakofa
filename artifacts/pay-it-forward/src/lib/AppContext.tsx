@@ -15,6 +15,7 @@ import { getIpLocation } from "./locale-utils";
 import { toast } from "../hooks/use-toast";
 import { publishMapLocation } from "./spiralLocationStore";
 import { PUBLIC_PAGE_PATHS, normalizePublicPathname } from "./public-paths";
+import { Z_MODAL } from "./zLayers";
 import i18n, { clearSessionLanguage } from "../i18n";
 
 export interface Location {
@@ -186,6 +187,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const updateLocation = useUpdateUserLocation();
   const updateHelperMode = useUpdateHelperMode();
 
+  // ── Offline-with-active-job confirmation (§11 item 2.7 remainder) ────────
+  // Going offline while a claimed job is active used to happen silently from
+  // every switch in the app, and the dock swap then hid the job's tab. The
+  // guard lives HERE, in the one setter every switch calls, so no surface
+  // can bypass it: turning OFF with an active job opens a confirmation that
+  // names the job and says where to return to it. Turning ON never confirms.
+  const [offlineConfirm, setOfflineConfirm] = useState<{ jobTitle: string | null } | null>(null);
+
   // ── Non-hook helper ──────────────────────────────────────────────────────
   // setHelperModeActive does an optimistic update so the UI responds instantly,
   // then rolls back to the previous server-confirmed state if the PATCH fails.
@@ -193,6 +202,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // app updated localStorage immediately and silently swallowed the error, so
   // the device kept showing the wrong status until the next full page load.
   const setHelperModeActive = (active: boolean) => {
+    if (!active && helperModeActive && activeRequestId != null) {
+      if (offlineConfirm) return; // confirmation already open — never bypass it
+      // Fetch the job's title so the confirmation can name it; the dialog
+      // opens immediately with a generic label and updates when it lands.
+      setOfflineConfirm({ jobTitle: null });
+      const token = getToken();
+      const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
+      fetch(`${base}/api/requests/${activeRequestId}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((req: { title?: string } | null) => {
+          const title = req?.title;
+          if (title) {
+            setOfflineConfirm((prev) => (prev ? { jobTitle: title } : prev));
+          }
+        })
+        .catch(reportClientSideEffectFailure("lib.app-context.offline-confirm-title"));
+      return;
+    }
+    applyHelperModeActive(active);
+  };
+
+  const applyHelperModeActive = (active: boolean) => {
     // Capture previous state BEFORE any optimistic update so we can roll back.
     const prevActive = helperModeActive;
     const prevUser = currentUser ? { ...currentUser } : null;
@@ -776,6 +809,51 @@ export function AppProvider({ children }: { children: ReactNode }) {
         prompt={gratitudePrompt}
         onClose={() => setGratitudePrompt(null)}
       />
+      {offlineConfirm && (
+        <div
+          className="fixed inset-0 flex items-end sm:items-center justify-center p-4"
+          style={{ zIndex: Z_MODAL }}
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="offline-confirm-title"
+          aria-describedby="offline-confirm-body"
+        >
+          <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setOfflineConfirm(null)} />
+          <div className="relative bg-card border border-border rounded-3xl w-full max-w-sm shadow-xl overflow-hidden">
+            <div className="p-5 space-y-3">
+              <div id="offline-confirm-title" className="font-black text-lg">
+                Go offline and rest?
+              </div>
+              <p id="offline-confirm-body" className="text-sm text-muted-foreground leading-relaxed">
+                You&apos;re in the middle of{" "}
+                <span className="font-bold text-foreground">
+                  {offlineConfirm.jobTitle ?? "an active job"}
+                </span>
+                . Going offline will not cancel it — the job stays yours, and
+                neighbors just won&apos;t see you as available for new requests.
+                You can return to it from Helping or the banner on the map.
+              </p>
+              <button
+                onClick={() => setOfflineConfirm(null)}
+                className="w-full min-h-11 rounded-2xl bg-primary text-primary-foreground font-bold active:scale-95 transition-all"
+                style={{ touchAction: "manipulation" }}
+              >
+                Stay online
+              </button>
+              <button
+                onClick={() => {
+                  setOfflineConfirm(null);
+                  applyHelperModeActive(false);
+                }}
+                className="w-full min-h-11 rounded-2xl border border-border font-bold active:scale-95 transition-all"
+                style={{ touchAction: "manipulation" }}
+              >
+                Rest — go offline
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </AppContext.Provider>
   );
 }
