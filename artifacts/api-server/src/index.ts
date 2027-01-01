@@ -4,7 +4,7 @@ import { logger } from "./lib/logger";
 import { getStripeSecretKey, getStripeWebhookSecret } from "./lib/stripe-config";
 import { initWebSocketServer, stopHeartbeat } from "./lib/ws-hub";
 import { attachWarForMarsSocketProxy, rejectDeferredGameSockets } from "./lib/war-for-mars-socket-proxy";
-import { startScheduledPaymentReminder, startCashoutReconciliation, startNet30InvoiceReminderWorker, startCommunityStoryCleanupWorker, startExchangeMaintenanceWorker, startScheduledAccountPurgeWorker, startPayoutAutoReleaseWorker } from "./lib/scheduler";
+import { startCashoutReconciliation, startNet30InvoiceReminderWorker, startCommunityStoryCleanupWorker, startExchangeMaintenanceWorker, startScheduledAccountPurgeWorker, startPayoutAutoReleaseWorker } from "./lib/scheduler";
 import { startPoolStripeReconciliationMonitor } from "./lib/ledger-stripe-drift";
 import {
   isRedisConfigured,
@@ -161,7 +161,6 @@ server.listen(port, async () => {
   registerWorker("pool-stripe-reconciliation", "Pool Stripe Reconciliation", false);
   registerWorker("net30-invoices",      "NET30 Invoice Reminders",false);
   registerWorker("daily-kindness",      "Daily Kindness Engine",  false);
-  registerWorker("payment-reminder",    "Payment Reminder",       false);
   registerWorker("community-story-cleanup", "Community Story Cleanup", false);
   registerWorker("exchange-maintenance", "Exchange Maintenance", false);
   registerWorker("account-purge", "Scheduled Account Purge", false);
@@ -201,7 +200,7 @@ server.listen(port, async () => {
   } else {
     logger.warn(
       "redis: REDIS_URL or REDIS_URLS not set — BullMQ workers disabled. " +
-      "Falling back to legacy scheduler for payment reminders."
+      "Falling back to legacy scheduler workers where they exist."
     );
     workerNoRedis("payout-worker",       "Payout Worker");
     workerNoRedis("cashout-worker",      "Cashout Worker");
@@ -211,7 +210,6 @@ server.listen(port, async () => {
     if (isMediaPlatformV21Enabled()) {
       workerNoRedis("media-processing", "Universal Media Processing");
     }
-    startScheduledPaymentReminder(); workerStarted("payment-reminder", "Payment Reminder", false);
     // Cleanup (request expiry + pre-expiry nudges) was previously BullMQ-only —
     // with no Redis configured it silently never ran at all. This interval-based
     // fallback keeps expiry, orphan-claim recycling, and requester notifications
@@ -219,9 +217,10 @@ server.listen(port, async () => {
     startCleanupWorkerLegacy(); workerStarted("cleanup-worker", "Cleanup Worker", false);
   }
 
-  // PIF pledge enforcement (repayment nudges + pledge defaults) is RETIRED
-  // under the free mutual-aid model (§11 item 3): no repayment obligation,
-  // no defaults, no trust penalties for unpaid pledges.
+  // PIF pledge enforcement (repayment nudges + pledge defaults + scheduled
+  // payment reminders) is RETIRED under the free mutual-aid model (§11
+  // item 3): no repayment obligation, no defaults, no trust penalties for
+  // unpaid pledges, and no "contribution due" reminders.
   // Anomaly detection runs regardless of Redis
   startAnomalyDetectionWorker(); workerStarted("anomaly-worker", "Anomaly Detection", false);
   // 24h check-in worker — Nia follows up after every completed request

@@ -51,7 +51,44 @@ describe("PIF pledge enforcement retirement contract", () => {
   });
 
   it("the retirement is documented where the workers used to live", () => {
-    expect(scheduler).toContain("PIF pledge enforcement RETIRED");
+    expect(scheduler).toContain("PIF pledge enforcement + repayment reminders RETIRED");
     expect(scheduler).toContain("money-blind");
+  });
+
+  // Slice 2: the scheduled-payment reminder path and the pledge worker's
+  // own reminder path carried the same repayment framing ("contribution is
+  // due", "the existing pledge lifecycle still applies", the two-year
+  // repayment and trust-score lifecycle email). Both are retired — a
+  // scheduled contribution is voluntary and is never reminded.
+  it("scheduler no longer sends scheduled-payment reminders", () => {
+    expect(scheduler).not.toContain("processScheduledReminders");
+    expect(scheduler).not.toContain("startScheduledPaymentReminder");
+    expect(scheduler).not.toContain("contribution is due");
+    expect(scheduler).not.toContain("pledge lifecycle still applies");
+    expect(scheduler).not.toContain("scheduled payment reminder worker started");
+  });
+
+  it("server bootstrap neither registers nor starts the payment reminder", () => {
+    expect(index).not.toContain("startScheduledPaymentReminder");
+    expect(index).not.toContain('"payment-reminder"');
+    expect(index).not.toContain("Payment Reminder");
+  });
+
+  it("pledge reconciliation worker sends no repayment reminders", () => {
+    expect(pledgeWorker).not.toContain("Repayment Reminder");
+    expect(pledgeWorker).not.toContain("repayment reminder");
+    expect(pledgeWorker).not.toContain("two-year repayment");
+    expect(pledgeWorker).not.toContain("pledge lifecycle still applies");
+    expect(pledgeWorker).not.toContain("consider marking forgiven");
+    expect(pledgeWorker).not.toContain("long-outstanding");
+    expect(pledgeWorker).not.toContain("sendPushToUser");
+    expect(pledgeWorker).not.toContain("sendAlertEmail");
+    expect(pledgeWorker).not.toContain("scheduledPaymentsTable");
+  });
+
+  it("pledge reconciliation worker keeps only the internal state sync", () => {
+    expect(pledgeWorker).toContain("partially_repaid");
+    expect(pledgeWorker).toContain("pending_contribution");
+    expect(pledgeWorker).toContain("startPledgeWorker");
   });
 });
