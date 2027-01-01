@@ -111,7 +111,10 @@ describe("request payment badge copy", () => {
   it("wallet labels the helper money record Received, not Earnings", () => {
     expect(wallet).not.toContain('k("Total Lifetime Earnings")');
     expect(wallet).not.toContain('k("Earnings")');
-    expect(wallet).toContain('k("Total Received")');
+    // §11 item 4 slice 3: the Received record's dollar total itself is
+    // retired — the record shows counts, never a "Total Received" sum.
+    expect(wallet).not.toContain('k("Total Received")');
+    expect(wallet).toContain('k("Entries in This Record")');
   });
 
   // Legacy-money disposition §11 item 2.6 remainder: the helper-mode

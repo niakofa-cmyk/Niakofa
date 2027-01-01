@@ -44,4 +44,15 @@ describe("wallet — benevolence is an honor record, not money (§11 item 4)", (
     expect(wallet).not.toContain(">Earned<");
     expect(wallet).not.toContain(">Received<");
   });
+
+  it("Received record tab and stats row show counts, never dollar totals", () => {
+    expect(wallet).not.toContain("totalEarned");
+    expect(wallet).not.toContain("totalTips");
+    expect(wallet).not.toContain("Total Received");
+    expect(wallet).not.toContain("Tips Received");
+    expect(wallet).not.toContain("Paid Jobs");
+    expect(wallet).toContain("Helps Completed");
+    expect(wallet).toContain("Entries in This Record");
+    expect(wallet).toContain("This record is honor, not a balance");
+  });
 });

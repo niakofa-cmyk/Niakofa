@@ -323,9 +323,11 @@ export default function WalletScreen() {
   const helpCount = currentUser?.help_count ?? 0;
   const trustScore = currentUser?.trust_score ?? 0;
 
-  const totalEarned = transactions.filter(t => t.type === "earned").reduce((s, t) => s + t.amount, 0);
-  const totalTips = transactions.filter(t => (t.type as string) === "tip_received").reduce((s, t) => s + t.amount, 0);
   const earningsTransactions = transactions.filter(t => t.type === "earned" || (t.type as string) === "tip_received");
+  // §11 item 4 (wallet retirement): the Received record shows counts,
+  // never dollar totals — helping is free mutual aid, not earnings.
+  const earnedCount = transactions.filter(t => t.type === "earned").length;
+  const receivedCount = earningsTransactions.length;
 
   const _livesImpacted = helpCount + goodwill;
 
@@ -1105,11 +1107,11 @@ export default function WalletScreen() {
           <div className="bg-card border border-border rounded-2xl p-4">
             <div className="flex items-center gap-2 mb-2">
               <TrendingUp className="w-4 h-4 text-green-400" />
-              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Paid Jobs</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Helps Completed</span>
             </div>
-            <div className="text-2xl font-black text-green-400">${totalEarned.toFixed(0)}</div>
+            <div className="text-2xl font-black text-green-400">{earnedCount}</div>
             <div className="text-xs text-muted-foreground">
-              from {transactions.filter(t => t.type === "earned").length} immediate-pay jobs
+              completed helps in your record
             </div>
           </div>
           {isLaunchFeatureEnabled("rewards") && <div className="bg-card border border-border rounded-2xl p-4">
@@ -1197,20 +1199,22 @@ export default function WalletScreen() {
         {/* Helper Earnings Tab */}
         {currentUser?.is_helper && walletTab === "earnings" && (
           <div className="space-y-4">
-            {/* Summary cards */}
+            {/* Summary cards — counts only, never dollar totals (§11 item 4):
+                the Received record is an honor record, not an earnings balance. */}
             <div className="grid grid-cols-2 gap-3">
               <div className="bg-green-500/10 border border-green-500/30 rounded-2xl p-4 text-center">
-                <div className="text-2xl font-black text-green-400">${totalEarned.toFixed(2)}</div>
-                <div className="text-[10px] text-muted-foreground uppercase tracking-wider mt-1">{translate(k("Paid Jobs"))}</div>
+                <div className="text-2xl font-black text-green-400">{earnedCount}</div>
+                <div className="text-[10px] text-muted-foreground uppercase tracking-wider mt-1">{translate(k("Helps Completed"))}</div>
               </div>
-              <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-2xl p-4 text-center">
-                <div className="text-2xl font-black text-yellow-400">${totalTips.toFixed(2)}</div>
-                <div className="text-[10px] text-muted-foreground uppercase tracking-wider mt-1">{translate(k("Tips Received"))}</div>
+              <div className="bg-primary/10 border border-primary/30 rounded-2xl p-4 text-center">
+                <div className="text-2xl font-black text-primary">{receivedCount}</div>
+                <div className="text-[10px] text-muted-foreground uppercase tracking-wider mt-1">{translate(k("Entries in This Record"))}</div>
               </div>
             </div>
-            <div className="bg-primary/10 border border-primary/30 rounded-2xl p-4 text-center">
-              <div className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">{translate(k("Total Received"))}</div>
-              <div className="text-3xl font-black text-primary">${(totalEarned + totalTips).toFixed(2)}</div>
+            <div className="bg-card border border-border rounded-2xl p-4 text-center">
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                {translate(k("This record is honor, not a balance: it cannot be cashed out, spent, or transferred. Money lives only in the Pay It Forward Fund, which covers documented costs of helping."))}
+              </p>
             </div>
 
             {/* Payout status */}
@@ -1256,7 +1260,7 @@ export default function WalletScreen() {
               <div className="space-y-2">
                 {earningsTransactions.map(tx => {
                   const { Icon, color } = txIcon(tx.type);
-                  const label = (tx.type as string) === "tip_received" ? k("Tip") : k("Earned");
+                  const label = (tx.type as string) === "tip_received" ? k("Tip") : k("Received");
                   return (
                     <div key={tx.id} className="flex items-center gap-3 bg-card border border-border rounded-xl p-3.5">
                       <div className="w-8 h-8 rounded-full bg-card flex items-center justify-center border border-border shrink-0">
