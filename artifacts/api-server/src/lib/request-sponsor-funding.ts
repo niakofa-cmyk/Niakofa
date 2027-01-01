@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db, governmentRequestFundingTable } from "@workspace/db";
 import { logger } from "./logger";
 
@@ -60,42 +60,5 @@ export async function getApprovedSponsorFundingByRequestIds(
   } catch (err) {
     logger.warn({ err, request_count: requestIds.length }, "sponsor funding read failed — omitting sponsor amounts from request views");
     return new Map();
-  }
-}
-
-export interface ApprovedSponsorAllocation {
-  budget_id: number;
-  amount: string | number;
-}
-
-/**
- * Approved sponsor allocations for ONE request, oldest first — the
- * settlement input for the PIF waterfall (sponsors first, pool second;
- * see lib/pif-waterfall.ts). Unlike the display helper above this one is
- * per-budget, because each budget's reserve must be drawn down by its
- * own ledger leg. A read failure returns no allocations: the completion
- * front then falls back to the pre-waterfall behavior (pool fronts the
- * full pledge), so a sponsor-read hiccup never leaves a helper unpaid —
- * it only defers the ordering to the next request.
- */
-export async function getApprovedSponsorAllocations(
-  requestId: number,
-): Promise<ApprovedSponsorAllocation[]> {
-  try {
-    const rows = await db
-      .select({
-        budget_id: governmentRequestFundingTable.budget_id,
-        amount: governmentRequestFundingTable.amount,
-      })
-      .from(governmentRequestFundingTable)
-      .where(and(
-        eq(governmentRequestFundingTable.request_id, requestId),
-        eq(governmentRequestFundingTable.status, "approved"),
-      ))
-      .orderBy(asc(governmentRequestFundingTable.id));
-    return rows;
-  } catch (err) {
-    logger.warn({ err, request_id: requestId }, "sponsor allocation read failed — pool will front the full PIF pledge");
-    return [];
   }
 }

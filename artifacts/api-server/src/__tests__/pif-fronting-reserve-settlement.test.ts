@@ -3,8 +3,9 @@ import { readFileSync } from "node:fs";
 
 // PIF fronting reserve (adopted design): pool fronts for Pay It Forward
 // draw ONLY from the revolving fronting reserve bucket. These source
-// contracts keep both settlement paths gated — and keep the gate off
-// the funds it must never touch (sponsor legs, hub reserves, guaranteed
+// contracts keep the remaining single-helper path gated (the split
+// completion-front path retired in §11 item 3 slice 4) — and keep the
+// gate off the funds it must never touch (hub reserves, guaranteed
 // minimums, cancellation entries) — from regressing.
 const poolSrc = readFileSync(new URL("../lib/community-pool.ts", import.meta.url), "utf8");
 const reserveSrc = readFileSync(new URL("../lib/pif-fronting-reserve.ts", import.meta.url), "utf8");
@@ -31,8 +32,5 @@ describe("PIF fronting reserve — settlement gate", () => {
     expect(poolSrc).toContain("PIF fronting reserve insufficient — pool fronts draw only from the fronting reserve");
   });
 
-  it("the split path gates only the pool leg, after sponsor legs settle", () => {
-    expect(poolSrc).toContain('if (entryType === "helper_front" && poolPortion > 0) {');
-    expect(poolSrc).toContain("PIF fronting reserve insufficient for the pool leg");
-  });
+
 });

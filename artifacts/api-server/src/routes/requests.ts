@@ -5,7 +5,7 @@ import { requireAuth, requireApproved } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/authz";
 import { isActiveApprovedAdmin } from "../lib/admin-standing";
 import { logHandledFailure } from "../lib/handled-failure";
-import { db, requestsTable, usersTable, transactionsTable, stripeAccountsTable, disputesTable, payoutOperationsTable, paymentTransactionsTable, requestHelpersTable, userSettingsTable, businessesTable, businessMembersTable, systemSettingsTable, communityPoolLedgerTable, ratingsTable, hubCommunityLeadersTable, chatMessagesTable, reportsTable } from "@workspace/db";
+import { db, requestsTable, usersTable, transactionsTable, stripeAccountsTable, disputesTable, payoutOperationsTable, requestHelpersTable, userSettingsTable, businessesTable, businessMembersTable, systemSettingsTable, communityPoolLedgerTable, ratingsTable, hubCommunityLeadersTable, chatMessagesTable, reportsTable } from "@workspace/db";
 import { scheduledPaymentsTable, mediaAssetsTable, requestMessageAttachmentsTable } from "@workspace/db/schema";
 import { eq, and, isNull, sql, inArray, desc, or, isNotNull } from "drizzle-orm";
 import {
@@ -26,7 +26,7 @@ import { requestCreationLimiter, requestClaimLimiter, adminLimiter } from "../mi
 import { resolveRequestPaymentType } from "../lib/request-payment-type";
 import { enqueuePayoutRetry } from "../lib/queue";
 import { sendPushToNearbyHelpers, sendPushToAllHelpers, sendPushToUser, nearbyRequestAlert, type PushPayload } from "./push";
-import { payHelpersFromPool, getGuaranteedMinimum, getUnrestrictedPoolBalance, getPoolBalance, getPoolReservePolicy, getHourlyMinimumRate, isPoolEnabled, maybeAlertLowBalance, roundMoney, resolveHelperClaimScope } from "../lib/community-pool";
+import { getGuaranteedMinimum, getUnrestrictedPoolBalance, getPoolBalance, getPoolReservePolicy, getHourlyMinimumRate, isPoolEnabled, maybeAlertLowBalance, resolveHelperClaimScope } from "../lib/community-pool";
 import { checkPifReserve } from "../lib/pool-reserve";
 import { withPifReserveLock } from "../lib/pif-reserve-lock";
 import { broadcastLeaderboardUpdate } from "./leaderboard";
@@ -65,8 +65,7 @@ import { blockedRequestDiscoveryExclusion, isBlockedBetween, requestChatCounterp
 import { validateRequestCreateFields } from "../lib/request-create-validation";
 import { evaluatePifFrontThrottle, pifRequiredReserveDollars } from "../lib/pif-pool-health-throttle";
 import { evaluatePifWeeklyCap, PIF_WEEKLY_WINDOW_DAYS, sumPifFrontsInWindow } from "../lib/pif-weekly-cap";
-import { getApprovedSponsorAllocations, getApprovedSponsorFundingByRequestIds } from "../lib/request-sponsor-funding";
-import { planPifFront } from "../lib/pif-waterfall";
+import { getApprovedSponsorFundingByRequestIds } from "../lib/request-sponsor-funding";
 import { resolvePifAmounts } from "../lib/request-pif-amounts";
 import { classifyTipKeyReuse, isValidTipOperationKey } from "../lib/tip-idempotency";
 import { classifyPledgeRepayKeyReuse } from "../lib/pledge-repay-idempotency";
@@ -2694,116 +2693,26 @@ router.post("/requests/:id/complete", requireAuth, requireApproved, async (req, 
     logger.warn({ err, request_id: request.id }, "coordination-credit: failed to query co-helpers (non-fatal)");
   }
 
-  // ── Community Pool: front pay-it-forward payment ─────────────────────────
-  // For Pay It Forward the pool pays the helper(s) NOW as the second fund
-  // in the PIF waterfall (sponsors first, pool second); the requester's
-  // later repayment replenishes the pool (handled in the Stripe webhook).
-  // The automatic guaranteed-minimum top-up that used to run here for
-  // every payment type is retired — see the note below the front.
+  // ── PIF fronts → cost coverage (§11 item 3, slice 4): the completion-time
+  // helper front is RETIRED. Under the adopted free mutual-aid model,
+  // completing a Pay It Forward request no longer pays the helper the
+  // pledge amount from sponsor budgets or the Community Pool — help is
+  // never paid, and no money moves to a helper's wallet at completion.
+  // Completion is confirmation + thanks only. The cost fund covers
+  // documented out-of-pocket costs only, on receipt approval under the
+  // written fund policy (design §3/§13) — never a per-request pledge
+  // amount, and never for time. Historical helper_front ledger rows are
+  // untouched; sponsor allocations behind a request stay recorded as
+  // secured cost support on request reads, they no longer settle to a
+  // helper at completion. The pool low-balance alert still runs here as
+  // a periodic safety net.
   try {
     if (await isPoolEnabled()) {
-      const pledge = request.pay_it_forward_amount ?? 0;
-
-      if (request.payment_type === "pay_it_forward" && pledge > 0) {
-        // Payment splitting: the pledge is divided equally among the primary
-        // helper and every co-helper who coordinated on this request, instead
-        // of the primary keeping 100% and co-helpers getting a flat goodwill
-        // credit. One pool ledger debit still covers the full pledge (the
-        // partial-unique-index duplicate guard is unchanged) — payHelpersFromPool
-        // just fans the money out across every participant's wallet.
-        const participantIds = [helperId, ...coHelperIds];
-        const shareAmount = roundMoney(pledge / participantIds.length);
-        // Give any leftover cent(s) from rounding to the primary helper so the
-        // total paid out exactly equals the pledge.
-        const shares = participantIds.map((id, idx) => ({
-          helperId: id,
-          amount: idx === 0
-            ? roundMoney(pledge - shareAmount * (participantIds.length - 1))
-            : shareAmount,
-        }));
-
-        // PIF waterfall at settlement: sponsors FIRST, pool SECOND.
-        // Approved sponsor allocations behind this request settle
-        // against their own budget reserves before the pool fronts a
-        // cent; the helpers still receive the full pledge. Hub-scoped
-        // requests keep the hub-reserve path (sponsor budgets are
-        // community-scoped), so legs are only planned for non-hub
-        // requests. A sponsor-read failure returns no allocations and
-        // the pool fronts the full pledge, exactly as before.
-        const frontPlan = request.hub_id == null
-          ? planPifFront(pledge, await getApprovedSponsorAllocations(request.id))
-          : null;
-
-        const frontOutcome = await payHelpersFromPool({
-          entryType: "helper_front",
-          requestId: request.id,
-          requestTitle: request.title,
-          shares,
-          communityId: helperBefore?.community_id ?? null,
-          hubId: request.hub_id ?? null,
-          sponsorLegs: frontPlan?.sponsor_legs.map((leg) => ({ budgetId: leg.budget_id, amount: leg.amount })),
-        });
-        if (frontOutcome === "paid") {
-          await db.insert(paymentTransactionsTable).values({
-            request_id: request.id,
-            helper_id: helperId,
-            requester_id: request.requester_id,
-            amount: pledge,
-            state: "sponsored",
-            payment_type: "pay_it_forward",
-            sponsored_by: frontPlan && frontPlan.sponsor_total >= pledge
-              ? "government_sponsor"
-              : frontPlan && frontPlan.sponsor_total > 0
-                ? "sponsor_and_community_pool"
-                : "community_pool",
-            notes: frontPlan && frontPlan.sponsor_total > 0
-              ? `PIF waterfall at completion: sponsors funded $${frontPlan.sponsor_total.toFixed(2)} first${frontPlan.pool_portion > 0 ? `, Community Pool fronted the remaining $${frontPlan.pool_portion.toFixed(2)}` : ""} — requester repayment replenishes the pool`
-              : coHelperIds.length > 0
-                ? `Community Pool fronted helper payment at completion, split equally across ${participantIds.length} helpers — requester repayment replenishes the pool`
-                : "Community Pool fronted helper payment at completion — requester repayment replenishes the pool",
-          });
-          broadcast({
-            type: "pool_front_paid",
-            payload: { request_id: request.id, helper_id: helperId, amount: pledge },
-          });
-          for (const share of shares) {
-            const isPrimary = share.helperId === helperId;
-            sendPushToUser(share.helperId, {
-              title: "💙 Paid by the Community Pool",
-              body: isPrimary
-                ? `${share.amount.toFixed(2)} was added to your Goodwill Fund right away for: "${request.title}". No waiting.`
-                : `You coordinated on "${request.title}" — ${share.amount.toFixed(2)} of the pledge was added to your Goodwill Fund.`,
-              requestId: request.id,
-              notifType: "wallet" as const,
-            }).catch((err) => {
-              logger.warn({ err, helper_id: share.helperId, request_id: request.id }, "push: pool-front wallet notification failed — helper still paid");
-            });
-          }
-          logger.info({ request_id: request.id, shares, total: pledge }, "Community pool fronted helper payment (split across participants)");
-        }
-      }
-
-      // Payment redesign item 1 (adopted 2026-12-30): the automatic
-      // guaranteed-minimum pool top-up is RETIRED. Completion pays only
-      // secured funds: the requester's confirmed Pay Now payment (handled
-      // by the release-gated Stripe transfer below), approved government
-      // funding, sponsor-secured Pay It Forward funds, or the PIF pool
-      // front above (pool second in the PIF waterfall, repaid by the
-      // requester). No new guaranteed_minimum ledger payments are made
-      // and no new pool_pending_minimums rows are queued from completion;
-      // the locked compensation floor on the request remains the posting
-      // floor record, not a promise the pool will fill the gap.
-      // Historical guaranteed_minimum ledger rows and already-queued
-      // pending minimums are untouched (the backfill worker still drains
-      // the legacy queue).
-
-      // Also check completions where a pool payment was queued or declined;
-      // the worker remains a periodic safety net.
       maybeAlertLowBalance().catch(err => logger.warn({ err }, "maybeAlertLowBalance: non-critical side effect failed — continuing"));
     }
   } catch (err) {
-    // Never block completion on pool payment issues
-    logger.error({ err, request_id: request.id, helper_id: helperId }, "Community pool payment step failed");
+    // Never block completion on pool alert issues
+    logger.error({ err, request_id: request.id, helper_id: helperId }, "Community pool alert step failed");
   }
 
   // Payout P3 slice 2: the Stripe transfer is release-gated — completion
