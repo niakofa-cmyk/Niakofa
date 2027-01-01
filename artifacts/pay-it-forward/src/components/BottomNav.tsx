@@ -1,5 +1,5 @@
 import { useLocation, useSearch, Link } from "wouter";
-import { Map, Trees, Users, DollarSign, Radio, Bell, X, SlidersHorizontal, HeartHandshake, Menu, Baby, House, Clapperboard, ShoppingBag, UserRound } from "lucide-react";
+import { Map, Trees, Users, Radio, Bell, X, SlidersHorizontal, HeartHandshake, Menu, Baby, House, Clapperboard, ShoppingBag, UserRound } from "lucide-react";
 import { useIsAnimationSuppressed } from "@/hooks/useAnimationPreference";
 import { useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -44,7 +44,7 @@ const BASE_TABS: Tab[] = [
 // Helper Mode ON — the center button is the Home return control. A helper's
 // active request remains available from the Home surface and the map banner.
 const HELPER_TABS: Tab[] = [
-  { path: "/helper-dashboard", icon: DollarSign,   labelKey: "nav.earnings" },
+  { path: "/helper-dashboard", icon: HeartHandshake, labelKey: "nav.helping" },
   { path: "/",                 icon: Map,           labelKey: "nav.nearby"  },
   { path: "/community",        icon: House,         labelKey: "nav.home", center: true },
   { path: SPIRALS_PATHS.discovery, icon: Radio,      labelKey: "nav.circles" },

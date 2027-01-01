@@ -16,6 +16,8 @@ const requestNew = readFileSync(new URL("../../pages/request-new.tsx", import.me
 const communityPoolView = readFileSync(new URL("../../components/community/CommunityPoolView.tsx", import.meta.url), "utf8");
 const poolHealthStrip = readFileSync(new URL("../../components/PoolHealthStrip.tsx", import.meta.url), "utf8");
 const wallet = readFileSync(new URL("../../pages/wallet.tsx", import.meta.url), "utf8");
+const bottomNav = readFileSync(new URL("../../components/BottomNav.tsx", import.meta.url), "utf8");
+const i18n = readFileSync(new URL("../../i18n.ts", import.meta.url), "utf8");
 
 describe("request payment badge copy", () => {
   it("labels Pay Now requests as Pay Now, never Paid", () => {
@@ -101,6 +103,28 @@ describe("request payment badge copy", () => {
     expect(wallet).not.toContain('k("Total Lifetime Earnings")');
     expect(wallet).not.toContain('k("Earnings")');
     expect(wallet).toContain('k("Total Received")');
+  });
+
+  // Legacy-money disposition §11 item 2.6 remainder: the helper-mode
+  // bottom-nav tab pointed at the helper dashboard but was labeled
+  // "Earnings" (with a dollar-sign icon) — under the free mutual-aid model
+  // helping is not earnings. It is now "Helping", and the wallet main
+  // view's Stripe lines describe money actually received, never earnings.
+  it("helper bottom-nav tab is Helping, not Earnings", () => {
+    expect(bottomNav).not.toContain("nav.earnings");
+    expect(bottomNav).toContain('labelKey: "nav.helping"');
+    expect(bottomNav).toContain("icon: HeartHandshake");
+    expect(i18n).toContain('helping: "Helping"');
+    expect(i18n).toContain('helping: "Ayudando"');
+    expect(i18n).not.toContain('earnings: "Earnings"');
+    expect(i18n).not.toContain('earnings: "Ganancias"');
+  });
+
+  it("wallet main-view Stripe lines never call received money earnings", () => {
+    expect(wallet).not.toContain("Earnings transfer to your bank via Stripe Connect");
+    expect(wallet).not.toContain("immediate-pay job earnings");
+    expect(wallet).toContain("Money you have received transfers to your bank via Stripe Connect");
+    expect(wallet).toContain("money you have received can transfer directly to your bank");
   });
 
   it("active-request Help Chain never promises pool pay without a pledge", () => {

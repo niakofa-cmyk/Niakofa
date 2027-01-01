@@ -15,7 +15,7 @@ const en = {
     wallet: "Wallet",
     profile: "Profile",
     circles: "Spirals",
-    earnings: "Earnings",
+    helping: "Helping",
     nearby: "Nearby",
     active_job: "Active Job",
     family: "Family",
@@ -118,7 +118,6 @@ const en = {
     pledges: "Pledges",
     scheduled: "Scheduled Payments",
     tip_helper: "Tip Your Helper",
-    earnings: "Earnings",
     goodwill: "Goodwill Points",
   },
   profile: {
@@ -157,7 +156,7 @@ const es: typeof en = {
     wallet: "Cartera",
     profile: "Perfil",
     circles: "Espirales",
-    earnings: "Ganancias",
+    helping: "Ayudando",
     nearby: "Cercanas",
     active_job: "Trabajo Activo",
     family: "Familia",
@@ -260,7 +259,6 @@ const es: typeof en = {
     pledges: "Compromisos",
     scheduled: "Pagos Programados",
     tip_helper: "Propina al Ayudante",
-    earnings: "Ganancias",
     goodwill: "Puntos de Voluntariado",
   },
   profile: {

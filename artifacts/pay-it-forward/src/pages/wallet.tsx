@@ -736,7 +736,7 @@ export default function WalletScreen() {
               </div>
               <div className="flex-1 min-w-0">
                 <div className="font-black text-sm text-green-400">Payouts Active</div>
-                <div className="text-[10px] text-muted-foreground">Earnings transfer to your bank via Stripe Connect</div>
+                <div className="text-[10px] text-muted-foreground">Money you have received transfers to your bank via Stripe Connect</div>
               </div>
             </div>
           ) : (
@@ -751,7 +751,7 @@ export default function WalletScreen() {
                 </div>
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Set up Stripe Connect to receive immediate-pay job earnings directly to your bank. Takes ~5 minutes.
+                Set up Stripe Connect so money you have received can transfer directly to your bank. Takes ~5 minutes.
               </p>
               <Button
                 className="w-full h-11 font-black text-sm"
