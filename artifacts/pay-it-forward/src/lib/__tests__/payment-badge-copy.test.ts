@@ -59,20 +59,27 @@ describe("request payment badge copy", () => {
 
   // The top-up retirement (PR #124) removed the mechanism behind every
   // remaining "pool guarantees the floor" surface: the request form's pool
-  // card, the helper dashboard's wage card, and the pool health copy must
-  // describe the floor rate as a posting-time record and the pool as
-  // funding only what its secured balance covers — never a guarantee.
+  // card and the pool health copy must describe the floor rate as a
+  // posting-time record and the pool as funding only what its secured
+  // balance covers — never a guarantee. (The helper dashboard's wage card
+  // was later retired outright under the free mutual-aid model — see the
+  // floor-rate test below.)
   it("request form pool card never promises a pool-guaranteed wage", () => {
     expect(requestNew).not.toContain("pool guarantees helpers");
     expect(requestNew).not.toContain("guaranteed-minimum pool");
     expect(requestNew).toContain("only promised what's actually funded");
   });
 
-  it("helper dashboard presents the floor rate without calling it guaranteed pay", () => {
+  // Free mutual-aid §11 item 2.6 remainder (2027-01-01): the helper
+  // dashboard's Community Floor Rate card is retired outright — under
+  // the free model there is no wage floor for a helper's time to
+  // advertise, honest or otherwise. The full pin lives in
+  // helper-dashboard-mutual-aid.test.ts.
+  it("helper dashboard no longer presents a floor rate at all", () => {
     expect(helperDashboard).not.toContain("Your Guaranteed Wage");
     expect(helperDashboard).not.toContain("guaranteed minimum");
-    expect(helperDashboard).toContain("Community Floor Rate");
-    expect(helperDashboard).toContain("isn't a pay guarantee");
+    expect(helperDashboard).not.toContain("Community Floor Rate");
+    expect(helperDashboard).not.toContain("minimum_hourly_rate");
   });
 
   it("pool health copy never calls helper pay guaranteed", () => {

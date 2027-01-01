@@ -12,7 +12,7 @@ import {
 import type { HelpRequest, HelperLocation, Transaction } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  ChevronLeft, Activity, Star, MapPin, Clock, Heart, Award, Wrench, Zap,
+  ChevronLeft, Star, MapPin, Clock, Heart, Award, Wrench, Zap,
   Filter, DollarSign, Coins, Flame, Users, Wifi, WifiOff,
   Navigation, RefreshCw, CheckCircle2, AlertCircle,
 } from "lucide-react";
@@ -69,41 +69,6 @@ export default function HelperDashboardScreen() {
   const [liveNearby, setLiveNearby] = useState<HelpRequest[]>([]);
   const initRef = useRef(false);
   const connPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  // ── Community floor rate card ─────────────────────────────────────────────
-  // Fetches this helper's county wage floor (their community_id's override, or
-  // the global platform rate if their county hasn't set one). Public endpoint,
-  // no auth needed — mirrors the fetch pattern used on the county impact page.
-  const [wageInfo, setWageInfo] = useState<{
-    minimum_hourly_rate?: number;
-    hourly_rate_is_county_override?: boolean;
-    name?: string;
-  } | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
-        const path = currentUser?.community_id
-          ? `/api/communities/${currentUser.community_id}`
-          : `/api/communities/default`;
-        const res = await fetch(`${base}${path}`);
-        if (!res.ok || cancelled) return;
-        const json = await res.json();
-        if (cancelled) return;
-        const community = json.community as {
-          minimum_hourly_rate?: number;
-          hourly_rate_is_county_override?: boolean;
-          name?: string;
-        } | null;
-        setWageInfo(community);
-      } catch {
-        // Non-fatal — the wage card simply doesn't render if this fails.
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [currentUser?.community_id]);
 
   const { data: nearbyRaw = [], isSuccess: nearbyLoaded, isError: nearbyError, refetch: refetchNearby } = useGetNearbyRequests(
     { lat: myLocation?.lat || 0, lng: myLocation?.lng || 0, radius_miles: 10 },
@@ -345,8 +310,11 @@ export default function HelperDashboardScreen() {
           </div>
         )}
 
-        {/* Stats row */}
-        <div className="grid grid-cols-3 gap-3">
+        {/* Stats row — honor record only, no dollars (free mutual-aid
+            design §14): the benevolence balance is not shown as money
+            "Earned" here; helping is recorded as neighbors helped, never
+            as an amount owed to the helper. */}
+        <div className="grid grid-cols-2 gap-3">
           <div className="bg-card border border-border rounded-2xl p-4 flex flex-col items-center text-center">
             <Heart className="w-4 h-4 text-primary mb-1" />
             <div className="text-2xl font-black text-primary tabular-nums">{helpCount}</div>
@@ -357,11 +325,6 @@ export default function HelperDashboardScreen() {
             <div className="text-2xl font-black text-yellow-400 tabular-nums">{trustScore.toFixed(0)}%</div>
             <div className="text-[10px] text-muted-foreground uppercase tracking-wider">Trust</div>
           </div>}
-          <div className="bg-card border border-border rounded-2xl p-4 flex flex-col items-center text-center">
-            <Activity className="w-4 h-4 text-green-400 mb-1" />
-            <div className="text-2xl font-black text-green-400 tabular-nums">${(currentUser.benevolence_wallet ?? 0).toFixed(0)}</div>
-            <div className="text-[10px] text-muted-foreground uppercase tracking-wider">Earned</div>
-          </div>
         </div>
 
         {/* No-show count — only shown once it's non-zero. Helpers can see this
@@ -398,31 +361,6 @@ export default function HelperDashboardScreen() {
             </div>
           )}
         </div>
-
-        {/* Community floor rate — surfaces the rate used to set a request's
-            compensation floor at posting. It is a floor record, not a pay
-            promise: helpers are paid only from funds secured for a request. */}
-        {wageInfo?.minimum_hourly_rate != null && wageInfo.minimum_hourly_rate > 0 && (
-          <div className="bg-card border border-border rounded-2xl p-4 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-primary/15 flex items-center justify-center shrink-0">
-              <DollarSign className="w-5 h-5 text-primary" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-                Community Floor Rate
-              </div>
-              <div className="text-lg font-black text-foreground tabular-nums">
-                ${wageInfo.minimum_hourly_rate.toFixed(2)}/hr floor rate
-              </div>
-              <div className="text-[10px] text-muted-foreground mt-0.5 leading-relaxed">
-                {wageInfo.hourly_rate_is_county_override
-                  ? `${wageInfo.name ?? "Your county"} set this rate for timed tasks`
-                  : "Platform-wide rate — your county hasn't set its own floor yet"}
-                {" "}· used to set a request's floor when it's posted. You're paid from the funds secured for each request — the floor itself isn't a pay guarantee.
-              </div>
-            </div>
-          </div>
-        )}
 
         {/* Streak & Rewards */}
         {showRewards && <div className="flex gap-3">
