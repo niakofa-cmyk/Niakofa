@@ -1,8 +1,10 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 
 const scheduler = readFileSync(new URL("../lib/scheduler.ts", import.meta.url), "utf8");
 const index = readFileSync(new URL("../index.ts", import.meta.url), "utf8");
 const pledgeWorker = readFileSync(new URL("../workers/pledge-worker.ts", import.meta.url), "utf8");
+const requestsRoute = readFileSync(new URL("../routes/requests.ts", import.meta.url), "utf8");
+const recurringRoute = readFileSync(new URL("../routes/recurring.ts", import.meta.url), "utf8");
 
 // §11 item 3 (PIF conversion), slice 1: pledge/repayment ENFORCEMENT retires
 // under the adopted free mutual-aid model. Pay It Forward carries no
@@ -90,5 +92,37 @@ describe("PIF pledge enforcement retirement contract", () => {
     expect(pledgeWorker).toContain("partially_repaid");
     expect(pledgeWorker).toContain("pending_contribution");
     expect(pledgeWorker).toContain("startPledgeWorker");
+  });
+
+  // Slice 3: posting a Pay It Forward request is never conditioned on
+  // repayment. Design §4 retires "outstanding-front blocks" by name, and
+  // the 5-unpaid-pledge soft cap told the requester to "pay any amount
+  // ... to restore your posting ability" — a repayment condition on
+  // posting. Both creation-time blocks are removed from POST /requests,
+  // the outstanding-front gate is removed from the recurring fire path
+  // (fund-side gates — per-request cap, weekly pool-draw cap, health
+  // throttle, funded reserve — stay; they bound the fund, not the
+  // neighbor), and the shared outstanding-front helper is deleted.
+  it("request creation carries no repayment-conditioned posting block", () => {
+    expect(requestsRoute).not.toContain("pif_outstanding_front");
+    expect(requestsRoute).not.toContain("pif_pledge_cap_exceeded");
+    expect(requestsRoute).not.toContain("restore your posting ability");
+    expect(requestsRoute).not.toContain("fronts one request at a time per neighbor");
+    expect(requestsRoute).not.toContain("pif-outstanding-front");
+  });
+
+  it("recurring fires carry no outstanding-front gate", () => {
+    expect(recurringRoute).not.toContain("pif_outstanding_front");
+    expect(recurringRoute).not.toContain("pif-outstanding-front");
+    expect(recurringRoute).not.toContain("findOutstandingPifFront");
+  });
+
+  it("the outstanding-front helper module is gone", () => {
+    expect(existsSync(new URL("../lib/pif-outstanding-front.ts", import.meta.url))).toBe(false);
+  });
+
+  it("the retirement is documented where the blocks used to live", () => {
+    expect(requestsRoute).toContain("PIF posting blocks conditioned on repayment — RETIRED");
+    expect(requestsRoute).toContain("money-blind");
   });
 });
