@@ -84,7 +84,6 @@ beforeAll(async () => {
     await import("../lib/cancellation-settlement"));
 });
 beforeEach(() => {
-  process.env["CANCELLATION_FEES_ENABLED"] = "true";
   storedRow = undefined;
   requestRow = undefined;
   claimable = true;
@@ -160,7 +159,7 @@ describe("calculateCancellationSettlement", () => {
   });
 });
 
-describe("settleRequestCancellation (idempotency, partial refunds, 0% helper fee, PIF)", () => {
+describe("settleRequestCancellation (money penalties retired: full refund, no fee money moves)", () => {
   const req = {
     id: 55, title: "Move sofa", status: "arrived", urgency: "medium",
     payment_type: "immediate", pay_it_forward_amount: 40, requester_id: 10, helper_id: 20,
@@ -181,55 +180,38 @@ describe("settleRequestCancellation (idempotency, partial refunds, 0% helper fee
     },
   } as unknown as Parameters<typeof settleRequestCancellation>[0]["stripeClient"];
 
-  it("refunds the full service payment, captures the separate verified allowance, pays 100%, and ignores duplicate cancels", async () => {
+  it("refunds in full, moves no fee/allowance money, and ignores duplicate cancels", async () => {
     const first = await settleRequestCancellation({ request: req, actor: "requester", stripeClient: stripe });
     const second = await settleRequestCancellation({ request: req, actor: "requester", stripeClient: stripe });
+    expect(first.status).toBe("fees_disabled");
     expect(first.duplicate).toBe(false);
     expect(second.duplicate).toBe(true);
-    expect(refundsCreate).toHaveBeenCalledTimes(1);
-    expect(refundsCreate).toHaveBeenCalledWith(
-      { payment_intent: "pi_40", metadata: { request_id: "55", refund_reason: "requester_after_arrival_before_work" } },
-      { idempotencyKey: "request-refund:55:pi_40:cancellation:cancel:55:requester:20:after_arrival_before_work:service-refund" },
-    );
-    expect((stripe as unknown as { paymentIntents: { capture: jest.Mock } }).paymentIntents.capture)
-      .toHaveBeenCalledWith("pi_auth", { amount_to_capture: 1000, final_capture: true }, { idempotencyKey: "cancellation-allowance:55:cancel:55:requester:20:after_arrival_before_work:1000" });
-    expect(executeHelperPayout).toHaveBeenCalledTimes(1);
-    expect(executeHelperPayout).toHaveBeenCalledWith(
-      expect.objectContaining({ amount_cents: 1000, platform_fee_cents: 0 }),
-      1,
-      stripe,
-    );
-    expect(settlementUpdates).toContainEqual(expect.objectContaining({
-      status: "settled",
-      stripe_refund_id: "re_test_1",
-      travel_stripe_transfer_id: "tr_test_1",
-    }));
-  });
-
-  it("pays the helper from the Community Pool for a Pay It Forward post-arrival cancel", async () => {
-    const res = await settleRequestCancellation({ request: { ...req, payment_type: "pay_it_forward" }, actor: "requester" });
-    expect(res.policy.helperPayoutCents).toBe(1000);
-    expect(payHelperFromPool).toHaveBeenCalledWith(expect.objectContaining({ requestId: 55, helperId: 20, amount: 10 }));
-    expect(refundsCreate).not.toHaveBeenCalled();
-  });
-
-  it("refunds in full and pays no fee while the terms are unpublished", async () => {
-    delete process.env["CANCELLATION_FEES_ENABLED"];
-    const res = await settleRequestCancellation({ request: req, actor: "requester", stripeClient: stripe });
-    expect(res.status).toBe("fees_disabled");
+    // The full refund runs before the duplicate check; both calls carry the
+    // same Stripe idempotency key, so the duplicate cannot refund twice.
+    expect(refundsCreate).toHaveBeenCalledTimes(2);
     expect(refundsCreate).toHaveBeenCalledWith(
       { payment_intent: "pi_40", metadata: { request_id: "55", refund_reason: "requester_cancelled" } },
       { idempotencyKey: "request-refund:55:pi_40" },
     );
+    expect(refundsCreate.mock.calls[0]).toEqual(refundsCreate.mock.calls[1]);
+    expect((stripe as unknown as { paymentIntents: { capture: jest.Mock } }).paymentIntents.capture)
+      .not.toHaveBeenCalled();
     expect(executeHelperPayout).not.toHaveBeenCalled();
   });
 
-  it("holds unverified arrival and started work for review without moving money", async () => {
+  it("pays no arrival fee from the Community Pool for a Pay It Forward post-arrival cancel", async () => {
+    const res = await settleRequestCancellation({ request: { ...req, payment_type: "pay_it_forward" }, actor: "requester" });
+    expect(res.status).toBe("fees_disabled");
+    expect(payHelperFromPool).not.toHaveBeenCalled();
+    expect(refundsCreate).not.toHaveBeenCalled();
+  });
+
+  it("records unverified arrival and started work as fees_disabled without moving money or holding for review", async () => {
     const far = await settleRequestCancellation({ request: { ...req, arrival_lat: 33.5 }, actor: "requester", stripeClient: stripe });
     const worked = await settleRequestCancellation({ request: { ...req, id: 56, work_started_at: new Date() }, actor: "requester", stripeClient: stripe });
-    expect([far.status, worked.status]).toEqual(["settled", "needs_review"]);
-    expect(refundsCreate).toHaveBeenCalledTimes(1);
+    expect([far.status, worked.status]).toEqual(["fees_disabled", "fees_disabled"]);
     expect(executeHelperPayout).not.toHaveBeenCalled();
+    expect(payHelperFromPool).not.toHaveBeenCalled();
   });
 
   it("resolves a held settlement exactly once with a partial refund", async () => {
@@ -325,9 +307,10 @@ describe("settleRequestCancellation (idempotency, partial refunds, 0% helper fee
     }));
   });
 
-  it("reports an unpaid helper as payout_pending instead of settled", async () => {
+  it("never reports payout_pending: no helper payout exists to pend", async () => {
     stripeAccts = [];
     const res = await settleRequestCancellation({ request: req, actor: "requester", stripeClient: stripe });
-    expect(res.status).toBe("payout_pending");
+    expect(res.status).toBe("fees_disabled");
+    expect(executeHelperPayout).not.toHaveBeenCalled();
   });
 });
