@@ -541,6 +541,129 @@ router.patch("/reports/:id/review", requireAuth, requireAdmin(), adminLimiter, a
     }
   }
 
+  // Request reports escalate onto the request itself (§11 item 2.5
+  // incident-escalation basics). Before this, reviewing a request report
+  // changed only the report row: a confirmed unsafe request stayed live
+  // and claimable, unlike Griot stories, Moments, and Exchange listings,
+  // whose review actions pull the reported content out of circulation.
+  // The request moderation states do the work — helper-facing lists only
+  // serve moderation_status = 'approved', so 'held' hides the request
+  // without touching its lifecycle, and the flagged-requests queue
+  // (/admin/requests/flagged) picks held rows up for the final call.
+  if (updated.reported_request_id) {
+    const requestId = updated.reported_request_id;
+    const [target] = await db.select({
+      id: requestsTable.id,
+      requester_id: requestsTable.requester_id,
+      status: requestsTable.status,
+      moderation_status: requestsTable.moderation_status,
+      moderation_reason: requestsTable.moderation_reason,
+    }).from(requestsTable).where(eq(requestsTable.id, requestId)).limit(1);
+
+    if (target) {
+      // Only pre-claim requests are escalated automatically. A claimed or
+      // completed request is never silently held or cancelled from a
+      // report review — that would break the lifecycle the same way the
+      // flagged-requests moderate endpoint refuses to cancel them.
+      const preClaim = ["open", "pending_owner_approval", "pending_payment"].includes(target.status);
+      let notice: string | null = null;
+      let escalation = "none";
+
+      if (status === "under_review" && preClaim && target.moderation_status === "approved") {
+        await db.update(requestsTable)
+          .set({ moderation_status: "held", moderation_reason: "report_under_review", updated_at: new Date() })
+          .where(eq(requestsTable.id, requestId));
+        escalation = "held_for_review";
+        notice = "Your help request is temporarily on hold while the safety team reviews a report about it.";
+      } else if (status === "resolved_banned" && preClaim) {
+        await db.update(requestsTable)
+          .set({
+            moderation_status: "rejected",
+            moderation_reason: "report_upheld_safety_violation",
+            status: "cancelled",
+            cancelled_at: new Date(),
+            updated_at: new Date(),
+          })
+          .where(eq(requestsTable.id, requestId));
+        escalation = "removed";
+        notice = "The safety team removed your help request after confirming a community safety violation.";
+
+        // The action has been taken, so any other still-open reports
+        // against the same request should not linger in the queue.
+        const autoClosed = await db.update(reportsTable)
+          .set({
+            status: "resolved_dismissed",
+            admin_notes: `Auto-dismissed: request already removed via report #${id}`,
+            reviewed_by,
+            reviewed_at: new Date(),
+            updated_at: new Date(),
+          })
+          .where(and(
+            eq(reportsTable.reported_request_id, requestId),
+            sql`${reportsTable.status} IN ('pending', 'under_review')`,
+            sql`${reportsTable.id} != ${id}`,
+          ))
+          .returning({ id: reportsTable.id });
+        for (const otherReport of autoClosed) {
+          broadcast({
+            type: "report_reviewed",
+            payload: { id: otherReport.id, status: "resolved_dismissed", reviewed_by },
+          });
+        }
+        if (autoClosed.length > 0) {
+          logger.info(
+            { report_id: id, request_id: requestId, auto_closed_reports: autoClosed.length },
+            "trust-safety: auto-dismissed duplicate open reports against removed request"
+          );
+        }
+      } else if (
+        (status === "resolved_dismissed" || status === "resolved_warned") &&
+        target.moderation_status === "held" &&
+        target.moderation_reason === "report_under_review"
+      ) {
+        // Restore a request this review flow held, but only once no other
+        // report on it is still open — another open report keeps the hold.
+        const [openReports] = await db.select({ count: sql<number>`COUNT(*)::int` })
+          .from(reportsTable)
+          .where(and(
+            eq(reportsTable.reported_request_id, requestId),
+            sql`${reportsTable.status} IN ('pending', 'under_review')`,
+          ));
+        if ((openReports?.count ?? 0) === 0) {
+          await db.update(requestsTable)
+            .set({ moderation_status: "approved", moderation_reason: null, updated_at: new Date() })
+            .where(eq(requestsTable.id, requestId));
+          escalation = "hold_released";
+          notice = status === "resolved_warned"
+            ? "The safety team reviewed a report about your help request. It is live again — please keep requests safe and accurate for neighbors."
+            : "The safety team reviewed a report about your help request and dismissed it. Your request is live again.";
+        }
+      }
+
+      if (escalation !== "none") {
+        logger.info(
+          { report_id: id, request_id: requestId, escalation },
+          "trust-safety: request report escalation applied"
+        );
+      }
+      if (notice) {
+        void createMessageNotification({
+          userId: target.requester_id,
+          type: "system",
+          title: "Request safety review update",
+          body: notice,
+          actionUrl: `/request/${requestId}/view`,
+          metadata: { request_id: requestId, report_id: updated.id, action: escalation },
+        }).catch((error) => {
+          logger.warn(
+            { reportId: updated.id, errorName: error instanceof Error ? error.name : typeof error },
+            "reports: request escalation notification failed",
+          );
+        });
+      }
+    }
+  }
+
   // If a griot story report is upheld (resolved_banned), pull the story back
   // out of public view immediately — do not leave it live while banned.
   if (updated.reported_griot_story_id && status === "resolved_banned") {
