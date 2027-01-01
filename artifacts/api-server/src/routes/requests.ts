@@ -63,7 +63,6 @@ import { moderatePostText, moderateRequestText, moderationStorage, isHeldRequest
 import { recordContentModerationEvent } from "../lib/content-moderation-audit";
 import { blockedRequestDiscoveryExclusion, isBlockedBetween, requestChatCounterpartId } from "../lib/user-blocks";
 import { validateRequestCreateFields } from "../lib/request-create-validation";
-import { findOutstandingPifFront, PIF_IN_FLIGHT_STATUSES } from "../lib/pif-outstanding-front";
 import { evaluatePifFrontThrottle, pifRequiredReserveDollars } from "../lib/pif-pool-health-throttle";
 import { evaluatePifWeeklyCap, PIF_WEEKLY_WINDOW_DAYS, sumPifFrontsInWindow } from "../lib/pif-weekly-cap";
 import { getApprovedSponsorAllocations, getApprovedSponsorFundingByRequestIds } from "../lib/request-sponsor-funding";
@@ -928,54 +927,25 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
     });
   }
 
-  // ── PIF one outstanding front per requester (waterfall, adopted 2026-12-30) ──
-  // The pool fronts one PIF request per neighbor at a time: while a
-  // previous front is still in flight or its pledge is unpaid, a second
-  // PIF front waits. This is stricter than the soft cap below (which
-  // stays as a backstop for completed-unpaid counts); Pay Now and
-  // Goodwill are always available as the path back, and a $0 PIF post
-  // carries no front so it is never blocked here.
-  if (
-    parsed.data.payment_type === "pay_it_forward" &&
-    (pifAmounts.pay_it_forward_amount ?? 0) > 0
-  ) {
-    const pifRows = await db
-      .select({
-        id: requestsTable.id,
-        status: requestsTable.status,
-        pledge_status: requestsTable.pledge_status,
-        pay_it_forward_amount: requestsTable.pay_it_forward_amount,
-        pledge_amount: requestsTable.pledge_amount,
-        pledge_paid: requestsTable.pledge_paid,
-      })
-      .from(requestsTable)
-      .where(
-        and(
-          eq(requestsTable.requester_id, req.authenticatedUserId!),
-          eq(requestsTable.payment_type, "pay_it_forward"),
-          or(
-            inArray(requestsTable.status, [...PIF_IN_FLIGHT_STATUSES]),
-            eq(requestsTable.status, "completed"),
-          ),
-        )
-      );
-    const outstandingFront = findOutstandingPifFront(pifRows);
-    if (outstandingFront) {
-      return res.status(403).json({
-        error:
-          "You already have a Pay It Forward front outstanding — the Community Pool fronts one request at a time per neighbor. " +
-          "Once that request is repaid or resolved (or cancelled, if it hasn't been helped yet), you can post another Pay It Forward request. " +
-          "You can still post this as Pay Now or Goodwill now.",
-        code: "pif_outstanding_front",
-        outstanding_request_id: outstandingFront.id,
-      });
-    }
-  }
+  // ── PIF posting blocks conditioned on repayment — RETIRED (§11 item 3) ──
+  // Under the adopted free mutual-aid model, Pay It Forward carries no
+  // repayment obligation (design §4: "outstanding-front blocks ... retire"),
+  // so a neighbor's earlier front or unpaid pledge can never block a new
+  // request. Two creation-time blocks were removed here:
+  //   - the one-outstanding-front rule (a 403 while an earlier front was
+  //     in flight or its pledge unpaid), and
+  //   - the 5-unpaid-pledge soft cap (a 403 which told the requester that
+  //     paying any amount would restore their posting ability — a
+  //     repayment condition on posting).
+  // What still bounds pool exposure at creation is about the FUND, not the
+  // neighbor's repayment history: the per-request front cap, the weekly
+  // pool-draw cap, the health-band throttle, and the funded-reserve gate
+  // below. Standing stays money-blind.
 
   // ── PIF weekly pool-draw cap (waterfall, adopted 2026-12-30) ────────────
-  // The per-request cap limits extraction per job and the one-outstanding
-  // rule above limits concurrency, but neither stops repeat small-job
-  // draining by a requester who completes and repays quickly. The weekly
+  // The per-request cap limits extraction per job, but on its own it does
+  // not stop repeat small-job draining by a requester cycling front after
+  // front. The weekly
   // cap bounds the total fronted for one requester over a rolling 7 days
   // at $90 (3 × the $30 per-request cap — a derived figure, flagged to
   // DeAndre). Cancelled requests never drew on the pool and don't count;
@@ -1019,47 +989,9 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
     }
   }
 
-  // ── PIF outstanding pledge soft cap ───────────────────────────────────────
-  // A gentle signal — not a hard block — for users who repeatedly get help
-  // without ever paying forward. "Defaulted" is an internal risk signal and
-  // trust-score ding; it does NOT hard-block new requests. That would
-  // contradict the opt-in model: Pay It Forward is optional at request creation.
-  // Once a positive pledge is made, the existing two-year lifecycle and
-  // trust-score rules still apply.
-  //
-  // Soft cap: max 5 unpaid pledges (active OR defaulted) before a new PIF is
-  // gently declined with a clear path back (pay any amount to restore).
-  // Counting defaulted pledges means serial non-payers still get a ceiling,
-  // but a single defaulted pledge no longer kills the account immediately.
-  //
-  // Admin can restore pledge_status via PATCH /admin/requests/:id/pledge-status.
-  if (parsed.data.payment_type === "pay_it_forward") {
-    // Soft cap: max 5 unpaid pledges (active + defaulted combined)
-    const [unpaidPif] = await db
-      .select({ count: sql<number>`COUNT(*)::int` })
-      .from(requestsTable)
-      .where(
-        and(
-          eq(requestsTable.requester_id, req.authenticatedUserId!),
-          eq(requestsTable.payment_type, "pay_it_forward"),
-          eq(requestsTable.status, "completed"),
-          sql`${requestsTable.pledge_status} IN ('active', 'defaulted')`,
-          sql`${requestsTable.pledge_amount} > 0`,
-          sql`COALESCE(${requestsTable.pledge_paid}, 0) = 0`,
-        )
-      );
-    const unpaidCount = unpaidPif?.count ?? 0;
-    if (unpaidCount >= 5) {
-      return res.status(403).json({
-        error:
-          `You have ${unpaidCount} completed pay-it-forward requests with no repayment yet. ` +
-          "When you're back on your feet, even a small contribution keeps the cycle going for the next neighbor. " +
-          "Pay any amount in your wallet to restore your posting ability.",
-        code: "pif_pledge_cap_exceeded",
-        unpaid_pif_count: unpaidCount,
-      });
-    }
-  }
+  // (The 5-unpaid-pledge soft cap that used to sit here retired with the
+  // outstanding-front block above: it conditioned posting on repayment,
+  // which the free model forbids. See the retirement note.)
 
   // ── PIF funded reserve before dispatch (approved hybrid model) ───────────
   // The pool fronts the pledge at completion, so a pay-it-forward request is

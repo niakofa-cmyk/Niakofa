@@ -10,10 +10,9 @@ import { isHelperAvailableNow } from "../lib/matching";
 import { fuzzHelperCoords } from "../lib/helper-tracking";
 import { requireAuth, requireApproved } from "../middlewares/auth";
 import { db, recurringRequestsTable, requestsTable, usersTable, helperAvailabilityTable, userSettingsTable } from "@workspace/db";
-import { eq, and, or, desc, lte, inArray, ne, sql } from "drizzle-orm";
+import { eq, and, desc, lte, inArray, ne, sql } from "drizzle-orm";
 import { logger } from "../lib/logger";
 import { getUnrestrictedPoolBalance, isPoolEnabled, getGuaranteedMinimum, getPoolBalance, getPoolReservePolicy, getHourlyMinimumRate } from "../lib/community-pool";
-import { findOutstandingPifFront, PIF_IN_FLIGHT_STATUSES } from "../lib/pif-outstanding-front";
 import { evaluatePifWeeklyCap, PIF_WEEKLY_WINDOW_DAYS, sumPifFrontsInWindow } from "../lib/pif-weekly-cap";
 import { evaluatePifFrontThrottle, pifRequiredReserveDollars } from "../lib/pif-pool-health-throttle";
 import { checkPifReserve } from "../lib/pool-reserve";
@@ -629,18 +628,20 @@ export async function processRecurringRequests(): Promise<void> {
 
       // ── PIF waterfall parity at fire time (fundraising package gap,
       // 2026-12-31) ─────────────────────────────────────────────────────
-      // POST /requests enforces the per-request cap, one outstanding
-      // front, the weekly pool-draw cap, and health-band throttling at
-      // creation. A recurring PIF subscription was only cap-checked at
-      // subscription creation, so its fires bypassed the other three
-      // gates entirely — and a legacy subscription above the cap (or a
-      // cap lowered since) bypassed all four. Fire time now enforces
-      // the same gates with the same helpers: a gated occurrence is
-      // skipped, the schedule advances (the next occurrence re-checks),
-      // and the requester is told why. Recurring occurrences carry no
-      // emergency urgency, so no emergency exemption applies here.
-      // $0 PIF / Pay Now / Goodwill occurrences carry no front and are
-      // never gated.
+      // POST /requests enforces the per-request cap, the weekly pool-draw
+      // cap, and health-band throttling at creation. A recurring PIF
+      // subscription was only cap-checked at subscription creation, so
+      // its fires bypassed the other gates entirely — and a legacy
+      // subscription above the cap (or a cap lowered since) bypassed all
+      // of them. Fire time now enforces the same gates with the same
+      // helpers: a gated occurrence is skipped, the schedule advances
+      // (the next occurrence re-checks), and the requester is told why.
+      // Recurring occurrences carry no emergency urgency, so no emergency
+      // exemption applies here. $0 PIF / Pay Now / Goodwill occurrences
+      // carry no front and are never gated.
+      // (The one-outstanding-front gate that used to fire here retired
+      // with its POST /requests counterpart under §11 item 3 — posting is
+      // never conditioned on repayment under the free mutual-aid model.)
       const pifFront = sub.pay_it_forward_amount ?? 0;
       if (sub.payment_type === "pay_it_forward" && pifFront > 0) {
         const skipPifGate = async (
@@ -676,41 +677,6 @@ export async function processRecurringRequests(): Promise<void> {
               `and this subscription is set to $${pifFront.toFixed(2)}. Delete it and recreate it at or below the cap, ` +
               "or choose Immediate Payment or Goodwill. The next scheduled occurrence will check again.",
             { front: pifFront, cap: PIF_FRONT_CAP },
-          );
-          continue;
-        }
-
-        // One outstanding front per requester (same rows POST /requests
-        // judges: in-flight fronts, or completed with an unpaid pledge).
-        const outstandingRows = await db
-          .select({
-            id: requestsTable.id,
-            status: requestsTable.status,
-            pledge_status: requestsTable.pledge_status,
-            pay_it_forward_amount: requestsTable.pay_it_forward_amount,
-            pledge_amount: requestsTable.pledge_amount,
-            pledge_paid: requestsTable.pledge_paid,
-          })
-          .from(requestsTable)
-          .where(
-            and(
-              eq(requestsTable.requester_id, sub.user_id),
-              eq(requestsTable.payment_type, "pay_it_forward"),
-              or(
-                inArray(requestsTable.status, [...PIF_IN_FLIGHT_STATUSES]),
-                eq(requestsTable.status, "completed"),
-              ),
-            )
-          );
-        const outstandingFront = findOutstandingPifFront(outstandingRows);
-        if (outstandingFront) {
-          await skipPifGate(
-            "pif_outstanding_front",
-            "Recurring request not posted — Pay It Forward front outstanding",
-            `"${sub.title}" wasn't posted: the Community Pool fronts one Pay It Forward request at a time per neighbor, ` +
-              "and an earlier front is still outstanding. Once it is repaid or resolved this subscription will fire again. " +
-              "The next scheduled occurrence will check again.",
-            { outstandingRequestId: outstandingFront.id },
           );
           continue;
         }

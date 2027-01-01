@@ -5,12 +5,15 @@ import { PIF_FRONT_CAP } from "./request-create-validation";
  * (adopted 2026-12-30, payment redesign item 3; the per-requester
  * weekly pool-draw cap also appears in the adopted P2 caps package).
  *
- * The per-request cap ($30, PIF_FRONT_CAP) limits extraction per job
- * and the one-outstanding rule limits concurrency, but neither stops
+ * The per-request cap ($30, PIF_FRONT_CAP) limits extraction per job,
+ * but on its own it does not stop
  * repeat small-job draining: a requester who completes and repays
  * quickly could cycle front after front through the revolving
  * reserve. The weekly cap bounds the total the pool fronts for one
- * requester over a rolling 7-day window.
+ * requester over a rolling 7-day window. (The one-outstanding-front
+ * rule that once limited concurrency retired under §11 item 3 — the
+ * free model never conditions posting on repayment; this cap bounds
+ * the fund's exposure, not the neighbor.)
  *
  * Cap derivation: the adopted package fixes the per-request number
  * ($30) but no weekly figure, so the weekly cap is derived as three
@@ -48,9 +51,8 @@ export interface PifWeeklyFrontRow {
 }
 
 function effectiveFront(row: PifWeeklyFrontRow): number {
-  // Same resolution as pif-outstanding-front.ts: resolvePifAmounts
-  // stores one amount in both columns for PIF, but legacy rows may
-  // carry only one of them — take whichever is set.
+  // resolvePifAmounts stores one amount in both columns for PIF, but
+  // legacy rows may carry only one of them — take whichever is set.
   return row.pay_it_forward_amount ?? row.pledge_amount ?? 0;
 }
 
