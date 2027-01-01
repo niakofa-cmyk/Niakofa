@@ -594,7 +594,7 @@ router.get("/audio-circles/:id", requireAuth, requireApproved, generalApiLimiter
   if (isNaN(circleId)) return res.status(400).json({ error: "Invalid id" });
 
   const [circle] = await db.select().from(audioCirclesTable).where(eq(audioCirclesTable.id, circleId)).limit(1);
-  if (!circle) return res.status(404).json({ error: "Circle not found" });
+  if (!circle) return res.status(404).json({ error: "Spiral not found" });
 
   const live = await getLiveSession(circleId);
   if (!live) return res.json({ circle, live_session: null, participants: [] });
@@ -661,7 +661,7 @@ router.post("/audio-circles/:id/start", requireAuth, requireApproved, generalApi
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid body" });
 
   const [circle] = await db.select().from(audioCirclesTable).where(eq(audioCirclesTable.id, circleId)).limit(1);
-  if (!circle) return res.status(404).json({ error: "Circle not found" });
+  if (!circle) return res.status(404).json({ error: "Spiral not found" });
 
   // Location-independent hosting: any approved user may start a curated Spiral
   // without GPS / Map Locator / Host Signal / neighborhood geofence checks.
@@ -1135,7 +1135,7 @@ router.post("/audio-circle-sessions/:id/kick", requireAuth, requireApproved, gen
   if (!session) return res.status(404).json({ error: "Session not live" });
   if (!modParticipant) return res.status(403).json({ error: "Only the host or co-host can remove participants" });
   if (parsed.data.user_id === actingUserId) {
-    return res.status(400).json({ error: "You can't kick yourself — use End Circle instead" });
+    return res.status(400).json({ error: "You can't kick yourself — use End Spiral instead" });
   }
 
   const activeParticipants = await getActiveParticipants(sessionId);
@@ -1688,7 +1688,7 @@ router.get("/audio-circles/:id/recordings", requireAuth, requireApproved, genera
           .some((userId) => blockedRecordingIds.has(userId)))),
   );
   if (visibleRecordings.length === 0) {
-    return res.status(403).json({ error: "Only Circle participants can view recordings" });
+    return res.status(403).json({ error: "Only Spiral participants can view recordings" });
   }
   return res.json({ recordings: visibleRecordings });
 });
@@ -1876,7 +1876,7 @@ router.post("/audio-circles/:id/follow", requireAuth, requireApproved, generalAp
   const userId = req.authenticatedUserId!;
 
   const [circle] = await db.select({ id: audioCirclesTable.id }).from(audioCirclesTable).where(eq(audioCirclesTable.id, circleId)).limit(1);
-  if (!circle) return res.status(404).json({ error: "Circle not found" });
+  if (!circle) return res.status(404).json({ error: "Spiral not found" });
 
   try {
     await db

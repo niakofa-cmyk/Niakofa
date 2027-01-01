@@ -167,7 +167,7 @@ router.get(
     const sessionId = id(req.params.id);
     if (!sessionId) return res.status(400).json({ error: "Invalid session id" });
     if (!(await activeParticipant(sessionId, req.authenticatedUserId!))) {
-      return res.status(403).json({ error: "Join the Circle before viewing recording state" });
+      return res.status(403).json({ error: "Join the Spiral before viewing recording state" });
     }
     const [recording] = await db
       .select()
@@ -329,10 +329,10 @@ router.get(
     const isHost = recording.host_id === req.authenticatedUserId;
     const isAdmin = !isHost && await approvedAdmin(req.authenticatedUserId!);
     if (!participant.length && !isHost && !isAdmin) {
-      return res.status(403).json({ error: "Only Circle participants can play this recording" });
+      return res.status(403).json({ error: "Only Spiral participants can play this recording" });
     }
     if (!isHost && !isAdmin && await viewerBlockedWithSessionParticipant(sessionId, req.authenticatedUserId!, recording.host_id)) {
-      return res.status(403).json({ error: "Only Circle participants can play this recording" });
+      return res.status(403).json({ error: "Only Spiral participants can play this recording" });
     }
     res.setHeader("Cache-Control", "no-store");
     return res.json({ url: await getRecordingPlaybackUrl(recordingId), expires_in_seconds: 300 });
