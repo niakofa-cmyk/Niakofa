@@ -43,6 +43,11 @@ describe("request report steward queue (§11 item 2.5)", () => {
     // A deleted request must not silently drop its report from the queue.
     expect(queue).toContain(".leftJoin(requestsTable, eq(reportsTable.reported_request_id, requestsTable.id))");
 
+    // Open means pending + held: a report held under_review must stay in
+    // the default steward queue after Hold + reload, not vanish from it.
+    expect(queue).toContain('status === "open"');
+    expect(queue).toContain('inArray(reportsTable.status, ["pending", "under_review"])');
+
     // The queue reuses the shared report status vocabulary.
     expect(queue).toContain('"pending", "under_review", "resolved_dismissed", "resolved_warned", "resolved_banned"');
   });

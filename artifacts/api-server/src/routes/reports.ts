@@ -332,6 +332,14 @@ router.get("/reports/requests", requireAuth, requireAdmin(), adminLimiter, async
   const status = req.query.status as string | undefined;
   const validStatuses = ["pending", "under_review", "resolved_dismissed", "resolved_warned", "resolved_banned"];
   const validStatus = status && validStatuses.includes(status) ? status : undefined;
+  // "open" is the steward queue: pending plus held (under_review) reports.
+  // Filtering open to pending alone made a held report vanish from the
+  // default queue on reload, so it could not be finished from there.
+  const statusFilter = status === "open"
+    ? inArray(reportsTable.status, ["pending", "under_review"])
+    : validStatus
+      ? eq(reportsTable.status, validStatus as "pending" | "under_review" | "resolved_dismissed" | "resolved_warned" | "resolved_banned")
+      : undefined;
   const rows = await db.select({
     id: reportsTable.id,
     reporter_id: reportsTable.reporter_id,
@@ -370,7 +378,7 @@ router.get("/reports/requests", requireAuth, requireAdmin(), adminLimiter, async
     .leftJoin(requesterUsersTable, eq(requesterUsersTable.id, requestsTable.requester_id))
     .where(and(
       isNotNull(reportsTable.reported_request_id),
-      validStatus ? eq(reportsTable.status, validStatus as "pending" | "under_review" | "resolved_dismissed" | "resolved_warned" | "resolved_banned") : undefined,
+      statusFilter,
     ))
     .orderBy(desc(reportsTable.created_at))
     .limit(200);
