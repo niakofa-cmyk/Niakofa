@@ -5657,20 +5657,20 @@ function CivicSuggestionsSection() {
   );
 }
 
-// ── Settings Tab — Community Pool wage floors and feature toggles ─────────────
+// ── Settings Tab — Community Pool toggle and feature toggles ─────────────────
+// Free mutual-aid design §11 item 2.6: the guaranteed-minimum wage-floor
+// settings are retired from this surface — helping is never paid, so there
+// is no helper wage or guaranteed minimum for an admin to set. The pool
+// on/off toggle stays: the pool survives as the documented-cost fund.
 function SettingsTab({ onNavigate }: { onNavigate?: (tab: string) => void }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [settings, setSettings] = useState<{
     pool_enabled: boolean;
-    pool_minimum_hourly_rate: number;
-    pool_guaranteed_minimum: number;
   } | null>(null);
 
   const [form, setForm] = useState({
     pool_enabled: true,
-    pool_minimum_hourly_rate: "15",
-    pool_guaranteed_minimum: "20",
   });
 
   useEffect(() => {
@@ -5686,8 +5686,6 @@ function SettingsTab({ onNavigate }: { onNavigate?: (tab: string) => void }) {
         if (data) {
           setForm({
             pool_enabled: data.pool_enabled,
-            pool_minimum_hourly_rate: String(data.pool_minimum_hourly_rate),
-            pool_guaranteed_minimum: String(data.pool_guaranteed_minimum),
           });
         }
       } catch {
@@ -5699,16 +5697,6 @@ function SettingsTab({ onNavigate }: { onNavigate?: (tab: string) => void }) {
   }, []);
 
   const handleSave = async () => {
-    const hourlyRate = parseFloat(form.pool_minimum_hourly_rate);
-    const flatMin = parseFloat(form.pool_guaranteed_minimum);
-    if (!Number.isFinite(hourlyRate) || hourlyRate <= 0 || hourlyRate > 999 || Math.abs(hourlyRate * 100 - Math.round(hourlyRate * 100)) > 1e-6) {
-      toast({ title: "Invalid hourly rate", description: "Must be a positive whole-cent amount up to $999.", variant: "destructive" });
-      return;
-    }
-    if (!Number.isFinite(flatMin) || flatMin < 0 || flatMin > 9999 || Math.abs(flatMin * 100 - Math.round(flatMin * 100)) > 1e-6) {
-      toast({ title: "Invalid flat minimum", description: "Must be a whole-cent amount from $0 to $9,999.", variant: "destructive" });
-      return;
-    }
     setSaving(true);
     try {
       const res = await fetch("/api/admin/pool-settings", {
@@ -5719,16 +5707,14 @@ function SettingsTab({ onNavigate }: { onNavigate?: (tab: string) => void }) {
         },
         body: JSON.stringify({
           pool_enabled: form.pool_enabled,
-          pool_minimum_hourly_rate: hourlyRate,
-          pool_guaranteed_minimum: flatMin,
         }),
       });
       if (!res.ok) {
         const err = await res.json() as { error?: string };
         throw new Error(err.error ?? "Failed to save");
       }
-      setSettings({ pool_enabled: form.pool_enabled, pool_minimum_hourly_rate: hourlyRate, pool_guaranteed_minimum: flatMin });
-      toast({ title: "Pool settings saved", description: "Changes take effect immediately for all new payouts." });
+      setSettings({ pool_enabled: form.pool_enabled });
+      toast({ title: "Pool settings saved", description: "Changes take effect immediately." });
     } catch (err) {
       toast({ title: "Save failed", description: String(err), variant: "destructive" });
     } finally {
@@ -5745,9 +5731,7 @@ function SettingsTab({ onNavigate }: { onNavigate?: (tab: string) => void }) {
   }
 
   const changed =
-    form.pool_enabled !== (settings?.pool_enabled ?? true) ||
-    parseFloat(form.pool_minimum_hourly_rate) !== (settings?.pool_minimum_hourly_rate ?? 15) ||
-    parseFloat(form.pool_guaranteed_minimum) !== (settings?.pool_guaranteed_minimum ?? 20);
+    form.pool_enabled !== (settings?.pool_enabled ?? true);
 
   return (
     <div className="space-y-6 pb-8">
@@ -5781,7 +5765,7 @@ function SettingsTab({ onNavigate }: { onNavigate?: (tab: string) => void }) {
           <div>
             <div className="font-bold text-sm">Community Pool</div>
             <div className="text-xs text-muted-foreground mt-0.5">
-              When disabled, the pool will not front payments or pay guaranteed minimums.
+              When disabled, the pool will not front cost coverage or reimburse documented costs.
             </div>
           </div>
           <button
@@ -5795,55 +5779,22 @@ function SettingsTab({ onNavigate }: { onNavigate?: (tab: string) => void }) {
           </button>
         </div>
         <div className={`text-xs font-bold text-center py-1.5 rounded-xl ${form.pool_enabled ? "bg-green-500/10 text-green-400" : "bg-destructive/10 text-destructive"}`}>
-          {form.pool_enabled ? "Pool is ACTIVE — helpers will be paid" : "Pool is PAUSED — no payouts will be issued"}
+          {form.pool_enabled ? "Pool is ACTIVE — cost coverage on" : "Pool is PAUSED — no cost coverage will be issued"}
         </div>
       </div>
 
-      {/* Wage floor settings */}
-      <div className="bg-card border border-border rounded-2xl p-5 space-y-5">
-        <div className="text-xs font-black uppercase tracking-wider text-muted-foreground">Helper Wage Floors</div>
-
-        <div className="space-y-1.5">
-          <label className="text-sm font-bold">Minimum Hourly Rate</label>
-          <p className="text-xs text-muted-foreground">
-            Used to compute the guaranteed minimum when a request has an estimated duration
-            (guaranteed = max(flat minimum, hours × hourly rate)).
-          </p>
-          <div className="flex items-center gap-2 mt-2">
-            <span className="text-muted-foreground font-bold">$</span>
-            <input
-              type="number"
-              min="1"
-              max="999"
-              step="0.01"
-              value={form.pool_minimum_hourly_rate}
-              onChange={(e) => setForm((f) => ({ ...f, pool_minimum_hourly_rate: e.target.value }))}
-              className="flex-1 px-4 py-2.5 rounded-xl border border-border bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-            />
-            <span className="text-muted-foreground text-sm">/ hr</span>
-          </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <label className="text-sm font-bold">Flat Guaranteed Minimum</label>
-          <p className="text-xs text-muted-foreground">
-            Fallback floor when no hours estimate exists. Also used as the minimum when
-            the hourly calculation is lower than this value.
-          </p>
-          <div className="flex items-center gap-2 mt-2">
-            <span className="text-muted-foreground font-bold">$</span>
-            <input
-              type="number"
-              min="0"
-              max="9999"
-              step="0.01"
-              value={form.pool_guaranteed_minimum}
-              onChange={(e) => setForm((f) => ({ ...f, pool_guaranteed_minimum: e.target.value }))}
-              className="flex-1 px-4 py-2.5 rounded-xl border border-border bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-            />
-            <span className="text-muted-foreground text-sm">flat</span>
-          </div>
-        </div>
+      {/* No wage floors under the free mutual-aid model: helping is never
+          paid, so there is no guaranteed minimum or hourly helper wage to
+          set. The pool covers documented out-of-pocket costs only, on
+          approval under the written cost-fund policy. */}
+      <div className="bg-card border border-border rounded-2xl p-5 space-y-2">
+        <div className="text-xs font-black uppercase tracking-wider text-muted-foreground">Cost Fund Only</div>
+        <p className="text-xs text-muted-foreground leading-relaxed">
+          Helping on Niakofa is free mutual aid — there is no guaranteed minimum and no
+          helper wage. The Community Pool is a cost fund: it repays documented
+          out-of-pocket costs only, on approval under the written cost-fund policy,
+          and never pays for a helper&apos;s time.
+        </p>
       </div>
 
       {/* Current live values (from last save) */}
@@ -5855,14 +5806,6 @@ function SettingsTab({ onNavigate }: { onNavigate?: (tab: string) => void }) {
             <span className={`font-bold ${settings.pool_enabled ? "text-green-400" : "text-destructive"}`}>
               {settings.pool_enabled ? "Active" : "Paused"}
             </span>
-          </div>
-          <div className="flex justify-between text-sm">
-            <span className="text-muted-foreground">Hourly rate</span>
-            <span className="font-bold">${settings.pool_minimum_hourly_rate.toFixed(2)}/hr</span>
-          </div>
-          <div className="flex justify-between text-sm">
-            <span className="text-muted-foreground">Flat minimum</span>
-            <span className="font-bold">${settings.pool_guaranteed_minimum.toFixed(2)}</span>
           </div>
         </div>
       )}

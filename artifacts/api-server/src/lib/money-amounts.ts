@@ -113,11 +113,14 @@ export function isValidCommunityTargetReserve(amount: unknown): amount is number
   return isExactCentAmount(amount) && amount > 0 && amount <= COMMUNITY_TARGET_RESERVE_MAX;
 }
 
-// Global pool settings (PATCH /admin/pool-settings). pool_minimum_hourly_rate
-// is the platform wage floor behind every guaranteed-minimum payout and
-// pool_guaranteed_minimum is the flat floor; both were capped but accepted
-// sub-cent values (15.005), drifting every payout computed from them. The
-// flat minimum may legitimately be 0 (hourly-only floor).
+// Global pool wage settings. pool_minimum_hourly_rate is the platform wage
+// floor behind every guaranteed-minimum payout and pool_guaranteed_minimum
+// is the flat floor; both were capped but accepted sub-cent values (15.005),
+// drifting every payout computed from them. The flat minimum may
+// legitimately be 0 (hourly-only floor). §11 item 2.6 retired both keys
+// from the admin settings surface (PATCH /admin/pool-settings rejects
+// them); these validators remain for the pool engine's stored-value caps
+// and their unit tests until the guaranteed-minimum path itself retires.
 export const POOL_MINIMUM_HOURLY_RATE_MAX = 999;
 export const POOL_GUARANTEED_MINIMUM_MAX = 9999;
 
