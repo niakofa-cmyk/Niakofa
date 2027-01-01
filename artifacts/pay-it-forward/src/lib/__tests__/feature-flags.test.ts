@@ -35,9 +35,10 @@ describe("launch deferral flags", () => {
     const bottomNav = source("../../components/BottomNav.tsx");
     assert.match(bottomNav, /isLaunchFeatureEnabled\("kids"\)/);
 
+    // §11 item 2.7: both Community "more" surfaces render the one
+    // shared list, so the flag gating lives in communityMoreItems.ts.
     for (const menu of [
-      "../../components/community/CommunitySocialShell.tsx",
-      "../../components/community/CommunityMoreDirectory.tsx",
+      "../../components/community/communityMoreItems.ts",
     ]) {
       const text = source(menu);
       assert.match(text, /isLaunchFeatureEnabled\("diaspora"\)/);

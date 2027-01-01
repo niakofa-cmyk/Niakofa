@@ -18,6 +18,7 @@ const shell = fs.readFileSync(path.join(__dirname, "../../components/community/C
 const moments = fs.readFileSync(path.join(__dirname, "../../components/community/CommunityMomentsView.tsx"), "utf8");
 const migration = fs.readFileSync(path.join(__dirname, "../../components/community/CommunityMomentsMigration.ts"), "utf8");
 const more = fs.readFileSync(path.join(__dirname, "../../components/community/CommunityMoreDirectory.tsx"), "utf8");
+const sharedMore = fs.readFileSync(path.join(__dirname, "../../components/community/communityMoreItems.ts"), "utf8");
 const feed = fs.readFileSync(path.join(__dirname, "../../components/community/HubCommunityFeedPanel.tsx"), "utf8");
 const storyVisual = fs.readFileSync(path.join(__dirname, "../../components/community/CommunityStoryVisual.tsx"), "utf8");
 const storyRail = fs.readFileSync(path.join(__dirname, "../../components/community/CommunityStoryRail.tsx"), "utf8");
@@ -466,8 +467,8 @@ describe("Community Social V4 view boundaries", () => {
     assert.match(shell, /className="nk-community-dock"/);
     assert.doesNotMatch(shell, /key: "messages" as const/);
     assert.doesNotMatch(shell, /key: "hubs" as const, label: k\("Hubs"\)/);
-    assert.match(shell, /href: "\/community\/people", label: k\("People"\)/);
-    assert.match(shell, /href: "\/community\/exchange", label: k\("Exchange"\)/);
+    assert.match(sharedMore, /href: "\/community\/people", label: k\("People"\)/);
+    assert.match(sharedMore, /href: "\/community\/exchange", label: k\("Exchange"\)/);
     for (const path of [
       "/community/hubs",
       "/community/requests",
@@ -478,15 +479,16 @@ describe("Community Social V4 view boundaries", () => {
       "/diaspora/family",
       "/diaspora/timeline",
     ]) {
-      assert.match(shell, new RegExp(`href: "${path.replaceAll("/", "\\/")}"`));
+      assert.match(sharedMore, new RegExp(`href: "${path.replaceAll("/", "\\/")}"`));
     }
   });
 
   test("secondary directory excludes the focused primary destinations", () => {
-    assert.match(more, /label: k\("Hubs"\)/);
-    assert.match(more, /label: k\("Spirals"\)/);
-    assert.match(more, /label: k\("Family"\)/);
-    assert.match(more, /label: k\("Legacy"\)/);
+    assert.match(sharedMore, /label: k\("Hubs"\)/);
+    assert.match(sharedMore, /label: k\("Spirals"\)/);
+    assert.match(sharedMore, /label: k\("Family"\)/);
+    assert.match(sharedMore, /label: k\("Legacy"\)/);
+    assert.match(more, /getCommunityMoreDirectoryItems/);
     assert.doesNotMatch(more, /href: "\/community\/people"/);
     assert.doesNotMatch(more, /href: "\/community\/stories"/);
   });

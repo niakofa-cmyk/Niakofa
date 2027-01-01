@@ -55,7 +55,7 @@ describe("Community Social legacy behavior coverage", () => {
     assert.match(shellFile, /menuItems/);
     assert.match(shellFile, /onRoute\("\/profile"\)/);
     assert.match(shellFile, /key: "profile" as const/);
-    assert.match(shellFile, /href: "\/community\/exchange"/);
+    assert.match(fs.readFileSync(path.join(__dirname, "../../components/community/communityMoreItems.ts"), "utf8"), /href: "\/community\/exchange"/);
   });
 
   test("Home places compact Moments before its composer and feed", () => {

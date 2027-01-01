@@ -18,6 +18,7 @@ const FILES = [
    "components/community/CommunityHomeLaunchPanel.tsx",
    "components/community/CommunitySocialShell.tsx",
    "components/community/CommunityMoreDirectory.tsx",
+   "components/community/communityMoreItems.ts",
    "components/community/CreatorInsightsPanel.tsx",
    "components/community/CommunityStoryRail.tsx",
     "components/community/CommunityStoryVisual.tsx",

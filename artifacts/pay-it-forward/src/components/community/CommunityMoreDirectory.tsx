@@ -1,26 +1,13 @@
-import { Baby, BookOpen, BriefcaseBusiness, Globe2, Image as ImageIcon, UserRound, UsersRound, Wrench } from "lucide-react";
 import { Link } from "wouter";
-import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
+import { getCommunityMoreDirectoryItems } from "@/components/community/communityMoreItems";
 import { k, useBasics } from "@/lib/basics";
 
 export function CommunityMoreDirectory() {
   const tx = useBasics();
-  const items = [
-    // Hubs/Diaspora/Family/Legacy/Kids deferred for launch (feature-flags.ts):
-    // hidden from this menu, routes and records preserved.
-    ...(isLaunchFeatureEnabled("diaspora")
-      ? [{ href: "/community/hubs", label: k("Hubs"), description: k("Your local and diaspora communities"), icon: Globe2 }]
-      : []),
-    { href: "/community/requests", label: k("Requests"), description: k("Give or receive help"), icon: BriefcaseBusiness },
-    { href: "/community/services", label: k("Services"), description: k("Skills and offers"), icon: Wrench },
-    { href: "/community/spirals", label: k("Spirals"), description: k("Live conversations"), icon: UsersRound },
-    { href: "/community/media", label: k("Media"), description: k("Photos and shared moments"), icon: ImageIcon },
-    ...(isLaunchFeatureEnabled("diaspora") ? [{ href: "/diaspora", label: k("Diaspora"), description: k("Global cultural communities"), icon: Globe2 }] : []),
-    ...(isLaunchFeatureEnabled("familyLegacy") ? [{ href: "/diaspora/family", label: k("Family"), description: k("Family spaces and memories"), icon: UsersRound }] : []),
-    ...(isLaunchFeatureEnabled("familyLegacy") ? [{ href: "/diaspora/timeline", label: k("Legacy"), description: k("Preserve stories across generations"), icon: BookOpen }] : []),
-    ...(isLaunchFeatureEnabled("kids") ? [{ href: "/kids/", label: "Niakofa Kids", description: k("Stories, imagination, and family-friendly projects"), icon: Baby }] : []),
-    { href: "/profile", label: k("Profile"), description: k("Your identity, activity, and settings"), icon: UserRound },
-  ];
+  // §11 item 2.7: this directory and the Community shell menu render the
+  // ONE shared list from communityMoreItems.ts (Map entry first) — the
+  // two "more" surfaces can no longer diverge.
+  const items = getCommunityMoreDirectoryItems();
 
   return (
     <div className="grid gap-3 px-3 pb-4 sm:px-0">

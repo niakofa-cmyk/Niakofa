@@ -81,6 +81,7 @@ const existingBasicsEs: Record<string, string> = {
   "Memory": "Recuerdo",
   "Dashboard": "Panel",
   "Map": "Mapa",
+  "See neighbors and requests near you": "Ve a los vecinos y las solicitudes cerca de ti",
   "Park Preview": "Vista del parque",
   "Community": "Comunidad",
   "Home": "Inicio",
