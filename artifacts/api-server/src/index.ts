@@ -4,7 +4,7 @@ import { logger } from "./lib/logger";
 import { getStripeSecretKey, getStripeWebhookSecret } from "./lib/stripe-config";
 import { initWebSocketServer, stopHeartbeat } from "./lib/ws-hub";
 import { attachWarForMarsSocketProxy, rejectDeferredGameSockets } from "./lib/war-for-mars-socket-proxy";
-import { startScheduledPaymentReminder, startPifNudgeWorker, startPledgeDefaultWorker, startCashoutReconciliation, startNet30InvoiceReminderWorker, startCommunityStoryCleanupWorker, startExchangeMaintenanceWorker, startScheduledAccountPurgeWorker, startPayoutAutoReleaseWorker } from "./lib/scheduler";
+import { startScheduledPaymentReminder, startCashoutReconciliation, startNet30InvoiceReminderWorker, startCommunityStoryCleanupWorker, startExchangeMaintenanceWorker, startScheduledAccountPurgeWorker, startPayoutAutoReleaseWorker } from "./lib/scheduler";
 import { startPoolStripeReconciliationMonitor } from "./lib/ledger-stripe-drift";
 import {
   isRedisConfigured,
@@ -151,13 +151,11 @@ server.listen(port, async () => {
   registerWorker("notification-worker", "Notification Worker",    true);
   registerWorker("pledge-worker",       "Pledge Reconciliation",  true);
   registerWorker("cleanup-worker",      "Cleanup Worker",         true);
-  registerWorker("pif-nudge",           "PIF Nudge Scheduler",    false);
   registerWorker("anomaly-worker",      "Anomaly Detection",      false);
   registerWorker("nia-checkin",         "Nia 24h Check-in",       false);
   registerWorker("griot-transcription", "Griot Transcription",    false);
   registerWorker("nia-push-queue",      "Nia Push Queue",         false);
   registerWorker("pool-minimums",       "Pool Minimums",          false);
-  registerWorker("pledge-defaults",     "Pledge Default Sweeper", false);
   registerWorker("cashout-recon",       "Cashout Reconciliation", false);
   registerWorker("recurring-requests",  "Recurring Requests",     false);
   registerWorker("pool-stripe-reconciliation", "Pool Stripe Reconciliation", false);
@@ -221,8 +219,9 @@ server.listen(port, async () => {
     startCleanupWorkerLegacy(); workerStarted("cleanup-worker", "Cleanup Worker", false);
   }
 
-  // PIF repayment nudges — runs regardless of Redis (setInterval-based)
-  startPifNudgeWorker(); workerStarted("pif-nudge", "PIF Nudge Scheduler", false);
+  // PIF pledge enforcement (repayment nudges + pledge defaults) is RETIRED
+  // under the free mutual-aid model (§11 item 3): no repayment obligation,
+  // no defaults, no trust penalties for unpaid pledges.
   // Anomaly detection runs regardless of Redis
   startAnomalyDetectionWorker(); workerStarted("anomaly-worker", "Anomaly Detection", false);
   // 24h check-in worker — Nia follows up after every completed request
@@ -238,8 +237,6 @@ server.listen(port, async () => {
   startNiaPushQueueWorker(); workerStarted("nia-push-queue", "Nia Push Queue", false);
   // Community Pool backfill — retries queued guaranteed minimums + low-balance alert
   startPoolMinimumsWorker(); workerStarted("pool-minimums", "Pool Minimums", false);
-  // Pledge default automation — marks 90-day unpaid PIF pledges as defaulted + applies trust hit
-  startPledgeDefaultWorker(); workerStarted("pledge-defaults", "Pledge Default Sweeper", false);
   // Cashout reconciliation — refunds stale pending/failed cashouts with no Stripe transfer
   startCashoutReconciliation(); workerStarted("cashout-recon", "Cashout Reconciliation", false);
   // Transaction-level Stripe audit; platform-wide balance totals are diagnostic only.

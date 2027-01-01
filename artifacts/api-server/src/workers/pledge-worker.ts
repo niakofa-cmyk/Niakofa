@@ -166,16 +166,12 @@ Your pledge follows the existing two-year repayment and trust-score lifecycle.`,
   }
 
   // ── Step 6 removed ────────────────────────────────────────────────────────
-  // Auto-default logic (pledges > 90 days outstanding) is now the sole
-  // responsibility of scheduler.ts::startPledgeDefaultWorker, which runs as
-  // a setInterval every 12 hours and works with or without Redis.
-  //
-  // Having Step 6 here AND in scheduler.ts was redundant: both read the same
-  // rows and the atomic WHERE pledge_status='active' guard prevented double-
-  // processing, but it wasted a DB scan and created two surfaces that had to
-  // be kept in sync. With Step 6 removed, the single source of truth is
-  // scheduler.ts — edit that file for any changes to default eligibility,
-  // penalty amounts, or notification copy.
+  // Auto-default logic (pledges outstanding past a grace window) is RETIRED
+  // under the free mutual-aid model (§11 item 3): Pay It Forward carries no
+  // repayment obligation, so pledges are never marked defaulted and never
+  // penalized. The scheduler-side default worker that briefly owned this
+  // logic was removed in the same retirement; do not reintroduce defaulting
+  // or trust/goodwill penalties for unpaid pledges anywhere.
 
   logger.info("pledge-worker: reconciliation complete");
 }
