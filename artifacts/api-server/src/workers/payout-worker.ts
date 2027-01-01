@@ -14,10 +14,22 @@ import { getRedisConnection, QUEUE, type PayoutJobData } from "../lib/queue";
 import { logger } from "../lib/logger";
 import { trackWorker } from "../lib/worker-lifecycle";
 import { executeHelperPayout } from "../lib/payout-service";
+import { isMoneyMovementEnabled } from "../lib/launch-flags";
 import { isStripeTransferCapabilityError } from "../lib/stripe-errors";
 
 export async function processPayout(job: Job<PayoutJobData>): Promise<void> {
   const { request_id, helper_id, amount_cents, platform_fee_cents } = job.data;
+  // §11 item 2.65 money gate: no Stripe transfers move while money
+  // movement is off for the pilot. Discard rather than retry — the job
+  // can be re-enqueued when the owner turns money movement on.
+  if (!isMoneyMovementEnabled()) {
+    job.discard();
+    logger.warn(
+      { request_id, helper_id },
+      "payout-worker: money movement is off (§11 item 2.65 gate) — payout discarded"
+    );
+    return;
+  }
   if (platform_fee_cents !== 0) {
     throw new Error("Nonzero helper payout deductions are disabled.");
   }

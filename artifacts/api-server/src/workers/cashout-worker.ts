@@ -33,10 +33,19 @@ import {
   isStripeTransferCapabilityError,
 } from "../lib/stripe-errors";
 import { buildCashoutTransferParams, cashoutIdempotencyKey } from "../lib/stripe-cashout";
+import { isMoneyMovementEnabled } from "../lib/launch-flags";
 import { trackWorker } from "../lib/worker-lifecycle";
 
 export async function processCashout(job: Job<CashoutJobData>): Promise<void> {
   const { cashout_id, user_id, amount_cents, stripe_account_id } = job.data;
+
+  // §11 item 2.65 money gate: no Stripe transfers move while money
+  // movement is off for the pilot. Throwing (rather than discarding)
+  // lets the existing retry-exhaustion path reconcile and refund the
+  // wallet reservation, so no reserved balance is ever stranded.
+  if (!isMoneyMovementEnabled()) {
+    throw new Error("cashout-worker: money movement is off (§11 item 2.65 gate)");
+  }
 
   const stripeKey = getStripeSecretKey();
   if (!stripeKey) throw new Error("STRIPE_SECRET_KEY not configured");
