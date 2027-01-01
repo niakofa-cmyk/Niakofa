@@ -26,9 +26,7 @@ import { requestCreationLimiter, requestClaimLimiter, adminLimiter } from "../mi
 import { resolveRequestPaymentType } from "../lib/request-payment-type";
 import { enqueuePayoutRetry } from "../lib/queue";
 import { sendPushToNearbyHelpers, sendPushToAllHelpers, sendPushToUser, nearbyRequestAlert, type PushPayload } from "./push";
-import { getGuaranteedMinimum, getUnrestrictedPoolBalance, getPoolBalance, getPoolReservePolicy, getHourlyMinimumRate, isPoolEnabled, maybeAlertLowBalance, resolveHelperClaimScope } from "../lib/community-pool";
-import { checkPifReserve } from "../lib/pool-reserve";
-import { withPifReserveLock } from "../lib/pif-reserve-lock";
+import { getGuaranteedMinimum, isPoolEnabled, maybeAlertLowBalance, resolveHelperClaimScope } from "../lib/community-pool";
 import { broadcastLeaderboardUpdate } from "./leaderboard";
 import { getTrustTier, meetsQualityGate, TIER_RANK, isSensitiveCategory, evaluateSensitiveHelperGate } from "@workspace/trust-tiers";
 import { activeHubLeadershipBonus, isFeatureEnabled } from "../lib/launch-flags";
@@ -63,8 +61,6 @@ import { moderatePostText, moderateRequestText, moderationStorage, isHeldRequest
 import { recordContentModerationEvent } from "../lib/content-moderation-audit";
 import { blockedRequestDiscoveryExclusion, isBlockedBetween, requestChatCounterpartId } from "../lib/user-blocks";
 import { validateRequestCreateFields } from "../lib/request-create-validation";
-import { evaluatePifFrontThrottle, pifRequiredReserveDollars } from "../lib/pif-pool-health-throttle";
-import { evaluatePifWeeklyCap, PIF_WEEKLY_WINDOW_DAYS, sumPifFrontsInWindow } from "../lib/pif-weekly-cap";
 import { getApprovedSponsorFundingByRequestIds } from "../lib/request-sponsor-funding";
 import { resolvePifAmounts } from "../lib/request-pif-amounts";
 import { classifyTipKeyReuse, isValidTipOperationKey } from "../lib/tip-idempotency";
@@ -674,9 +670,9 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
   // PIF split-brain guard: for pay_it_forward the pool-front amount and the
   // requester's repayment pledge are one fact. The form collects it only as
   // pledge_amount, so normalize once here and use pifAmounts for every
-  // downstream PIF decision (reserve gate, insert, wage-floor copy) — a
-  // pledge-only PIF request must still pass the funded-reserve gate and
-  // front the pledged amount at completion. No-op for other payment types.
+  // downstream PIF decision (insert, sponsor-funded display) — a
+  // pledge-only PIF request must still store one consistent amount.
+  // No-op for other payment types.
   const pifAmounts = resolvePifAmounts(
     parsed.data.payment_type,
     parsed.data.pay_it_forward_amount,
@@ -941,116 +937,18 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
   // pool-draw cap, the health-band throttle, and the funded-reserve gate
   // below. Standing stays money-blind.
 
-  // ── PIF weekly pool-draw cap (waterfall, adopted 2026-12-30) ────────────
-  // The per-request cap limits extraction per job, but on its own it does
-  // not stop repeat small-job draining by a requester cycling front after
-  // front. The weekly
-  // cap bounds the total fronted for one requester over a rolling 7 days
-  // at $90 (3 × the $30 per-request cap — a derived figure, flagged to
-  // DeAndre). Cancelled requests never drew on the pool and don't count;
-  // a $0 PIF post carries no front and is never blocked here.
-  if (
-    parsed.data.payment_type === "pay_it_forward" &&
-    (pifAmounts.pay_it_forward_amount ?? 0) > 0
-  ) {
-    const windowStart = new Date(Date.now() - PIF_WEEKLY_WINDOW_DAYS * 24 * 60 * 60 * 1000);
-    const weeklyRows = await db
-      .select({
-        status: requestsTable.status,
-        pay_it_forward_amount: requestsTable.pay_it_forward_amount,
-        pledge_amount: requestsTable.pledge_amount,
-        created_at: requestsTable.created_at,
-      })
-      .from(requestsTable)
-      .where(
-        and(
-          eq(requestsTable.requester_id, req.authenticatedUserId!),
-          eq(requestsTable.payment_type, "pay_it_forward"),
-          sql`${requestsTable.created_at} >= ${windowStart}`,
-        )
-      );
-    const weeklyVerdict = evaluatePifWeeklyCap({
-      front: pifAmounts.pay_it_forward_amount!,
-      frontedInWindow: sumPifFrontsInWindow(weeklyRows, new Date()),
-    });
-    if (!weeklyVerdict.allowed) {
-      return res.status(403).json({
-        error:
-          `The Community Pool has fronted $${weeklyVerdict.fronted_in_window.toFixed(2)} for your Pay It Forward requests in the last ${PIF_WEEKLY_WINDOW_DAYS} days — ` +
-          `the weekly limit is $${weeklyVerdict.weekly_cap.toFixed(2)} per neighbor, so the reserve can keep helping everyone. ` +
-          "Once some of that week rolls off you can post another Pay It Forward request. " +
-          "You can still post this as Pay Now or Goodwill now.",
-        code: "pif_weekly_cap_exceeded",
-        fronted_in_window: weeklyVerdict.fronted_in_window,
-        weekly_cap: weeklyVerdict.weekly_cap,
-        window_days: PIF_WEEKLY_WINDOW_DAYS,
-      });
-    }
-  }
-
-  // (The 5-unpaid-pledge soft cap that used to sit here retired with the
-  // outstanding-front block above: it conditioned posting on repayment,
-  // which the free model forbids. See the retirement note.)
-
-  // ── PIF funded reserve before dispatch (approved hybrid model) ───────────
-  // The pool fronts the pledge at completion, so a pay-it-forward request is
-  // only dispatched when the unrestricted pool balance — minus pledges
-  // already committed to in-flight PIF requests — can actually front it.
-  // Otherwise helpers would complete work with no funded payment behind the
-  // promised amount. Emergency urgency is exempt (life-safety never waits
-  // on funding, same as the Pay Now hold); a disabled pool keeps the legacy
-  // requester-repays-helper-later path.
-  const needsPifReserve =
-    parsed.data.payment_type === "pay_it_forward" &&
-    (pifAmounts.pay_it_forward_amount ?? 0) > 0 &&
-    parsed.data.urgency !== "emergency" &&
-    (await isPoolEnabled());
-
-  // ── PIF health-band throttle (waterfall, adopted 2026-12-30) ────────────
-  // New fronts shrink as the pool weakens: healthy band keeps the $30
-  // per-request cap, low band halves it to $15, and while the pool is
-  // critical no new self-serve front is posted (critical-band fronts are
-  // steward-approved only, and no steward path exists yet). Same
-  // conditions as the funded-reserve gate below — emergencies exempt,
-  // $0 PIF / Pay Now / Goodwill untouched. A health-lookup failure never
-  // blocks a post on its own: the funded-reserve gate under its lock is
-  // still the hard solvency check, so the throttle fails open and logs.
-  if (needsPifReserve) {
-    try {
-      const [throttleBalance, reservePolicy, hourlyRate] = await Promise.all([
-        getPoolBalance(),
-        getPoolReservePolicy(),
-        getHourlyMinimumRate(),
-      ]);
-      const throttle = evaluatePifFrontThrottle({
-        front: pifAmounts.pay_it_forward_amount!,
-        balance: throttleBalance,
-        requiredReserve: pifRequiredReserveDollars({
-          helpersCovered: reservePolicy.helpersCovered,
-          guaranteedHours: reservePolicy.guaranteedHours,
-          safetyMultiplier: reservePolicy.safetyMultiplier,
-          hourlyRate,
-        }),
-      });
-      if (!throttle.allowed) {
-        return res.status(403).json({
-          error:
-            throttle.band === "critical"
-              ? "The Community Pool's health is critical right now, so new Pay It Forward fronts are paused until the pool recovers — " +
-                "fronts protect helper pay, and the pool won't promise money it may not have. " +
-                "You can still post this as Pay Now or Goodwill now."
-              : `The Community Pool's health is low right now, so new Pay It Forward fronts are capped at $${throttle.cap.toFixed(2)} until the pool recovers. ` +
-                "Lower the amount, or post this as Pay Now or Goodwill now.",
-          code: "pif_pool_health_throttle",
-          pool_health_band: throttle.band,
-          pool_health_pct: throttle.pool_health_pct,
-          front_cap: throttle.cap,
-        });
-      }
-    } catch (err) {
-      logger.warn({ err }, "PIF health-band throttle lookup failed — continuing to the funded-reserve gate");
-    }
-  }
+  // ── PIF creation-time fund gates — RETIRED (§11 item 3, slice 5) ──────
+  // The per-request front cap, weekly pool-draw cap, health-band throttle
+  // and funded-reserve gate all sized a Pay It Forward request by the
+  // pledge amount the pool would front at completion. Completion no
+  // longer fronts anything (slice 4): the Community Cost Fund covers
+  // documented out-of-pocket costs on receipt approval, never a
+  // per-request amount, so there is no front for these gates to bound.
+  // A PIF request now posts like any other help request — the pool's
+  // balance or health never blocks a neighbor from asking for help.
+  // (The 5-unpaid-pledge soft cap and outstanding-front block that used
+  // to sit here retired in slice 3: they conditioned posting on
+  // repayment, which the free model forbids.)
 
   // ── Content moderation ─────────────────────────────────────────────────────
   // Emergency requests bypass screening entirely — life safety cannot wait for
@@ -1131,45 +1029,8 @@ router.post("/requests", requireAuth, requireApproved, requestCreationLimiter, a
     travel_authorization_max_cents: 0,
   }).returning();
 
-  // PIF funded reserve: check and insert under one lock so concurrent posts
-  // cannot both commit the same pool balance.
-  const inserted = !needsPifReserve
-    ? { rows: await insertRequest(db) }
-    : await withPifReserveLock(async (tx) => {
-        const [outstanding] = await db
-          .select({
-            total: sql<number>`COALESCE(SUM(${requestsTable.pay_it_forward_amount}), 0)::float8`,
-            allowance: sql<number>`COALESCE(SUM(GREATEST(
-              LEAST(COALESCE(${requestsTable.pay_it_forward_amount}, 0) * 0.1, 10),
-              LEAST(COALESCE(${requestsTable.pay_it_forward_amount}, 0) * 0.25, 15)
-            )), 0)::float8`,
-          })
-          .from(requestsTable)
-          .where(
-            and(
-              eq(requestsTable.payment_type, "pay_it_forward"),
-              inArray(requestsTable.status, ["open", "claimed", "en_route", "arrived"]),
-            )
-          );
-        const reserve = checkPifReserve({
-          pledge: pifAmounts.pay_it_forward_amount!,
-          unrestrictedBalance: await getUnrestrictedPoolBalance(),
-          outstandingPledges: outstanding?.total ?? 0,
-          outstandingAllowances: outstanding?.allowance ?? 0,
-        });
-        return reserve.funded ? { rows: await insertRequest(tx) } : { rows: null, available: reserve.available };
-      });
-  if (!inserted.rows) {
-    return res.status(402).json({
-      error:
-        `The Community Pool can currently fund up to $${inserted.available!.toFixed(2)} for a new ` +
-        "pay-it-forward request, so this amount isn't backed yet. Lower the amount, choose " +
-        "Pay Now, or post it as Goodwill — helpers are only dispatched when their pay is funded.",
-      code: "pif_pool_insufficient",
-      pool_available: inserted.available,
-    });
-  }
-  const [request] = inserted.rows;
+  const insertedRows = await insertRequest(db);
+  const [request] = insertedRows;
   await recordContentModerationEvent({
     contentType: "request",
     contentId: request.id,

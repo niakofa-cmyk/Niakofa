@@ -100,10 +100,9 @@ describe("PIF pledge enforcement retirement contract", () => {
   // the 5-unpaid-pledge soft cap told the requester to "pay any amount
   // ... to restore your posting ability" — a repayment condition on
   // posting. Both creation-time blocks are removed from POST /requests,
-  // the outstanding-front gate is removed from the recurring fire path
-  // (fund-side gates — per-request cap, weekly pool-draw cap, health
-  // throttle, funded reserve — stay; they bound the fund, not the
-  // neighbor), and the shared outstanding-front helper is deleted.
+  // the outstanding-front gate is removed from the recurring fire path,
+  // and the shared outstanding-front helper is deleted. (The fund-side
+  // gates that then remained retired in slice 5 — see below.)
   it("request creation carries no repayment-conditioned posting block", () => {
     expect(requestsRoute).not.toContain("pif_outstanding_front");
     expect(requestsRoute).not.toContain("pif_pledge_cap_exceeded");
@@ -149,3 +148,37 @@ describe("PIF pledge enforcement retirement contract", () => {
     expect(poolLib).not.toContain("export async function payHelpersFromPool");
     expect(poolLib).toContain("export async function payHelperFromPool");
   });
+
+// Slice 5: the creation-time fund gates retire — waterfall -> settled
+// cost-fund check. The per-request front cap, weekly pool-draw cap,
+// health-band throttle and funded-reserve gate all sized a PIF request
+// by the pledge amount the pool would front at completion; slice 4
+// retired that front (cost coverage = documented costs on receipt
+// approval), so the gates have nothing to bound. A neighbor's request
+// is never blocked by the pool's balance or health.
+describe("PIF creation-time fund gates retirement (slice 5)", () => {
+  it("request creation carries no front-sizing fund gate", () => {
+    expect(requestsRoute).not.toContain("pif_weekly_cap_exceeded");
+    expect(requestsRoute).not.toContain("pif_pool_health_throttle");
+    expect(requestsRoute).not.toContain("pif_pool_insufficient");
+    expect(requestsRoute).not.toContain("checkPifReserve");
+    expect(requestsRoute).not.toContain("evaluatePifWeeklyCap");
+    expect(requestsRoute).not.toContain("evaluatePifFrontThrottle");
+    expect(requestsRoute).not.toContain("withPifReserveLock");
+  });
+
+  it("recurring creation and fires carry no front-sizing fund gate", () => {
+    expect(recurringRoute).not.toContain("pif_front_cap_exceeded");
+    expect(recurringRoute).not.toContain("pif_weekly_cap_exceeded");
+    expect(recurringRoute).not.toContain("pif_pool_health_throttle");
+    expect(recurringRoute).not.toContain("checkPifReserve");
+    expect(recurringRoute).not.toContain("skipPifGate");
+    expect(recurringRoute).not.toContain("needsPifReserve");
+  });
+
+  it("the front-gate helper libs are deleted", () => {
+    expect(existsSync(new URL("../lib/pif-weekly-cap.ts", import.meta.url))).toBe(false);
+    expect(existsSync(new URL("../lib/pif-pool-health-throttle.ts", import.meta.url))).toBe(false);
+    expect(existsSync(new URL("../lib/pool-reserve.ts", import.meta.url))).toBe(false);
+  });
+});
