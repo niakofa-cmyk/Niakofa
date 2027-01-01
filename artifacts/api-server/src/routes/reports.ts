@@ -119,6 +119,31 @@ router.post("/reports", requireAuth, async (req, res) => {
     if (existingReport) return res.status(409).json({ error: "You have already reported this request." });
   }
 
+  if (reported_user_id) {
+    // A user report must target a real user, mirroring the request and
+    // Moment rules above: a report against a deleted or never-existent
+    // user would sit in the steward queue unactionable, and a duplicate
+    // from the same reporter adds noise, not signal. (Self-report is
+    // already rejected above.)
+    const [targetUser] = await db.select({
+      id: usersTable.id,
+    }).from(usersTable)
+      .where(eq(usersTable.id, reported_user_id))
+      .limit(1);
+    if (!targetUser) {
+      return res.status(404).json({ error: "User not found." });
+    }
+
+    const [existingReport] = await db.select({ id: reportsTable.id })
+      .from(reportsTable)
+      .where(and(
+        eq(reportsTable.reporter_id, reporter_id),
+        eq(reportsTable.reported_user_id, reported_user_id),
+      ))
+      .limit(1);
+    if (existingReport) return res.status(409).json({ error: "You have already reported this user." });
+  }
+
   // Rate-limit: max 5 reports per user per 24 hours
   const [recentCount] = await db
     .select({ count: sql<number>`COUNT(*)::int` })
