@@ -36,8 +36,8 @@ const MONEY_MOVEMENT_PATHS: RegExp[] = [
   // the payout route previously had no release gate; it is closed inside
   // this perimeter.
   /^\/stripe\/(payment-intent|cancellation-authorization-intent|cancellation-authorization-confirm|connect\/onboard|payout)\/?$/i,
-  // Wallet cashout to a bank account.
-  /^\/wallet\/cashout\/?$/i,
+  // Wallet cashout creation is NOT listed: the route itself was retired
+  // (§11 item 4 server-side retirement) — there is nothing left to gate.
   // Sponsor money in: a budget payment intent is the only civic-funding
   // route that moves money (receipts settle via the webhook).
   /^\/civic\/funding\/budgets\/[^/]+\/payment-intent\/?$/i,

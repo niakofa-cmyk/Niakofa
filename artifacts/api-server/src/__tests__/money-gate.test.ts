@@ -37,7 +37,6 @@ const MONEY_WRITES = [
   ["post", "/stripe/cancellation-authorization-confirm"],
   ["post", "/stripe/connect/onboard"],
   ["post", "/stripe/payout"],
-  ["post", "/wallet/cashout"],
   ["post", "/civic/funding/budgets/12/payment-intent"],
   ["post", "/requests/42/tip"],
   ["post", "/requests/42/tip-wallet"],
@@ -66,7 +65,7 @@ describe("money gate — movement off by default (pilot)", () => {
   });
 
   it("leaves reads open (balances, history, statuses stay visible)", async () => {
-    for (const path of ["/pool/donate", "/wallet/cashout", "/stripe/payout", "/stripe/payment-transactions/7"]) {
+    for (const path of ["/pool/donate", "/wallet/cashout/history", "/stripe/payout", "/stripe/payment-transactions/7"]) {
       const res = await request(app).get(path);
       expect(res.status).toBe(200);
     }

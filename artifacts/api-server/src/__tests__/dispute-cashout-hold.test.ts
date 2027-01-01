@@ -1,5 +1,4 @@
 import { describe, expect, it } from "@jest/globals";
-import * as fs from "node:fs";
 import {
   ACTIVE_DISPUTE_STATUSES,
   computeDisputeCashoutHoldCents,
@@ -9,9 +8,11 @@ import {
 /**
  * Dispute-stranding contract: a helper paid for a completed job could cash
  * out their whole wallet while a dispute on that job was still open, leaving
- * nothing to repay if the dispute resolved against them. The cashout route
- * now holds only the disputed job amount (disputed-only hold) while the
- * dispute is active.
+ * nothing to repay if the dispute resolved against them. The disputed-only
+ * hold helpers below sized that hold. Cashout CREATION is now retired
+ * (§11 item 4 — see wallet-cashout-retired.test.ts); these helpers remain
+ * pinned because the legacy cashout reconciliation paths still import the
+ * shared dispute-status list from this module.
  */
 describe("computeDisputeCashoutHoldCents", () => {
   it("sums disputed completed-job amounts in cents", () => {
@@ -47,32 +48,5 @@ describe("evaluateCashoutAgainstHold", () => {
 
   it("only counts active dispute statuses as holding", () => {
     expect(ACTIVE_DISPUTE_STATUSES).toEqual(["open", "under_review"]);
-  });
-});
-
-describe("cashout route wiring", () => {
-  const src = fs.readFileSync(new URL("../routes/wallet.ts", import.meta.url), "utf8");
-  const cashout = src.slice(src.indexOf('"/wallet/cashout"'), src.indexOf('"/admin/cashouts"'));
-
-  it("checks the dispute hold inside the Phase 1 reservation transaction", () => {
-    expect(cashout).toContain("computeDisputeCashoutHoldCents");
-    expect(cashout).toContain("evaluateCashoutAgainstHold");
-    expect(cashout.indexOf("evaluateCashoutAgainstHold")).toBeLessThan(
-      cashout.indexOf("RESERVE: debit the wallet"),
-    );
-  });
-
-  it("scopes the hold to active disputes against this helper on their completed jobs", () => {
-    expect(cashout).toContain("ACTIVE_DISPUTE_STATUSES");
-    expect(cashout).toContain("d.against_user = ${userId}");
-    expect(cashout).toContain("r.status = 'completed'");
-    expect(cashout).toContain("r.helper_id = ${userId}");
-    expect(cashout).toContain("FROM disputes d");
-    expect(cashout).toContain("JOIN requests r ON r.id = d.request_id");
-  });
-
-  it("answers a held cashout with 409 and the dispute_hold code", () => {
-    expect(cashout).toContain('code: "dispute_hold"');
-    expect(cashout).toContain("statusCode: 409");
   });
 });
