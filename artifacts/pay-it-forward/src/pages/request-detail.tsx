@@ -10,7 +10,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useAppContext } from "@/lib/AppContext";
 import { toast } from "@/hooks/use-toast";
 import { isSensitiveCategory } from "@workspace/trust-tiers";
-import { TipModal } from "@/components/TipModal";
 import { ReportModal } from "@/components/ReportModal";
 import { PaymentPrompt } from "@/components/request/PaymentPrompt";
 import { newOperationKey } from "@/lib/retryableMutation";
@@ -53,7 +52,6 @@ export default function RequestDetailScreen() {
     query: { enabled: !!requestId, queryKey: getGetRequestQueryKey(requestId), refetchInterval: 15000 }
   });
 
-  const [showTip, setShowTip] = useState(false);
   const [showReport, setShowReport] = useState(false);
   const claimOperationKey = useRef(newOperationKey("claim-request", requestId));
   const claimMutation = useClaimRequest({
@@ -322,19 +320,6 @@ export default function RequestDetailScreen() {
             </button>
           )}
 
-          {/* Tip button — shown to the requester once a helper is assigned and
-              the request is completed or arrived. Uses wallet balance. */}
-          {isRequester && request.helper_id && (
-            (request.status === "completed" || request.status === "arrived") && (
-              <button
-                onClick={() => setShowTip(true)}
-                className="w-full h-12 flex items-center justify-center gap-2 bg-yellow-500/10 border border-yellow-500/30 rounded-2xl font-black text-sm text-yellow-400 active:scale-[0.97] transition-all"
-              >
-                <DollarSign className="w-4 h-4" />
-                {tx(k("Send a Tip to {{name}}"), { name: request.helper_name ?? tx(k("Helper")) })}
-              </button>
-            )
-          )}
         </div>
       </div>
 
@@ -343,14 +328,6 @@ export default function RequestDetailScreen() {
           reportedRequestId={requestId}
           reportedName={request.title}
           onClose={() => setShowReport(false)}
-        />
-      )}
-
-      {showTip && request.helper_id && (
-        <TipModal
-          requestId={requestId}
-          helperName={request.helper_name ?? tx(k("Helper"))}
-          onClose={() => setShowTip(false)}
         />
       )}
     </div>

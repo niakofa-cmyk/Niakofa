@@ -148,19 +148,10 @@ describe("blocked-pair request discovery", () => {
     expect(digest).toContain("digest_block.blocked_id = ${recipient.id}");
   });
 
-  it("bars blocked pairs from starting a new tip on either tip path", async () => {
-    const requests = await fs.readFile(new URL("../routes/requests.ts", import.meta.url), "utf8");
-    const walletTip = requests.slice(
-      requests.indexOf('router.post("/requests/:id/tip-wallet"'),
-      requests.indexOf('router.post("/requests/:id/tip",'),
-    );
-    expect(walletTip).toContain("isBlockedBetween(callerId, request.helper_id)");
-    // Block check runs before any wallet movement or realtime delivery.
-    expect(walletTip.indexOf("isBlockedBetween(callerId, request.helper_id)"))
-      .toBeLessThan(walletTip.indexOf("db.transaction"));
-    expect(walletTip.indexOf("isBlockedBetween(callerId, request.helper_id)"))
-      .toBeLessThan(walletTip.indexOf("sendToUser("));
-
+  it("bars blocked pairs from starting a new tip on the Stripe tip path", async () => {
+    // The wallet-tip path (POST /requests/:id/tip-wallet) is retired
+    // (§11 item 6), so the Stripe payment-intent path is the only tip
+    // route left to bar.
     const stripe = await fs.readFile(new URL("../routes/stripe.ts", import.meta.url), "utf8");
     const intent = stripe.slice(stripe.indexOf('router.post("/stripe/payment-intent"'));
     expect(intent).toContain("isBlockedBetween(req.authenticatedUserId!, targetRequest.helper_id)");

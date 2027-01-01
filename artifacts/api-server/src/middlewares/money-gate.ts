@@ -41,8 +41,11 @@ const MONEY_MOVEMENT_PATHS: RegExp[] = [
   // Sponsor money in: a budget payment intent is the only civic-funding
   // route that moves money (receipts settle via the webhook).
   /^\/civic\/funding\/budgets\/[^/]+\/payment-intent\/?$/i,
-  // Per-request money paths: tips and Pay It Forward pledge repayment.
-  /^\/requests\/[^/]+\/(tip|tip-wallet|pledge-repay|repayment-plan)\/?$/i,
+  // Wallet tips are NOT listed: POST /requests/:id/tip-wallet was retired
+  // (§11 item 6 server-side tip retirement) — there is nothing left to gate.
+  // Per-request money paths: the /tip 410 stub and Pay It Forward pledge
+  // repayment.
+  /^\/requests\/[^/]+\/(tip|pledge-repay|repayment-plan)\/?$/i,
 ];
 
 export function isMoneyMovementPath(path: string): boolean {
