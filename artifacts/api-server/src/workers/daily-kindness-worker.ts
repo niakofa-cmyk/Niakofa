@@ -4,8 +4,11 @@
  * Runs once per day, typically between 7:00–9:00 AM local time of each user.
  * Sends active helpers a friendly push notification showing:
  *  - How many open requests are nearby
- *  - Their projected earnings for the day (based on average earnings/job × nearby count)
  *  - A kindness nudge tied to any active PIF chains they're part of
+ *
+ * Free mutual-aid model (§11 item 2.6): helping is never paid, so this
+ * notification NEVER carries a dollar amount or an earnings projection —
+ * it invites help, it does not advertise pay.
  *
  * Design principles:
  *  - Nia kill-switch respected (nia_enabled = "true" required)
@@ -90,15 +93,13 @@ async function processDailyKindness(): Promise<void> {
   if (helpers.length === 0) return;
 
   // Fetch all currently open requests
-  let openRequests: { id: number; lat: number | null; lng: number | null; payment_type: string | null; pledge_amount: number | null }[] = [];
+  let openRequests: { id: number; lat: number | null; lng: number | null }[] = [];
   try {
     openRequests = await db
       .select({
         id: requestsTable.id,
         lat: requestsTable.lat,
         lng: requestsTable.lng,
-        payment_type: requestsTable.payment_type,
-        pledge_amount: requestsTable.pledge_amount,
       })
       .from(requestsTable)
       .where(eq(requestsTable.status, "open"))
@@ -126,21 +127,12 @@ async function processDailyKindness(): Promise<void> {
 
     if (nearby.length === 0) continue;
 
-    // Project earnings: immediate-pay requests have a pledge_amount; PIF and goodwill are $0
-    const projectedEarnings = nearby
-      .filter(r => r.payment_type === "immediate" && (r.pledge_amount ?? 0) > 0)
-      .reduce((sum, r) => sum + (r.pledge_amount ?? 0), 0);
-
     const name = helper.name ? helper.name.split(" ")[0] : "there";
-    const earningsHint =
-      projectedEarnings > 0
-        ? ` — up to $${projectedEarnings.toFixed(0)} available nearby`
-        : "";
 
     try {
       await sendPushToUser(helper.id, {
         title: `Good morning, ${name}! ☀️`,
-        body: `${nearby.length} neighbor${nearby.length !== 1 ? "s" : ""} need help near you${earningsHint}. Ready to make someone's day?`,
+        body: `${nearby.length} neighbor${nearby.length !== 1 ? "s" : ""} need help near you. Ready to make someone's day?`,
         urgency: "low",
         notifType: "nearby_requests",
       });
