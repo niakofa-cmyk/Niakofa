@@ -126,6 +126,7 @@ const existingBasicsEs: Record<string, string> = {
   "{{count}} new": "{{count}} nuevas",
   "{{count}} unread": "{{count}} sin leer",
   "Niakofa Wallet": "Cartera Niakofa",
+  "Honor Record": "Registro de honor",
   "Trust Score": "Puntuación de confianza",
   "People Helped": "Personas ayudadas",
   "Goodwill": "Goodwill",
