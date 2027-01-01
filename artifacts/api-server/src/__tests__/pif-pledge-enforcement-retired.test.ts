@@ -4,6 +4,7 @@ const scheduler = readFileSync(new URL("../lib/scheduler.ts", import.meta.url), 
 const index = readFileSync(new URL("../index.ts", import.meta.url), "utf8");
 const pledgeWorker = readFileSync(new URL("../workers/pledge-worker.ts", import.meta.url), "utf8");
 const requestsRoute = readFileSync(new URL("../routes/requests.ts", import.meta.url), "utf8");
+const poolLib = readFileSync(new URL("../lib/community-pool.ts", import.meta.url), "utf8");
 const recurringRoute = readFileSync(new URL("../routes/recurring.ts", import.meta.url), "utf8");
 
 // §11 item 3 (PIF conversion), slice 1: pledge/repayment ENFORCEMENT retires
@@ -126,3 +127,25 @@ describe("PIF pledge enforcement retirement contract", () => {
     expect(requestsRoute).toContain("money-blind");
   });
 });
+
+  // Slice 4: fronts -> cost coverage. Completing a Pay It Forward request
+  // no longer fronts the pledge amount to the helper(s): no sponsor-first
+  // waterfall plan, no split pool payout, no sponsored payment_transactions
+  // row, no pool-front broadcast, and no "paid by the pool" push. Help is
+  // never paid; the cost fund covers documented costs only, on receipt
+  // approval. The split-front payer and waterfall planner are deleted;
+  // the single-helper pool payer stays for the cancellation path and the
+  // legacy pending-minimum backfill (their own items).
+  it("completion no longer fronts the pledge to helpers", () => {
+    expect(requestsRoute).not.toContain("payHelpersFromPool");
+    expect(requestsRoute).not.toContain("planPifFront");
+    expect(requestsRoute).not.toContain("pool_front_paid");
+    expect(requestsRoute).not.toContain("Paid by the Community Pool");
+    expect(requestsRoute).not.toContain("requester repayment replenishes the pool");
+    expect(requestsRoute).toContain("fronts → cost coverage");
+  });
+
+  it("the split-front payer is gone from the pool lib", () => {
+    expect(poolLib).not.toContain("export async function payHelpersFromPool");
+    expect(poolLib).toContain("export async function payHelperFromPool");
+  });

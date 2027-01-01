@@ -238,7 +238,7 @@ describe("Community Pool low-balance alert", () => {
     expect(sendPushToUserMock).toHaveBeenCalledTimes(4);
   });
 
-  it("checks both single-helper and split-helper pool debits after successful payouts", () => {
+  it("checks the single-helper pool debit after a successful payout", () => {
     const source = readFileSync(new URL("../lib/community-pool.ts", import.meta.url), "utf8");
     const functionBody = (startMarker: string, endMarker: string) => {
       const start = source.indexOf(startMarker);
@@ -250,14 +250,8 @@ describe("Community Pool low-balance alert", () => {
 
     const singleHelperPayout = functionBody(
       "export async function payHelperFromPool",
-      "/** One helper's share",
+      "export async function reverseCancellationPoolPayout",
     );
-    const splitHelperPayout = functionBody(
-      "export async function payHelpersFromPool",
-      "/** Has the pool fronted",
-    );
-
     expect(singleHelperPayout).toMatch(/if \(outcome === "paid"\)[\s\S]*?maybeAlertLowBalance\(\)/);
-    expect(splitHelperPayout).toMatch(/if \(outcome === "paid"\)[\s\S]*?maybeAlertLowBalance\(\)/);
   });
 });

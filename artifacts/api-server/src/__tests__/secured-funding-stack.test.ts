@@ -6,9 +6,9 @@ import { readFileSync } from "node:fs";
 // stacking — completion pays only funds that are actually secured
 // (confirmed Pay Now payment, approved government funding, sponsor
 // funds, or the Pay It Forward pool front, which is repaid).
-// These source contracts keep the retired path from creeping back into
-// the completion flow while the PIF front (pool second in the PIF
-// waterfall, per the owner's 2026-12-30 correction) stays intact.
+// These source contracts keep the retired paths from creeping back
+// into the completion flow. The PIF completion front itself retired
+// later (§11 item 3 slice 4): completion pays no helper at all.
 const requestsSrc = readFileSync(new URL("../routes/requests.ts", import.meta.url), "utf8");
 const createValidationSrc = readFileSync(new URL("../lib/request-create-validation.ts", import.meta.url), "utf8");
 
@@ -23,9 +23,9 @@ describe("secured-funding stack — automatic pool top-up retired at completion"
     expect(requestsSrc).not.toContain("queuePendingMinimum(");
   });
 
-  it("the Pay It Forward pool front at completion remains (PIF waterfall: sponsors first, pool second)", () => {
-    expect(requestsSrc).toContain('entryType: "helper_front"');
-    expect(requestsSrc).toContain("payHelpersFromPool");
+  it("the Pay It Forward completion front is retired (§11 item 3 slice 4: fronts -> cost coverage)", () => {
+    expect(requestsSrc).not.toContain('entryType: "helper_front"');
+    expect(requestsSrc).not.toContain("payHelpersFromPool");
   });
 
   it("the compensation floor is still locked on the request at posting", () => {
