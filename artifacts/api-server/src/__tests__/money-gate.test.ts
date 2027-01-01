@@ -39,7 +39,6 @@ const MONEY_WRITES = [
   ["post", "/stripe/payout"],
   ["post", "/civic/funding/budgets/12/payment-intent"],
   ["post", "/requests/42/tip"],
-  ["post", "/requests/42/tip-wallet"],
   ["post", "/requests/42/pledge-repay"],
   ["post", "/requests/42/repayment-plan"],
 ] as const;

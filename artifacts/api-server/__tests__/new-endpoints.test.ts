@@ -1,8 +1,8 @@
 /**
  * New-endpoint regression tests.
  *
- * Covers the four endpoints added/restored in the 5-gap audit pass:
- *   - POST  /requests/:id/tip-wallet
+ * Covers the endpoints added/restored in the 5-gap audit pass:
+ *   - POST  /requests/:id/tip-wallet (RETIRED §11 item 6 — now pinned 404)
  *   - PATCH /users/:id/toggle-admin
  *   - DELETE /griot/stories/:id
  *   - GET   /civic/needs/:id
@@ -376,41 +376,16 @@ describe("normalizeMapboxStateCode", () => {
 });
 
 // ════════════════════════════════════════════════════════════════════════════
-// POST /requests/:id/tip-wallet
+// POST /requests/:id/tip-wallet — RETIRED (§11 item 6)
 // ════════════════════════════════════════════════════════════════════════════
-describe("POST /requests/:id/tip-wallet", () => {
-  it("returns 401 when not authenticated", async () => {
-    (requireAuth as jest.Mock).mockImplementation((_req: unknown, res: unknown) =>
-      res.status(401).json({ error: "Unauthorized" })
-    );
-    const app = makeApp(requestsRouter);
-    const res = await request(app).post("/requests/1/tip-wallet").send({ tip_amount_cents: 500 });
-    expect(res.status).toBe(401);
-  });
-
-  it("returns 400 when tip_amount_cents is missing", async () => {
-    const app = makeApp(requestsRouter);
-    // Send no tip_amount_cents → route returns 400 before any DB call
-    const res = await request(app)
-      .post("/requests/1/tip-wallet")
-      .set("Authorization", "Bearer test")
-      .send({});
-    expect(res.status).toBe(400);
-  });
-
-  it("returns 402 when wallet balance is insufficient", async () => {
-    // First .limit() = request lookup (requester_id:1 = callerId:1, status:"completed")
-    // Wallet lookup is a SELECT ... FOR UPDATE via execute (balance: 0)
-    mockDb.limit
-      .mockResolvedValueOnce([{ id: 1, requester_id: 1, helper_id: 3, status: "completed" }]);
-    mockDb.execute.mockResolvedValueOnce({ rows: [{ wallet: 0 }] });
+describe("POST /requests/:id/tip-wallet — RETIRED (§11 item 6)", () => {
+  it("returns 404: the wallet-tip route no longer exists", async () => {
     const app = makeApp(requestsRouter);
     const res = await request(app)
       .post("/requests/1/tip-wallet")
-      .set("Authorization", "Bearer test")
-      .send({ tip_amount_cents: 500 }); // $5 in cents
-    expect(res.status).toBe(402);
-    expect(res.body).toHaveProperty("code", "insufficient_balance");
+      .set("Authorization", "Bearer test-token")
+      .send({ tip_amount_cents: 500 });
+    expect(res.status).toBe(404);
   });
 });
 

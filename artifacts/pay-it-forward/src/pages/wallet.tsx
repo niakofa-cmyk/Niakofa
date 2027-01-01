@@ -103,14 +103,6 @@ export default function WalletScreen() {
   const txLoadedRef = useRef(false);
   const TX_PAGE_SIZE = 50;
 
-  // Pending-tip banner — populated when TipModal redirects here after a 402
-  // (insufficient_balance). Dismissed manually; URL params cleaned on mount.
-  const [pendingTip, setPendingTip] = useState<{
-    amount: number;
-    requestId: number;
-    helperName: string;
-  } | null>(null);
-
   const fetchTransactions = async (offset: number, append: boolean) => {
     if (!userId) return;
     if (append) setTxLoadingMore(true);
@@ -150,26 +142,6 @@ export default function WalletScreen() {
   const { data: outstandingPledges = [], isError: pledgesLoadFailed, refetch: refetchPledges } = useGetUserOutstandingPledges(userId, {
     query: { enabled: !!userId, queryKey: getGetUserOutstandingPledgesQueryKey(userId), placeholderData: keepPreviousData }
   });
-
-  // Read tip_amount/tip_request/tip_helper URL params set by TipModal on 402 redirect
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const tipAmountStr  = params.get("tip_amount");
-    const tipRequestStr = params.get("tip_request");
-    const tipHelperStr  = params.get("tip_helper");
-    if (!tipAmountStr || !tipRequestStr) return;
-    const amount    = parseFloat(tipAmountStr);
-    const requestId = parseInt(tipRequestStr);
-    if (isNaN(amount) || isNaN(requestId)) return;
-    setPendingTip({
-      amount,
-      requestId,
-      helperName: tipHelperStr ? decodeURIComponent(tipHelperStr) : "your helper",
-    });
-    // Remove params so a refresh doesn't re-trigger the banner
-    window.history.replaceState({}, "", window.location.pathname);
-   
-  }, []);
 
   // Auto-open pledge drawer when navigated from a quick-pay link (?requestId=X&amount=Y)
   const autoOpenDoneRef = useRef(false);
@@ -575,27 +547,6 @@ export default function WalletScreen() {
       </div>
 
       <div className="flex-1 p-4 space-y-5 max-w-lg mx-auto w-full">
-
-        {/* Pending-tip banner — shown when TipModal redirected here on 402 */}
-        {pendingTip && (
-          <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-2xl p-4 flex items-start gap-3">
-            <DollarSign className="w-5 h-5 text-yellow-400 shrink-0 mt-0.5" />
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-black text-yellow-400">Tip pending — add funds first</p>
-              <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                You tried to send <span className="text-yellow-400 font-bold">${pendingTip.amount.toFixed(2)}</span> to {pendingTip.helperName} but your balance was too low.
-                Add funds below, then return to the request to send your tip.
-              </p>
-            </div>
-            <button
-              onClick={() => setPendingTip(null)}
-              className="p-1 rounded-lg hover:bg-muted transition-colors shrink-0"
-              aria-label="Dismiss"
-            >
-              <X className="w-3.5 h-3.5 text-muted-foreground" />
-            </button>
-          </div>
-        )}
 
         {/* Emotional Wallet — KindnessImpactRing */}
         <div className="bg-gradient-to-br from-primary/20 via-primary/5 to-background border border-primary/30 rounded-3xl p-6 shadow-[0_0_40px_rgba(0,212,255,0.1)] flex flex-col items-center gap-4">

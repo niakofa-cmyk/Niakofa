@@ -50,7 +50,7 @@ import { getStripeSecretKey } from "../lib/stripe-config";
 import { cancellationFeesEnabled, settleRequestCancellation } from "../lib/cancellation-settlement";
 import { CANCELLATION_POLICY_VERSION, checkNoShowEvidence } from "../lib/cancellation-policy";
 import { isCompletedActivityHidden } from "../lib/activity-sharing";
-import { TipWalletBody, isExactCentAmount } from "../lib/money-amounts";
+import { isExactCentAmount } from "../lib/money-amounts";
 import { CURRENT_TOS_VERSION } from "../lib/tos-waiver";
 import { evaluateArrivalEvidence } from "../lib/arrival-gate";
 import { evaluatePayoutOnboardingGate } from "../lib/payout-onboarding-gate";
@@ -63,7 +63,6 @@ import { blockedRequestDiscoveryExclusion, isBlockedBetween, requestChatCounterp
 import { validateRequestCreateFields } from "../lib/request-create-validation";
 import { getApprovedSponsorFundingByRequestIds } from "../lib/request-sponsor-funding";
 import { resolvePifAmounts } from "../lib/request-pif-amounts";
-import { classifyTipKeyReuse, isValidTipOperationKey } from "../lib/tip-idempotency";
 import { classifyPledgeRepayKeyReuse } from "../lib/pledge-repay-idempotency";
 import Stripe from "stripe";
 import type { repaymentPlansTable as RepaymentPlansTable } from "@workspace/db";
@@ -2815,136 +2814,17 @@ router.post("/requests/:id/rate", requireAuth, requireApproved, async (req, res)
 });
 
 
-// ── POST /requests/:id/tip — RETIRED (410 Gone) ───────────────────────────────
-// This endpoint previously credited an arbitrary client-supplied tip_amount
-// directly to a helper's benevolence_wallet with no Stripe payment verification.
-// That is a money-security hole: any authenticated user could inflate a helper's
-// wallet balance by any amount simply by calling this route.
-//
-// Tips now flow through the existing pledge/Stripe path:
-//   - Immediate tippers: create a Stripe PaymentIntent (POST /payments/create-intent)
-//     and confirm via the StripePaymentModal; the webhook handler credits the wallet.
-//   - PIF requesters: the standard Niakofa pledge flow (POST /users/:id/pledge).
-//
-// Returning 410 (not 404) signals to clients that the endpoint existed but was
-// intentionally removed — callers should update rather than retry.
-// ── POST /requests/:id/tip-wallet — tip a helper from your wallet balance ─────
-router.post("/requests/:id/tip-wallet", requireAuth, requireApproved, async (req, res) => {
-  const requestId = parseInt(String(req.params.id));
-  const callerId  = req.authenticatedUserId!;
-  if (isNaN(requestId)) return res.status(400).json({ error: "Invalid id" });
-
-  // Retry safety: a wallet tip moves balance with no natural state guard, so
-  // an unkeyed client retry after a timeout would debit/credit twice. Clients
-  // may send an Idempotency-Key (same contract as /complete); the key is
-  // stored on the tip ledger rows, whose (user_id, idempotency_key) unique
-  // index backstops concurrent duplicates.
-  const tipOperationKey = String(req.header("Idempotency-Key") ?? "").trim();
-  if (!isValidTipOperationKey(tipOperationKey)) {
-    return res.status(400).json({ error: "Idempotency-Key must be 128 characters or fewer." });
-  }
-
-  const tipParsed = TipWalletBody.safeParse(req.body);
-  if (!tipParsed.success) {
-    return res.status(400).json({ error: "tip_amount_cents must be a whole number of cents between 50 (¢) and 10 000 (= $100)" });
-  }
-  const { tip_amount_cents } = tipParsed.data;
-
-  if (tipOperationKey) {
-    const [storedTip] = await db
-      .select({ request_id: transactionsTable.request_id, amount: transactionsTable.amount })
-      .from(transactionsTable)
-      .where(and(
-        eq(transactionsTable.user_id, callerId),
-        eq(transactionsTable.type, "tip_sent"),
-        eq(transactionsTable.idempotency_key, tipOperationKey),
-      ))
-      .limit(1);
-    const decision = classifyTipKeyReuse(storedTip, requestId, tip_amount_cents);
-    if (decision === "replay") {
-      return res.json({ ok: true, tip_amount_cents, request_id: requestId, idempotent_replay: true });
-    }
-    if (decision === "conflict") {
-      return res.status(409).json({ error: "This tip key was already used for another tip." });
-    }
-  }
-
-  const [request] = await db.select({
-    requester_id: requestsTable.requester_id,
-    helper_id:    requestsTable.helper_id,
-    status:       requestsTable.status,
-  }).from(requestsTable).where(eq(requestsTable.id, requestId)).limit(1);
-
-  if (!request) return res.status(404).json({ error: "Request not found" });
-  if (request.requester_id !== callerId) return res.status(403).json({ error: "Only the requester may tip the helper" });
-  if (!request.helper_id)  return res.status(409).json({ error: "No helper assigned to this request" });
-  if (!["completed","arrived"].includes(request.status)) {
-    return res.status(409).json({ error: "Tips are only allowed after the helper has arrived or the request is complete" });
-  }
-
-  // A tip is voluntary new contact (money + realtime frame naming the
-  // tipper), not owed helper pay, so a blocked pair must not use it to
-  // reach each other. Lookup failure throws, failing closed before any
-  // wallet movement.
-  if (await isBlockedBetween(callerId, request.helper_id)) {
-    return res.status(403).json({ error: "Messaging is blocked between these accounts." });
-  }
-
-  const tipDollars = tip_amount_cents / 100;
-
-  let txFailed = false;
-  await db.transaction(async tx => {
-    // Row lock: without it, concurrent tips each read the same balance,
-    // both pass the check, and overdraw the wallet (cashout locks the same
-    // row for the same reason).
-    const locked = await tx.execute(
-      sql`SELECT benevolence_wallet AS wallet FROM users WHERE id = ${callerId} FOR UPDATE`
-    ) as unknown as Array<{ wallet: number | null }> | { rows?: Array<{ wallet: number | null }> };
-    const requesterRow = Array.isArray(locked) ? locked[0] : locked?.rows?.[0];
-    if (!requesterRow) throw Object.assign(new Error("User not found"), { status: 404 });
-    if ((requesterRow.wallet ?? 0) < tipDollars) {
-      throw Object.assign(new Error("Insufficient balance"), { code: "insufficient_balance", status: 402 });
-    }
-
-    await tx.update(usersTable)
-      .set({ benevolence_wallet: sql`${usersTable.benevolence_wallet} - ${tipDollars}` })
-      .where(eq(usersTable.id, callerId));
-
-    await tx.update(usersTable)
-      .set({ benevolence_wallet: sql`${usersTable.benevolence_wallet} + ${tipDollars}` })
-      .where(eq(usersTable.id, request.helper_id!));
-
-    await tx.insert(transactionsTable).values([
-      { user_id: callerId,           type: "tip_sent",     amount: -tipDollars, description: `Tip to helper for request #${requestId}`, request_id: requestId, idempotency_key: tipOperationKey || null },
-      { user_id: request.helper_id!, type: "tip_received", amount:  tipDollars, description: `Tip from requester for request #${requestId}`, request_id: requestId, idempotency_key: tipOperationKey || null },
-    ]);
-  }).catch((err: Error & { code?: string; status?: number; cause?: { code?: string } }) => {
-    if (err.code === "insufficient_balance") {
-      txFailed = true;
-      return res.status(402).json({ error: err.message, code: err.code });
-    }
-    // A concurrent duplicate with the same key lost the unique-index race:
-    // the winning transaction already moved the money, so answer as a replay
-    // instead of surfacing a 500 the client would retry into a second tip.
-    const pgCode = err.code ?? err.cause?.code;
-    if (tipOperationKey && (pgCode === "23505" || err.message.includes("transactions_user_id_idempotency_key_idx"))) {
-      txFailed = true;
-      return res.json({ ok: true, tip_amount_cents, request_id: requestId, idempotent_replay: true });
-    }
-    throw err;
-  });
-
-  // If the transaction failed (insufficient balance), the response was already
-  // sent inside .catch — do not fall through to sendToUser or res.json.
-  if (txFailed) return;
-
-  sendToUser(request.helper_id, {
-    type: "payment_completed",
-    payload: { tip_amount_cents, request_id: requestId, from_user_id: callerId },
-  });
-
-  return res.json({ ok: true, tip_amount_cents, request_id: requestId });
-});
+// ── POST /requests/:id/tip-wallet — RETIRED (§11 item 6) ─────────────────────
+// This endpoint moved benevolence_wallet balance from the requester to the
+// helper as a "tip" (tip_sent / tip_received ledger rows, wallet-to-wallet).
+// Tips are out under the free mutual-aid model (design §11 item 6): helping
+// is never paid, benevolence is an honor record — never money — so it cannot
+// be tipped, spent, or transferred, and gratitude routes into the Pay It
+// Forward Fund in the helper's honor instead. The route no longer exists:
+// no new tip rows can be created and no wallet balance can move between
+// users. Historical tip ledger rows are untouched (they are part of the
+// honor record's history); the client TipModal surface is removed with it.
+// POST /requests/:id/tip below stays as its pre-existing 410 stub.
 
 router.post("/requests/:id/tip", (_req, res) => {
   return res.status(410).json({
@@ -3387,7 +3267,7 @@ router.post("/requests/:id/pledge-repay", requireAuth, async (req, res) => {
   // SECURITY: the repayment amount is debited from the user's benevolence_wallet,
   // which is only credited by the Stripe webhook handler. This ensures every
   // pledge_repayment is backed by real Stripe-verified funds — not a raw
-  // client-supplied number. Same pattern as /requests/:id/tip-wallet.
+  // client-supplied number.
   let updated: { pledge_paid: number | null; pledge_status: string | null; pledge_amount: number | null } | undefined;
   let priorPledgeStatus: string | null = request.pledge_status;
   try {

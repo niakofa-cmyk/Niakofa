@@ -229,7 +229,6 @@ export const coreSurfacesEs: Record<string, string> = {
   "Track Your Request": "Ver el estado de tu solicitud",
   "Continue Helping": "Continuar con la ayuda",
   "Sign In to Help": "Inicia sesión para ayudar",
-  "Send a Tip to {{name}}": "Enviar una propina a {{name}}",
   "Emergency": "Emergencia",
   "High": "Alta",
   "Medium": "Media",

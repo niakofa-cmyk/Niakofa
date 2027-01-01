@@ -12,8 +12,8 @@
  * The in-transaction conflict branch had the same flaw and reported the
  * NEW amount as paid even though no money had moved.
  *
- * This pure classifier scopes a stored row to the operation it can prove,
- * mirroring classifyTipKeyReuse for wallet tips:
+ * This pure classifier scopes a stored row to the operation it can prove
+ * (the same scoping the retired wallet-tip classifier used):
  *  - "replay":   a pledge_repayment row for the same request and the
  *                same amount — the repayment already landed; answer
  *                success without moving money again.
