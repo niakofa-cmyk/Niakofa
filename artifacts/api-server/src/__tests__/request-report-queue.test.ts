@@ -265,7 +265,7 @@ jest.unstable_mockModule("drizzle-orm", () => ({
   eq: (column: ColumnRef, value: unknown): Condition => ({ kind: "eq", column, value }),
   and: (...conditions: Array<Condition | undefined>): Condition => ({ kind: "and", conditions }),
   desc: (column: ColumnRef) => column,
-  sql: () => ({ kind: "sql" }),
+  sql: Object.assign(() => ({ kind: "sql" }), { join: () => ({ kind: "sql" }), raw: () => ({ kind: "sql" }) }),
   inArray: (column: ColumnRef, values: unknown[]): Condition => ({ kind: "inArray", column, values }),
   isNotNull: (column: ColumnRef): Condition => ({ kind: "isNotNull", column }),
   isNull: (column: ColumnRef): Condition => ({ kind: "isNull", column }),
@@ -275,16 +275,16 @@ jest.unstable_mockModule("drizzle-orm/pg-core", () => ({
   alias: (_target: Row, name: string) => table(name),
 }));
 
-jest.unstable_mockModule("../lib/ws-hub", () => ({
+jest.unstable_mockModule("../lib/ws-hub.js", () => ({
   broadcast: jest.fn(),
   disconnectUserSockets: jest.fn(),
 }));
 
-jest.unstable_mockModule("../lib/logger", () => ({
+jest.unstable_mockModule("../lib/logger.js", () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
 }));
 
-jest.unstable_mockModule("../middlewares/auth", () => ({
+jest.unstable_mockModule("../middlewares/auth.js", () => ({
   requireAuth: (
     req: { headers: Record<string, string | undefined>; authenticatedUserId?: number; authenticatedTokenVersion?: number },
     res: { status: (code: number) => { json: (body: Row) => void } },
@@ -301,21 +301,21 @@ jest.unstable_mockModule("../middlewares/auth", () => ({
   },
 }));
 
-jest.unstable_mockModule("../middlewares/rate-limit", () => ({
+jest.unstable_mockModule("../middlewares/rate-limit.js", () => ({
   adminLimiter: (_req: unknown, _res: unknown, next: () => void) => next(),
 }));
 
-jest.unstable_mockModule("../lib/message-notifications", () => ({
+jest.unstable_mockModule("../lib/message-notifications.js", () => ({
   createMessageNotification: jest.fn(async () => undefined),
 }));
 
-jest.unstable_mockModule("../lib/report-validation", () => ({
+jest.unstable_mockModule("../lib/report-validation.js", () => ({
   CreateReportBody: {
     safeParse: () => ({ success: false, error: { issues: [] } }),
   },
 }));
 
-jest.unstable_mockModule("./community-stories", () => ({
+jest.unstable_mockModule("../routes/community-stories.js", () => ({
   viewerCanReadStory: jest.fn(async () => false),
 }));
 
@@ -361,7 +361,7 @@ describe("request report steward queue behavior (mocked db)", () => {
   let app: express.Express;
 
   beforeAll(async () => {
-    const { default: router } = await import("../routes/reports");
+    const { default: router } = await import("../routes/reports.js");
     app = express();
     app.use(express.json());
     app.use(router);
