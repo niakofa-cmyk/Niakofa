@@ -3418,7 +3418,7 @@ function RequestReportsSection({ authed, refreshTick = 0 }: { authed: boolean; r
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const status = statusFilter === "open" ? "?status=pending" : "";
+      const status = statusFilter === "open" ? "?status=open" : "";
       const res = await fetch(`${BASE}/api/reports/requests${status}`, {
         headers: { Authorization: `Bearer ${getToken() ?? ""}` },
       });

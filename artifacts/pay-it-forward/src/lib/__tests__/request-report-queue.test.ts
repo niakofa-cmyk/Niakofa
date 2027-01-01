@@ -32,6 +32,16 @@ describe("request report steward surface (§11 item 2.5)", () => {
     expect(admin).toContain("Open reports: {report.open_report_count ?? 0}");
   });
 
+  it("keeps held reports in the open queue", () => {
+    const section = admin.slice(
+      admin.indexOf("function RequestReportsSection"),
+      admin.indexOf("function RequestReportsSection") + 4000,
+    );
+    expect(section).toContain('statusFilter === "open" ? "?status=open"');
+    expect(section).not.toContain('"?status=pending"');
+    expect(section).toContain("await load();");
+  });
+
   it("states the review effects truthfully and offers the four decisions", () => {
     expect(admin).toContain("Claimed or completed requests are never held or cancelled by a report review.");
     expect(admin).toContain('decide(report, "under_review")');
