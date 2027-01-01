@@ -9,7 +9,7 @@ import { useLocation } from "wouter";
 import { CommunitySocialShell, type CommunityNavKey } from "@/components/community/CommunitySocialShell";
 import { usePushNotifications } from "@/lib/usePushNotifications";
 import {
-  Shield, MapPin, Settings, Wallet, Heart, Star, Archive,
+  Shield, MapPin, Map as MapIcon, Settings, Wallet, Heart, Star, Archive,
   DollarSign, Gift, Clock, ChevronRight, AlertCircle, CheckCircle2,
   ExternalLink, BookOpen, Bell, Lock, Trash2, X, Phone, FileText,
   Eye, Users, Info, Flag, Plus,
@@ -1475,6 +1475,20 @@ export default function ProfileScreen() {
             )}
 
             <section aria-label="Explore Community" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button
+                className="nia-profile__heritage-link"
+                onClick={() => setLocation("/")}
+                data-testid="link-profile-map"
+              >
+                <span className="nia-profile__heritage-mark" style={{ color: "var(--profile-orange)", background: "color-mix(in srgb, var(--profile-orange) 11%, transparent)" }}>
+                  <MapIcon className="w-5 h-5" />
+                </span>
+                <span className="flex-1">
+                  <span className="block font-bold">Map</span>
+                  <span className="block mt-1 text-xs text-muted-foreground">See neighbors and requests near you</span>
+                </span>
+                <ChevronRight className="w-4 h-4 text-muted-foreground" />
+              </button>
               <button
                 className="nia-profile__heritage-link"
                 onClick={() => setLocation("/community/moments")}

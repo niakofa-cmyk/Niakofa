@@ -17,15 +17,21 @@ describe("Community Social V4 architecture", () => {
     "utf8",
   );
   const app = fs.readFileSync(path.join(__dirname, "../../App.tsx"), "utf8");
+  // §11 item 2.7: the menu item list lives in communityMoreItems.ts,
+  // shared by the shell menu and the More directory.
+  const sharedMore = fs.readFileSync(
+    path.join(__dirname, "../../components/community/communityMoreItems.ts"),
+    "utf8",
+  );
 
   test("primary Community navigation is a dock, with the other destinations in the menu", () => {
     assert.match(shellCss, /\.nk-community-dock/);
     assert.equal((shell.match(/key: "/g) || []).length >= 3, true);
     assert.match(shell, /aria-label=\{tx\(item\.label\)\}/);
-    assert.match(shell, /icon: BookOpen/);
+    assert.match(sharedMore, /icon: BookOpen/);
     assert.match(shell, /icon: Users\b/);
-    assert.match(shell, /icon: Globe2/);
-    assert.match(shell, /icon: Bell/);
+    assert.match(sharedMore, /icon: Globe2/);
+    assert.match(sharedMore, /icon: Bell/);
     assert.match(shell, /icon: ShoppingBag/);
     assert.match(shell, /icon: Clapperboard/);
     assert.match(shell, /icon: House/);
@@ -49,11 +55,11 @@ describe("Community Social V4 architecture", () => {
 
   test("secondary Niakofa systems are moved into a menu", () => {
     assert.match(shell, /menuItems/);
-    assert.match(shell, /\/community\/requests/);
-    assert.match(shell, /\/community\/services/);
-    assert.match(shell, /\/community\/spirals/);
-    assert.match(shell, /\/community\/media/);
-    assert.match(shell, /\/diaspora/);
+    assert.match(sharedMore, /\/community\/requests/);
+    assert.match(sharedMore, /\/community\/services/);
+    assert.match(sharedMore, /\/community\/spirals/);
+    assert.match(sharedMore, /\/community\/media/);
+    assert.match(sharedMore, /\/diaspora/);
   });
 
   test("gratitude is a completion-linked private message, not a public feed capability", () => {

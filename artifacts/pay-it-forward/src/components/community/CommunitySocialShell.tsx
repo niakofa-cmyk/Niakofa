@@ -1,25 +1,18 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Bell,
-  Baby,
-  BookOpen,
   Clapperboard,
-  BriefcaseBusiness,
-  Globe2,
-  HeartHandshake,
   House,
-  Image as ImageIcon,
+  Map as MapIcon,
   Search,
   ShoppingBag,
   Users,
-  UsersRound,
   UserRound,
-  Wrench,
   X,
 } from "lucide-react";
 import { NotificationsDrawer } from "@/components/NotificationsDrawer";
 import { useCommunityNotifications } from "@/components/community/useCommunityNotifications";
-import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
+import { getCommunityMoreItems } from "@/components/community/communityMoreItems";
 import { useAppContext } from "@/lib/AppContext";
 import { k, useBasics } from "@/lib/basics";
 import { RiverPatternBand } from "@/components/community/RiverPatternBand";
@@ -67,25 +60,9 @@ const primaryNav = [
   { key: "profile" as const, label: k("Profile"), icon: UserRound },
 ];
 
-const menuItems = [
-  { href: "/community/people", label: k("People"), description: k("Neighbors you can reach"), icon: Users },
-  { href: "/community/exchange", label: k("Exchange"), description: k("Give, ask, and trade nearby"), icon: ShoppingBag },
-  { href: "/notifications", label: k("Notifications"), description: k("What needs your attention"), icon: Bell },
-  // Hubs/Diaspora/Family/Legacy/Kids deferred for launch (feature-flags.ts):
-  // hidden from this menu, routes and records preserved.
-  ...(isLaunchFeatureEnabled("diaspora")
-    ? [{ href: "/community/hubs", label: k("Hubs"), description: k("Your local and diaspora communities"), icon: Globe2 }]
-    : []),
-  { href: "/community/requests", label: k("Requests"), description: k("Give or receive help"), icon: BriefcaseBusiness },
-  { href: "/community/pool", label: k("Community Pool"), description: k("Fund pay-it-forward help"), icon: HeartHandshake },
-  { href: "/community/services", label: k("Services"), description: k("Skills and offers"), icon: Wrench },
-  { href: "/community/spirals", label: k("Spirals"), description: k("Live community conversations"), icon: UsersRound },
-  { href: "/community/media", label: k("Media"), description: k("Photos and shared moments"), icon: ImageIcon },
-  ...(isLaunchFeatureEnabled("diaspora") ? [{ href: "/diaspora", label: k("Diaspora"), description: k("Global cultural communities"), icon: Globe2 }] : []),
-  ...(isLaunchFeatureEnabled("familyLegacy") ? [{ href: "/diaspora/family", label: k("Family"), description: k("Family spaces and memories"), icon: UsersRound }] : []),
-  ...(isLaunchFeatureEnabled("familyLegacy") ? [{ href: "/diaspora/timeline", label: k("Legacy"), description: k("Preserve stories across generations"), icon: BookOpen }] : []),
-  ...(isLaunchFeatureEnabled("kids") ? [{ href: "/kids/", label: "Niakofa Kids", description: k("Stories, imagination, and family-friendly projects"), icon: Baby }] : []),
-];
+// §11 item 2.7: the shell menu and the Community More directory render
+// the ONE shared list (Map entry first) — see communityMoreItems.ts.
+const menuItems = getCommunityMoreItems();
 
 function NavIcon({ item }: { item: (typeof primaryNav)[number] }) {
   const Icon = item.icon;
@@ -186,6 +163,15 @@ export function CommunitySocialShell({
           </div>
 
           <div className="nk-community-v4-actions">
+            <button
+              type="button"
+              onClick={() => onRoute("/")}
+              aria-label={tx(k("Map"))}
+              className="nk-community-v4-icon-button"
+              data-testid="button-community-header-map"
+            >
+              <MapIcon className="h-5 w-5" />
+            </button>
             <button
               type="button"
               onClick={() => setSearchOpen((value) => !value)}
