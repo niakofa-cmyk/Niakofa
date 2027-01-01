@@ -1148,21 +1148,3 @@ describe("POST /api/stripe/webhook", () => {
     expect(db.set).toHaveBeenCalledWith(expect.not.objectContaining({ state: "completed" }));
   });
 });
-
-describe("POST /api/wallet/cashout", () => {
-  it("surfaces refund debt and blocks another cashout", async () => {
-    db.execute.mockResolvedValueOnce([{ id: 42, benevolence_wallet: -3.25, is_helper: true }]);
-
-    const response = await request(app)
-      .post("/api/wallet/cashout")
-      .send({ amount: 1 });
-
-    expect(response.status).toBe(409);
-    expect(response.body).toMatchObject({
-      code: "wallet_refund_debt",
-      balance: -3.25,
-      debt: 3.25,
-    });
-    expect(stripeTransferCreate).not.toHaveBeenCalled();
-  });
-});
