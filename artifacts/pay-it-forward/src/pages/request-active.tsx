@@ -621,8 +621,9 @@ export default function ActiveRequestScreen() {
     if (completionPending) return;
     setCompletionPending(true);
     try {
-      // Completion requires recorded arrival server-side (it pays the
-      // helper). The "I'm here — Complete" action therefore sequences the
+      // Completion requires recorded arrival server-side (completion
+      // confirms the help happened; any cost coverage settles server-side).
+      // The "I'm here — Complete" action therefore sequences the
       // state transitions first: claimed → en-route → arrived → complete.
       // Each step is idempotent for the assigned helper, so a retry after
       // a partial sequence resumes instead of failing.
@@ -658,12 +659,13 @@ export default function ActiveRequestScreen() {
         });
         throw error;
       }
-      const earned = request.payment_type === "immediate" && request.pay_it_forward_amount
-        ? `+$${request.pay_it_forward_amount.toFixed(2)} added to your wallet`
-        : request.payment_type === "goodwill" && isLaunchFeatureEnabled("rewards")
-          ? "+1 goodwill point earned"
-          : "Thank you for helping!";
-      toast({ title: "🎉 Request Completed!", description: earned });
+      const earned = request.payment_type === "goodwill" && isLaunchFeatureEnabled("rewards")
+        ? "+1 goodwill point earned"
+        : "";
+      toast({
+        title: "🎉 Request Completed!",
+        description: `Thank you for helping a neighbor!${earned ? ` ${earned}` : ""}`,
+      });
       queryClient.invalidateQueries({ queryKey: getGetRequestQueryKey(requestId) });
       queryClient.invalidateQueries({ queryKey: getGetRequestsQueryKey() });
       setTimeout(() => setShowRating(true), 900);
@@ -1454,9 +1456,9 @@ export default function ActiveRequestScreen() {
           {completionPending ? "Processing..." : isCompleted ? "✓ Completed" : isArrived ? "✓ Mark Complete" : "I'm Here — Complete"}
         </Button>}
 
-        {request.payment_type === "immediate" && earnAmount && (
-          <p className="text-center text-xs text-green-400 font-bold mt-2">
-            💰 +${earnAmount.toFixed(2)} will be added to your wallet on completion
+        {isHelper && !isCompleted && (
+          <p className="text-center text-xs text-muted-foreground mt-2">
+            Completing this confirms the help happened — thank you for showing up for a neighbor.
           </p>
         )}
 
