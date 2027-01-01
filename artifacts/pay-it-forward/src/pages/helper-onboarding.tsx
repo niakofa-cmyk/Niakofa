@@ -87,9 +87,12 @@ export const HELPER_COVENANT_TEXT =
   "Niakofa is not my employer and does not hire me. I will not be paid for " +
   "helping, I expect no payment, and nobody owes me payment. I can accept " +
   "or decline any request, and stop helping at any time. If helping costs " +
-  "me money out of pocket (groceries I buy for a neighbor, fuel), I can " +
-  "submit the receipt for reimbursement of that cost — reimbursement is " +
-  "repayment of my expense, never payment for my time.";
+  "me money out of pocket (groceries I buy for a neighbor, fuel), I may " +
+  "submit the receipt for review — any reimbursement is subject to " +
+  "approval under Niakofa's written cost-fund policy, is repayment of my " +
+  "expense only, never payment for my time, and is not promised or owed " +
+  "to me. During the pilot the cost fund is off, so I will not expect " +
+  "reimbursement and will not spend money I need back in order to help.";
 
 function CovenantStep({
   accepted, onToggle,

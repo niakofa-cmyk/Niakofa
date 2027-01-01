@@ -6,9 +6,13 @@ import { expect } from "expect";
 // every helper affirms the Helper Covenant before applying. The covenant
 // records, truthfully, that helping is unpaid volunteering — Niakofa is
 // not the helper's employer, nobody owes payment, the helper may decline
-// or stop at any time, and out-of-pocket costs are reimbursed against a
-// receipt (repayment of expense, never payment for time). It must not be
-// framed as waiving legal rights.
+// or stop at any time. Out-of-pocket costs are NOT an entitlement:
+// a receipt may be submitted for review, and any reimbursement is
+// subject to approval under the written cost-fund policy (repayment of
+// expense, never payment for time). Panel round 4 corrective
+// (2026-12-31): while the cost fund is off, the covenant must set no
+// reimbursement expectation for the pilot. It must not be framed as
+// waiving legal rights.
 const onboarding = readFileSync(
   new URL("../../pages/helper-onboarding.tsx", import.meta.url),
   "utf8",
@@ -29,8 +33,20 @@ describe("helper covenant (§11.1)", () => {
     expect(onboarding).toContain("I expect no payment, and nobody owes me payment");
     expect(onboarding).toContain("I can accept");
     expect(onboarding).toContain("or decline any request, and stop helping at any time");
-    expect(onboarding).toContain("submit the receipt for reimbursement of that cost");
+    expect(onboarding).toContain("submit the receipt for review");
+    expect(onboarding).toContain("any reimbursement is subject to");
+    expect(onboarding).toContain("approval under Niakofa's written cost-fund policy");
     expect(onboarding).toContain("never payment for my time");
+    expect(onboarding).toContain("is not promised or owed");
+  });
+
+  it("sets no reimbursement expectation while the pilot cost fund is off", () => {
+    expect(onboarding).toContain("During the pilot the cost fund is off");
+    expect(onboarding).toContain("I will not expect");
+    expect(onboarding).toContain("reimbursement and will not spend money I need back");
+    // The pre-corrective entitlement phrasing must not return.
+    expect(onboarding).not.toContain("submit the receipt for reimbursement of that cost");
+    expect(onboarding).not.toContain("I can submit the receipt for reimbursement");
   });
 
   it("requires an explicit checkbox affirmation", () => {
