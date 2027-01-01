@@ -878,7 +878,7 @@ function PayoutSetupDialog({ onClose, userId, isHelper }: { onClose: () => void;
           <CheckCircle2 className="w-6 h-6 text-green-500" />
           <div>
             <div className="font-black text-green-400">Payouts Active</div>
-            <div className="text-xs text-muted-foreground mt-0.5">Earnings transfer directly to your bank account via Stripe.</div>
+            <div className="text-xs text-muted-foreground mt-0.5">Money you have received transfers directly to your bank account via Stripe.</div>
           </div>
         </div>
       ) : status?.connected ? (
