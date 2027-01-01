@@ -87,8 +87,10 @@ const formSchema = z.object({
   urgency: z.enum(["low", "medium", "high", "emergency"]),
   pay_it_forward_amount: z.number().positive("Amount must be greater than $0").max(10000, "Amount must be $10,000 or less").optional(),
   pledge_amount: z.number().positive("Pledge must be greater than $0").max(10000, "Pledge must be $10,000 or less").optional(),
-  // Optional task duration estimate used by the Community Pool's payout calculation.
-  estimated_hours: z.number().min(0.5, "At least 0.5 hours").max(24, "Max 24 hours").optional(),
+  // Free mutual-aid design §2 / §11.1: a request carries what, where, when,
+  // and anything the helper should know — no duration estimate feeding a
+  // helper minimum / compensation floor. The form no longer collects
+  // estimated_hours; the server column stays for legacy rows only.
 });
 
 const PAYMENT_OPTIONS: { type: PaymentType; label: string; desc: string; color: string; icon: ReactElement }[] = [
@@ -618,7 +620,6 @@ export default function NewRequestScreen() {
         neighborhood: userPlace?.city ?? userPlace?.county ?? undefined,
         pay_it_forward_amount: values.pay_it_forward_amount,
         pledge_amount: values.pledge_amount,
-        ...(values.estimated_hours ? { estimated_hours: values.estimated_hours } as Record<string, unknown> : {}),
         // Always true once waiver is accepted; server validates this for sensitive categories
         ...(isSensitive ? { sensitive_acknowledged: true } : {}),
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -1028,40 +1029,6 @@ export default function NewRequestScreen() {
                   </FormItem>
                 )}
               />
-
-              {/* Estimated hours — an input to the pool's payout calculation */}
-              {paymentType !== "goodwill" && (
-                <FormField
-                  control={form.control}
-                  name="estimated_hours"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="uppercase tracking-wider text-xs text-muted-foreground">
-                        {translate(k("Estimated Hours"))}{" "}
-                        <span className="normal-case font-normal tracking-normal text-muted-foreground/60">
-                          {translate(k("(optional — helps ensure fair pay)"))}
-                        </span>
-                      </FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          step="0.5"
-                          min="0.5"
-                          max="24"
-                          placeholder={translate(k("e.g. 1.5"))}
-                          className="bg-card border-border text-base"
-                          {...field}
-                          onChange={e => field.onChange(e.target.value ? parseFloat(e.target.value) : undefined)}
-                        />
-                      </FormControl>
-                      <p className="text-[11px] text-muted-foreground mt-1">
-                         {translate(k("The Community Pool uses this estimate when calculating a helper minimum. The amount and timing depend on the local pool's available funds and rate."))}
-                      </p>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              )}
 
               {/* Item Checklist — §3.1.4 Request specificity */}
               {checklistItems.length > 0 || true ? (
