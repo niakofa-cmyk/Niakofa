@@ -103,7 +103,7 @@ const PAGES: Record<string, { title: string; intro: string; body: React.ReactNod
     body: (
       <>
         <Section title="In an emergency">
-          <p>If anyone is in immediate danger, call your local emergency number (911 in the United States) first. The SOS button in the app alerts your matched helper and emergency contacts — it is not a rescue service and does not contact emergency services for you.</p>
+          <p>If anyone is in immediate danger, call your local emergency number (911 in the United States) first. The SOS button at the top of the map — visible in every map mode — alerts Niakofa moderators and your emergency contacts. It is supplemental only: it is not a rescue service and does not contact emergency services for you.</p>
         </Section>
         <Section title="Meeting safely">
           <p>Meet in public places when possible. Tell someone you trust where you are going. Never pressure a helper or requester — help is given freely, not owed — and stop any exchange that feels wrong.</p>
