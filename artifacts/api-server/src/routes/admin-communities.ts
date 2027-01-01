@@ -29,10 +29,7 @@ import { adminLimiter } from "../middlewares/rate-limit";
 import { logger } from "../lib/logger";
 import { getSystemSetting, setSystemSetting } from "../lib/db-helpers";
 import { normalizeMapboxStateCode } from "../lib/civic-geo";
-import {
-  isValidCommunityHourlyRate,
-  isValidCommunityTargetReserve,
-} from "../lib/money-amounts";
+import { isValidCommunityTargetReserve } from "../lib/money-amounts";
 import {
   COMMUNITY_POOL_ACTIVE_WINDOW_DAYS,
   getCommunityPoolReadiness,
@@ -235,15 +232,30 @@ router.get("/admin/communities", requireAuth, requireAdmin(), adminLimiter, asyn
   });
 });
 
+// Free mutual-aid design §11 item 2.6 (final follow-up): the per-county
+// livable-wage floor override (communities.hourly_rate) is retired from
+// this admin surface — helping is never paid, so there is no helper wage
+// floor for an admin to set per county. The key is rejected explicitly so
+// a stale client learns it is gone instead of silently writing a
+// paid-model setting. The pool engine's own reads of any previously
+// stored values are untouched by this slice, and stored production
+// values stay owner-gated.
+const RETIRED_COMMUNITY_WAGE_FLOOR_ERROR =
+  "hourly_rate is retired: under the free mutual-aid model there is no livable-wage floor or helper wage to set.";
+
 // POST /admin/communities — create a new county/region pool
 router.post("/admin/communities", requireAuth, requireAdmin(), adminLimiter, async (req, res) => {
   const { name, target_reserve_amount, hourly_rate, county: rawCounty, state: rawState } = req.body as {
     name?: string;
     target_reserve_amount?: number;
-    hourly_rate?: number | null;
+    hourly_rate?: unknown;
     county?: string;
     state?: string;
   };
+
+  if (hourly_rate !== undefined) {
+    return res.status(400).json({ error: RETIRED_COMMUNITY_WAGE_FLOOR_ERROR });
+  }
 
   const trimmedName = name?.trim();
   if (!trimmedName) {
@@ -255,13 +267,6 @@ router.post("/admin/communities", requireAuth, requireAdmin(), adminLimiter, asy
   if (target_reserve_amount !== undefined && !isValidCommunityTargetReserve(target_reserve_amount)) {
     return res.status(400).json({ error: "target_reserve_amount must be a whole number of cents between $0.01 and $10,000,000" });
   }
-  // hourly_rate: a positive number sets this county's livable-wage floor at
-  // creation time; omitted or null means it inherits the global platform rate.
-  if (hourly_rate !== undefined && hourly_rate !== null &&
-      !isValidCommunityHourlyRate(hourly_rate)) {
-    return res.status(400).json({ error: "hourly_rate must be a whole number of cents between $0.01 and $999, or null" });
-  }
-
   const county = rawCounty?.trim() ? normalizeCounty(rawCounty) : null;
   const state = rawState?.trim()
     ? normalizeMapboxStateCode(undefined, rawState.trim())
@@ -286,7 +291,6 @@ router.post("/admin/communities", requireAuth, requireAdmin(), adminLimiter, asy
     .values({
       name: trimmedName,
       ...(target_reserve_amount !== undefined ? { target_reserve_amount } : {}),
-      ...(hourly_rate !== undefined ? { hourly_rate } : {}),
       ...(county && state ? { county, state } : {}),
     })
     .onConflictDoNothing()
@@ -299,9 +303,10 @@ router.post("/admin/communities", requireAuth, requireAdmin(), adminLimiter, asy
   return res.status(201).json(created);
 });
 
-// PATCH /admin/communities/:id — update name, target_reserve_amount, hourly_rate,
+// PATCH /admin/communities/:id — update name, target_reserve_amount,
 // and/or county branding fields (description, sponsor_name, sponsor_logo_url,
 // county, state). All fields are optional — only provided fields are updated.
+// hourly_rate is retired (see the note above POST /admin/communities).
 router.patch("/admin/communities/:id", requireAuth, requireAdmin(), adminLimiter, async (req, res) => {
   const id = parseInt(req.params.id as string);
   if (isNaN(id)) return res.status(400).json({ error: "Invalid id" });
@@ -325,7 +330,7 @@ router.patch("/admin/communities/:id", requireAuth, requireAdmin(), adminLimiter
   } = req.body as {
     name?: string;
     target_reserve_amount?: number;
-    hourly_rate?: number | null;
+    hourly_rate?: unknown;
     description?: string | null;
     sponsor_name?: string | null;
     sponsor_logo_url?: string | null;
@@ -344,16 +349,13 @@ router.patch("/admin/communities/:id", requireAuth, requireAdmin(), adminLimiter
   if (target_reserve_amount !== undefined && !isValidCommunityTargetReserve(target_reserve_amount)) {
     return res.status(400).json({ error: "target_reserve_amount must be a whole number of cents between $0.01 and $10,000,000" });
   }
-  // hourly_rate: null clears county override (falls back to global rate); positive number sets it.
-  if (hourly_rate !== undefined && hourly_rate !== null &&
-      !isValidCommunityHourlyRate(hourly_rate)) {
-    return res.status(400).json({ error: "hourly_rate must be a whole number of cents between $0.01 and $999, or null" });
+  if (hourly_rate !== undefined) {
+    return res.status(400).json({ error: RETIRED_COMMUNITY_WAGE_FLOOR_ERROR });
   }
 
   const patch: Record<string, unknown> = {};
   if (trimmedName !== undefined) patch.name = trimmedName;
   if (target_reserve_amount !== undefined) patch.target_reserve_amount = target_reserve_amount;
-  if (hourly_rate !== undefined) patch.hourly_rate = hourly_rate;
   if (description !== undefined) patch.description = description;
   if (sponsor_name !== undefined) patch.sponsor_name = sponsor_name;
   if (sponsor_logo_url !== undefined) patch.sponsor_logo_url = sponsor_logo_url;

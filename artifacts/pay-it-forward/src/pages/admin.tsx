@@ -7106,8 +7106,6 @@ interface AdminCommunity {
   state?: string | null;
   is_county_pool?: boolean;
   target_reserve_amount: number;
-  /** Per-county livable-wage override ($/hr). Null = inherits the global platform rate. */
-  hourly_rate?: number | null;
   created_at: string;
   member_count?: number;
   pool_balance?: number;
@@ -7142,7 +7140,7 @@ function CommunitiesTab() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<number | "new" | null>(null);
   const [editing, setEditing] = useState<number | "new" | null>(null);
-  const [form, setForm] = useState({ name: "", target_reserve_amount: "10000", hourly_rate: "" });
+  const [form, setForm] = useState({ name: "", target_reserve_amount: "10000" });
   const [newCounty, setNewCounty] = useState("");
   const [newState, setNewState] = useState("");
   const [reassignUserId, setReassignUserId] = useState("");
@@ -7213,7 +7211,7 @@ function CommunitiesTab() {
   }, [reassignUserId]);
 
   const openNew = () => {
-    setForm({ name: "", target_reserve_amount: "10000", hourly_rate: "" });
+    setForm({ name: "", target_reserve_amount: "10000" });
     setNewCounty("");
     setNewState("");
     setEditing("new");
@@ -7223,7 +7221,6 @@ function CommunitiesTab() {
     setForm({
       name: c.name,
       target_reserve_amount: String(c.target_reserve_amount),
-      hourly_rate: c.hourly_rate != null ? String(c.hourly_rate) : "",
     });
     setEditing(c.id);
   };
@@ -7237,14 +7234,12 @@ function CommunitiesTab() {
     }
     setSaving("new");
     try {
-      const trimmedRate = form.hourly_rate.trim();
       const res = await fetch(`${BASE}/api/admin/communities`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": `Bearer ${getToken()}` },
         body: JSON.stringify({
           name: form.name.trim(),
           target_reserve_amount: parseFloat(form.target_reserve_amount) || 10000,
-          ...(trimmedRate ? { hourly_rate: parseFloat(trimmedRate) } : {}),
           ...(county && state ? { county, state } : {}),
         }),
       });
@@ -7264,16 +7259,12 @@ function CommunitiesTab() {
   const saveEdit = async (id: number) => {
     setSaving(id);
     try {
-      const trimmedRate = form.hourly_rate.trim();
       const res = await fetch(`${BASE}/api/admin/communities/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json", "Authorization": `Bearer ${getToken()}` },
         body: JSON.stringify({
           name: form.name.trim(),
           target_reserve_amount: parseFloat(form.target_reserve_amount) || 5000,
-          // Empty field clears the county override (falls back to the global
-          // rate); a filled field sets/updates it.
-          hourly_rate: trimmedRate ? parseFloat(trimmedRate) : null,
         }),
       });
       if (res.ok) {
@@ -7522,27 +7513,6 @@ function CommunitiesTab() {
                   data-testid="input-community-target-reserve"
                 />
               </div>
-              <div>
-                <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-1">
-                  Livable Wage Floor ($/hr)
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="0.5"
-                  placeholder="Leave blank to use the global rate"
-                  value={form.hourly_rate}
-                  onChange={e => setForm(f => ({ ...f, hourly_rate: e.target.value }))}
-                  style={{ fontSize: "16px" }}
-                  className="w-full px-3 py-2.5 bg-background border border-border rounded-xl text-sm focus:outline-none focus:border-primary"
-                  data-testid="input-community-hourly-rate"
-                />
-                <div className="text-[10px] text-muted-foreground mt-1 leading-relaxed">
-                  This is the guaranteed minimum helpers in this county earn for timed tasks, scaled
-                  by hours worked. Based on a single-adult cost-of-living estimate for this county —
-                  leave blank to use the platform-wide default instead.
-                </div>
-              </div>
             </div>
             <div className="flex gap-2">
               <button
@@ -7617,15 +7587,6 @@ function CommunitiesTab() {
                     <span className="font-black text-sm">{c.name}</span>
                     {isDefault && (
                       <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-primary/15 text-primary border border-primary/30">Default</span>
-                    )}
-                    {c.hourly_rate != null && c.hourly_rate > 0 ? (
-                      <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-green-500/15 text-green-400 border border-green-500/30">
-                        ${c.hourly_rate.toFixed(2)}/hr floor
-                      </span>
-                    ) : (
-                      <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border">
-                        Global rate
-                      </span>
                     )}
                     <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border ${readiness.className}`} data-testid={`status-pool-readiness-${c.id}`}>
                       {readiness.label}
