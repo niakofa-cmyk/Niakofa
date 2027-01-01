@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { TrustTierBadge } from "@/components/TrustTierBadge";
 import { useAppContext } from "@/lib/AppContext";
 import { authHeaders } from "@/lib/auth";
-import { toast } from "@/hooks/use-toast";
+import { ReportModal } from "@/components/ReportModal";
 import type { User } from "@workspace/api-client-react";
 
 const SPECIALTY_ICONS: Record<string, string> = {
@@ -60,9 +60,7 @@ export default function HelperProfileScreen() {
       .catch((err) => console.warn("[helper-profile] recent helps fetch failed:", err));
   }, [helperId]);
 
-  const handleReport = () => {
-    toast({ title: "Report submitted", description: "Our moderation team will review this profile." });
-  };
+  const [showReport, setShowReport] = useState(false);
 
   if (loading) {
     return (
@@ -98,9 +96,11 @@ export default function HelperProfileScreen() {
           <ChevronLeft className="w-5 h-5" />
         </Button>
         <span className="font-black text-base truncate">{helper.name}</span>
-        <button onClick={handleReport} className="ml-auto min-h-11 text-xs text-muted-foreground active:text-destructive transition-colors px-3 py-1">
-          Report
-        </button>
+        {currentUser && currentUser.id !== helperId && (
+          <button data-testid="button-report-helper" onClick={() => setShowReport(true)} className="ml-auto min-h-11 text-xs text-muted-foreground active:text-destructive transition-colors px-3 py-1">
+            Report
+          </button>
+        )}
       </div>
 
       <div className="px-4 pt-6 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] space-y-5 max-w-lg mx-auto">
@@ -310,6 +310,14 @@ export default function HelperProfileScreen() {
           </Button>
         )}
       </div>
+
+      {showReport && currentUser && currentUser.id !== helperId && (
+        <ReportModal
+          reportedUserId={helperId}
+          reportedName={helper.name}
+          onClose={() => setShowReport(false)}
+        />
+      )}
     </div>
   );
 }
