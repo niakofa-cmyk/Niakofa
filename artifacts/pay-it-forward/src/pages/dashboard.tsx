@@ -4,7 +4,10 @@
  *
  * Everything rendered here comes from real, existing endpoints:
  *   - Personal stats come straight off currentUser (same fields profile.tsx
- *     already uses: benevolence_wallet, trust_score, help_count, goodwill_score)
+ *     already uses: trust_score, help_count, goodwill_score). Benevolence is
+ *     an honor record, never a dollar balance (§11 item 4 / §14), so the
+ *     first stat card is the Honor Record (neighbors helped), linking to the
+ *     wallet page's honor-record view — no benevolence dollars here.
  *   - "My Recent Activity" merges GET /requests?requester_id= and
  *     GET /requests?helper_id= (real personal request history)
  *   - "My Community Pool" comes from GET /pool/my-stats (member-scoped ledger totals)
@@ -15,7 +18,7 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import {
-  Users, Map as MapIcon, Globe2, Landmark, Radio, Wallet as WalletIcon,
+  Users, Map as MapIcon, Globe2, Landmark, Radio,
   Settings as SettingsIcon, ChevronRight, Loader2, Heart, Sparkles, ArrowRight,
 } from "lucide-react";
 import { useAppContext } from "@/lib/AppContext";
@@ -113,9 +116,8 @@ export default function DashboardPage() {
   if (!currentUser) return null;
 
   const stats = [
-    { label: tx("Niakofa Wallet"), value: `$${(currentUser.benevolence_wallet ?? 0).toFixed(2)}`, icon: WalletIcon, onClick: () => setLocation("/wallet") },
+    { label: tx("Honor Record"), value: `${currentUser.help_count ?? 0}`, icon: Heart, onClick: () => setLocation("/wallet") },
     { label: tx("Trust Score"), value: `${(currentUser.trust_score ?? 0).toFixed(0)}%`, icon: Sparkles, onClick: undefined as (() => void) | undefined },
-    { label: tx("People Helped"), value: `${currentUser.help_count ?? 0}`, icon: Heart, onClick: undefined as (() => void) | undefined },
     { label: tx("Goodwill"), value: `${currentUser.goodwill_score ?? 0}`, icon: Sparkles, onClick: undefined as (() => void) | undefined },
   ].filter(({ label }) => isLaunchFeatureEnabled("rewards") || (label !== tx("Trust Score") && label !== tx("Goodwill")));
 
