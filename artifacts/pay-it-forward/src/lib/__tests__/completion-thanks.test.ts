@@ -8,8 +8,8 @@ import { expect } from "expect";
 // wallet money — no "added to your wallet" earnings language at the
 // completion moment. The completion call itself and any server-side cost
 // settlement are unchanged; this pin covers helper-facing copy only.
-// (The trip HUD amount pill and the tip button retire in later §11
-// slices — §11.2 remainder / §11.6.)
+// (The trip HUD amount pill and the tip button retired in §11 item 2.6
+// slice 6 — see trip-hud-mutual-aid.test.ts.)
 const requestActive = readFileSync(
   new URL("../../pages/request-active.tsx", import.meta.url),
   "utf8",
