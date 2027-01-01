@@ -2,10 +2,11 @@
  * HelperOnboardingScreen — Phase 11G
  *
  * Multi-step flow for users who want to become helpers:
- *  Step 1 — Skills Quiz: pick skills from categorized list
- *  Step 2 — Availability Picker: set weekly recurring windows
- *  Step 3 — Background Check: status display + initiation CTA
- *  Step 4 — Bio & Submit: short bio + submit helper application
+ *  Step 1 — Helper Covenant: the free mutual-aid agreement (design §5/§11.1)
+ *  Step 2 — Skills Quiz: pick skills from categorized list
+ *  Step 3 — Availability Picker: set weekly recurring windows
+ *  Step 4 — Background Check: status display + initiation CTA
+ *  Step 5 — Bio & Submit: short bio + submit helper application
  *
  * Wires to:
  *  PATCH /api/users/:id/helper-application  (skills, bio, languages, vehicle)
@@ -16,7 +17,7 @@ import { useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ChevronRight, ChevronLeft, Check, Loader2, Shield,
-  Clock, FileText, Wrench, Star, Calendar, AlertCircle,
+  Clock, FileText, Wrench, Star, Calendar, AlertCircle, HeartHandshake,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAppContext } from "@/lib/AppContext";
@@ -76,6 +77,52 @@ const BG_CHECK_STATUS_INFO: Record<string, { label: string; color: string; icon:
 interface AvailabilitySlot { day: number; start: number; end: number; }
 
 // ── Step components ───────────────────────────────────────────────────────────
+
+// Helper Covenant (free mutual-aid design §5, build order §11.1): the plain-
+// language shared understanding every helper affirms before applying. It
+// records, truthfully, that helping here is unpaid volunteering — it does
+// not waive anyone's legal rights and is not presented as a legal shield.
+export const HELPER_COVENANT_TEXT =
+  "When I help through Niakofa, I am volunteering to help a neighbor. " +
+  "Niakofa is not my employer and does not hire me. I will not be paid for " +
+  "helping, I expect no payment, and nobody owes me payment. I can accept " +
+  "or decline any request, and stop helping at any time. If helping costs " +
+  "me money out of pocket (groceries I buy for a neighbor, fuel), I can " +
+  "submit the receipt for reimbursement of that cost — reimbursement is " +
+  "repayment of my expense, never payment for my time.";
+
+function CovenantStep({
+  accepted, onToggle,
+}: { accepted: boolean; onToggle: (v: boolean) => void }) {
+  return (
+    <div className="space-y-4">
+      <div className="text-center space-y-1 mb-2">
+        <HeartHandshake className="w-8 h-8 text-primary mx-auto" />
+        <h2 className="text-lg font-black text-foreground">The Helper Covenant</h2>
+        <p className="text-xs text-muted-foreground">How helping works in the village — please read before you apply.</p>
+      </div>
+      <div className="bg-card border border-border rounded-2xl p-5">
+        <p className="text-sm text-foreground leading-relaxed">{HELPER_COVENANT_TEXT}</p>
+        <p className="text-[11px] text-muted-foreground leading-relaxed mt-3">
+          This covenant records our shared understanding. It does not waive
+          any of your legal rights.
+        </p>
+      </div>
+      <label className="flex gap-2.5 items-start cursor-pointer min-h-11">
+        <input
+          type="checkbox"
+          className="mt-0.5 w-4 h-4 accent-primary rounded shrink-0"
+          checked={accepted}
+          onChange={e => onToggle(e.target.checked)}
+        />
+        <span className={`text-xs leading-snug ${accepted ? "text-foreground" : "text-muted-foreground"}`}>
+          I understand and agree to the Helper Covenant — I am volunteering,
+          and I expect no payment for helping.
+        </span>
+      </label>
+    </div>
+  );
+}
 
 function SkillsStep({
   selected, onToggle,
@@ -289,6 +336,7 @@ export default function HelperOnboardingScreen() {
 
   // ── All hooks MUST be declared before any conditional return (Rules of Hooks) ──
   const [step, setStep] = useState(0);
+  const [covenantAccepted, setCovenantAccepted] = useState(false);
   const [selectedSkills, setSelectedSkills] = useState<Set<string>>(
     new Set(userProfile?.helper_skills ?? [])
   );
@@ -316,6 +364,7 @@ export default function HelperOnboardingScreen() {
   const helperStatus = userProfile?.helper_status;
 
   const STEPS = [
+    { id: "covenant",     label: "Covenant",     icon: HeartHandshake },
     { id: "skills",       label: "Skills",       icon: Wrench },
     { id: "availability", label: "Availability", icon: Clock },
     { id: "background",   label: "Background",   icon: Shield },
@@ -349,6 +398,7 @@ export default function HelperOnboardingScreen() {
 
   const handleSubmit = async () => {
     if (!currentUser?.id) return;
+    if (!covenantAccepted) return;
     setSaving(true);
     try {
       // 1. Submit helper application (skills + bio)
@@ -393,13 +443,15 @@ export default function HelperOnboardingScreen() {
   };
 
   // Step validation:
-  //   Step 0 (Skills): require at least one skill
-  //   Step 1 (Availability): soft — warn but allow advancing (can set later)
-  //   Step 2 (Background Check): informational only — always allow advance
-  //   Step 3 (Bio): require at least 20 chars for a meaningful intro
+  //   Step 0 (Covenant): require the covenant checkbox — no way past it
+  //   Step 1 (Skills): require at least one skill
+  //   Step 2 (Availability): soft — warn but allow advancing (can set later)
+  //   Step 3 (Background Check): informational only — always allow advance
+  //   Step 4 (Bio): require at least 20 chars for a meaningful intro
   const canAdvance =
-    step === 0 ? selectedSkills.size > 0
-    : step === 3 ? bio.trim().length >= 20
+    step === 0 ? covenantAccepted
+    : step === 1 ? selectedSkills.size > 0
+    : step === 4 ? bio.trim().length >= 20
     : true;
 
   return (
@@ -446,10 +498,11 @@ export default function HelperOnboardingScreen() {
             exit={{ opacity: 0, x: -20 }}
             transition={{ duration: 0.2 }}
           >
-            {step === 0 && <SkillsStep selected={selectedSkills} onToggle={toggleSkill} />}
-            {step === 1 && <AvailabilityStep slots={availSlots} onToggle={toggleSlot} />}
-            {step === 2 && <BackgroundCheckStep status={bgStatus} />}
-            {step === 3 && <BioStep bio={bio} onChange={setBio} />}
+            {step === 0 && <CovenantStep accepted={covenantAccepted} onToggle={setCovenantAccepted} />}
+            {step === 1 && <SkillsStep selected={selectedSkills} onToggle={toggleSkill} />}
+            {step === 2 && <AvailabilityStep slots={availSlots} onToggle={toggleSlot} />}
+            {step === 3 && <BackgroundCheckStep status={bgStatus} />}
+            {step === 4 && <BioStep bio={bio} onChange={setBio} />}
           </motion.div>
         </AnimatePresence>
       </div>
@@ -457,25 +510,31 @@ export default function HelperOnboardingScreen() {
       {/* Footer CTA */}
       <div className="px-4 pb-8 pt-4 border-t border-border bg-background space-y-3">
         {/* Contextual validation hints */}
-        {step === 0 && selectedSkills.size === 0 && (
+        {step === 0 && !covenantAccepted && (
+          <div className="flex items-center gap-2 text-[11px] text-yellow-400">
+            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+            Read and accept the Helper Covenant to continue
+          </div>
+        )}
+        {step === 1 && selectedSkills.size === 0 && (
           <div className="flex items-center gap-2 text-[11px] text-yellow-400">
             <AlertCircle className="w-3.5 h-3.5 shrink-0" />
             Select at least one skill to continue
           </div>
         )}
-        {step === 1 && availSlots.length === 0 && (
+        {step === 2 && availSlots.length === 0 && (
           <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
             <AlertCircle className="w-3.5 h-3.5 shrink-0" />
             No slots selected — you can add availability later from your profile
           </div>
         )}
-        {step === 3 && bio.trim().length > 0 && bio.trim().length < 20 && (
+        {step === 4 && bio.trim().length > 0 && bio.trim().length < 20 && (
           <div className="flex items-center gap-2 text-[11px] text-yellow-400">
             <AlertCircle className="w-3.5 h-3.5 shrink-0" />
             Bio needs at least 20 characters — tell the community a bit more about yourself
           </div>
         )}
-        {step === 3 && bio.trim().length === 0 && (
+        {step === 4 && bio.trim().length === 0 && (
           <div className="flex items-center gap-2 text-[11px] text-yellow-400">
             <AlertCircle className="w-3.5 h-3.5 shrink-0" />
             A short bio helps requesters feel comfortable — required to submit
@@ -493,15 +552,15 @@ export default function HelperOnboardingScreen() {
         ) : (
           <Button
             onClick={handleSubmit}
-            disabled={saving || selectedSkills.size === 0 || !canAdvance}
+            disabled={saving || !covenantAccepted || selectedSkills.size === 0 || !canAdvance}
             className="w-full h-12 rounded-xl font-black text-sm"
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Star className="w-4 h-4 mr-2" />}
             {saving ? "Submitting…" : "Submit Helper Application"}
           </Button>
         )}
-        {/* Skip only for non-required steps (not skills step 0, not bio step 3) */}
-        {step > 0 && step < STEPS.length - 1 && (
+        {/* Skip only for non-required steps (not covenant step 0, not skills step 1, not bio step 4) */}
+        {(step === 2 || step === 3) && (
           <button
             onClick={() => setStep(s => s + 1)}
             className="min-h-11 w-full text-center text-xs text-muted-foreground py-1 active:opacity-70"
