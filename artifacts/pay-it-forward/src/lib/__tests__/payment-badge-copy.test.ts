@@ -17,6 +17,7 @@ const communityPoolView = readFileSync(new URL("../../components/community/Commu
 const poolHealthStrip = readFileSync(new URL("../../components/PoolHealthStrip.tsx", import.meta.url), "utf8");
 const wallet = readFileSync(new URL("../../pages/wallet.tsx", import.meta.url), "utf8");
 const bottomNav = readFileSync(new URL("../../components/BottomNav.tsx", import.meta.url), "utf8");
+const profile = readFileSync(new URL("../../pages/profile.tsx", import.meta.url), "utf8");
 const i18n = readFileSync(new URL("../../i18n.ts", import.meta.url), "utf8");
 
 describe("request payment badge copy", () => {
@@ -125,6 +126,14 @@ describe("request payment badge copy", () => {
     expect(wallet).not.toContain("immediate-pay job earnings");
     expect(wallet).toContain("Money you have received transfers to your bank via Stripe Connect");
     expect(wallet).toContain("money you have received can transfer directly to your bank");
+  });
+
+  // Same 2.6 family: the profile Payout Setup modal's payouts-active card
+  // called received money "Earnings" — under the free mutual-aid model it
+  // describes money actually received, never earnings.
+  it("profile Payout Setup modal never calls received money earnings", () => {
+    expect(profile).not.toContain("Earnings transfer directly to your bank account via Stripe.");
+    expect(profile).toContain("Money you have received transfers directly to your bank account via Stripe.");
   });
 
   it("active-request Help Chain never promises pool pay without a pledge", () => {
