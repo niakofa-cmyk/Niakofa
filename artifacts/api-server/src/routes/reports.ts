@@ -23,6 +23,7 @@ import { viewerCanReadStory } from "./community-stories";
 
 const router = Router();
 const sellerUsersTable = alias(usersTable, "seller");
+const requesterUsersTable = alias(usersTable, "requester");
 
 const AdminReviewBody = z.object({
   status: z.enum([
@@ -313,6 +314,62 @@ router.get("/reports/exchange", requireAuth, requireAdmin(), adminLimiter, async
     .innerJoin(sellerUsersTable, eq(sellerUsersTable.id, exchangeListingsTable.seller_id))
     .where(and(
       isNotNull(reportsTable.reported_exchange_listing_id),
+      validStatus ? eq(reportsTable.status, validStatus as "pending" | "under_review" | "resolved_dismissed" | "resolved_warned" | "resolved_banned") : undefined,
+    ))
+    .orderBy(desc(reportsTable.created_at))
+    .limit(200);
+  return res.json(rows);
+});
+
+// ── GET /reports/requests — admin: dedicated help-request safety queue ──────
+// Request reports escalate onto the request itself at review time (hold on
+// under_review, removal on resolved_banned), so stewards need the request's
+// lifecycle + moderation state in the queue row itself — the generic
+// /reports list carries none of it, unlike the Exchange queue above.
+// NOTE: this must be registered BEFORE /reports/:id — otherwise Express
+// matches "requests" as the :id param and this route is unreachable.
+router.get("/reports/requests", requireAuth, requireAdmin(), adminLimiter, async (req, res) => {
+  const status = req.query.status as string | undefined;
+  const validStatuses = ["pending", "under_review", "resolved_dismissed", "resolved_warned", "resolved_banned"];
+  const validStatus = status && validStatuses.includes(status) ? status : undefined;
+  const rows = await db.select({
+    id: reportsTable.id,
+    reporter_id: reportsTable.reporter_id,
+    reported_user_id: reportsTable.reported_user_id,
+    reported_request_id: reportsTable.reported_request_id,
+    type: reportsTable.type,
+    description: reportsTable.description,
+    status: reportsTable.status,
+    admin_notes: reportsTable.admin_notes,
+    reviewed_by: reportsTable.reviewed_by,
+    reviewed_at: reportsTable.reviewed_at,
+    created_at: reportsTable.created_at,
+    updated_at: reportsTable.updated_at,
+    reporter_name: usersTable.name,
+    reporter_email: usersTable.email,
+    requester_name: requesterUsersTable.name,
+    request_title: requestsTable.title,
+    request_description: requestsTable.description,
+    request_category: requestsTable.category,
+    request_urgency: requestsTable.urgency,
+    request_status: requestsTable.status,
+    request_moderation_status: requestsTable.moderation_status,
+    request_moderation_reason: requestsTable.moderation_reason,
+    open_report_count: sql<number>`(
+      SELECT COUNT(*)::int FROM reports open_report
+      WHERE open_report.reported_request_id = ${reportsTable.reported_request_id}
+        AND open_report.status IN ('pending', 'under_review')
+    )`,
+  })
+    .from(reportsTable)
+    // leftJoin, not innerJoin: a report must stay visible in the steward
+    // queue even if its request row is ever removed, the same rule the
+    // Griot queue above follows.
+    .leftJoin(requestsTable, eq(reportsTable.reported_request_id, requestsTable.id))
+    .leftJoin(usersTable, eq(reportsTable.reporter_id, usersTable.id))
+    .leftJoin(requesterUsersTable, eq(requesterUsersTable.id, requestsTable.requester_id))
+    .where(and(
+      isNotNull(reportsTable.reported_request_id),
       validStatus ? eq(reportsTable.status, validStatus as "pending" | "under_review" | "resolved_dismissed" | "resolved_warned" | "resolved_banned") : undefined,
     ))
     .orderBy(desc(reportsTable.created_at))
