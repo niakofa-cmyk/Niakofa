@@ -230,6 +230,11 @@ export const audioCircleScheduledSessionsTable = pgTable("audio_circle_scheduled
   // once across restarts and instances. Never a standing signal.
   host_reminder_sent_at: timestamp("host_reminder_sent_at", { withTimezone: true }),
   live_notified_at: timestamp("live_notified_at", { withTimezone: true }),
+  // Slice (v) lifecycle (migration 0223): set when an unstarted session
+  // passes its start-time grace window and expires. The status transition
+  // to "expired" is itself the durable claim — only the caller that wins
+  // it notifies the host and releases the RSVPs.
+  expired_at:      timestamp("expired_at", { withTimezone: true }),
   created_at:      timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updated_at:      timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [

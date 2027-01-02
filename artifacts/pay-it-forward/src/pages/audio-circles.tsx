@@ -3,7 +3,7 @@ import { reportClientSideEffectFailure } from "@/lib/client-error-reporting";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useLocation, useSearch } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
-import { Radio, Users, Mic, Video, ArrowLeft, Search, WifiOff, Crown, X, Share2, Bell, BellOff, CalendarClock, Pencil } from "lucide-react";
+import { Radio, Users, Mic, Video, ArrowLeft, Search, WifiOff, Crown, X, Share2, Bell, BellOff, CalendarClock, Pencil, Play } from "lucide-react";
 import { useAppContext } from "@/lib/AppContext";
 import { authHeaders } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
@@ -104,8 +104,22 @@ interface ScheduledSession {
   recording_allowed: boolean;
   scheduled_start_at: string;
   status: string;
+  started_session_id: number | null;
   viewer_rsvp: boolean;
   is_host: boolean;
+}
+
+// Slice (v) lifecycle windows, mirroring the server constants: a host
+// may start from 15 minutes before the scheduled time, and an unstarted
+// session expires 60 minutes after it.
+const SCHEDULED_START_EARLY_MS = 15 * 60 * 1000;
+const SCHEDULED_EXPIRY_GRACE_MS = 60 * 60 * 1000;
+
+function isStartableScheduled(session: ScheduledSession): boolean {
+  if (session.status !== "scheduled") return false;
+  const startMs = new Date(session.scheduled_start_at).getTime();
+  const now = Date.now();
+  return now >= startMs - SCHEDULED_START_EARLY_MS && now <= startMs + SCHEDULED_EXPIRY_GRACE_MS;
 }
 
 interface SchedulePayload {
@@ -741,15 +755,45 @@ export default function AudioCirclesScreen() {
 
   const loadMyScheduled = useCallback(async () => {
     try {
-      const res = await fetch(`${base}/api/audio-circles/scheduled-sessions`, { headers: authHeaders() });
+      // The host's own sessions in every status (slice v) — started,
+      // expired, and cancelled sessions stay visible here honestly
+      // instead of silently dropping out of the upcoming list.
+      const res = await fetch(`${base}/api/audio-circles/my-scheduled-sessions`, { headers: authHeaders() });
       if (!res.ok) return;
       const data = await res.json();
-      const all = (data.scheduled_sessions ?? []) as ScheduledSession[];
-      setMyScheduled(all.filter(s => s.is_host));
+      setMyScheduled((data.scheduled_sessions ?? []) as ScheduledSession[]);
     } catch (err) {
       reportClientSideEffectFailure("pages.audio-circles.my-scheduled")(err);
     }
   }, [base]);
+
+  const [startingScheduledId, setStartingScheduledId] = useState<number | null>(null);
+
+  const startScheduled = async (session: ScheduledSession) => {
+    setStartingScheduledId(session.id);
+    try {
+      const res = await fetch(`${base}/api/audio-circle-scheduled-sessions/${session.id}/start`, {
+        method: "POST",
+        headers: { ...authHeaders() },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 409 && data.session_id) {
+        // Already live (this or another start won) — go to the room.
+        setLocation(SPIRALS_PATHS.room(data.session_id));
+        return;
+      }
+      if (!res.ok) {
+        toast({ title: "Couldn't start the Spiral", description: data.error ?? "Try again in a moment.", variant: "destructive" });
+        await loadMyScheduled();
+        return;
+      }
+      setLocation(SPIRALS_PATHS.room(data.session.id));
+    } catch {
+      toast({ title: "Couldn't start the Spiral", description: "Check your connection and try again.", variant: "destructive" });
+    } finally {
+      setStartingScheduledId(null);
+    }
+  };
 
   useEffect(() => { void loadMyScheduled(); }, [loadMyScheduled]);
 
@@ -815,7 +859,8 @@ export default function AudioCirclesScreen() {
         return;
       }
       setConfirmCancelId(null);
-      setMyScheduled(prev => prev.filter(s => s.id !== session.id));
+      // Reload so the session stays visible, honestly labelled Cancelled.
+      await loadMyScheduled();
       toast({ title: "Scheduled Spiral cancelled", description: session.title });
     } catch {
       toast({ title: "Couldn't cancel the Spiral", description: "Check your connection and try again.", variant: "destructive" });
@@ -1148,6 +1193,15 @@ export default function AudioCirclesScreen() {
                       <div className="text-xs text-muted-foreground">
                         {session.circle_name ?? "Spiral"} · {formatScheduledWhen(session.scheduled_start_at)}
                       </div>
+                      {session.status === "started" && (
+                        <div className="mt-1 text-[11px] font-bold text-primary">Started — this Spiral went live</div>
+                      )}
+                      {session.status === "expired" && (
+                        <div className="mt-1 text-[11px] font-bold text-destructive">Expired — this session was not started</div>
+                      )}
+                      {session.status === "cancelled" && (
+                        <div className="mt-1 text-[11px] font-bold text-muted-foreground">Cancelled</div>
+                      )}
                       {session.topic && (
                         <div className="mt-1.5">
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border">
@@ -1165,7 +1219,29 @@ export default function AudioCirclesScreen() {
                       <span className="flex items-center gap-1 text-[11px] text-primary shrink-0"><Video className="w-3 h-3" /> Video</span>
                     )}
                   </div>
+                  {session.status === "started" && session.started_session_id != null && (
+                    <div className="flex items-center gap-2">
+                      <Button
+                        size="sm"
+                        className="flex-1"
+                        onClick={() => joinRoom(session.started_session_id!)}
+                      >
+                        <Play className="w-3.5 h-3.5 mr-1.5" /> Join live Spiral
+                      </Button>
+                    </div>
+                  )}
+                  {session.status === "scheduled" && (
                   <div className="flex items-center gap-2">
+                    {isStartableScheduled(session) && (
+                      <Button
+                        size="sm"
+                        className="flex-1"
+                        disabled={startingScheduledId === session.id}
+                        onClick={() => void startScheduled(session)}
+                      >
+                        <Play className="w-3.5 h-3.5 mr-1.5" /> {startingScheduledId === session.id ? "Starting…" : "Start now"}
+                      </Button>
+                    )}
                     <Button
                       variant="outline"
                       size="sm"
@@ -1204,6 +1280,7 @@ export default function AudioCirclesScreen() {
                       </Button>
                     )}
                   </div>
+                  )}
                 </div>
               ))}
             </div>
