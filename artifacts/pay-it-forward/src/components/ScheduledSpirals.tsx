@@ -22,6 +22,8 @@ export interface UpcomingScheduledSession {
   video_enabled: boolean;
   scheduled_start_at: string;
   status: string;
+  series_id: string | null;
+  series_index: number | null;
   viewer_rsvp: boolean;
   is_host: boolean;
 }
@@ -123,6 +125,13 @@ export function UpcomingSpiralsSection({ circleIds = null, heading = "Upcoming S
                 <div className="text-xs font-bold text-foreground mt-0.5">
                   {formatUpcomingWhen(session.scheduled_start_at)}
                 </div>
+                {session.series_id && (
+                  <div className="mt-1.5">
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+                      Weekly series{session.series_index ? ` · session ${session.series_index}` : ""}
+                    </span>
+                  </div>
+                )}
                 {session.topic && (
                   <div className="mt-1.5">
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border">

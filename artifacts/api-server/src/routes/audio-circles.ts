@@ -59,6 +59,11 @@ import {
   expireSpiralScheduledSessionById,
 } from "../lib/spiral-scheduled-lifecycle";
 import {
+  cancelSpiralScheduledSession,
+  endSpiralScheduledSeries,
+} from "../lib/spiral-scheduled-cancellation";
+import { randomUUID } from "node:crypto";
+import {
   getNeighborhoodGeometryStatus,
   isCuratedDiscoveryNeighborhood,
 } from "../lib/neighborhoodGeofence";
@@ -622,7 +627,41 @@ const ScheduleSessionBody = z.object({
   }).optional(),
   recording_allowed: z.boolean().optional(),
   scheduled_start_at: ScheduledStartAt,
+  // Slice (vi) recurring series: repeat weekly — either an occurrence
+  // count (2–52, first occurrence included) or an end date (weekly
+  // occurrences up to and including it). Each occurrence is its own
+  // scheduled session sharing one series_id.
+  repeat_weekly: z.object({
+    occurrences: z.number().int().min(2).max(52).optional(),
+    until: ScheduledStartAt.optional(),
+  }).refine((v) => v.occurrences !== undefined || v.until !== undefined, {
+    message: "repeat_weekly needs an occurrence count or an end date",
+  }).optional(),
 });
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const MAX_SERIES_OCCURRENCES = 52;
+
+/** Weekly start times for a series beginning at startAt (inclusive). */
+function seriesStartTimes(startAt: Date, repeat: { occurrences?: number; until?: string } | undefined, nowMs: number): Date[] | { error: string } {
+  if (!repeat) return [startAt];
+  const starts: Date[] = [];
+  if (repeat.occurrences !== undefined) {
+    for (let i = 0; i < repeat.occurrences; i++) starts.push(new Date(startAt.getTime() + i * WEEK_MS));
+  } else {
+    const untilMs = new Date(repeat.until!).getTime();
+    if (untilMs <= startAt.getTime()) return { error: "repeat_weekly.until must be after the first occurrence" };
+    for (let t = startAt.getTime(); t <= untilMs && starts.length < MAX_SERIES_OCCURRENCES; t += WEEK_MS) {
+      starts.push(new Date(t));
+    }
+    if (starts.length < 2) return { error: "repeat_weekly.until must include at least one later weekly occurrence" };
+  }
+  const last = starts[starts.length - 1]!;
+  if (last.getTime() > nowMs + MAX_SCHEDULE_HORIZON_MS) {
+    return { error: "the last occurrence of the series is too far in the future" };
+  }
+  return starts;
+}
 
 const UpdateScheduledSessionBody = ScheduleSessionBody.partial().extend({
   scheduled_start_at: ScheduledStartAt.optional(),
@@ -759,9 +798,17 @@ router.post("/audio-circles/:id/schedule", requireAuth, requireApproved, general
     return res.status(400).json({ error: "scheduled_start_at is too far in the future" });
   }
 
-  const [row] = await db
+  // Slice (vi): a weekly series mints one series_id and one scheduled
+  // row per occurrence (same weekday/time, 7 days apart).
+  const startsOrError = seriesStartTimes(startAt, parsed.data.repeat_weekly, Date.now());
+  if (!Array.isArray(startsOrError)) {
+    return res.status(400).json({ error: startsOrError.error });
+  }
+  const seriesId = startsOrError.length > 1 ? randomUUID() : null;
+
+  const rows = await db
     .insert(audioCircleScheduledSessionsTable)
-    .values({
+    .values(startsOrError.map((occurrenceStart, i) => ({
       circle_id: circleId,
       host_id: req.authenticatedUserId!,
       title: parsed.data.title,
@@ -770,12 +817,18 @@ router.post("/audio-circles/:id/schedule", requireAuth, requireApproved, general
       video_enabled: parsed.data.video_enabled ?? false,
       max_speakers: parsed.data.max_speakers ?? 13,
       recording_allowed: parsed.data.recording_allowed ?? false,
-      scheduled_start_at: startAt,
-    })
+      scheduled_start_at: occurrenceStart,
+      series_id: seriesId,
+      series_index: seriesId ? i + 1 : null,
+    })))
     .returning();
-  if (!row) return res.status(500).json({ error: "Failed to schedule session" });
-  const [serialized] = await serializeScheduledSessions([row], req.authenticatedUserId!);
-  return res.status(201).json({ scheduled_session: serialized });
+  if (!rows.length) return res.status(500).json({ error: "Failed to schedule session" });
+  const serialized = await serializeScheduledSessions(rows, req.authenticatedUserId!);
+  return res.status(201).json({
+    scheduled_session: serialized[0],
+    scheduled_sessions: serialized,
+    series_id: seriesId,
+  });
 });
 
 // PATCH /audio-circle-scheduled-sessions/:id — host edits while upcoming.
@@ -827,14 +880,35 @@ router.post("/audio-circle-scheduled-sessions/:id/cancel", requireAuth, requireA
   if (row.host_id !== req.authenticatedUserId) return res.status(403).json({ error: "Only the host can cancel this scheduled Spiral" });
   if (!isUpcomingScheduled(row)) return res.status(409).json({ error: "Only an upcoming scheduled Spiral can be cancelled" });
 
-  const [updated] = await db
-    .update(audioCircleScheduledSessionsTable)
-    .set({ status: "cancelled", cancelled_at: new Date(), updated_at: new Date() })
-    .where(eq(audioCircleScheduledSessionsTable.id, id))
-    .returning();
-  if (!updated) return res.status(500).json({ error: "Failed to cancel scheduled session" });
+  // The CAS transition inside the helper is the durable claim: the
+  // winner notifies the RSVP'd users and releases their RSVPs (slice
+  // vi — cancelling one occurrence of a series works exactly this way;
+  // the rest of the series is untouched).
+  const updated = await cancelSpiralScheduledSession(row);
+  if (!updated) return res.status(409).json({ error: "Only an upcoming scheduled Spiral can be cancelled" });
   const [serialized] = await serializeScheduledSessions([updated], req.authenticatedUserId!);
   return res.json({ scheduled_session: serialized });
+});
+
+// POST /audio-circle-scheduled-series/:seriesId/end — host ends a weekly
+// series (slice vi): every future occurrence is cancelled honestly and
+// its RSVP'd users are notified; occurrences that already started,
+// expired, or were cancelled are untouched.
+router.post("/audio-circle-scheduled-series/:seriesId/end", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
+  const seriesId = String(req.params.seriesId ?? "");
+  if (!seriesId) return res.status(400).json({ error: "Invalid series id" });
+  const rows = await db
+    .select()
+    .from(audioCircleScheduledSessionsTable)
+    .where(eq(audioCircleScheduledSessionsTable.series_id, seriesId))
+    .limit(1);
+  const first = rows[0];
+  if (!first) return res.status(404).json({ error: "Series not found" });
+  if (first.host_id !== req.authenticatedUserId) return res.status(403).json({ error: "Only the host can end this series" });
+
+  const cancelled = await endSpiralScheduledSeries(seriesId);
+  const serialized = await serializeScheduledSessions(cancelled, req.authenticatedUserId!);
+  return res.json({ series_id: seriesId, cancelled_count: cancelled.length, scheduled_sessions: serialized });
 });
 
 // POST /audio-circle-scheduled-sessions/:id/start — host converts the
