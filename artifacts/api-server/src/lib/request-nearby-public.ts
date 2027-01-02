@@ -1,15 +1,17 @@
 import type { AccountLabels } from "./account-labels";
 
 /**
- * Allowlist serializer for GET /requests/nearby (unauthenticated discovery,
- * including emergency requests). The raw help_requests row must never be
- * spread into this response: it carries the PostGIS `geog` column (the exact
- * request point in EWKB form, defeating coordinate fuzzing), the requester's
- * hardship note, the Stripe travel-authorization PaymentIntent id, client /
- * completion operation keys, moderation internals, pledge balances/status,
- * and helper-cancel audit fields. Only fields a nearby helper needs to
- * decide whether to open/claim the request are public; lat/lng passed in
- * here are already fuzzed by the route.
+ * Allowlist serializer for GET /requests/nearby (signed-in, approved
+ * discovery, including emergency requests — the route is behind
+ * requireAuth + requireApproved, so nothing here is served signed-out).
+ * The raw help_requests row must never be spread into this response: it
+ * carries the PostGIS `geog` column (the exact request point in EWKB form,
+ * defeating coordinate fuzzing), the requester's hardship note, the Stripe
+ * travel-authorization PaymentIntent id, client / completion operation
+ * keys, moderation internals, pledge balances/status, money amounts, and
+ * helper-cancel audit fields. Only fields a nearby helper needs to decide
+ * whether to open/claim the request are included; lat/lng passed in here
+ * are already fuzzed by the route.
  */
 export interface NearbyRequestRow {
   id: number;
@@ -24,7 +26,6 @@ export interface NearbyRequestRow {
   lat: number;
   lng: number;
   neighborhood: string | null;
-  pay_it_forward_amount: number | null;
   created_at: Date | string;
   estimated_hours: number | null;
   photo_url: string | null;
@@ -47,7 +48,6 @@ export function toPublicNearbyRequest(row: NearbyRequestRow) {
     lat: row.lat,
     lng: row.lng,
     neighborhood: row.neighborhood,
-    pay_it_forward_amount: row.pay_it_forward_amount,
     created_at: row.created_at,
     estimated_hours: row.estimated_hours,
     photo_url: row.photo_url,
@@ -62,7 +62,7 @@ export function toPublicNearbyRequest(row: NearbyRequestRow) {
 /**
  * Allowlist serializer for authenticated non-participant viewers of
  * GET /requests (list) and GET /requests/:id (detail). Same rule as the
- * public nearby feed: never spread the raw row. Full row only for the
+ * nearby feed: never spread the raw row. Full row only for the
  * requester, assigned helper, or an admin; everyone else gets discovery
  * fields plus lifecycle timestamps, with lat/lng already fuzzed by the
  * route (including emergency requests). pledge_amount is the public
@@ -70,6 +70,7 @@ export function toPublicNearbyRequest(row: NearbyRequestRow) {
  * requester's repayment state) stay private.
  */
 export interface NonParticipantRequestRow extends Omit<NearbyRequestRow, "distance_miles" | "requester_name" | "requester_avatar"> {
+  pay_it_forward_amount: number | null;
   pledge_amount: number | null;
   claimed_at: Date | string | null;
   completed_at: Date | string | null;

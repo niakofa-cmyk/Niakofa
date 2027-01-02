@@ -35,7 +35,7 @@ describe("requester-standing request discovery", () => {
     expect(standingBlock).toContain("eq(requestsTable.helper_id, callerId)");
   });
 
-  it("filters the public nearby feed in both the PostGIS and fallback paths", async () => {
+  it("filters the gated nearby feed in both the PostGIS and fallback paths", async () => {
     const route = await fs.readFile(new URL("../routes/requests.ts", import.meta.url), "utf8");
     const nearby = route.slice(
       route.indexOf('router.get("/requests/nearby"'),

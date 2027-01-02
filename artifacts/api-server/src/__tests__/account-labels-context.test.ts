@@ -49,8 +49,8 @@ const ROW = {
 // or assigned helper, in the online-helpers list, on the helper profile
 // read — the surface carries the SAME assembled labels the profiles
 // show, from the one lib/account-labels source of truth. The
-// unauthenticated nearby feed stays label-free: no new identity data on
-// the public discovery surface.
+// nearby serializer stays label-free: no identity data beyond the
+// requester name/avatar the feed already carries for approved members.
 describe("account labels in context (spec 2027-01-02 slice C)", () => {
   it("emits requester/helper labels through the non-participant allowlist only from extras", () => {
     const out = toNonParticipantRequest(ROW, {
@@ -72,7 +72,7 @@ describe("account labels in context (spec 2027-01-02 slice C)", () => {
     expect("helper_labels" in bare).toBe(false);
   });
 
-  it("keeps the unauthenticated nearby serializer label-free", () => {
+  it("keeps the nearby serializer label-free", () => {
     const nearbyFn = nearbyPublicLib.slice(
       nearbyPublicLib.indexOf("export function toPublicNearbyRequest"),
       nearbyPublicLib.indexOf("Allowlist serializer for authenticated"),
