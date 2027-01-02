@@ -5,6 +5,7 @@ import { useAppContext } from "@/lib/AppContext";
 import { authHeaders } from "@/lib/auth";
 import { SPIRALS_PATHS, parseSpiralHubId, spiralsDiscoveryPath } from "@/lib/spirals";
 import { SpiralMark } from "@/components/SpiralMark";
+import { UpcomingSpiralsSection } from "@/components/ScheduledSpirals";
 
 interface NeighborhoodInfo {
   id: number;
@@ -249,6 +250,8 @@ export function CommunitySpiralsTab() {
       {!loading && ordered.length === 0 && (
         <div className="text-center py-10 text-sm text-muted-foreground">No curated neighborhood Spirals are configured for {city} yet.</div>
       )}
+
+      {!loading && <UpcomingSpiralsSection />}
 
       <button
         type="button"
