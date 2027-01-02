@@ -29,7 +29,9 @@ import {
   isSosInStewardPools,
   isSosOverdue,
   resolveSosPoolId,
+  SOS_QUEUE_LIMIT,
   sosEscalationDueAt,
+  sosQueueOrderBy,
 } from "../lib/sos-queue";
 import { viewerCanReadStory } from "./community-stories";
 
@@ -489,7 +491,11 @@ router.get("/reports/sos", requireAuth, adminLimiter, async (req, res) => {
     .leftJoin(requesterUsersTable, eq(requesterUsersTable.id, requestsTable.requester_id))
     .leftJoin(assigneeUsersTable, eq(assigneeUsersTable.id, reportsTable.assigned_to))
     .where(and(eq(reportsTable.type, "sos"), statusFilter, scopeFilter))
-    .limit(200);
+    // Order in SQL BEFORE the limit (sosQueueOrderBy encodes
+    // compareSosQueueRows): limiting first would let an arbitrary
+    // 200 rows crowd out the oldest unhandled SOS.
+    .orderBy(...sosQueueOrderBy())
+    .limit(SOS_QUEUE_LIMIT);
 
   const [unhandled] = await db.select({ count: sql<number>`COUNT(*)::int` })
     .from(reportsTable)

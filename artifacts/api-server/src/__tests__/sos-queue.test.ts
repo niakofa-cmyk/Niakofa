@@ -10,7 +10,9 @@ import {
   isSosOverdue,
   isStewardCloseStatus,
   resolveSosPoolId,
+  SOS_QUEUE_LIMIT,
   sosEscalationDueAt,
+  sosQueueOrderBy,
   sosQueueRank,
   type SosQueueOrderInput,
 } from "../lib/sos-queue";
@@ -56,6 +58,30 @@ describe("sos queue ordering (automatic, by construction)", () => {
     const older = row({ status: "resolved_warned", created_at: new Date("2027-01-02T08:00:00Z") });
     const newer = row({ status: "resolved_dismissed", created_at: new Date("2027-01-02T12:00:00Z") });
     expect([older, newer].sort(compareSosQueueRows)).toEqual([newer, older]);
+  });
+});
+
+describe("sos queue SQL ordering (PR #215 residual: limit/order)", () => {
+  it("encodes the comparator in SQL: rank, open oldest-first, resolved newest-first", () => {
+    expect(sosQueueOrderBy()).toHaveLength(3);
+    expect(SOS_QUEUE_LIMIT).toBe(200);
+  });
+
+  it("the queue endpoint orders in SQL before limiting, so the limit cannot drop the oldest unhandled SOS", async () => {
+    const routes = await fs.readFile(new URL("../routes/reports.ts", import.meta.url), "utf8");
+    const queue = routes.slice(
+      routes.indexOf('router.get("/reports/sos"'),
+      routes.indexOf('router.post("/reports/sos/:id/claim"'),
+    );
+    const orderIdx = queue.indexOf(".orderBy(...sosQueueOrderBy())");
+    const limitIdx = queue.indexOf(".limit(SOS_QUEUE_LIMIT)");
+    expect(orderIdx).toBeGreaterThan(-1);
+    expect(limitIdx).toBeGreaterThan(orderIdx);
+    expect(queue).not.toContain(".limit(200)");
+    const lib = await fs.readFile(new URL("../lib/sos-queue.ts", import.meta.url), "utf8");
+    expect(lib).toContain("THEN 0 WHEN");
+    expect(lib).toContain("ASC NULLS LAST");
+    expect(lib).toContain("DESC NULLS LAST");
   });
 });
 
