@@ -11,7 +11,6 @@ import { toast } from "@/hooks/use-toast";
 import { useCachedList } from "@/hooks/useCachedList";
 import { acquireCircleDevice } from "@/lib/circleMediaReadiness";
 import { SPIRALS_PATHS } from "@/lib/spirals";
-import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { SpiralMark } from "@/components/SpiralMark";
 
 interface LiveSessionSummary {
@@ -83,34 +82,6 @@ interface NearbyCircle {
   neighborhood_emoji: string | null;
   distance_km: number;
   live_session: LiveSessionSummary | null;
-}
-
-interface CircleAchievement {
-  id: string;
-  title: string;
-  description: string;
-  icon: string;
-  earned_at: string;
-}
-
-interface CircleMilestone {
-  id: string;
-  title: string;
-  description: string;
-  progress: number;
-  target: number;
-  unit: string;
-}
-
-interface CommunityStats {
-  trust_score: number;
-  reputation_level: string;
-  total_circles_hosted: number;
-  total_speaking_time_minutes: number;
-  total_reactions_given: number;
-  total_reactions_received: number;
-  achievements: CircleAchievement[];
-  milestones: CircleMilestone[];
 }
 
 const SESSION_KEY = "niakofa_circles_city";
@@ -376,8 +347,6 @@ export default function AudioCirclesScreen() {
   const [trending, _setTrending] = useState<TrendingCircle[]>([]);
   const [nearby, _setNearby] = useState<NearbyCircle[]>([]);
   const [_discoveryLoading, _setDiscoveryLoading] = useState(false);
-  const [communityStats, _setCommunityStats] = useState<CommunityStats | null>(null);
-  const [_showStatsModal, setShowStatsModal] = useState(false);
   const manualCitySelectionRef = useRef(false);
 
   // Ref for the highlighted neighborhood card (from Community tab navigation)
@@ -571,49 +540,6 @@ export default function AudioCirclesScreen() {
         </div>
 
          {/* GPS / Map Locator checkpoint removed — curated location-independent Spirals */}
-
-        {/* Community Stats — reputation, trust score, achievements.
-            Public scores/badges are deferred for the pilot (rewards flag);
-            factual verification status carries trust until it flips. */}
-        {communityStats && isLaunchFeatureEnabled("rewards") && (
-          <button
-            onClick={() => setShowStatsModal(true)}
-            className="w-full bg-card border border-border rounded-2xl p-4 flex items-center gap-4 hover:border-primary/40 transition-colors text-left"
-          >
-            <div className="relative w-14 h-14 shrink-0">
-              <svg className="w-14 h-14 -rotate-90" viewBox="0 0 56 56">
-                <circle cx="28" cy="28" r="24" fill="none" stroke="currentColor" strokeWidth="4" className="text-muted/30" />
-                <circle cx="28" cy="28" r="24" fill="none" stroke="currentColor" strokeWidth="4"
-                  className="text-primary transition-all"
-                  strokeDasharray={`${(communityStats.trust_score / 100) * 150.8} 150.8`}
-                  strokeLinecap="round" />
-              </svg>
-              <div className="absolute inset-0 flex items-center justify-center">
-                <span className="text-sm font-black">{communityStats.trust_score}</span>
-              </div>
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-black">{communityStats.reputation_level}</span>
-                <span className="text-[10px] font-bold text-primary bg-primary/10 rounded-full px-2 py-0.5">Trust Score</span>
-              </div>
-              <div className="text-[10px] text-muted-foreground mt-0.5 flex items-center gap-3 flex-wrap">
-                <span>{communityStats.total_circles_hosted} hosted</span>
-                <span>{Math.floor(communityStats.total_speaking_time_minutes)} min spoken</span>
-                <span>{communityStats.achievements.length} achievements</span>
-              </div>
-            </div>
-            {communityStats.achievements.length > 0 && (
-              <div className="flex -space-x-1 shrink-0">
-                {communityStats.achievements.slice(0, 3).map(a => (
-                  <div key={a.id} className="w-7 h-7 rounded-full bg-primary/15 border-2 border-background flex items-center justify-center text-sm" title={a.title}>
-                    {a.icon}
-                  </div>
-                ))}
-              </div>
-            )}
-          </button>
-        )}
 
         {/* Discover / Following tabs */}
         <div className="flex items-center border-b border-border -mb-1">

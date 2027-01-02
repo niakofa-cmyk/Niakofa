@@ -15,11 +15,13 @@ describe("no leaderboard or rewards", () => {
     const app = express();
     app.use(launchGate);
     app.use((_req, res) => { res.json({ ok: true }); });
-    for (const path of ["/leaderboard", "/Leaderboard/cities", "/audio-circles/community-stats"]) {
+    for (const path of ["/leaderboard", "/Leaderboard/cities"]) {
       expect((await request(app).get(path)).body.error_code).toBe("FEATURE_DEFERRED");
     }
     expect((await request(app).post("/leaderboard/recalculate")).status).toBe(403);
-    for (const path of ["/requests", "/gratitude", "/community/exchange/listings", "/users/1"]) {
+    // /audio-circles/community-stats stays open: §11 item (2.9)(vi)
+    // retired its rewards machinery, leaving factual counts only.
+    for (const path of ["/requests", "/gratitude", "/community/exchange/listings", "/users/1", "/audio-circles/community-stats"]) {
       expect((await request(app).get(path)).status).toBe(200);
     }
   });

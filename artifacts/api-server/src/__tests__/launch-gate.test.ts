@@ -169,7 +169,9 @@ describe("deferred leaderboards and rewards", () => {
   const rewardPaths = [
     "/leaderboard",
     "/leaderboard/cities",
-    "/audio-circles/community-stats",
+    // /audio-circles/community-stats is no longer a reward API: its
+    // rewards machinery retired in §11 item (2.9)(vi); it serves
+    // factual activity counts only.
   ];
 
   it.each([

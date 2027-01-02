@@ -145,14 +145,12 @@ describe("launch deferral flags", () => {
     );
   });
 
-  test("Spirals community stats card stays hidden while rewards are deferred", () => {
+  test("Spirals community stats card is retired with the rewards machinery", () => {
     const circles = source("../../pages/audio-circles.tsx");
-    // Trust score / reputation / achievements must not surface in the
-    // no-rewards pilot, even if the stats fetch is wired back up.
-    assert.match(
-      circles,
-      /\{communityStats && isLaunchFeatureEnabled\("rewards"\) && \(/,
-    );
+    // §11 item (2.9)(vi): the never-populated card and its state were
+    // deleted outright (owner decision 2027-01-01 — rewards are out),
+    // so there is no rewards-flagged stats surface left to keep hidden.
+    assert.doesNotMatch(circles, /communityStats/);
   });
 
   test("map helper marker and dispatch card hide trust score while rewards are deferred", () => {

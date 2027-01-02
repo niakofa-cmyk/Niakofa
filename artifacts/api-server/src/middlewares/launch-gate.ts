@@ -21,7 +21,10 @@ interface LaunchGateDependencies {
 
 // Express routing is case-insensitive, so these must be too.
 const RULES: DeferredRule[] = [
-  { feature: "REWARDS", paths: /^\/(leaderboard|audio-circles\/community-stats)(\/|$)/i },
+  // /audio-circles/community-stats left this rule in §11 item (2.9)(vi):
+  // its rewards machinery (trust score, reputation, achievements) is
+  // retired, so the endpoint now serves factual activity counts only.
+  { feature: "REWARDS", paths: /^\/(leaderboard)(\/|$)/i },
   {
     feature: "DIASPORA",
     paths: /^\/(griot|diaspora|admin\/griot|admin\/accounts\/[^/]+\/diaspora-home-hub)(\/|$)/i,
