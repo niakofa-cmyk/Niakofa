@@ -40,6 +40,7 @@ import { getStripeSecretKey } from "./stripe-config";
 import { isAmbiguousStripeError } from "./stripe-errors";
 import { buildCashoutTransferParams, cashoutIdempotencyKey } from "./stripe-cashout";
 import { workerRan } from "./worker-registry";
+import { processSosEscalations } from "./sos-queue";
 import { isMoneyMovementEnabled } from "./launch-flags";
 import { deleteAssetStrict } from "./storage";
 import { broadcast } from "./ws-hub";
@@ -689,6 +690,25 @@ export async function processPayoutAutoReleases(now = new Date()): Promise<numbe
   }
   logger.info({ candidates: rows.length, attempted: released }, "payout-auto-release: backstop scan complete");
   return rows.length;
+}
+
+const SOS_ESCALATION_INTERVAL_MS = 60_000;
+
+/**
+ * Start the SOS escalation worker. Runs every minute: an SOS still
+ * unclaimed past the acknowledgement threshold (lib/sos-queue) is
+ * escalated exactly once and re-alerted to admins/stewards.
+ */
+export function startSosEscalationWorker(): () => void {
+  processSosEscalations().then(() => workerRan("sos-escalation", true)).catch(() => { workerRan("sos-escalation", false); });
+  const interval = setInterval(() => {
+    processSosEscalations().then(() => workerRan("sos-escalation", true)).catch(() => { workerRan("sos-escalation", false); });
+  }, SOS_ESCALATION_INTERVAL_MS);
+  logger.info({ intervalMs: SOS_ESCALATION_INTERVAL_MS }, "scheduler: SOS escalation worker started");
+  return () => {
+    clearInterval(interval);
+    logger.info("scheduler: SOS escalation worker stopped");
+  };
 }
 
 /** Start the payout auto-release worker. Runs every hour. */

@@ -4,7 +4,7 @@ import { logger } from "./lib/logger";
 import { getStripeSecretKey, getStripeWebhookSecret } from "./lib/stripe-config";
 import { initWebSocketServer, stopHeartbeat } from "./lib/ws-hub";
 import { rejectDeferredGameSockets } from "./lib/war-for-mars-socket-proxy";
-import { startCashoutReconciliation, startNet30InvoiceReminderWorker, startCommunityStoryCleanupWorker, startExchangeMaintenanceWorker, startScheduledAccountPurgeWorker, startPayoutAutoReleaseWorker } from "./lib/scheduler";
+import { startCashoutReconciliation, startNet30InvoiceReminderWorker, startCommunityStoryCleanupWorker, startExchangeMaintenanceWorker, startScheduledAccountPurgeWorker, startPayoutAutoReleaseWorker, startSosEscalationWorker } from "./lib/scheduler";
 import { startPoolStripeReconciliationMonitor } from "./lib/ledger-stripe-drift";
 import {
   isRedisConfigured,
@@ -168,6 +168,7 @@ server.listen(port, async () => {
   registerWorker("exchange-maintenance", "Exchange Maintenance", false);
   registerWorker("account-purge", "Scheduled Account Purge", false);
   registerWorker("pool-settlement",     "Pool Settlement Status",  false);
+  registerWorker("sos-escalation",      "SOS Escalation",         false);
   if (isMediaPlatformV21Enabled()) {
     registerWorker("media-processing", "Universal Media Processing", true);
   }
@@ -258,6 +259,8 @@ server.listen(port, async () => {
   startScheduledAccountPurgeWorker(); workerStarted("account-purge", "Scheduled Account Purge", false);
   // Payout P3 slice 3 — 24h auto-release backstop for unconfirmed completions
   startPayoutAutoReleaseWorker(); workerStarted("payout-auto-release", "Payout Auto-Release", false);
+  // SOS escalation (§11 item 1b-i): unacknowledged SOS re-alerts + widens
+  startSosEscalationWorker(); workerStarted("sos-escalation", "SOS Escalation", false);
   startCancellationLifecycleWorker(); workerStarted("cancellation-lifecycle", "Cancellation Lifecycle", false);
   // Recurring requests — fire any due recurring requests every hour
   processRecurringRequests().catch((err: unknown) =>

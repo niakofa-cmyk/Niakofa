@@ -9,7 +9,7 @@ import {
   exchangeListingsTable,
   exchangeModerationReviewHistoryTable,
 } from "@workspace/db";
-import { eq, and, desc, sql, inArray, isNotNull, isNull } from "drizzle-orm";
+import { eq, and, or, desc, sql, inArray, isNotNull, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { broadcast, disconnectUserSockets } from "../lib/ws-hub";
@@ -19,11 +19,19 @@ import { requireAdmin } from "../middlewares/authz";
 import { adminLimiter } from "../middlewares/rate-limit";
 import { createMessageNotification } from "../lib/message-notifications";
 import { CreateReportBody } from "../lib/report-validation";
+import {
+  SOS_ACK_ESCALATION_MINUTES,
+  compareSosQueueRows,
+  getSosQueueAccess,
+  isSosOverdue,
+  sosEscalationDueAt,
+} from "../lib/sos-queue";
 import { viewerCanReadStory } from "./community-stories";
 
 const router = Router();
 const sellerUsersTable = alias(usersTable, "seller");
 const requesterUsersTable = alias(usersTable, "requester");
+const assigneeUsersTable = alias(usersTable, "assignee");
 
 const AdminReviewBody = z.object({
   status: z.enum([
@@ -408,6 +416,118 @@ router.get("/reports/requests", requireAuth, requireAdmin(), adminLimiter, async
     .orderBy(desc(reportsTable.created_at))
     .limit(200);
   return res.json(rows);
+});
+
+// ── GET /reports/sos — steward SOS-first queue ─────────────────────────────
+// Slice 1(b)-i (owner SOS queue design rule, 2027-01-02 08:23 CT): the
+// ordering is AUTOMATIC — SOS class only, oldest unhandled first, then
+// claimed oldest first, then resolved newest first (compareSosQueueRows
+// in lib/sos-queue.ts) — never appointed by a steward. Access is admin
+// OR an active pool-scoped steward grant (getSosQueueAccess); the
+// generic /reports list stays admin-only and unchanged. The response
+// always carries the unhandled-SOS count so every surface can show it.
+// NOTE: registered BEFORE /reports/:id, or Express swallows "sos".
+router.get("/reports/sos", requireAuth, adminLimiter, async (req, res) => {
+  const access = await getSosQueueAccess(req.authenticatedUserId!);
+  if (!access.isAdmin && !access.isSteward) {
+    return res.status(403).json({ error: "Steward or admin access required" });
+  }
+  const status = req.query.status as string | undefined;
+  const statusFilter = status === "all"
+    ? undefined
+    : inArray(reportsTable.status, ["pending", "under_review"] as const);
+
+  const rows = await db.select({
+    id: reportsTable.id,
+    reporter_id: reportsTable.reporter_id,
+    reported_user_id: reportsTable.reported_user_id,
+    reported_request_id: reportsTable.reported_request_id,
+    type: reportsTable.type,
+    description: reportsTable.description,
+    status: reportsTable.status,
+    admin_notes: reportsTable.admin_notes,
+    reviewed_by: reportsTable.reviewed_by,
+    reviewed_at: reportsTable.reviewed_at,
+    assigned_to: reportsTable.assigned_to,
+    assigned_at: reportsTable.assigned_at,
+    escalated_at: reportsTable.escalated_at,
+    created_at: reportsTable.created_at,
+    updated_at: reportsTable.updated_at,
+    reporter_name: usersTable.name,
+    reporter_email: usersTable.email,
+    assignee_name: assigneeUsersTable.name,
+    request_title: requestsTable.title,
+    request_status: requestsTable.status,
+    requester_name: requesterUsersTable.name,
+  })
+    .from(reportsTable)
+    // leftJoins, same rule as the other steward queues: an SOS stays
+    // visible even if its request row or reporter row is ever removed.
+    .leftJoin(requestsTable, eq(reportsTable.reported_request_id, requestsTable.id))
+    .leftJoin(usersTable, eq(reportsTable.reporter_id, usersTable.id))
+    .leftJoin(requesterUsersTable, eq(requesterUsersTable.id, requestsTable.requester_id))
+    .leftJoin(assigneeUsersTable, eq(assigneeUsersTable.id, reportsTable.assigned_to))
+    .where(and(eq(reportsTable.type, "sos"), statusFilter))
+    .limit(200);
+
+  const [unhandled] = await db.select({ count: sql<number>`COUNT(*)::int` })
+    .from(reportsTable)
+    .where(and(eq(reportsTable.type, "sos"), eq(reportsTable.status, "pending")));
+
+  const now = new Date();
+  const sorted = [...rows].sort(compareSosQueueRows);
+  return res.json({
+    unhandled_count: unhandled?.count ?? 0,
+    escalation_threshold_minutes: SOS_ACK_ESCALATION_MINUTES,
+    reports: sorted.map((row) => ({
+      ...row,
+      escalation_due_at: sosEscalationDueAt(row).toISOString(),
+      overdue: isSosOverdue(row, now),
+      escalated: row.escalated_at != null,
+    })),
+  });
+});
+
+// ── POST /reports/sos/:id/claim — claim an SOS (assignee = ownership) ─────
+// The steward's one ordering-relevant manual act. Compare-and-set: the
+// claim only lands while the SOS is open and unassigned (or already
+// assigned to the caller, making a retry idempotent), so two stewards
+// can never both own the same SOS. Claiming moves pending →
+// under_review, which is the acknowledgement the escalation sweep
+// waits for.
+router.post("/reports/sos/:id/claim", requireAuth, adminLimiter, async (req, res) => {
+  const access = await getSosQueueAccess(req.authenticatedUserId!);
+  if (!access.isAdmin && !access.isSteward) {
+    return res.status(403).json({ error: "Steward or admin access required" });
+  }
+  const id = parseInt(String(req.params.id));
+  if (isNaN(id)) return res.status(400).json({ error: "Invalid id" });
+  const callerId = req.authenticatedUserId!;
+  const now = new Date();
+
+  const [claimed] = await db
+    .update(reportsTable)
+    .set({ assigned_to: callerId, assigned_at: now, status: "under_review", updated_at: now })
+    .where(and(
+      eq(reportsTable.id, id),
+      eq(reportsTable.type, "sos"),
+      inArray(reportsTable.status, ["pending", "under_review"] as const),
+      or(isNull(reportsTable.assigned_to), eq(reportsTable.assigned_to, callerId)),
+    ))
+    .returning();
+  if (claimed) return res.json(claimed);
+
+  const [existing] = await db.select({
+    id: reportsTable.id,
+    type: reportsTable.type,
+    status: reportsTable.status,
+    assigned_to: reportsTable.assigned_to,
+  }).from(reportsTable).where(eq(reportsTable.id, id)).limit(1);
+  if (!existing || existing.type !== "sos") return res.status(404).json({ error: "SOS report not found" });
+  if (existing.status !== "pending" && existing.status !== "under_review") {
+    return res.status(409).json({ error: "This SOS is already resolved.", status: existing.status });
+  }
+  return res.status(409).json({ error: "This SOS is already claimed by another steward.", assigned_to: existing.assigned_to });
 });
 
 // ── GET /reports/:id — admin: get a single report ─────────────────────────

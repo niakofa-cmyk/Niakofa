@@ -3550,11 +3550,186 @@ function RequestReportsSection({ authed, refreshTick = 0 }: { authed: boolean; r
   );
 }
 
+// ── SOS Queue Section — steward SOS-first queue (slice 1b-i) ────────────────
+// Ordering is automatic and comes from the server: oldest unhandled SOS
+// first, then claimed, then resolved. Claiming assigns response
+// ownership; an SOS unclaimed past the escalation threshold re-alerts
+// automatically. SOS is 911-first and supplemental — this queue
+// coordinates the platform response, it is not a rescue service.
+interface SosReport {
+  id: number;
+  reporter_id: number;
+  reported_request_id: number | null;
+  description: string;
+  status: string;
+  assigned_to: number | null;
+  assigned_at: string | null;
+  escalated_at: string | null;
+  created_at: string;
+  reporter_name: string | null;
+  reporter_email: string | null;
+  assignee_name: string | null;
+  request_title: string | null;
+  request_status: string | null;
+  requester_name: string | null;
+  escalation_due_at: string;
+  overdue: boolean;
+  escalated: boolean;
+}
+
+function SosQueueSection({ authed, refreshTick = 0 }: { authed: boolean; refreshTick?: number }) {
+  const [reports, setReports] = useState<SosReport[]>([]);
+  const [unhandledCount, setUnhandledCount] = useState(0);
+  const [thresholdMinutes, setThresholdMinutes] = useState(10);
+  const [statusFilter, setStatusFilter] = useState<"open" | "all">("open");
+  const [loading, setLoading] = useState(true);
+  const [processing, setProcessing] = useState<number | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const status = statusFilter === "open" ? "?status=open" : "?status=all";
+      const res = await fetch(`${BASE}/api/reports/sos${status}`, {
+        headers: { Authorization: `Bearer ${getToken() ?? ""}` },
+      });
+      if (!res.ok) throw new Error("Failed");
+      const data = await res.json() as { unhandled_count: number; escalation_threshold_minutes: number; reports: SosReport[] };
+      setReports(data.reports);
+      setUnhandledCount(data.unhandled_count);
+      setThresholdMinutes(data.escalation_threshold_minutes);
+    } catch {
+      toast({ title: "Could not load the SOS queue", variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  }, [statusFilter]);
+
+  useEffect(() => { if (authed) void load(); }, [authed, load, refreshTick]);
+
+  const claim = async (report: SosReport) => {
+    setProcessing(report.id);
+    try {
+      const res = await fetch(`${BASE}/api/reports/sos/${report.id}/claim`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${getToken() ?? ""}` },
+      });
+      if (!res.ok) throw new Error("Failed");
+      toast({ title: "SOS claimed", description: "You now own the response for this SOS." });
+      await load();
+    } catch {
+      toast({ title: "Could not claim this SOS", description: "It may already be claimed or resolved.", variant: "destructive" });
+    } finally {
+      setProcessing(null);
+    }
+  };
+
+  const decide = async (report: SosReport, status: "resolved_dismissed" | "resolved_warned") => {
+    setProcessing(report.id);
+    try {
+      const res = await fetch(`${BASE}/api/reports/${report.id}/review`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${getToken() ?? ""}` },
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok) throw new Error("Failed");
+      toast({ title: "SOS closed" });
+      await load();
+    } catch {
+      toast({ title: "SOS action failed", variant: "destructive" });
+    } finally {
+      setProcessing(null);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className={`border rounded-xl px-3 py-2.5 text-[11px] flex items-start gap-2 ${unhandledCount > 0 ? "bg-destructive/10 border-destructive/40 text-destructive" : "bg-muted/40 border-border text-muted-foreground"}`}>
+        <ShieldAlert className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+        <span>
+          <strong>{unhandledCount} unhandled SOS</strong> — oldest first, automatically. An SOS unclaimed for {thresholdMinutes} minutes escalates and re-alerts all stewards and admins. For a live emergency, call 911 first; this queue coordinates the platform response only.
+        </span>
+      </div>
+
+      <div className="flex items-center gap-2">
+        {(["open", "all"] as const).map(filter => (
+          <button key={filter} onClick={() => setStatusFilter(filter)}
+            className={`min-h-11 text-[11px] font-bold px-3 py-1.5 rounded-full border ${statusFilter === filter ? "bg-primary text-primary-foreground border-primary" : "bg-card border-border text-muted-foreground"}`}>
+            {filter === "open" ? "Open queue" : "All history"}
+          </button>
+        ))}
+        <button onClick={() => void load()} className="ml-auto w-11 h-11 rounded-lg border border-border flex items-center justify-center" title="Refresh">
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+        </button>
+      </div>
+
+      {loading ? (
+        <div className="flex justify-center py-12"><RefreshCw className="w-5 h-5 animate-spin text-muted-foreground" /></div>
+      ) : reports.length === 0 ? (
+        <div className="text-center py-14">
+          <CheckCircle2 className="w-10 h-10 mx-auto mb-3 text-green-400/40" />
+          <div className="font-bold text-sm text-muted-foreground">{statusFilter === "open" ? "SOS queue is clear" : "No SOS reports yet"}</div>
+        </div>
+      ) : (
+        reports.map(report => {
+          const open = report.status === "pending" || report.status === "under_review";
+          return (
+            <div key={report.id} className={`bg-card border rounded-2xl p-4 space-y-3 ${report.status === "pending" ? "border-destructive/50" : "border-border"}`}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="font-bold text-sm flex items-center gap-1.5">
+                    <ShieldAlert className="w-3.5 h-3.5 text-destructive shrink-0" />
+                    SOS — {report.request_title ?? `Help request #${report.reported_request_id ?? "?"}`}
+                  </div>
+                  <div className="text-[10px] text-muted-foreground mt-0.5">
+                    Raised by {report.reporter_name ?? report.reporter_email ?? `User #${report.reporter_id}`} · {fmtDate(report.created_at)}
+                    {report.requester_name ? ` · requester ${report.requester_name}` : ""}
+                    {report.request_status ? ` · request ${report.request_status}` : ""}
+                  </div>
+                </div>
+                {report.escalated ? (
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 bg-destructive text-destructive-foreground border-destructive">ESCALATED</span>
+                ) : report.overdue && open ? (
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 bg-destructive/10 text-destructive border-destructive/40">OVERDUE</span>
+                ) : (
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 bg-muted text-muted-foreground border-border">{report.status === "pending" ? "UNHANDLED" : report.status.replace(/_/g, " ").toUpperCase()}</span>
+                )}
+              </div>
+
+              <p className="text-xs text-muted-foreground leading-relaxed">{report.description}</p>
+
+              <div className="flex items-center gap-2 flex-wrap text-[10px] text-muted-foreground">
+                <span className="font-bold">{report.assigned_to ? `Claimed by ${report.assignee_name ?? `User #${report.assigned_to}`}` : "Unclaimed"}</span>
+                {open && <span>Escalates {fmtDate(report.escalation_due_at)}</span>}
+              </div>
+
+              {open && (
+                <div className="grid grid-cols-2 gap-2">
+                  {!report.assigned_to && (
+                    <button onClick={() => void claim(report)} disabled={processing === report.id}
+                      className="h-11 rounded-xl bg-destructive text-destructive-foreground text-xs font-black disabled:opacity-50">
+                      {processing === report.id ? <RefreshCw className="w-3.5 h-3.5 animate-spin mx-auto" /> : "Claim — I own this response"}
+                    </button>
+                  )}
+                  <button onClick={() => void decide(report, "resolved_dismissed")} disabled={processing === report.id}
+                    className="h-11 rounded-xl border border-border bg-muted/40 text-xs font-black disabled:opacity-50">Close — resolved</button>
+                  <button onClick={() => void decide(report, "resolved_warned")} disabled={processing === report.id}
+                    className="h-11 rounded-xl border border-orange-500/40 bg-orange-500/10 text-orange-700 dark:text-orange-300 text-xs font-black disabled:opacity-50">Close — warn</button>
+                </div>
+              )}
+            </div>
+          );
+        })
+      )}
+    </div>
+  );
+}
+
 // ── Reports Tab — 3-section moderation hub ────────────────────────────────────
 function ReportsTab({ authed, refreshTick = 0 }: { authed: boolean; refreshTick?: number }) {
-  const [section, setSection] = useState<"user-reports" | "exchange" | "requests" | "flagged" | "exchange-sparks" | "content">("user-reports");
+  const [section, setSection] = useState<"sos" | "user-reports" | "exchange" | "requests" | "flagged" | "exchange-sparks" | "content">("sos");
 
   const SECTIONS = [
+    { key: "sos", label: "SOS Queue", icon: ShieldAlert },
     { key: "user-reports", label: "User Reports", icon: Flag },
     { key: "exchange",     label: "Exchange Safety", icon: ShieldAlert },
     { key: "requests",     label: "Request Safety", icon: HandHeart },
@@ -3574,6 +3749,7 @@ function ReportsTab({ authed, refreshTick = 0 }: { authed: boolean; refreshTick?
           </button>
         ))}
       </div>
+      {section === "sos" && <SosQueueSection authed={authed} refreshTick={refreshTick} />}
       {section === "user-reports" && <UserReportsSection authed={authed} refreshTick={refreshTick} />}
       {section === "exchange"    && <ExchangeReportsSection authed={authed} refreshTick={refreshTick} />}
       {section === "requests"    && <RequestReportsSection authed={authed} refreshTick={refreshTick} />}
