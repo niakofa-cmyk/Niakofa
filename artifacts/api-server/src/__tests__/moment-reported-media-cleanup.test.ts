@@ -12,6 +12,7 @@ const griotStoriesTable = table("griot_stories");
 const communityStoriesTable = table("community_stories");
 const exchangeListingsTable = table("exchange_listings");
 const exchangeModerationReviewHistoryTable = table("exchange_moderation_review_history");
+const userRolesTable = table("user_roles");
 
 let reportStatus = "pending";
 let storyUpdates: Array<Record<string, unknown>>;
@@ -61,10 +62,13 @@ jest.unstable_mockModule("@workspace/db", () => ({
   communityStoriesTable,
   exchangeListingsTable,
   exchangeModerationReviewHistoryTable,
+  userRolesTable,
 }));
 jest.unstable_mockModule("drizzle-orm", () => ({
   eq: jest.fn((...args: unknown[]) => args),
   and: jest.fn((...args: unknown[]) => args),
+  or: jest.fn((...args: unknown[]) => args),
+  lt: jest.fn((...args: unknown[]) => args),
   desc: jest.fn((...args: unknown[]) => args),
   sql: Object.assign(jest.fn(() => ({})), { join: jest.fn(), raw: jest.fn() }),
   inArray: jest.fn((...args: unknown[]) => args),

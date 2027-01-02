@@ -43,6 +43,12 @@ export const reportsTable = pgTable("reports", {
   admin_notes: text("admin_notes"),
   reviewed_by: integer("reviewed_by"),
   reviewed_at: timestamp("reviewed_at"),
+  // SOS queue (migration 0226): the steward/admin who claimed an SOS
+  // report and when; escalated_at is stamped once by the escalation
+  // sweep when an unclaimed SOS passes the acknowledgement threshold.
+  assigned_to: integer("assigned_to"),
+  assigned_at: timestamp("assigned_at"),
+  escalated_at: timestamp("escalated_at"),
   created_at: timestamp("created_at").defaultNow().notNull(),
   updated_at: timestamp("updated_at").defaultNow().notNull(),
 });
