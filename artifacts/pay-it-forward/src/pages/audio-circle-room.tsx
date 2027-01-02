@@ -4419,7 +4419,6 @@ export default function AudioCircleRoomScreen() {
                   onOpenPoll={() => setShowPollModal(true)}
                   onOpenQA={() => setShowQAModal(true)}
                   onToggleScreenShare={toggleScreenShare}
-                  onOpenNotes={() => setActiveTab("chat")}
                   onToggleAutoRemove={toggleAutoRemove}
                   autoRemoveEnabled={autoRemoveEnabled}
                   activePoll={activePoll}
@@ -4532,9 +4531,6 @@ export default function AudioCircleRoomScreen() {
                   setShowQAModal(true);
                 }}
                 onToggleScreenShare={toggleScreenShare}
-                onOpenNotes={() => {
-                  toast({ title: "Shared notes coming soon" });
-                }}
                 onToggleAutoRemove={toggleAutoRemove}
                 autoRemoveEnabled={autoRemoveEnabled}
                 activePoll={activePoll}
@@ -6358,7 +6354,6 @@ interface ManagementPanelBodyProps {
   onOpenPoll?: () => void;
   onOpenQA?: () => void;
   onToggleScreenShare?: () => void;
-  onOpenNotes?: () => void;
   onToggleAutoRemove?: () => void;
   autoRemoveEnabled?: boolean;
   activePoll?: {
@@ -6430,7 +6425,6 @@ function ManagementPanelBody({
   onOpenPoll,
   onOpenQA,
   onToggleScreenShare,
-  onOpenNotes,
   onToggleAutoRemove,
   autoRemoveEnabled,
   activePoll,
@@ -6582,7 +6576,6 @@ function ManagementPanelBody({
         (onOpenPoll ||
           onOpenQA ||
           onToggleScreenShare ||
-          onOpenNotes ||
           onToggleAutoRemove) && (
           <div>
             <div className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-2">
@@ -6608,13 +6601,6 @@ function ManagementPanelBody({
                   icon={Monitor}
                   label="Screen Share"
                   onClick={onToggleScreenShare}
-                />
-              )}
-              {onOpenNotes && (
-                <RoomControlButton
-                  icon={FileText}
-                  label="Notes"
-                  onClick={onOpenNotes}
                 />
               )}
               {onToggleAutoRemove && (
