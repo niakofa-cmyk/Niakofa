@@ -184,6 +184,52 @@ describe("executeHelperPayout — service-layer money gate (§11 item 2.65 secon
   });
 });
 
+describe("coverage closure pins — cashout reconciliation, refunds, reversals (2027-01-02)", () => {
+  const scheduler = readFileSync(new URL("../lib/scheduler.ts", import.meta.url), "utf8");
+  const requestRefund = readFileSync(new URL("../lib/request-refund.ts", import.meta.url), "utf8");
+  const settlement = readFileSync(new URL("../lib/cancellation-settlement.ts", import.meta.url), "utf8");
+  const cashoutWorker = readFileSync(new URL("../workers/cashout-worker.ts", import.meta.url), "utf8");
+
+  it("the cashout reconciliation scan defers while the gate is off, before any Stripe client or query", () => {
+    const fnStart = scheduler.indexOf("async function processCashoutReconciliation");
+    expect(fnStart).toBeGreaterThanOrEqual(0);
+    const gateCheck = scheduler.indexOf("if (!isMoneyMovementEnabled())", fnStart);
+    const stripeCreate = scheduler.indexOf("new Stripe(", fnStart);
+    expect(gateCheck).toBeGreaterThan(fnStart);
+    expect(gateCheck).toBeLessThan(stripeCreate);
+  });
+
+  it("the per-row cashout probe is guarded too (defense in depth)", () => {
+    const fnStart = scheduler.indexOf("async function reconcileOneCashoutRow");
+    expect(fnStart).toBeGreaterThanOrEqual(0);
+    const guard = scheduler.indexOf("if (!isMoneyMovementEnabled()) return;", fnStart);
+    const create = scheduler.indexOf("stripe.transfers.create(", fnStart);
+    expect(guard).toBeGreaterThan(fnStart);
+    expect(guard).toBeLessThan(create);
+  });
+
+  it("refunds report failed and never reach Stripe while the gate is off", () => {
+    const gateCheck = requestRefund.indexOf("if (!isMoneyMovementEnabled())");
+    const create = requestRefund.indexOf("stripe.refunds.create(");
+    expect(gateCheck).toBeGreaterThanOrEqual(0);
+    expect(gateCheck).toBeLessThan(create);
+    expect(requestRefund).toContain("result.failed += eligible.length");
+  });
+
+  it("cancellation-settlement asserts the gate at capture, authorization release, reversals and the dispute refund", () => {
+    // One assert per Stripe-write family beyond the refund helper:
+    // capture (moveMoney), dispute hold reversals, dispute resolve
+    // reversals, dispute finalize refund — plus the authorization
+    // release early return.
+    expect(settlement.match(/assertMoneyMovementEnabled\(\)/g)?.length).toBeGreaterThanOrEqual(4);
+    expect(settlement).toContain("if (!isMoneyMovementEnabled()) return;");
+  });
+
+  it("the cashout worker's final-failure reconciliation probe is gated", () => {
+    expect(cashoutWorker).toContain("stripeKey && isMoneyMovementEnabled() && !isStripeTransferCapabilityError(err)");
+  });
+});
+
 describe("second-ring pins — scheduler scan and prod attestation", () => {
   const scheduler = readFileSync(new URL("../lib/scheduler.ts", import.meta.url), "utf8");
   const health = readFileSync(new URL("../routes/health.ts", import.meta.url), "utf8");
