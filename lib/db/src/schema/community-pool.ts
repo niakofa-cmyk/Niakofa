@@ -21,7 +21,10 @@ import { sql } from "drizzle-orm";
  *   benevolence_conversion — a retired benevolence-wallet balance converted
  *                            into the pool (§11 item 4 disposition, 2027-01-01;
  *                            operation_key benevolence-to-pool:<userId>)
- *   adjustment           — admin correction (audited via notes)
+ *   adjustment           — admin correction (audited via notes); includes the
+ *                            pool reconciliation-to-$0 offsetting entries
+ *                            (operation_key pool-reconcile-to-zero:<scope>:<head>,
+ *                            §11 item 4 ledger reset, 2027-01-02)
  */
 export const communityPoolLedgerTable = pgTable("community_pool_ledger", {
   id: serial("id").primaryKey(),
