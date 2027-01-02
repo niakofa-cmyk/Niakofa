@@ -62,6 +62,7 @@ import {
   cancelSpiralScheduledSession,
   endSpiralScheduledSeries,
 } from "../lib/spiral-scheduled-cancellation";
+import { buildSpiralCalendarInvite } from "../lib/spiral-calendar-invite";
 import { randomUUID } from "node:crypto";
 import {
   getNeighborhoodGeometryStatus,
@@ -1031,6 +1032,42 @@ router.post("/audio-circle-scheduled-sessions/:id/unrsvp", requireAuth, generalA
       eq(audioCircleScheduledRsvpsTable.user_id, req.authenticatedUserId!),
     ));
   return res.json({ rsvp: false });
+});
+
+// GET /audio-circle-scheduled-sessions/:id/calendar.ics — "Add to
+// Calendar" (slice vii): a standard .ics generated server-side from the
+// scheduled-session record, so edits/cancellations are reflected on the
+// next download. Only a still-scheduled session gets an invite — a
+// cancelled or expired session must not land on anyone's calendar as if
+// it were happening. Blocked pairs get the same generic 404 as RSVP.
+router.get("/audio-circle-scheduled-sessions/:id/calendar.ics", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
+  const id = parseInt(String(req.params.id ?? ""), 10);
+  if (isNaN(id)) return res.status(400).json({ error: "Invalid id" });
+  const row = await getScheduledSession(id);
+  if (!row) return res.status(404).json({ error: "Scheduled session not found" });
+  if (row.host_id != null && row.host_id !== req.authenticatedUserId
+    && await isBlockedBetween(req.authenticatedUserId!, row.host_id)) {
+    return res.status(404).json({ error: "Scheduled session not found" });
+  }
+  if (row.status === "cancelled") return res.status(409).json({ error: "This scheduled Spiral has been cancelled" });
+  if (row.status === "expired") return res.status(409).json({ error: "This scheduled Spiral has expired" });
+  if (row.status !== "scheduled") return res.status(409).json({ error: "This scheduled Spiral is no longer upcoming" });
+
+  const [serialized] = await serializeScheduledSessions([row], req.authenticatedUserId!);
+  const ics = buildSpiralCalendarInvite({
+    scheduledSessionId: row.id,
+    circleId: row.circle_id,
+    title: row.title,
+    description: row.description,
+    topic: row.topic,
+    circleName: serialized?.circle_name ?? null,
+    hostName: serialized?.host_name ?? null,
+    scheduledStartAt: row.scheduled_start_at,
+    startedSessionId: row.started_session_id,
+  });
+  res.setHeader("Content-Type", "text/calendar; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="niakofa-spiral-${row.id}.ics"`);
+  return res.send(ics);
 });
 
 // GET /audio-circles/:id — one circle + its live session + full participant list.

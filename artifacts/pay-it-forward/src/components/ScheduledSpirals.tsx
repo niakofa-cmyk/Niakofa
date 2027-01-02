@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Bell, BellRing, CalendarClock, Video } from "lucide-react";
+import { Bell, BellRing, CalendarClock, CalendarPlus, Video } from "lucide-react";
 import { authHeaders } from "@/lib/auth";
 import { reportClientSideEffectFailure } from "@/lib/client-error-reporting";
 import { toast } from "@/hooks/use-toast";
@@ -26,6 +26,38 @@ export interface UpcomingScheduledSession {
   series_index: number | null;
   viewer_rsvp: boolean;
   is_host: boolean;
+}
+
+// "Add to Calendar" (slice vii): download the server-generated .ics for
+// a scheduled session. The file is generated from the live record at
+// download time, so edits are reflected; cancelled/expired sessions are
+// refused by the server and surface here as an honest toast.
+export async function downloadSpiralCalendarInvite(sessionId: number): Promise<void> {
+  const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
+  try {
+    const res = await fetch(`${base}/api/audio-circle-scheduled-sessions/${sessionId}/calendar.ics`, {
+      headers: authHeaders(),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error ?? String(res.status));
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `niakofa-spiral-${sessionId}.ics`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  } catch (err) {
+    toast({
+      title: "Couldn't get the calendar file",
+      description: err instanceof Error && err.message ? err.message : "Try again in a moment.",
+      variant: "destructive",
+    });
+  }
 }
 
 export function formatUpcomingWhen(iso: string): string {
@@ -169,6 +201,14 @@ export function UpcomingSpiralsSection({ circleIds = null, heading = "Upcoming S
                 {session.viewer_rsvp ? "Notifications on" : "Notify me"}
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => void downloadSpiralCalendarInvite(session.id)}
+              className="w-full min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-border px-3 text-xs font-bold text-muted-foreground transition-colors hover:text-primary hover:border-primary/40"
+            >
+              <CalendarPlus className="w-3.5 h-3.5" />
+              Add to Calendar
+            </button>
           </div>
         ))}
       </div>

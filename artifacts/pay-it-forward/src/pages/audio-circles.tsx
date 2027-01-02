@@ -3,7 +3,7 @@ import { reportClientSideEffectFailure } from "@/lib/client-error-reporting";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useLocation, useSearch } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
-import { Radio, Users, Mic, Video, ArrowLeft, Search, WifiOff, Crown, X, Share2, Bell, BellOff, CalendarClock, Pencil, Play } from "lucide-react";
+import { Radio, Users, Mic, Video, ArrowLeft, Search, WifiOff, Crown, X, Share2, Bell, BellOff, CalendarClock, CalendarPlus, Pencil, Play } from "lucide-react";
 import { useAppContext } from "@/lib/AppContext";
 import { authHeaders } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ import { useCachedList } from "@/hooks/useCachedList";
 import { acquireCircleDevice } from "@/lib/circleMediaReadiness";
 import { SPIRALS_PATHS } from "@/lib/spirals";
 import { SpiralMark } from "@/components/SpiralMark";
-import { UpcomingSpiralsSection } from "@/components/ScheduledSpirals";
+import { UpcomingSpiralsSection, downloadSpiralCalendarInvite } from "@/components/ScheduledSpirals";
 
 interface LiveSessionSummary {
   id: number;
@@ -1323,6 +1323,14 @@ export default function AudioCirclesScreen() {
                       onClick={() => setEditingScheduled(session)}
                     >
                       <Pencil className="w-3.5 h-3.5 mr-1.5" /> Edit
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="flex-1"
+                      onClick={() => void downloadSpiralCalendarInvite(session.id)}
+                    >
+                      <CalendarPlus className="w-3.5 h-3.5 mr-1.5" /> Add to Calendar
                     </Button>
                     {confirmCancelId === session.id ? (
                       <>
