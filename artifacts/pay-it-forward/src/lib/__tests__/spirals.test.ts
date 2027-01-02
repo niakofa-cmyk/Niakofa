@@ -5,6 +5,8 @@ import {
   SPIRALS_PATHS,
   filterActiveNeighborhoodSpirals,
   isSpiralRoute,
+  legacySpiralDiscoveryRedirect,
+  legacySpiralRoomRedirect,
   orderSpiralsForLocation,
   promoteLocalSpiral,
 } from "../spirals";
@@ -19,6 +21,26 @@ test("legacy Circle paths remain recognized for existing links", () => {
   assert.equal(CIRCLE_ROUTE_ALIASES.room, "/audio-circle/:id");
   assert.equal(isSpiralRoute("/audio-circles"), true);
   assert.equal(isSpiralRoute("/audio-circle/42"), true);
+});
+
+test("legacy Circle URLs redirect to the canonical Spiral URLs (§11 item 2.9iii)", () => {
+  assert.equal(legacySpiralDiscoveryRedirect(), "/audio-spirals");
+  assert.equal(legacySpiralDiscoveryRedirect(""), "/audio-spirals");
+  assert.equal(legacySpiralRoomRedirect(42), "/audio-spiral/42");
+  assert.equal(legacySpiralRoomRedirect("42"), "/audio-spiral/42");
+});
+
+test("legacy redirects preserve the query string (with or without '?')", () => {
+  assert.equal(
+    legacySpiralDiscoveryRedirect("hubId=7&city=Fort+Worth"),
+    "/audio-spirals?hubId=7&city=Fort+Worth",
+  );
+  assert.equal(
+    legacySpiralDiscoveryRedirect("?hubId=7"),
+    "/audio-spirals?hubId=7",
+  );
+  assert.equal(legacySpiralRoomRedirect(9, "?from=share"), "/audio-spiral/9?from=share");
+  assert.equal(legacySpiralDiscoveryRedirect("?"), "/audio-spirals");
 });
 
 test("unrelated paths are not treated as Spirals routes", () => {

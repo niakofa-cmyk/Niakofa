@@ -54,6 +54,30 @@ export const SPIRAL_ROUTE_ALIASES = {
   room: ["/audio-spiral/:id", CIRCLE_ROUTE_ALIASES.room],
 } as const;
 
+function withSearch(path: string, search?: string): string {
+  if (!search) return path;
+  const query = search.startsWith("?") ? search.slice(1) : search;
+  return query ? `${path}?${query}` : path;
+}
+
+/**
+ * §11 item (2.9)(iii): the legacy Circle URLs redirect to the canonical
+ * Spiral URLs instead of rendering in place under the old address, so an
+ * old bookmark lands on (and updates to) the canonical path — matching
+ * the /community/circles redirect. The query string is preserved so
+ * deep-link context (hubId, city, neighborhood) survives the hop.
+ */
+export function legacySpiralDiscoveryRedirect(search?: string): string {
+  return withSearch(SPIRALS_PATHS.discovery, search);
+}
+
+export function legacySpiralRoomRedirect(
+  sessionId: string | number,
+  search?: string,
+): string {
+  return withSearch(SPIRALS_PATHS.room(sessionId), search);
+}
+
 export function isSpiralRoute(pathname: string): boolean {
   return (
     pathname === SPIRALS_PATHS.discovery ||
