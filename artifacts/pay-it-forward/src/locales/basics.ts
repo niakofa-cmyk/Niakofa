@@ -182,6 +182,8 @@ const existingBasicsEs: Record<string, string> = {
   "Helper Settings": "Ajustes de ayudante",
   "Bio, languages, vehicle, skills, radius & availability": "Biografía, idiomas, vehículo, habilidades, radio y disponibilidad",
   "Payout Setup": "Configurar pagos",
+  "Payouts are not active on Niakofa right now.": "Los pagos no están activos en Niakofa en este momento.",
+  "Neighbors help as volunteers and are never paid for helping. If a help has documented costs — like groceries or gas — the Pay It Forward Fund can cover them. There is no payout account to set up.": "Los vecinos ayudan como voluntarios y nunca reciben pago por ayudar. Si una ayuda tiene costos documentados — como comestibles o gasolina — el Fondo Pay It Forward puede cubrirlos. No hay ninguna cuenta de pagos que configurar.",
   "Connect Stripe to receive payments": "Conecta Stripe para recibir pagos",
   "Back to settings list": "Volver a la lista de ajustes",
   "Back to profile": "Volver al perfil",
