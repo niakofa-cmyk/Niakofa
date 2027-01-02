@@ -2223,7 +2223,12 @@ router.get("/audio-circles/nearby", requireAuth, requireApproved, generalApiLimi
 });
 
 
-// GET /audio-circles/community-stats — user's circle reputation, achievements, milestones.
+// GET /audio-circles/community-stats — user's factual Spiral activity
+// counts only. The rewards machinery that used to live here (a computed
+// trust score, reputation levels, achievements, and milestones) is
+// RETIRED (§11 item 2.9vi, owner decision 2027-01-01): under the free
+// mutual-aid model anything help earns reads as payment, so the stats
+// endpoint reports plain counts and nothing else.
 router.get("/audio-circles/community-stats", requireAuth, generalApiLimiter, async (req, res) => {
   const userId = req.authenticatedUserId!;
 
@@ -2264,77 +2269,12 @@ router.get("/audio-circles/community-stats", requireAuth, generalApiLimiter, asy
       totalSpeakingMinutes += Math.max(0, (end - start) / 60000);
     }
 
-    // Compute trust score (0-100): based on hosting + speaking + engagement
-    const trustScore = Math.min(100, Math.round(
-      totalHosted * 5 +
-      Math.floor(totalSpeakingMinutes) * 0.5 +
-      messagesSent.length * 0.3 +
-      20 // base score
-    ));
-
-    // Determine reputation level
-    let reputationLevel = "Newcomer";
-    if (trustScore >= 80) reputationLevel = "Circle Veteran";
-    else if (trustScore >= 60) reputationLevel = "Community Leader";
-    else if (trustScore >= 40) reputationLevel = "Active Member";
-    else if (trustScore >= 20) reputationLevel = "Regular";
-
-    // Generate achievements based on activity
-    const achievements: Array<{ id: string; title: string; description: string; icon: string; earned_at: string }> = [];
-    if (totalHosted >= 1) {
-      achievements.push({
-        id: "first-host", title: "First Circle", description: "Hosted your first Circle",
-        icon: "🎙️", earned_at: new Date().toISOString(),
-      });
-    }
-    if (totalHosted >= 10) {
-      achievements.push({
-        id: "serial-host", title: "Serial Host", description: "Hosted 10 Circles",
-        icon: "🏆", earned_at: new Date().toISOString(),
-      });
-    }
-    if (totalSpeakingMinutes >= 60) {
-      achievements.push({
-        id: "hour-speaker", title: "Hour of Fame", description: "Spoke for 60+ minutes",
-        icon: "⏱️", earned_at: new Date().toISOString(),
-      });
-    }
-    if (messagesSent.length >= 50) {
-      achievements.push({
-        id: "chatterbox", title: "Chatterbox", description: "Sent 50+ messages",
-        icon: "💬", earned_at: new Date().toISOString(),
-      });
-    }
-
-    // Generate milestones (progress toward next achievement)
-    const milestones: Array<{ id: string; title: string; description: string; progress: number; target: number; unit: string }> = [
-      {
-        id: "host-milestone", title: "Circle Master",
-        description: "Host 25 Circles",
-        progress: totalHosted, target: 25, unit: "circles",
-      },
-      {
-        id: "speaking-milestone", title: "Voice of the Community",
-        description: "Speak for 500 minutes total",
-        progress: Math.floor(totalSpeakingMinutes), target: 500, unit: "min",
-      },
-      {
-        id: "engagement-milestone", title: "Community Pillar",
-        description: "Send 200 messages in Circles",
-        progress: messagesSent.length, target: 200, unit: "messages",
-      },
-    ];
-
     return res.json({
       stats: {
-        trust_score: trustScore,
-        reputation_level: reputationLevel,
         total_circles_hosted: totalHosted,
         total_speaking_time_minutes: Math.floor(totalSpeakingMinutes),
         total_reactions_given: messagesSent.length,
         total_reactions_received: 0, // would need reaction tracking table
-        achievements,
-        milestones,
       },
     });
   } catch (err) {
