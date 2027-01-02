@@ -1,15 +1,19 @@
 /**
  * Public shape for GET /pool/stats (unauthenticated transparency view).
  *
- * Adopted 2026-12-30: the endpoint stays public for TOTALS (balance,
- * contributed / fronted / repaid totals, counts, weekly helper totals),
- * but pool health / solvency is shown publicly only as a coarse band.
- * The exact solvency figures — required_reserve, spendable,
- * pool_health_pct, coverage_helper_hours, runway_days — are behind
- * sign-in: they tell an unauthenticated reader exactly how close the
- * pool is to being unable to cover guaranteed minimums, and
- * reserve_policy combined with the public hourly rate would let anyone
- * recompute required_reserve exactly, so it is member-only too.
+ * Adopted 2026-12-30, tightened 2027-01-02 (owner-approved hardening
+ * queue): the public audience gets NO exact pool figures at all — not
+ * the balance or contributed / fronted / repaid totals, not the
+ * solvency figures (required_reserve, spendable, pool_health_pct,
+ * coverage_helper_hours, runway_days), and not the rate figures
+ * (guaranteed_minimum, minimum_hourly_rate) that would let anyone
+ * recompute the reserve. Exact figures tell an unauthenticated reader
+ * exactly how much money the fund holds and how close it is to being
+ * unable to cover costs. What stays public is the coarse health band
+ * (pool_status / pool_health_band: healthy / low / critical) plus
+ * non-monetary counts (helpers and sponsors who participated, pending
+ * item count) — transparency about whether the fund is healthy,
+ * without a live readout of its money.
  * Signed-in approved members keep the full shape (the Home pool card,
  * Pool runway card, and admin views read these fields).
  */
@@ -30,7 +34,7 @@ export interface PoolStatsViewerRow {
  * requireApproved / requireAdmin enforce. Anything else (no token,
  * pending / denied, suspended, banned, deletion-pending, revoked token,
  * missing row) falls back to the public banded shape, never an error:
- * the totals view must stay available to anonymous visitors.
+ * the banded view must stay available to anonymous visitors.
  */
 export function canViewExactPoolStats(
   user: PoolStatsViewerRow | null | undefined,
@@ -47,6 +51,25 @@ export function canViewExactPoolStats(
 }
 
 const EXACT_ONLY_KEYS = [
+  // Exact money: balances, totals, fees, flows, and amounts owed.
+  "balance",
+  "total_contributed",
+  "net_contributed",
+  "stripe_fees",
+  "climate_contributions",
+  "total_fronted",
+  "total_repaid",
+  "total_minimums",
+  "pending_minimums_total",
+  "inflow_30d",
+  "outflow_30d",
+  "outstanding_pif_total",
+  "helpers_earned_7d",
+  // Rate figures: combined with any reserve hint they recompute the
+  // exact reserve, and on their own they price the fund's coverage.
+  "guaranteed_minimum",
+  "minimum_hourly_rate",
+  // Exact solvency figures.
   "required_reserve",
   "spendable",
   "pool_health_pct",
@@ -56,11 +79,12 @@ const EXACT_ONLY_KEYS = [
 ] as const;
 
 /**
- * Strip the exact solvency figures from a full pool-stats payload for
- * the public audience. pool_status already IS the coarse health band
- * (healthy / low / critical, derived from pool_health_pct thresholds);
- * it is mirrored as pool_health_band so clients can render the band
- * without ever seeing the percentage it came from.
+ * Strip every exact figure from a full pool-stats payload for the
+ * public audience, leaving the health band and non-monetary counts.
+ * pool_status already IS the coarse health band (healthy / low /
+ * critical, derived from pool_health_pct thresholds); it is mirrored
+ * as pool_health_band so clients can render the band without ever
+ * seeing the percentage it came from.
  */
 export function serializePoolStatsPublic<T extends Record<string, unknown>>(
   stats: T,
