@@ -12,6 +12,7 @@ import { useCachedList } from "@/hooks/useCachedList";
 import { acquireCircleDevice } from "@/lib/circleMediaReadiness";
 import { SPIRALS_PATHS } from "@/lib/spirals";
 import { SpiralMark } from "@/components/SpiralMark";
+import { UpcomingSpiralsSection } from "@/components/ScheduledSpirals";
 
 interface LiveSessionSummary {
   id: number;
@@ -1099,6 +1100,12 @@ export default function AudioCirclesScreen() {
                 );
               })
             )}
+            {followedCircles.length > 0 && (
+              <UpcomingSpiralsSection
+                heading="Upcoming in Spirals you follow"
+                circleIds={followedCircles.map((c) => c.id)}
+              />
+            )}
           </div>
         )}
 
@@ -1202,6 +1209,9 @@ export default function AudioCirclesScreen() {
             </div>
           </div>
         )}
+
+        {/* Upcoming scheduled Spirals — discovery with RSVP (slice iii) */}
+        <UpcomingSpiralsSection />
 
         {orderedCircles && orderedCircles.length > 0 && (
           <div className="space-y-1.5">
