@@ -177,8 +177,10 @@ export default function GovSponsorApplyPage() {
           <p className="text-sm font-bold text-foreground">What is a Community Sponsor?</p>
           <p className="text-xs text-muted-foreground leading-relaxed">
             County health departments, housing authorities, local businesses, faith communities, and
-            individual patrons can sponsor the Niakofa Community Pool — a fund that fronts payment to
-            helpers so vulnerable residents never have to wait for help due to payment timing.
+            individual patrons can sponsor the Pay It Forward Fund — Niakofa's community cost fund.
+            Sponsors underwrite the documented costs of helping (groceries, gas, supplies) for a
+            category or a community, so a neighbor's costs never block the help. Helpers are
+            volunteers and are never paid: sponsor money never pays an individual for a job.
             Sponsors are recognized publicly only with their permission, and only after their
             funding has settled.
           </p>
