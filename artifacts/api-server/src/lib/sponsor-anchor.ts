@@ -11,8 +11,11 @@
 // Stripe settlement is available, mirroring the usable-receipt rule the
 // allocation gate already enforces).
 //
-// The threshold is the fundraising package's anchor floor: anchor
-// sponsors give $250–$500, so $250 is the minimum that earns the status.
+// The default threshold is the fundraising package's anchor floor:
+// anchor sponsors give $250–$500, so $250 is the minimum that earns the
+// status. The bar is configurable from the admin panel's Configure area
+// (lib/anchor-threshold reads system_settings); callers pass the
+// configured value in, and this constant is the fallback default.
 
 export const ANCHOR_THRESHOLD_CENTS = 25_000; // $250.00
 
@@ -74,14 +77,15 @@ export interface SponsorAnchorStatus {
 export function computeSponsorAnchorStatus(
   approvalStatus: string,
   receipts: readonly SponsorReceiptForAnchor[],
+  thresholdCents: number = ANCHOR_THRESHOLD_CENTS,
 ): SponsorAnchorStatus {
   const settled = sponsorSettledVerifiedNetCents(receipts);
-  const isAnchor = approvalStatus === "approved" && settled >= ANCHOR_THRESHOLD_CENTS;
+  const isAnchor = approvalStatus === "approved" && settled >= thresholdCents;
   return {
     anchor_status: isAnchor ? "anchor" : "sponsor",
     is_anchor: isAnchor,
     settled_verified_cents: settled,
-    anchor_threshold_cents: ANCHOR_THRESHOLD_CENTS,
+    anchor_threshold_cents: thresholdCents,
   };
 }
 
@@ -89,12 +93,17 @@ export function computeSponsorAnchorStatus(
 export function computeSponsorAnchorStatuses(
   sponsors: readonly { id: number; approval_status: string }[],
   receiptsBySponsor: ReadonlyMap<number, readonly SponsorReceiptForAnchor[]>,
+  thresholdCents: number = ANCHOR_THRESHOLD_CENTS,
 ): Map<number, SponsorAnchorStatus> {
   const out = new Map<number, SponsorAnchorStatus>();
   for (const sponsor of sponsors) {
     out.set(
       sponsor.id,
-      computeSponsorAnchorStatus(sponsor.approval_status, receiptsBySponsor.get(sponsor.id) ?? []),
+      computeSponsorAnchorStatus(
+        sponsor.approval_status,
+        receiptsBySponsor.get(sponsor.id) ?? [],
+        thresholdCents,
+      ),
     );
   }
   return out;

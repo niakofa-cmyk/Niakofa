@@ -129,7 +129,7 @@ describe("sponsor anchor status (11d)", () => {
   it("funding report summary carries the computed anchor fields", async () => {
     const src = await fs.readFile(fundingPath, "utf8");
     expect(src).toContain('from "../lib/sponsor-anchor"');
-    expect(src).toContain('computeSponsorAnchorStatus("approved", receiptRows)');
+    expect(src).toContain('computeSponsorAnchorStatus("approved", receiptRows, await getAnchorThresholdCents())');
     expect(src).toContain("anchor_status: anchor.anchor_status");
     expect(src).toContain("settled_verified_amount: dollars(anchor.settled_verified_cents)");
   });

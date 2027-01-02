@@ -32,6 +32,7 @@ import {
   type SponsorAnchorStatus,
   type SponsorReceiptForAnchor,
 } from "../lib/sponsor-anchor";
+import { getAnchorThresholdCents } from "../lib/anchor-threshold";
 
 /**
  * Anchor status (item 11d) for a batch of sponsors: computed on read from
@@ -66,7 +67,7 @@ async function anchorStatusesForSponsors(
     list.push(row);
     bySponsor.set(row.government_sponsor_id, list);
   }
-  return computeSponsorAnchorStatuses(sponsors, bySponsor);
+  return computeSponsorAnchorStatuses(sponsors, bySponsor, await getAnchorThresholdCents());
 }
 
 function withAnchor<T extends { id: number; approval_status: string }>(
