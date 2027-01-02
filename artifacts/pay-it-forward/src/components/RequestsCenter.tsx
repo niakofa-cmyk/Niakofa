@@ -5,6 +5,7 @@ import { useAppContext } from "@/lib/AppContext";
 import { authHeaders } from "@/lib/auth";
 import { getRequestNavigationPath } from "@/lib/request-navigation";
 import { RequestLifecycleTimeline } from "@/components/RequestLifecycleTimeline";
+import { AccountLabelBadges, type AccountLabelsData } from "@/components/AccountLabels";
 
 type RequestStatus = "open" | "claimed" | "en_route" | "arrived" | "completed" | "cancelled" | string;
 
@@ -19,6 +20,8 @@ type HelpRequest = {
   helper_id: number | null;
   requester_name?: string | null;
   helper_name?: string | null;
+  requester_labels?: AccountLabelsData | null;
+  helper_labels?: AccountLabelsData | null;
   created_at?: string | null;
 };
 
@@ -260,7 +263,9 @@ export default function RequestsCenter({ embedded = false }: RequestsCenterProps
                         {labelStatus(row.status)}
                       </span>
                       {row.requester_name && <span className="text-muted-foreground">Requester: {row.requester_name}</span>}
+                      {row.requester_name && <AccountLabelBadges labels={row.requester_labels} />}
                       {row.helper_name && <span className="text-muted-foreground">Helper: {row.helper_name}</span>}
+                      {row.helper_name && <AccountLabelBadges labels={row.helper_labels} />}
                     </div>
                     <RequestLifecycleTimeline status={row.status} compact className="mt-3" />
                   </div>

@@ -42,6 +42,12 @@ jest.unstable_mockModule("@workspace/db", () => {
     returning: jest.fn(),
     transaction: jest.fn(),
     groupBy: jest.fn().mockReturnValue([]),
+    innerJoin: jest.fn().mockReturnThis(),
+    // Make the mock thenable so chains ending on .where() can be awaited
+    // (lib/account-labels batch reads end on .where()).
+    then: jest.fn().mockImplementation((resolve: unknown, reject: unknown) =>
+      Promise.resolve([]).then(resolve as never, reject as never)
+    ),
     catch: jest.fn().mockResolvedValue([null]),
   };
 
@@ -64,7 +70,16 @@ jest.unstable_mockModule("@workspace/db", () => {
     disputesTable: { id: "id", request_id: "request_id", status: "status" },
     directMessageBlocksTable: { blocker_id: "blocker_id", blocked_id: "blocked_id" },
     hubCommunityLeadersTable: { id: "id", user_id: "user_id", hub_id: "hub_id", approved: "approved", approved_at: "approved_at" },
-    usersTable: { id: "id", name: "name", email: "email", help_count: "help_count", trust_score: "trust_score", goodwill_score: "goodwill_score", benevolence_wallet: "benevolence_wallet", helper_mode_active: "helper_mode_active", lat: "lat", lng: "lng", community_id: "community_id", token_version: "token_version" },
+    ACCOUNT_KINDS: ["member", "business", "charity", "church"],
+    ACCOUNT_ROLES: ["helper", "steward", "sponsor", "vendor"],
+    GRANTABLE_ACCOUNT_ROLES: ["steward", "vendor"],
+    VERIFICATION_STATES: ["unverified", "pending", "verified"],
+    userRolesTable: { id: "id", user_id: "user_id", role: "role", scope_community_id: "scope_community_id", revoked_at: "revoked_at" },
+    userVerificationsTable: { id: "id", user_id: "user_id", subject: "subject", state: "state" },
+    governmentSponsorsTable: { id: "id", approval_status: "approval_status", submitted_by_user_id: "submitted_by_user_id" },
+    governmentSponsorMembersTable: { id: "id", government_sponsor_id: "government_sponsor_id", user_id: "user_id", status: "status" },
+    governmentBudgetReceiptsTable: { government_sponsor_id: "government_sponsor_id", status: "status", settlement_status: "settlement_status", net_amount_cents: "net_amount_cents", amount_refunded_cents: "amount_refunded_cents", net_refunded_cents: "net_refunded_cents", refund_net_verified: "refund_net_verified", net_disputed_cents: "net_disputed_cents", dispute_net_verified: "dispute_net_verified" },
+    usersTable: { id: "id", name: "name", email: "email", help_count: "help_count", trust_score: "trust_score", goodwill_score: "goodwill_score", benevolence_wallet: "benevolence_wallet", helper_mode_active: "helper_mode_active", lat: "lat", lng: "lng", community_id: "community_id", token_version: "token_version", account_kind: "account_kind", is_admin: "is_admin", is_helper: "is_helper" },
     userSettingsTable: { id: "id", user_id: "user_id", max_travel_miles: "max_travel_miles" },
     transactionsTable: { id: "id" },
     stripeAccountsTable: { id: "id", user_id: "user_id", payouts_enabled: "payouts_enabled", stripe_account_id: "stripe_account_id" },

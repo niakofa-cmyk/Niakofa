@@ -1,5 +1,6 @@
 import { ArrowUpRight, CheckCircle2, HeartHandshake, Navigation2 } from "lucide-react";
 import type { MouseEvent } from "react";
+import { AccountLabelBadges } from "@/components/AccountLabels";
 import type { RequestInteractionSummary } from "./RequestInteractionTypes";
 
 function statusCopy(status: string): string {
@@ -23,6 +24,7 @@ export function ActiveHelpCard({
 }) {
   const isRequester = request.requester_id === currentUserId;
   const person = isRequester ? request.helper_name ?? "Your helper" : request.requester_name ?? "Your neighbor";
+  const personLabels = isRequester ? request.helper_labels : request.requester_labels;
   const avatar = isRequester ? request.helper_avatar : request.requester_avatar;
   const isComplete = request.status === "completed";
 
@@ -50,6 +52,7 @@ export function ActiveHelpCard({
         <p className="truncate text-[11px] text-muted-foreground">
           {statusCopy(request.status)} · {person}
         </p>
+        <AccountLabelBadges labels={personLabels} className="mt-1 flex flex-wrap gap-1" />
       </div>
       <button
         type="button"

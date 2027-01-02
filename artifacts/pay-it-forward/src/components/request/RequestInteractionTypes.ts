@@ -1,3 +1,5 @@
+import type { AccountLabelsData } from "@/components/AccountLabels";
+
 export type RequestInteractionSummary = {
   id: number;
   title: string;
@@ -6,6 +8,8 @@ export type RequestInteractionSummary = {
   helper_id?: number | null;
   requester_name?: string | null;
   helper_name?: string | null;
+  requester_labels?: AccountLabelsData | null;
+  helper_labels?: AccountLabelsData | null;
   requester_avatar?: string | null;
   helper_avatar?: string | null;
   category?: string | null;

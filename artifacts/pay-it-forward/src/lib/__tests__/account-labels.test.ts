@@ -61,3 +61,59 @@ describe("account labels display (spec 2027-01-02 slice A)", () => {
     expect(profile).toContain("<AccountLabelBadges labels=");
   });
 });
+
+// Slice C: in-context badges — wherever a requester or helper acts on a
+// request surface, their role badges / earned markers render from the
+// labels the request reads now carry, through the same shared component.
+const requestsCenter = readFileSync(
+  new URL("../../components/RequestsCenter.tsx", import.meta.url),
+  "utf8",
+);
+const requestDetail = readFileSync(
+  new URL("../../pages/request-detail.tsx", import.meta.url),
+  "utf8",
+);
+const requestActive = readFileSync(
+  new URL("../../pages/request-active.tsx", import.meta.url),
+  "utf8",
+);
+const helperContextCard = readFileSync(
+  new URL("../../components/request/HelperContextCard.tsx", import.meta.url),
+  "utf8",
+);
+const activeHelpCard = readFileSync(
+  new URL("../../components/request/ActiveHelpCard.tsx", import.meta.url),
+  "utf8",
+);
+const interactionTypes = readFileSync(
+  new URL("../../components/request/RequestInteractionTypes.ts", import.meta.url),
+  "utf8",
+);
+
+describe("account labels in context (spec 2027-01-02 slice C)", () => {
+  it("badges requester and helper on request center cards", () => {
+    expect(requestsCenter).toContain("requester_labels?: AccountLabelsData | null");
+    expect(requestsCenter).toContain("helper_labels?: AccountLabelsData | null");
+    expect(requestsCenter).toContain("<AccountLabelBadges labels={row.requester_labels} />");
+    expect(requestsCenter).toContain("<AccountLabelBadges labels={row.helper_labels} />");
+  });
+
+  it("badges the helper and the requester on the request detail page", () => {
+    expect(requestDetail).toContain("helper_labels?: AccountLabelsData | null");
+    expect(requestDetail).toContain("requester_labels?: AccountLabelsData | null");
+    expect(requestDetail).toContain("<AccountLabelBadges labels=");
+  });
+
+  it("badges the helper on the active-request tracking card", () => {
+    expect(requestActive).toContain("helper_labels?: AccountLabelsData | null");
+    expect(requestActive).toContain("<AccountLabelBadges labels=");
+  });
+
+  it("badges the counterparty on the helper context and active help cards", () => {
+    expect(interactionTypes).toContain("requester_labels?: AccountLabelsData | null");
+    expect(interactionTypes).toContain("helper_labels?: AccountLabelsData | null");
+    expect(helperContextCard).toContain("<AccountLabelBadges labels={request.requester_labels}");
+    expect(activeHelpCard).toContain("isRequester ? request.helper_labels : request.requester_labels");
+    expect(activeHelpCard).toContain("<AccountLabelBadges labels={personLabels}");
+  });
+});

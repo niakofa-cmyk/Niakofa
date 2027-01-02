@@ -14,6 +14,7 @@ import { ReportModal } from "@/components/ReportModal";
 import { PaymentPrompt } from "@/components/request/PaymentPrompt";
 import { newOperationKey } from "@/lib/retryableMutation";
 import { RequestLifecycleTimeline } from "@/components/RequestLifecycleTimeline";
+import { AccountLabelBadges, type AccountLabelsData } from "@/components/AccountLabels";
 import { useTranslation } from "react-i18next";
 import { k, useBasics } from "@/lib/basics";
 
@@ -230,6 +231,7 @@ export default function RequestDetailScreen() {
                   {request.helper_name[0]}
                 </div>
                 <span className="font-black text-sm">{request.helper_name}</span>
+                <AccountLabelBadges labels={(request as typeof request & { helper_labels?: AccountLabelsData | null }).helper_labels} />
               </div>
             </div>
           )}
@@ -247,6 +249,7 @@ export default function RequestDetailScreen() {
             <div className="flex-1 min-w-0">
               <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">{tx(k("Posted by"))}</div>
               <div className="font-black text-sm">{request.requester_name}</div>
+              <AccountLabelBadges labels={(request as typeof request & { requester_labels?: AccountLabelsData | null }).requester_labels} className="mt-1 flex flex-wrap gap-1" />
             </div>
           </div>
         )}

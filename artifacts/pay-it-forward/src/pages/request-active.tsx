@@ -16,6 +16,7 @@ import { ChevronLeft, Star, Navigation2, Clock, AlertTriangle, Share2, CheckCirc
 import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
 import { NavigationOverlay } from "@/components/NavigationOverlay";
+import { AccountLabelBadges, type AccountLabelsData } from "@/components/AccountLabels";
 import { InAppChat } from "@/components/InAppChat";
 import { RatingModal } from "@/components/RatingModal";
 import { SafetyPanel } from "@/components/SafetyPanel";
@@ -986,6 +987,7 @@ export default function ActiveRequestScreen() {
                 <span className="text-muted-foreground font-normal"> · arriving in ~{routeData.eta_text}</span>
               ) : null}
             </p>
+            <AccountLabelBadges labels={(request as typeof request & { helper_labels?: AccountLabelsData | null }).helper_labels} className="mt-1 flex flex-wrap gap-1" />
             {routeData?.distance_text && (
               <p className="text-xs text-muted-foreground mt-0.5">{routeData.distance_text} away</p>
             )}
