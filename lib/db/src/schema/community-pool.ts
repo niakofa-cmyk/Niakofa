@@ -18,6 +18,9 @@ import { sql } from "drizzle-orm";
  *   helper_front         — pool fronted a helper's pay-it-forward amount at completion
  *   pledge_repayment     — requester repaid a fronted pledge; money returns to the pool
  *   guaranteed_minimum   — pool paid the per-task minimum "thank you" to a helper
+ *   benevolence_conversion — a retired benevolence-wallet balance converted
+ *                            into the pool (§11 item 4 disposition, 2027-01-01;
+ *                            operation_key benevolence-to-pool:<userId>)
  *   adjustment           — admin correction (audited via notes)
  */
 export const communityPoolLedgerTable = pgTable("community_pool_ledger", {
