@@ -23,7 +23,7 @@ import { db, chatMessagesTable, requestsTable, usersTable, directConversationMem
 import { moderatePostText, moderationStorage } from "./post-moderation";
 import { recordContentModerationEvent } from "./content-moderation-audit";
 import { and, eq, inArray, or } from "drizzle-orm";
-import { ADMIN_ONLY_BROADCAST_WS_EVENT_TYPES, APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES, APPROVED_ONLY_WS_EVENT_TYPES, hubBroadcastPostId, isApprovedWsActor, isHubCrisisBroadcast, presenceBroadcastSubjectIds, requestBroadcastParticipantIds } from "./ws-actor-standing";
+import { ADMIN_ONLY_BROADCAST_WS_EVENT_TYPES, ALL_AUTHENTICATED_BROADCAST_WS_EVENT_TYPES, APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES, APPROVED_ONLY_WS_EVENT_TYPES, hubBroadcastPostId, isApprovedWsActor, isHubCrisisBroadcast, presenceBroadcastSubjectIds, requestBroadcastParticipantIds } from "./ws-actor-standing";
 import { isActiveApprovedAdmin } from "./admin-standing";
 import { buildWsOriginAllowlist, isWsOriginAllowed } from "./ws-origin";
 import { sanitizeRealtimeBroadcastPayload, sanitizeTargetedRealtimePayload } from "./helper-tracking";
@@ -623,7 +623,13 @@ function dispatchBroadcast(
       for (const adminId of adminIds) {
         userSockets.get(adminId)?.forEach((sock) => audienceSockets!.add(sock));
       }
-    } else if (APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES.has(event.type) || isHubCrisisBroadcast(event.type, event.payload)) {
+    } else if (APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES.has(event.type) || isHubCrisisBroadcast(event.type, event.payload) || !ALL_AUTHENTICATED_BROADCAST_WS_EVENT_TYPES.has(event.type)) {
+      // DEFAULT-DENY: a broadcast type reaches every authenticated
+      // socket (pending/denied included) only when it is explicitly
+      // allowlisted in ALL_AUTHENTICATED_BROADCAST_WS_EVENT_TYPES.
+      // Anything else — classified approved-only, a hub crisis variant,
+      // or a type nobody classified yet — is audience-filtered to
+      // approved actors here, fail-closed.
       const approvedIds = await approvedWsActorIds([...userSockets.keys()]);
       // A request's own participants keep realtime updates for their
       // request even if their standing changed after joining it.
