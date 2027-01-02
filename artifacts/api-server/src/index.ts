@@ -31,6 +31,7 @@ import { startGriotTranscriptionWorker } from "./workers/griot-transcription-wor
 import { startNiaPushQueueWorker } from "./workers/nia-push-queue-worker";
 import { startPoolMinimumsWorker } from "./workers/pool-minimums-worker";
 import { startDailyKindnessWorker } from "./workers/daily-kindness-worker";
+import { startSpiralScheduledNotificationsWorker } from "./workers/spiral-scheduled-notifications-worker";
 import { startMediaProcessWorker } from "./workers/media-process-worker";
 import { isMediaPlatformV21Enabled } from "./lib/media-platform";
 import { getStorageReadiness } from "./lib/storageReadiness";
@@ -161,6 +162,7 @@ server.listen(port, async () => {
   registerWorker("pool-stripe-reconciliation", "Pool Stripe Reconciliation", false);
   registerWorker("net30-invoices",      "NET30 Invoice Reminders",false);
   registerWorker("daily-kindness",      "Daily Kindness Engine",  false);
+  registerWorker("spiral-scheduled-notifications", "Spiral Scheduled Notifications", false);
   registerWorker("community-story-cleanup", "Community Story Cleanup", false);
   registerWorker("exchange-maintenance", "Exchange Maintenance", false);
   registerWorker("account-purge", "Scheduled Account Purge", false);
@@ -244,6 +246,9 @@ server.listen(port, async () => {
   startNet30InvoiceReminderWorker(); workerStarted("net30-invoices", "NET30 Invoice Reminders", false);
   // Daily Kindness Engine — morning push to active helpers with nearby open requests
   startDailyKindnessWorker(); workerStarted("daily-kindness", "Daily Kindness Engine", false);
+  // Spirals scheduling notifications (§11 item 2.10iv): host reminders +
+  // went-live delivery for scheduled sessions
+  startSpiralScheduledNotificationsWorker(); workerStarted("spiral-scheduled-notifications", "Spiral Scheduled Notifications", false);
   // Stripe Balance Transactions move from pending to available after the
   // webhook; keep the financial event and linked History projection current.
   startPoolSettlementStatusWorker(); workerStarted("pool-settlement", "Pool Settlement Status", false);
