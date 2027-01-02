@@ -21,6 +21,8 @@ import { createMessageNotification } from "../lib/message-notifications";
 import { CreateReportBody } from "../lib/report-validation";
 import {
   SOS_ACK_ESCALATION_MINUTES,
+  SOS_STEWARD_CLOSE_STATUSES,
+  canCloseSos,
   canSeeSosReporterEmail,
   compareSosQueueRows,
   getSosQueueAccess,
@@ -586,6 +588,97 @@ router.post("/reports/sos/:id/claim", requireAuth, adminLimiter, async (req, res
     return res.status(409).json({ error: "This SOS is already resolved.", status: existing.status });
   }
   return res.status(409).json({ error: "This SOS is already claimed by another steward.", assigned_to: existing.assigned_to });
+});
+
+const SosCloseBody = z.object({
+  status: z.enum(SOS_STEWARD_CLOSE_STATUSES),
+  // reviewed_by is derived from the authenticated user token — not client-supplied
+  admin_notes: z.string().max(2000).optional(),
+});
+
+// ── POST /reports/sos/:id/close — close an SOS you own ────────────────────
+// Slice 1(b)-ii: closing an SOS no longer requires the admin-only
+// review endpoint. The steward who CLAIMED an SOS (assignee =
+// response ownership) closes it with resolved_dismissed or
+// resolved_warned; resolved_banned stays admin-only under the
+// enforcement ladder. Admins may close any SOS here too (parity with
+// the review endpoint). Pool scoping matches claim: an out-of-pool
+// SOS reads as not-found for a steward. The close is a
+// compare-and-set on (open status AND caller is the assignee), so a
+// steward can never close another steward's claim or a resolved SOS.
+router.post("/reports/sos/:id/close", requireAuth, adminLimiter, async (req, res) => {
+  const access = await getSosQueueAccess(req.authenticatedUserId!);
+  if (!access.isAdmin && !access.isSteward) {
+    return res.status(403).json({ error: "Steward or admin access required" });
+  }
+  const id = parseInt(String(req.params.id));
+  if (isNaN(id)) return res.status(400).json({ error: "Invalid id" });
+  const parsed = SosCloseBody.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    return res.status(400).json({ error: "Invalid body", details: parsed.error.issues });
+  }
+  const callerId = req.authenticatedUserId!;
+  const now = new Date();
+
+  // Pool check (same rule as claim): a steward may close only their
+  // own pools' SOS. Out-of-scope reads as not-found.
+  if (!access.isAdmin) {
+    const [target] = await db
+      .select({
+        type: reportsTable.type,
+        requester_community_id: requesterUsersTable.community_id,
+        reporter_community_id: usersTable.community_id,
+      })
+      .from(reportsTable)
+      .leftJoin(requestsTable, eq(reportsTable.reported_request_id, requestsTable.id))
+      .leftJoin(usersTable, eq(reportsTable.reporter_id, usersTable.id))
+      .leftJoin(requesterUsersTable, eq(requesterUsersTable.id, requestsTable.requester_id))
+      .where(eq(reportsTable.id, id))
+      .limit(1);
+    if (!target || target.type !== "sos") return res.status(404).json({ error: "SOS report not found" });
+    if (!isSosInStewardPools(resolveSosPoolId(target), access.stewardPoolIds)) {
+      return res.status(404).json({ error: "SOS report not found" });
+    }
+  }
+
+  const [closed] = await db
+    .update(reportsTable)
+    .set({
+      status: parsed.data.status,
+      ...(parsed.data.admin_notes !== undefined ? { admin_notes: parsed.data.admin_notes } : {}),
+      reviewed_by: callerId,
+      reviewed_at: now,
+      updated_at: now,
+    })
+    .where(and(
+      eq(reportsTable.id, id),
+      eq(reportsTable.type, "sos"),
+      inArray(reportsTable.status, ["pending", "under_review"] as const),
+      // Admins close any open SOS; a steward closes only their own claim.
+      access.isAdmin ? undefined : eq(reportsTable.assigned_to, callerId),
+    ))
+    .returning();
+  if (closed) return res.json(closed);
+
+  const [existing] = await db.select({
+    id: reportsTable.id,
+    type: reportsTable.type,
+    status: reportsTable.status,
+    assigned_to: reportsTable.assigned_to,
+  }).from(reportsTable).where(eq(reportsTable.id, id)).limit(1);
+  if (!existing || existing.type !== "sos") return res.status(404).json({ error: "SOS report not found" });
+  if (existing.status !== "pending" && existing.status !== "under_review") {
+    return res.status(409).json({ error: "This SOS is already resolved.", status: existing.status });
+  }
+  if (!canCloseSos({ isAdmin: access.isAdmin, assigned_to: existing.assigned_to, viewerId: callerId })) {
+    return res.status(409).json({
+      error: existing.assigned_to == null
+        ? "Claim this SOS before closing it — the steward who owns the response closes it."
+        : "This SOS is claimed by another steward, who owns closing it.",
+      assigned_to: existing.assigned_to,
+    });
+  }
+  return res.status(409).json({ error: "This SOS could not be closed.", status: existing.status });
 });
 
 // ── GET /reports/:id — admin: get a single report ─────────────────────────

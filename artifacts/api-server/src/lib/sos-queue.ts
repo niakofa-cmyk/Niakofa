@@ -101,6 +101,35 @@ export function canSeeSosReporterEmail(input: {
   return input.isAdmin || (input.assigned_to != null && input.assigned_to === input.viewerId);
 }
 
+/**
+ * Resolutions a STEWARD may close their own claimed SOS with.
+ * resolved_banned is deliberately absent: under the enforcement
+ * ladder (owner-approved 2027-01-02 09:12 CT) suspension/removal are
+ * ADMIN human decisions — a steward closes with a dismissal or a
+ * warning, and anything needing a ban escalates to admin review.
+ */
+export const SOS_STEWARD_CLOSE_STATUSES = ["resolved_dismissed", "resolved_warned"] as const;
+export type SosStewardCloseStatus = (typeof SOS_STEWARD_CLOSE_STATUSES)[number];
+
+export function isStewardCloseStatus(status: string): status is SosStewardCloseStatus {
+  return (SOS_STEWARD_CLOSE_STATUSES as readonly string[]).includes(status);
+}
+
+/**
+ * Who may close an SOS: an admin (any SOS, parity with the admin
+ * review endpoint), or the steward who CLAIMED it — assignee =
+ * response ownership, so the steward who owns the response is the
+ * one who closes it. A steward may not close an unclaimed SOS or
+ * another steward's claim; those read as conflicts, not successes.
+ */
+export function canCloseSos(input: {
+  isAdmin: boolean;
+  assigned_to: number | null;
+  viewerId: number;
+}): boolean {
+  return input.isAdmin || (input.assigned_to != null && input.assigned_to === input.viewerId);
+}
+
 export interface SosQueueAccess {
   isAdmin: boolean;
   isSteward: boolean;
