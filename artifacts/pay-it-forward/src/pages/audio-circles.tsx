@@ -3,7 +3,7 @@ import { reportClientSideEffectFailure } from "@/lib/client-error-reporting";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useLocation, useSearch } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
-import { Radio, Users, Mic, Video, ArrowLeft, Search, WifiOff, Crown, X, Share2, Bell, BellOff } from "lucide-react";
+import { Radio, Users, Mic, Video, ArrowLeft, Search, WifiOff, Crown, X, Share2, Bell, BellOff, CalendarClock, Pencil } from "lucide-react";
 import { useAppContext } from "@/lib/AppContext";
 import { authHeaders } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
@@ -84,6 +84,54 @@ interface NearbyCircle {
   live_session: LiveSessionSummary | null;
 }
 
+// ── Scheduled sessions (§11 item 2.10 slice ii: host UI) ────────────────────
+// A scheduled session is created from the Host a Spiral flow ("Schedule for
+// later") and managed by its host from the discovery page below. Start times
+// are stored UTC by the API; the UI collects and renders local time. RSVP is
+// a notification signup only — counts are never shown as a score here.
+interface ScheduledSession {
+  id: number;
+  circle_id: number;
+  host_id: number | null;
+  host_name: string;
+  circle_name: string | null;
+  title: string;
+  description: string | null;
+  topic: string | null;
+  video_enabled: boolean;
+  max_speakers: number;
+  recording_allowed: boolean;
+  scheduled_start_at: string;
+  status: string;
+  viewer_rsvp: boolean;
+  is_host: boolean;
+}
+
+interface SchedulePayload {
+  title: string;
+  description?: string;
+  topic?: string;
+  video_enabled: boolean;
+  max_speakers: number;
+  recording_allowed: boolean;
+  scheduled_start_at: string;
+}
+
+function toLocalInputValue(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function formatScheduledWhen(iso: string): string {
+  return new Date(iso).toLocaleString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 const SESSION_KEY = "niakofa_circles_city";
 
 // ── Pre-join host modal ──────────────────────────────────────────────────────
@@ -93,11 +141,15 @@ interface HostModalProps {
   circle: CircleSummary;
   onClose: () => void;
   onStart: (circle: CircleSummary, videoEnabled: boolean, title: string, description: string, topic: string, maxSpeakers: number, recordingAllowed: boolean) => void;
+  onSchedule: (circle: CircleSummary, payload: SchedulePayload) => void;
   starting: boolean;
+  scheduling: boolean;
   base: string;
 }
 
-function HostCircleModal({ circle, onClose, onStart, starting }: HostModalProps) {
+function HostCircleModal({ circle, onClose, onStart, onSchedule, starting, scheduling }: HostModalProps) {
+  const [when, setWhen] = useState<"now" | "later">("now");
+  const [startAtLocal, setStartAtLocal] = useState(() => toLocalInputValue(new Date(Date.now() + 24 * 60 * 60 * 1000)));
   const [format, setFormat] = useState<"audio" | "video">("audio");
   const [title, setTitle] = useState(() =>
     circle.neighborhood_name ? `${circle.neighborhood_name} Spiral` : `${circle.city_display} Spiral`
@@ -115,7 +167,9 @@ function HostCircleModal({ circle, onClose, onStart, starting }: HostModalProps)
   const checkedRef = useRef(false);
 
   useEffect(() => {
-    if (checkedRef.current) return;
+    // Device checks only matter when starting now — scheduling for later
+    // must not prompt for microphone access.
+    if (when !== "now" || checkedRef.current) return;
     checkedRef.current = true;
     (async () => {
       const result = await acquireCircleDevice("microphone");
@@ -127,7 +181,7 @@ function HostCircleModal({ circle, onClose, onStart, starting }: HostModalProps)
         setMicError(result.message);
       }
     })();
-  }, []);
+  }, [when]);
 
   useEffect(() => {
     if (format !== "video") {
@@ -150,6 +204,9 @@ function HostCircleModal({ circle, onClose, onStart, starting }: HostModalProps)
   const circleName = circle.neighborhood_name ? `${circle.neighborhood_name} Spiral` : `${circle.city_display} Spiral`;
 
   const canStart = hostReady && title.trim().length > 0 && micReady === true && (format !== "video" ? true : camReady === true) && maxSpeakers > 0;
+  const scheduledStartMs = startAtLocal ? new Date(startAtLocal).getTime() : NaN;
+  const canSchedule = hostReady && title.trim().length > 0 && maxSpeakers > 0
+    && Number.isFinite(scheduledStartMs) && scheduledStartMs > Date.now();
 
   return (
     <motion.div
@@ -175,6 +232,32 @@ function HostCircleModal({ circle, onClose, onStart, starting }: HostModalProps)
           </div>
           <button onClick={onClose} className="p-1.5 rounded-full hover:bg-muted -mt-1 -mr-1">
             <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Start now / Schedule for later */}
+        <div className="grid grid-cols-2 gap-2" role="group" aria-label="When should this Spiral happen?">
+          <button
+            onClick={() => setWhen("now")}
+            aria-pressed={when === "now"}
+            className={`px-3 py-2.5 rounded-xl text-xs font-black border transition-all ${
+              when === "now"
+                ? "border-primary bg-primary/15 text-primary"
+                : "border-border text-muted-foreground hover:border-primary/30"
+            }`}
+          >
+            Start now
+          </button>
+          <button
+            onClick={() => setWhen("later")}
+            aria-pressed={when === "later"}
+            className={`px-3 py-2.5 rounded-xl text-xs font-black border transition-all flex items-center justify-center gap-1.5 ${
+              when === "later"
+                ? "border-primary bg-primary/15 text-primary"
+                : "border-border text-muted-foreground hover:border-primary/30"
+            }`}
+          >
+            <CalendarClock className="w-3.5 h-3.5" /> Schedule for later
           </button>
         </div>
 
@@ -258,7 +341,31 @@ function HostCircleModal({ circle, onClose, onStart, starting }: HostModalProps)
           </div>
         </div>
 
+        {/* Start time (schedule for later) */}
+        {when === "later" && (
+          <div className="space-y-2">
+            <div className="text-xs font-black uppercase tracking-wider text-muted-foreground">Starts at</div>
+            <input
+              type="datetime-local"
+              value={startAtLocal}
+              min={toLocalInputValue(new Date())}
+              onChange={e => setStartAtLocal(e.target.value)}
+              style={{ fontSize: "16px" }}
+              className="w-full px-3 py-2.5 bg-background border border-border rounded-xl text-sm focus:outline-none focus:border-primary"
+            />
+            <div className="text-[10px] text-muted-foreground">
+              Shown to neighbors in their own local time. People who follow this Spiral can ask to be notified when it starts.
+            </div>
+            {Number.isFinite(scheduledStartMs) && scheduledStartMs <= Date.now() && (
+              <div className="text-[11px] text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2">
+                Pick a start time in the future — or switch to Start now.
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Device checks */}
+        {when === "now" && (
         <div className="space-y-2">
           <div className="text-xs font-black uppercase tracking-wider text-muted-foreground">Device Check</div>
           <div className="space-y-1.5">
@@ -288,8 +395,9 @@ function HostCircleModal({ circle, onClose, onStart, starting }: HostModalProps)
             </div>
           )}
         </div>
+        )}
 
-        {/* Start button */}
+        {/* Start / schedule button */}
         <div className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-[11px] text-muted-foreground">
           Choose a neighborhood or city-wide Spiral to host. No GPS or Map Locator check is required.
         </div>
@@ -305,12 +413,195 @@ function HostCircleModal({ circle, onClose, onStart, starting }: HostModalProps)
             Recording is off unless you explicitly enable it. Everyone in the Spiral must acknowledge before recording can begin.
           </span>
         </label>
+        {when === "now" ? (
+          <Button
+            className="w-full"
+            disabled={starting || !canStart}
+            onClick={() => onStart(circle, format === "video", title.trim(), description.trim(), topic.trim(), maxSpeakers, recordingAllowed)}
+          >
+            {starting ? "Starting…" : `Start ${format === "audio" ? "Audio" : "Video"} Spiral`}
+          </Button>
+        ) : (
+          <Button
+            className="w-full"
+            disabled={scheduling || !canSchedule}
+            onClick={() => onSchedule(circle, {
+              title: title.trim(),
+              description: description.trim() || undefined,
+              topic: topic.trim() || undefined,
+              video_enabled: format === "video",
+              max_speakers: maxSpeakers,
+              recording_allowed: recordingAllowed,
+              scheduled_start_at: new Date(startAtLocal).toISOString(),
+            })}
+          >
+            {scheduling ? "Scheduling…" : "Schedule Spiral"}
+          </Button>
+        )}
+      </motion.div>
+    </motion.div>
+  );
+}
+
+// ── Edit a scheduled session (host only, while upcoming) ────────────────────
+interface EditScheduledModalProps {
+  session: ScheduledSession;
+  onClose: () => void;
+  onSave: (session: ScheduledSession, payload: SchedulePayload) => void;
+  saving: boolean;
+}
+
+function EditScheduledModal({ session, onClose, onSave, saving }: EditScheduledModalProps) {
+  const [title, setTitle] = useState(session.title);
+  const [description, setDescription] = useState(session.description ?? "");
+  const [topic, setTopic] = useState(session.topic ?? "");
+  const [format, setFormat] = useState<"audio" | "video">(session.video_enabled ? "video" : "audio");
+  const [maxSpeakers, setMaxSpeakers] = useState<number>(session.max_speakers);
+  const [recordingAllowed, setRecordingAllowed] = useState(session.recording_allowed);
+  const [startAtLocal, setStartAtLocal] = useState(() => toLocalInputValue(new Date(session.scheduled_start_at)));
+
+  const startMs = startAtLocal ? new Date(startAtLocal).getTime() : NaN;
+  const canSave = title.trim().length > 0 && maxSpeakers > 0
+    && Number.isFinite(startMs) && startMs > Date.now();
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-4"
+      onClick={onClose}
+    >
+      <motion.div
+        initial={{ y: 32, scale: 0.97 }}
+        animate={{ y: 0, scale: 1 }}
+        exit={{ y: 32, scale: 0.97 }}
+        transition={{ type: "spring", bounce: 0.2 }}
+        className="bg-card border border-border rounded-2xl p-6 w-full max-w-sm space-y-5 max-h-[90vh] overflow-y-auto"
+        onClick={e => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between">
+          <div>
+            <div className="font-black text-base">Edit scheduled Spiral</div>
+            <div className="text-xs text-muted-foreground mt-0.5">{session.circle_name ?? "Spiral"}</div>
+          </div>
+          <button onClick={onClose} className="p-1.5 rounded-full hover:bg-muted -mt-1 -mr-1" aria-label="Close">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="space-y-2">
+          <div className="text-xs font-black uppercase tracking-wider text-muted-foreground">Spiral Title</div>
+          <input
+            value={title}
+            onChange={e => setTitle(e.target.value.slice(0, 140))}
+            style={{ fontSize: "16px" }}
+            className="w-full px-3 py-2.5 bg-background border border-border rounded-xl text-sm focus:outline-none focus:border-primary"
+          />
+        </div>
+
+        <div className="space-y-2">
+          <div className="text-xs font-black uppercase tracking-wider text-muted-foreground">Description (optional)</div>
+          <textarea
+            value={description}
+            onChange={e => setDescription(e.target.value.slice(0, 500))}
+            rows={2}
+            className="w-full px-3 py-2.5 bg-background border border-border rounded-xl text-sm focus:outline-none focus:border-primary resize-none"
+          />
+        </div>
+
+        <div className="space-y-2">
+          <div className="text-xs font-black uppercase tracking-wider text-muted-foreground">Topic / Category (optional)</div>
+          <input
+            value={topic}
+            onChange={e => setTopic(e.target.value.slice(0, 100))}
+            style={{ fontSize: "16px" }}
+            className="w-full px-3 py-2.5 bg-background border border-border rounded-xl text-sm focus:outline-none focus:border-primary"
+          />
+        </div>
+
+        <div className="space-y-2">
+          <div className="text-xs font-black uppercase tracking-wider text-muted-foreground">Starts at</div>
+          <input
+            type="datetime-local"
+            value={startAtLocal}
+            min={toLocalInputValue(new Date())}
+            onChange={e => setStartAtLocal(e.target.value)}
+            style={{ fontSize: "16px" }}
+            className="w-full px-3 py-2.5 bg-background border border-border rounded-xl text-sm focus:outline-none focus:border-primary"
+          />
+          {Number.isFinite(startMs) && startMs <= Date.now() && (
+            <div className="text-[11px] text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2">
+              Pick a start time in the future.
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-2">
+          <div className="text-xs font-black uppercase tracking-wider text-muted-foreground">Speaker Limit</div>
+          <div className="flex gap-1.5 flex-wrap">
+            {SPEAKER_LIMIT_OPTIONS.map(n => (
+              <button
+                key={n}
+                onClick={() => setMaxSpeakers(n)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-black border transition-all ${
+                  maxSpeakers === n
+                    ? "border-primary bg-primary/15 text-primary"
+                    : "border-border text-muted-foreground hover:border-primary/30"
+                }`}
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <div className="text-xs font-black uppercase tracking-wider text-muted-foreground">Format</div>
+          <div className="grid grid-cols-2 gap-2">
+            {(["audio", "video"] as const).map(f => (
+              <button
+                key={f}
+                onClick={() => setFormat(f)}
+                className={`px-3 py-2.5 rounded-xl text-xs font-black border transition-all ${
+                  format === f
+                    ? "border-primary bg-primary/15 text-primary"
+                    : "border-border text-muted-foreground hover:border-primary/30"
+                }`}
+              >
+                {f === "audio" ? "Audio Spiral" : "Video Spiral"}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <label className="flex items-start gap-3 rounded-lg border border-border px-3 py-2.5 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={recordingAllowed}
+            onChange={(event) => setRecordingAllowed(event.target.checked)}
+            className="mt-0.5 accent-primary"
+          />
+          <span className="text-xs text-muted-foreground">
+            <span className="block font-semibold text-foreground">Allow recording for this session</span>
+            Recording is off unless you explicitly enable it. Everyone in the Spiral must acknowledge before recording can begin.
+          </span>
+        </label>
+
         <Button
           className="w-full"
-          disabled={starting || !canStart}
-          onClick={() => onStart(circle, format === "video", title.trim(), description.trim(), topic.trim(), maxSpeakers, recordingAllowed)}
+          disabled={saving || !canSave}
+          onClick={() => onSave(session, {
+            title: title.trim(),
+            description: description.trim() || undefined,
+            topic: topic.trim() || undefined,
+            video_enabled: format === "video",
+            max_speakers: maxSpeakers,
+            recording_allowed: recordingAllowed,
+            scheduled_start_at: new Date(startAtLocal).toISOString(),
+          })}
         >
-          {starting ? "Starting…" : `Start ${format === "audio" ? "Audio" : "Video"} Spiral`}
+          {saving ? "Saving…" : "Save changes"}
         </Button>
       </motion.div>
     </motion.div>
@@ -336,7 +627,13 @@ export default function AudioCirclesScreen() {
   });
   const [cityInput, setCityInput] = useState(city);
   const [startingId, setStartingId] = useState<number | null>(null);
+  const [schedulingId, setSchedulingId] = useState<number | null>(null);
   const [hostModal, setHostModal] = useState<CircleSummary | null>(null);
+  const [myScheduled, setMyScheduled] = useState<ScheduledSession[]>([]);
+  const [editingScheduled, setEditingScheduled] = useState<ScheduledSession | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [confirmCancelId, setConfirmCancelId] = useState<number | null>(null);
+  const [cancellingId, setCancellingId] = useState<number | null>(null);
   const [recordingsByCircle, setRecordingsByCircle] = useState<Map<number, Recording[]>>(new Map());
   const [recordingsOpen, setRecordingsOpen] = useState<Set<number>>(new Set());
   const [followingSet, setFollowingSet] = useState<Set<number>>(new Set());
@@ -438,6 +735,91 @@ export default function AudioCirclesScreen() {
       toast({ title: "Couldn't start the Spiral", description: "Check your connection and try again.", variant: "destructive" });
     } finally {
       setStartingId(null);
+    }
+  };
+
+  const loadMyScheduled = useCallback(async () => {
+    try {
+      const res = await fetch(`${base}/api/audio-circles/scheduled-sessions`, { headers: authHeaders() });
+      if (!res.ok) return;
+      const data = await res.json();
+      const all = (data.scheduled_sessions ?? []) as ScheduledSession[];
+      setMyScheduled(all.filter(s => s.is_host));
+    } catch (err) {
+      reportClientSideEffectFailure("pages.audio-circles.my-scheduled")(err);
+    }
+  }, [base]);
+
+  useEffect(() => { void loadMyScheduled(); }, [loadMyScheduled]);
+
+  const scheduleSession = async (circle: CircleSummary, payload: SchedulePayload) => {
+    setSchedulingId(circle.id);
+    try {
+      const res = await fetch(`${base}/api/audio-circles/${circle.id}/schedule`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...authHeaders() },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast({ title: "Couldn't schedule the Spiral", description: data.error ?? "Try again in a moment.", variant: "destructive" });
+        return;
+      }
+      setHostModal(null);
+      toast({
+        title: "Spiral scheduled",
+        description: `${payload.title} · ${formatScheduledWhen(payload.scheduled_start_at)}`,
+      });
+      await loadMyScheduled();
+    } catch {
+      toast({ title: "Couldn't schedule the Spiral", description: "Check your connection and try again.", variant: "destructive" });
+    } finally {
+      setSchedulingId(null);
+    }
+  };
+
+  const saveScheduledEdit = async (session: ScheduledSession, payload: SchedulePayload) => {
+    setSavingEdit(true);
+    try {
+      const res = await fetch(`${base}/api/audio-circle-scheduled-sessions/${session.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", ...authHeaders() },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast({ title: "Couldn't save changes", description: data.error ?? "Try again in a moment.", variant: "destructive" });
+        return;
+      }
+      setEditingScheduled(null);
+      toast({ title: "Scheduled Spiral updated" });
+      await loadMyScheduled();
+    } catch {
+      toast({ title: "Couldn't save changes", description: "Check your connection and try again.", variant: "destructive" });
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const cancelScheduled = async (session: ScheduledSession) => {
+    setCancellingId(session.id);
+    try {
+      const res = await fetch(`${base}/api/audio-circle-scheduled-sessions/${session.id}/cancel`, {
+        method: "POST",
+        headers: { ...authHeaders() },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast({ title: "Couldn't cancel the Spiral", description: data.error ?? "Try again in a moment.", variant: "destructive" });
+        return;
+      }
+      setConfirmCancelId(null);
+      setMyScheduled(prev => prev.filter(s => s.id !== session.id));
+      toast({ title: "Scheduled Spiral cancelled", description: session.title });
+    } catch {
+      toast({ title: "Couldn't cancel the Spiral", description: "Check your connection and try again.", variant: "destructive" });
+    } finally {
+      setCancellingId(null);
     }
   };
 
@@ -741,6 +1123,86 @@ export default function AudioCirclesScreen() {
           <Button type="submit" size="icon" variant="outline"><Search className="w-4 h-4" /></Button>
         </form>
 
+        {/* My scheduled Spirals — host management (edit / cancel) */}
+        {myScheduled.length > 0 && (
+          <div className="space-y-2">
+            <div className="flex items-center gap-1.5">
+              <CalendarClock className="w-3.5 h-3.5 text-primary" />
+              <div className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                My Scheduled Spirals · {myScheduled.length}
+              </div>
+            </div>
+            <div className="space-y-2">
+              {myScheduled.map(session => (
+                <div key={session.id} className="bg-card border border-border rounded-2xl p-4 space-y-2">
+                  <div className="flex items-start gap-3">
+                    <div className="flex-1 min-w-0">
+                      <div className="font-black text-sm truncate">{session.title}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {session.circle_name ?? "Spiral"} · {formatScheduledWhen(session.scheduled_start_at)}
+                      </div>
+                      {session.topic && (
+                        <div className="mt-1.5">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border">
+                            {session.topic}
+                          </span>
+                        </div>
+                      )}
+                      {session.description && (
+                        <div className="mt-1.5 text-[11px] text-muted-foreground/70 line-clamp-2 leading-relaxed">
+                          {session.description}
+                        </div>
+                      )}
+                    </div>
+                    {session.video_enabled && (
+                      <span className="flex items-center gap-1 text-[11px] text-primary shrink-0"><Video className="w-3 h-3" /> Video</span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="flex-1"
+                      onClick={() => setEditingScheduled(session)}
+                    >
+                      <Pencil className="w-3.5 h-3.5 mr-1.5" /> Edit
+                    </Button>
+                    {confirmCancelId === session.id ? (
+                      <>
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          className="flex-1"
+                          disabled={cancellingId === session.id}
+                          onClick={() => void cancelScheduled(session)}
+                        >
+                          {cancellingId === session.id ? "Cancelling…" : "Confirm cancel"}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setConfirmCancelId(null)}
+                        >
+                          Keep it
+                        </Button>
+                      </>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="flex-1"
+                        onClick={() => setConfirmCancelId(session.id)}
+                      >
+                        Cancel session
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {orderedCircles && orderedCircles.length > 0 && (
           <div className="space-y-1.5">
             <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -948,8 +1410,18 @@ export default function AudioCirclesScreen() {
             circle={hostModal}
             onClose={() => setHostModal(null)}
             onStart={startRoom}
+            onSchedule={scheduleSession}
             starting={startingId === hostModal.id}
+            scheduling={schedulingId === hostModal.id}
             base={base}
+          />
+        )}
+        {editingScheduled && (
+          <EditScheduledModal
+            session={editingScheduled}
+            onClose={() => setEditingScheduled(null)}
+            onSave={saveScheduledEdit}
+            saving={savingEdit}
           />
         )}
       </AnimatePresence>
