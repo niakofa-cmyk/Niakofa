@@ -2,8 +2,11 @@ import { promises as fs } from "node:fs";
 import { describe, expect, it } from "@jest/globals";
 import {
   SOS_ACK_ESCALATION_MINUTES,
+  canSeeSosReporterEmail,
   compareSosQueueRows,
+  isSosInStewardPools,
   isSosOverdue,
+  resolveSosPoolId,
   sosEscalationDueAt,
   sosQueueRank,
   type SosQueueOrderInput,
@@ -67,6 +70,48 @@ describe("sos escalation threshold", () => {
     expect(isSosOverdue(row({ status: "under_review", assigned_to: 1, created_at: created }), later)).toBe(true);
     expect(isSosOverdue(row({ status: "resolved_dismissed", created_at: created }), later)).toBe(false);
     expect(isSosOverdue(row({ created_at: created }), new Date("2027-01-02T10:05:00Z"))).toBe(false);
+  });
+});
+
+describe("sos pool scoping + email withholding (1(b)-i-fix)", () => {
+  it("resolves the pool through the requester's community, falling back to the reporter's", () => {
+    expect(resolveSosPoolId({ requester_community_id: 3, reporter_community_id: 9 })).toBe(3);
+    expect(resolveSosPoolId({ requester_community_id: null, reporter_community_id: 9 })).toBe(9);
+    expect(resolveSosPoolId({ requester_community_id: null, reporter_community_id: null })).toBeNull();
+  });
+
+  it("a steward sees only their own pools; an unresolvable pool is admin-only", () => {
+    expect(isSosInStewardPools(3, [3, 5])).toBe(true);
+    expect(isSosInStewardPools(4, [3, 5])).toBe(false);
+    expect(isSosInStewardPools(null, [3, 5])).toBe(false);
+    expect(isSosInStewardPools(3, [])).toBe(false);
+  });
+
+  it("reporter email is withheld until the viewer claims the item; admins exempt", () => {
+    expect(canSeeSosReporterEmail({ isAdmin: false, assigned_to: null, viewerId: 7 })).toBe(false);
+    expect(canSeeSosReporterEmail({ isAdmin: false, assigned_to: 8, viewerId: 7 })).toBe(false);
+    expect(canSeeSosReporterEmail({ isAdmin: false, assigned_to: 7, viewerId: 7 })).toBe(true);
+    expect(canSeeSosReporterEmail({ isAdmin: true, assigned_to: null, viewerId: 1 })).toBe(true);
+  });
+
+  it("access carries the steward's pool list, and both queue + claim enforce it", async () => {
+    const lib = await fs.readFile(new URL("../lib/sos-queue.ts", import.meta.url), "utf8");
+    expect(lib).toContain("stewardPoolIds");
+    expect(lib).toContain("scope_community_id: userRolesTable.scope_community_id");
+    const routes = await fs.readFile(new URL("../routes/reports.ts", import.meta.url), "utf8");
+    const queue = routes.slice(
+      routes.indexOf('router.get("/reports/sos"'),
+      routes.indexOf('router.post("/reports/sos/:id/claim"'),
+    );
+    expect(queue).toContain("inArray(requesterUsersTable.community_id, access.stewardPoolIds)");
+    expect(queue).toContain("inArray(usersTable.community_id, access.stewardPoolIds)");
+    expect(queue).toContain("canSeeSosReporterEmail");
+    expect(queue).toContain("reporter_email:");
+    const claim = routes.slice(
+      routes.indexOf('router.post("/reports/sos/:id/claim"'),
+      routes.indexOf('router.get("/reports/:id"'),
+    );
+    expect(claim).toContain("isSosInStewardPools(resolveSosPoolId(target), access.stewardPoolIds)");
   });
 });
 

@@ -69,19 +69,61 @@ export function isSosOverdue(row: SosQueueOrderInput, now: Date): boolean {
 }
 
 /**
- * Queue access: admins, plus members holding an active (unrevoked)
- * steward grant with a pool scope — the same grant shape
- * lib/account-labels requires before it will call anyone a steward.
+ * The pool an SOS belongs to (steward visibility ruling, primary
+ * 2027-01-02 10:20 CT): a request SOS resolves through the reported
+ * request's community — the requester's community, since requests
+ * carry no community of their own. A panic-button SOS has no request;
+ * it resolves through the reporter's own community. Null when neither
+ * resolves: visible to admins only (fail-closed, never global).
  */
-export async function getSosQueueAccess(userId: number): Promise<{ isAdmin: boolean; isSteward: boolean }> {
+export function resolveSosPoolId(input: {
+  requester_community_id: number | null;
+  reporter_community_id: number | null;
+}): number | null {
+  return input.requester_community_id ?? input.reporter_community_id ?? null;
+}
+
+/** A steward sees an SOS only when its pool is one of their grant pools. */
+export function isSosInStewardPools(poolId: number | null, stewardPoolIds: readonly number[]): boolean {
+  return poolId != null && stewardPoolIds.includes(poolId);
+}
+
+/**
+ * Reporter email is withheld until the viewer has claimed the item
+ * (contact runs in-app; email is not needed pre-claim). Admins are
+ * exempt. Reporter name/notes stay visible pre-claim for triage.
+ */
+export function canSeeSosReporterEmail(input: {
+  isAdmin: boolean;
+  assigned_to: number | null;
+  viewerId: number;
+}): boolean {
+  return input.isAdmin || (input.assigned_to != null && input.assigned_to === input.viewerId);
+}
+
+export interface SosQueueAccess {
+  isAdmin: boolean;
+  isSteward: boolean;
+  /** Pools this steward may see/claim SOS for (empty for admins/non-stewards). */
+  stewardPoolIds: number[];
+}
+
+/**
+ * Queue access: admins (global), plus members holding active
+ * (unrevoked) steward grants with a pool scope — the same grant shape
+ * lib/account-labels requires before it will call anyone a steward.
+ * Steward access is POOL-SCOPED: the returned pool list is the full
+ * extent of what the steward may see or claim.
+ */
+export async function getSosQueueAccess(userId: number): Promise<SosQueueAccess> {
   const [user] = await db
     .select({ is_admin: usersTable.is_admin })
     .from(usersTable)
     .where(eq(usersTable.id, userId))
     .limit(1);
-  if (user?.is_admin) return { isAdmin: true, isSteward: false };
-  const [grant] = await db
-    .select({ id: userRolesTable.id })
+  if (user?.is_admin) return { isAdmin: true, isSteward: false, stewardPoolIds: [] };
+  const grants = await db
+    .select({ scope_community_id: userRolesTable.scope_community_id })
     .from(userRolesTable)
     .where(
       and(
@@ -90,9 +132,11 @@ export async function getSosQueueAccess(userId: number): Promise<{ isAdmin: bool
         isNull(userRolesTable.revoked_at),
         isNotNull(userRolesTable.scope_community_id),
       ),
-    )
-    .limit(1);
-  return { isAdmin: false, isSteward: grant != null };
+    );
+  const stewardPoolIds = [
+    ...new Set(grants.map((g) => g.scope_community_id).filter((id): id is number => id != null)),
+  ];
+  return { isAdmin: false, isSteward: stewardPoolIds.length > 0, stewardPoolIds };
 }
 
 /**
