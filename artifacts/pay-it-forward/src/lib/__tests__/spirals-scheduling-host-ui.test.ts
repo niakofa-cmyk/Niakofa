@@ -5,8 +5,9 @@ import { expect } from "expect";
 // §11 item (2.10)(ii): the Host a Spiral flow gains Start now / Schedule for
 // later on top of the slice-(i) scheduling API, and the host manages their
 // upcoming scheduled sessions (edit / cancel) from the discovery page.
-// Starting a scheduled session (converting it into the live room) is the
-// slice-(v) lifecycle — no start endpoint is called from this UI yet.
+// Starting a scheduled session (converting it into the live room) landed
+// in slice (v) — the host's list now loads from my-scheduled-sessions in
+// every status; the lifecycle UI is pinned by the slice-(v) test.
 // RSVP stays a notification signup: its count is never rendered as a score.
 const page = readFileSync(
   new URL("../../pages/audio-circles.tsx", import.meta.url),
@@ -37,8 +38,7 @@ describe("spirals scheduling host UI (§11 item 2.10ii)", () => {
 
   it("the host's upcoming sessions are listed and manageable on the discovery page", () => {
     expect(page).toContain("My Scheduled Spirals");
-    expect(page).toContain("/api/audio-circles/scheduled-sessions`");
-    expect(page).toContain("s.is_host");
+    expect(page).toContain("/api/audio-circles/my-scheduled-sessions`");
     expect(page).toContain("Edit scheduled Spiral");
     expect(page).toContain("Cancel session");
     expect(page).toContain("Confirm cancel");

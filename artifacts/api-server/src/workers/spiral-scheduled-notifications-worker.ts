@@ -1,11 +1,14 @@
 /**
- * §11 item (2.10) Spirals scheduling, slice (iv) — notifications worker.
- * Sweeps every 5 minutes: host reminders for sessions starting within
- * 15 minutes, and went-live delivery for started sessions not yet
- * notified. All delivery is claimed durably in the lib, so this worker
- * is safe to run in every instance and across restarts.
+ * §11 item (2.10) Spirals scheduling, slices (iv) + (v) — notifications
+ * and lifecycle worker. Sweeps every 5 minutes: host reminders for
+ * sessions starting within 15 minutes, went-live delivery for started
+ * sessions not yet notified, and expiry for unstarted sessions past
+ * their grace window. All delivery / transitions are claimed durably
+ * in the libs, so this worker is safe to run in every instance and
+ * across restarts.
  */
 import { processSpiralScheduledNotifications } from "../lib/spiral-scheduled-notifications";
+import { processSpiralScheduledExpiries } from "../lib/spiral-scheduled-lifecycle";
 import { logger } from "../lib/logger";
 
 const FIVE_MINUTES_MS = 5 * 60 * 1000;
@@ -13,8 +16,9 @@ const FIVE_MINUTES_MS = 5 * 60 * 1000;
 async function runSweep(kind: "startup" | "scheduled"): Promise<void> {
   try {
     const { reminders, wentLive } = await processSpiralScheduledNotifications();
-    if (reminders > 0 || wentLive > 0) {
-      logger.info({ reminders, wentLive }, "spiral-scheduled-notifications: sweep delivered notifications");
+    const { expired } = await processSpiralScheduledExpiries();
+    if (reminders > 0 || wentLive > 0 || expired > 0) {
+      logger.info({ reminders, wentLive, expired }, "spiral-scheduled-notifications: sweep delivered notifications / expiries");
     }
     const { workerRan } = await import("../lib/worker-registry.js");
     workerRan("spiral-scheduled-notifications", true);

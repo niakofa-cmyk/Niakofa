@@ -96,6 +96,12 @@ jest.unstable_mockModule("@workspace/db", () => {
       user_id: "user_id", consented_at: "consented_at",
     },
     systemSettingsTable: { key: "key", value: "value" },
+    // Pulled in transitively since slice (2.10)(v): the audio-circles
+    // router imports the scheduled-notifications lib, which imports
+    // routes/push for sendPushToUser.
+    pushSubscriptionsTable: { id: "id", user_id: "user_id", endpoint: "endpoint" },
+    requestsTable: { id: "id" },
+    userSettingsTable: { id: "id", user_id: "user_id" },
     directMessageBlocksTable: { id: "id", blocker_id: "blocker_id", blocked_id: "blocked_id" },
   };
 });

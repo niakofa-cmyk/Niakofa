@@ -52,6 +52,12 @@ import { moderatePostText, moderationStorage } from "../lib/post-moderation";
 import { recordContentModerationEvent } from "../lib/content-moderation-audit";
 import { CircleStartLocationBody } from "../lib/circleLocationPolicy";
 import { requestCircleSummary } from "./nia-proxy";
+import { notifyScheduledSpiralWentLive } from "../lib/spiral-scheduled-notifications";
+import {
+  SPIRAL_SCHEDULED_START_EARLY_MS,
+  SPIRAL_SCHEDULED_EXPIRY_GRACE_MS,
+  expireSpiralScheduledSessionById,
+} from "../lib/spiral-scheduled-lifecycle";
 import {
   getNeighborhoodGeometryStatus,
   isCuratedDiscoveryNeighborhood,
@@ -596,8 +602,9 @@ router.get("/audio-circles/followed", requireAuth, generalApiLimiter, async (req
 // approved user — the same gate as hosting live. Start times arrive as ISO
 // strings and are stored UTC (timestamptz); clients render local time.
 // RSVP is a notification signup only ("notify me") — never a standing,
-// ranking, or rewards signal. Host UI, discovery sections, notifications,
-// and the start/expire lifecycle are later slices of item (2.10).
+// ranking, or rewards signal. Host UI (ii), discovery (iii),
+// notifications (iv), and the start/expire lifecycle (v) follow below
+// and in lib/spiral-scheduled-{notifications,lifecycle}.ts.
 
 const MAX_SCHEDULE_HORIZON_MS = 366 * 24 * 60 * 60 * 1000;
 
@@ -689,6 +696,26 @@ router.get("/audio-circles/scheduled-sessions", requireAuth, requireApproved, ge
   const blockedHostIds = await blockedUserIdsAgainst(hostIds, [viewerId]);
   const visible = rows.filter((r) => r.host_id == null || r.host_id === viewerId || !blockedHostIds.has(r.host_id));
   return res.json({ scheduled_sessions: await serializeScheduledSessions(visible, viewerId) });
+});
+
+// GET /audio-circles/my-scheduled-sessions — the host's own scheduled
+// sessions in EVERY status (slice v: started / expired / cancelled shown
+// honestly in My Scheduled Spirals, not silently dropped once they leave
+// "upcoming"). Registered before /audio-circles/:id for the same reason
+// as scheduled-sessions above. Recent window: the last 7 days plus
+// anything still upcoming or live.
+router.get("/audio-circles/my-scheduled-sessions", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
+  const viewerId = req.authenticatedUserId!;
+  const rows = await db
+    .select()
+    .from(audioCircleScheduledSessionsTable)
+    .where(and(
+      eq(audioCircleScheduledSessionsTable.host_id, viewerId),
+      sql`${audioCircleScheduledSessionsTable.scheduled_start_at} > now() - interval '7 days'`,
+    ))
+    .orderBy(asc(audioCircleScheduledSessionsTable.scheduled_start_at))
+    .limit(100);
+  return res.json({ scheduled_sessions: await serializeScheduledSessions(rows, viewerId) });
 });
 
 // GET /audio-circles/:id/scheduled-sessions — upcoming sessions in one space.
@@ -808,6 +835,94 @@ router.post("/audio-circle-scheduled-sessions/:id/cancel", requireAuth, requireA
   if (!updated) return res.status(500).json({ error: "Failed to cancel scheduled session" });
   const [serialized] = await serializeScheduledSessions([updated], req.authenticatedUserId!);
   return res.json({ scheduled_session: serialized });
+});
+
+// POST /audio-circle-scheduled-sessions/:id/start — host converts the
+// scheduled session into the live session in the SAME space (slice v):
+// one live audio_circle_sessions row built from the scheduled row's own
+// fields, the scheduled row flips to "started" recording it, and the
+// slice-(iv) went-live notification fires to RSVP'd users + followers.
+// Start window: from SPIRAL_SCHEDULED_START_EARLY_MS before the
+// scheduled time until the expiry grace window closes.
+router.post("/audio-circle-scheduled-sessions/:id/start", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
+  const id = parseInt(String(req.params.id ?? ""), 10);
+  if (isNaN(id)) return res.status(400).json({ error: "Invalid id" });
+  const row = await getScheduledSession(id);
+  if (!row) return res.status(404).json({ error: "Scheduled session not found" });
+  if (row.host_id !== req.authenticatedUserId) return res.status(403).json({ error: "Only the host can start this scheduled Spiral" });
+  if (row.status === "started" && row.started_session_id != null) {
+    return res.status(409).json({ error: "This scheduled Spiral has already started", session_id: row.started_session_id });
+  }
+  if (row.status === "cancelled") return res.status(409).json({ error: "This scheduled Spiral has been cancelled" });
+  if (row.status === "expired") return res.status(409).json({ error: "This scheduled Spiral has expired" });
+  if (row.status !== "scheduled") return res.status(409).json({ error: "This scheduled Spiral can no longer be started" });
+
+  const nowMs = Date.now();
+  const startMs = row.scheduled_start_at.getTime();
+  if (nowMs < startMs - SPIRAL_SCHEDULED_START_EARLY_MS) {
+    return res.status(409).json({ error: "Too early — you can start this Spiral from 15 minutes before its scheduled time" });
+  }
+  if (nowMs > startMs + SPIRAL_SCHEDULED_EXPIRY_GRACE_MS) {
+    // Make the expiry real (host notice + RSVP release) before answering.
+    await expireSpiralScheduledSessionById(id).catch((err) => logger.warn({ err, scheduled_session_id: id }, "audio-circles: start-path expiry failed"));
+    return res.status(409).json({ error: "This scheduled Spiral has expired — it was not started within an hour of its scheduled time" });
+  }
+
+  const [circle] = await db.select().from(audioCirclesTable).where(eq(audioCirclesTable.id, row.circle_id)).limit(1);
+  if (!circle) return res.status(404).json({ error: "Spiral not found" });
+
+  const existingLive = await getLiveSession(row.circle_id);
+  if (existingLive) return res.status(409).json({ error: "This circle already has a live session — join it instead", session_id: existingLive.id });
+
+  const hostId = req.authenticatedUserId!;
+  const [session] = await db
+    .insert(audioCircleSessionsTable)
+    .values({
+      circle_id: row.circle_id,
+      host_id: hostId,
+      title: row.title,
+      description: row.description,
+      topic: row.topic,
+      video_enabled: row.video_enabled,
+      max_speakers: row.max_speakers,
+      recording_allowed: row.recording_allowed,
+    })
+    .returning();
+  if (!session) return res.status(500).json({ error: "Failed to start session" });
+
+  await db.insert(audioCircleParticipantsTable).values({ session_id: session.id, user_id: hostId, role: "host" });
+  addCircleParticipant(session.id, hostId);
+
+  // Claim the scheduled -> started transition. If a concurrent start won
+  // it, remove the live session just created so no duplicate room lives.
+  const [claimed] = await db
+    .update(audioCircleScheduledSessionsTable)
+    .set({ status: "started", started_session_id: session.id, updated_at: new Date() })
+    .where(and(
+      eq(audioCircleScheduledSessionsTable.id, id),
+      eq(audioCircleScheduledSessionsTable.status, "scheduled"),
+    ))
+    .returning();
+  if (!claimed) {
+    removeCircleParticipant(session.id, hostId);
+    await db.delete(audioCircleParticipantsTable).where(eq(audioCircleParticipantsTable.session_id, session.id));
+    await db.delete(audioCircleSessionsTable).where(eq(audioCircleSessionsTable.id, session.id));
+    const current = await getScheduledSession(id);
+    return res.status(409).json({
+      error: "This scheduled Spiral has already started",
+      ...(current?.started_session_id != null ? { session_id: current.started_session_id } : {}),
+    });
+  }
+
+  const [host] = await db.select({ name: usersTable.name }).from(usersTable).where(eq(usersTable.id, hostId)).limit(1);
+  logger.info({ session_id: session.id, scheduled_session_id: id, circle_id: row.circle_id, host_id: hostId }, "audio-circles: scheduled session started");
+
+  // Went-live delivery to RSVP'd users + space followers (slice iv path;
+  // its durable claim makes this at-most-once even with the worker sweep).
+  await notifyScheduledSpiralWentLive(id).catch((err) => logger.warn({ err, scheduled_session_id: id }, "audio-circles: scheduled went-live notification failed"));
+
+  const [serialized] = await serializeScheduledSessions([claimed], hostId);
+  return res.status(201).json({ session, scheduled_session: serialized, host_name: host?.name ?? null });
 });
 
 // POST /audio-circle-scheduled-sessions/:id/rsvp — "notify me". Idempotent.
