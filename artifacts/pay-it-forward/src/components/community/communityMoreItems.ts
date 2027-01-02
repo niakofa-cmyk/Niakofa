@@ -1,5 +1,4 @@
 import {
-  Baby,
   Bell,
   BookOpen,
   BriefcaseBusiness,
@@ -31,7 +30,7 @@ export interface CommunityMoreItem {
  * The Map entry leads the list — the map is the app's root screen and
  * must be reachable from inside Community chrome (owner-directed
  * 2027-01-01; the five-tab dock does not change).
- * Hubs/Diaspora/Family/Legacy/Kids stay deferred for launch
+ * Hubs/Diaspora/Family/Legacy stay deferred for launch
  * (feature-flags.ts): hidden from this list, routes and records preserved.
  * Labels/descriptions are English source strings marked with k(...) and
  * translated at the render site via tx(...).
@@ -53,7 +52,6 @@ export function getCommunityMoreItems(): CommunityMoreItem[] {
     ...(isLaunchFeatureEnabled("diaspora") ? [{ href: "/diaspora", label: k("Diaspora"), description: k("Global cultural communities"), icon: Globe2 }] : []),
     ...(isLaunchFeatureEnabled("familyLegacy") ? [{ href: "/diaspora/family", label: k("Family"), description: k("Family spaces and memories"), icon: UsersRound }] : []),
     ...(isLaunchFeatureEnabled("familyLegacy") ? [{ href: "/diaspora/timeline", label: k("Legacy"), description: k("Preserve stories across generations"), icon: BookOpen }] : []),
-    ...(isLaunchFeatureEnabled("kids") ? [{ href: "/kids/", label: "Niakofa Kids", description: k("Stories, imagination, and family-friendly projects"), icon: Baby }] : []),
     { href: "/profile", label: k("Profile"), description: k("Your identity, activity, and settings"), icon: UserRound },
   ];
 }

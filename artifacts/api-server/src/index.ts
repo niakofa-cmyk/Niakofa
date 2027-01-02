@@ -3,7 +3,7 @@ import app from "./app";
 import { logger } from "./lib/logger";
 import { getStripeSecretKey, getStripeWebhookSecret } from "./lib/stripe-config";
 import { initWebSocketServer, stopHeartbeat } from "./lib/ws-hub";
-import { attachWarForMarsSocketProxy, rejectDeferredGameSockets } from "./lib/war-for-mars-socket-proxy";
+import { rejectDeferredGameSockets } from "./lib/war-for-mars-socket-proxy";
 import { startCashoutReconciliation, startNet30InvoiceReminderWorker, startCommunityStoryCleanupWorker, startExchangeMaintenanceWorker, startScheduledAccountPurgeWorker, startPayoutAutoReleaseWorker } from "./lib/scheduler";
 import { startPoolStripeReconciliationMonitor } from "./lib/ledger-stripe-drift";
 import {
@@ -106,9 +106,10 @@ server.keepAliveTimeout = 65_000;
 server.headersTimeout = 66_000;
 
 initWebSocketServer(server);
-const closeWarForMarsSocketProxy = isFeatureEnabled("KIDS_GAMES")
-  ? attachWarForMarsSocketProxy(server)
-  : rejectDeferredGameSockets(server);
+// Game sockets stay rejected while the game is deferred on this origin
+// (Kids extracted 2027-01-02; the socket proxy in
+// lib/war-for-mars-socket-proxy returns with that track's own decision).
+const closeWarForMarsSocketProxy = rejectDeferredGameSockets(server);
 
 server.listen(port, async () => {
   logger.info({ port }, "Server listening (HTTP + WebSocket)");

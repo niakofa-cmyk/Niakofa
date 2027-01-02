@@ -61,7 +61,7 @@ describe("community map access (§11 item 2.7)", () => {
   it("keeps the deferred surfaces flag-gated in the shared list", () => {
     expect(shared).toContain('isLaunchFeatureEnabled("diaspora")');
     expect(shared).toContain('isLaunchFeatureEnabled("familyLegacy")');
-    expect(shared).toContain('isLaunchFeatureEnabled("kids")');
+    expect(shared).not.toContain("/kids");
   });
 
   it("gives the Community shell header a persistent Map button", () => {

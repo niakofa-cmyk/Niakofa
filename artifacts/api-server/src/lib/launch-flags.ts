@@ -6,8 +6,6 @@ import { getHubLeadershipTrustBonus } from "@workspace/trust-tiers";
  */
 export type ServerFeature =
   | "DIASPORA"
-  | "KIDS"
-  | "KIDS_GAMES"
   | "FAMILY_LEGACY"
   | "FAMILY_LEGACY_UPLOADS"
   | "NIA_GENERAL"
