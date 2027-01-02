@@ -270,7 +270,7 @@ async function refreshPendingReceipts(
 
 router.post("/civic/funding/receipts/refresh", requireAuth, requireApproved, paymentLimiter, async (req, res) => {
   const sponsor = await approvedSponsorForUser(req.authenticatedUserId!);
-  if (!sponsor) return res.status(403).json({ error: "An approved government sponsor account is required." });
+  if (!sponsor) return res.status(403).json({ error: "An approved sponsor account is required." });
   const stripe = makeStripeClient();
   if (!stripe) return res.status(503).json({ error: "Stripe is not configured for this environment." });
   const result = await refreshPendingReceipts(stripe, sponsor.id);
@@ -280,7 +280,7 @@ router.post("/civic/funding/receipts/refresh", requireAuth, requireApproved, pay
 router.post("/civic/funding/budgets/:id/payment-intent", requireAuth, requireApproved, paymentLimiter, async (req, res) => {
   const userId = req.authenticatedUserId!;
   const sponsor = await approvedSponsorForUser(userId);
-  if (!sponsor) return res.status(403).json({ error: "An approved government sponsor account is required." });
+  if (!sponsor) return res.status(403).json({ error: "An approved sponsor account is required." });
   const budgetId = requirePositiveId(req.params.id);
   const cents = toCents((req.body as { amount?: unknown })?.amount);
   if (budgetId == null) return res.status(400).json({ error: "Invalid budget id." });
@@ -459,7 +459,7 @@ router.post("/civic/funding/budgets/:id/payment-intent", requireAuth, requireApp
 
 router.post("/civic/funding/receipts/:id/cancel", requireAuth, requireApproved, paymentLimiter, async (req, res) => {
   const sponsor = await approvedSponsorForUser(req.authenticatedUserId!);
-  if (!sponsor) return res.status(403).json({ error: "An approved government sponsor account is required." });
+  if (!sponsor) return res.status(403).json({ error: "An approved sponsor account is required." });
   const receiptId = requirePositiveId(req.params.id);
   if (receiptId == null) return res.status(400).json({ error: "Invalid receipt id." });
   const [receipt] = await db
@@ -506,7 +506,7 @@ router.post("/civic/funding/receipts/:id/cancel", requireAuth, requireApproved, 
 
 router.get("/civic/funding/budgets", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const sponsor = await approvedSponsorForUser(req.authenticatedUserId!);
-  if (!sponsor) return res.status(403).json({ error: "An approved government sponsor account is required." });
+  if (!sponsor) return res.status(403).json({ error: "An approved sponsor account is required." });
 
   const rows = await db
     .select({
@@ -594,7 +594,7 @@ router.get("/civic/funding/budgets", requireAuth, requireApproved, generalApiLim
 
 router.get("/civic/funding/report", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const sponsor = await approvedSponsorForUser(req.authenticatedUserId!);
-  if (!sponsor) return res.status(403).json({ error: "An approved government sponsor account is required." });
+  if (!sponsor) return res.status(403).json({ error: "An approved sponsor account is required." });
 
   const [budgets, allocations, receiptRows, transferRows] = await Promise.all([
     db
@@ -851,7 +851,7 @@ router.get("/civic/funding/report", requireAuth, requireApproved, generalApiLimi
 router.post("/civic/funding/budgets", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const userId = req.authenticatedUserId!;
   const sponsor = await approvedSponsorForUser(userId);
-  if (!sponsor) return res.status(403).json({ error: "An approved government sponsor account is required." });
+  if (!sponsor) return res.status(403).json({ error: "An approved sponsor account is required." });
 
   const body = req.body as {
     name?: unknown;
@@ -920,7 +920,7 @@ router.post("/civic/funding/budgets", requireAuth, requireApproved, generalApiLi
 
 router.patch("/civic/funding/budgets/:id/close", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const sponsor = await approvedSponsorForUser(req.authenticatedUserId!);
-  if (!sponsor) return res.status(403).json({ error: "An approved government sponsor account is required." });
+  if (!sponsor) return res.status(403).json({ error: "An approved sponsor account is required." });
   const budgetId = requirePositiveId(req.params.id);
   if (budgetId == null) return res.status(400).json({ error: "Invalid budget id." });
 
@@ -940,7 +940,7 @@ router.patch("/civic/funding/budgets/:id/close", requireAuth, requireApproved, g
 router.post("/civic/funding/allocations", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const userId = req.authenticatedUserId!;
   const sponsor = await approvedSponsorForUser(userId);
-  if (!sponsor) return res.status(403).json({ error: "An approved government sponsor account is required." });
+  if (!sponsor) return res.status(403).json({ error: "An approved sponsor account is required." });
 
   const body = req.body as { budget_id?: unknown; request_id?: unknown; amount?: unknown; notes?: unknown };
   const budgetId = requirePositiveId(body.budget_id);
@@ -948,7 +948,7 @@ router.post("/civic/funding/allocations", requireAuth, requireApproved, generalA
   const cents = toCents(body.amount);
   const notes = typeof body.notes === "string" ? body.notes.trim() : "";
   if (budgetId == null || requestId == null) return res.status(400).json({ error: "Valid budget_id and request_id are required." });
-  if (cents == null) return res.status(400).json({ error: "Allocation amount must be positive and have no more than two decimal places." });
+  if (cents == null) return res.status(400).json({ error: "Commitment amount must be positive and have no more than two decimal places." });
   if (notes.length > 1000) return res.status(400).json({ error: "Notes must be 1,000 characters or fewer." });
 
   const [target] = await db
@@ -965,7 +965,7 @@ router.post("/civic/funding/allocations", requireAuth, requireApproved, generalA
     .limit(1);
   if (!target) return res.status(404).json({ error: "Community request not found." });
   if (target.status !== "open" && target.status !== "claimed") {
-    return res.status(409).json({ error: "Only open or claimed community requests can receive a new public funding approval." });
+    return res.status(409).json({ error: "Only open or claimed community requests can receive a new cost-underwriting commitment." });
   }
 
   const [requester] = await db
@@ -1024,7 +1024,7 @@ router.post("/civic/funding/allocations", requireAuth, requireApproved, generalA
         .limit(1);
       if (!lockedRequest) return { ok: false as const, error: "Community request not found.", status: 404 as const };
       if (lockedRequest.status !== "open" && lockedRequest.status !== "claimed") {
-        return { ok: false as const, error: "Only open or claimed community requests can receive a new public funding approval.", status: 409 as const };
+        return { ok: false as const, error: "Only open or claimed community requests can receive a new cost-underwriting commitment.", status: 409 as const };
       }
       // Sponsor-a-category guard (item 11e): a category-restricted budget
       // funds only requests in that category. Category and jurisdiction are
@@ -1070,7 +1070,7 @@ router.post("/civic/funding/allocations", requireAuth, requireApproved, generalA
       if (cents > remaining) {
         return {
           ok: false as const,
-          error: `Allocation exceeds confirmed, available receipts. Remaining cash-backed amount: $${dollars(Math.max(remaining, 0))}.`,
+          error: `Commitment exceeds confirmed, available receipts. Remaining cash-backed amount: $${dollars(Math.max(remaining, 0))}.`,
           status: 409 as const,
         };
       }
@@ -1109,11 +1109,11 @@ router.post("/civic/funding/allocations", requireAuth, requireApproved, generalA
       request_id: requestId,
       amount: dollars(cents),
       approved_by: userId,
-    }, "civic funding: public budget commitment approved for community request");
+    }, "civic funding: cost-underwriting commitment recorded for community request");
     return res.status(201).json(allocation.allocation);
   } catch (err) {
     if ((err as { code?: string })?.code === "23505") {
-      return res.status(409).json({ error: "This sponsor already has a public funding approval for that request." });
+      return res.status(409).json({ error: "This sponsor already has a cost-underwriting commitment for that request." });
     }
     throw err;
   }
@@ -1129,7 +1129,7 @@ router.post("/civic/funding/allocations", requireAuth, requireApproved, generalA
 
 router.get("/civic/funding/members", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const sponsor = await approvedSponsorForUser(req.authenticatedUserId!);
-  if (!sponsor) return res.status(403).json({ error: "An approved government sponsor account is required." });
+  if (!sponsor) return res.status(403).json({ error: "An approved sponsor account is required." });
   const members = await db
     .select({
       id: governmentSponsorMembersTable.id,
@@ -1152,7 +1152,7 @@ router.get("/civic/funding/members", requireAuth, requireApproved, generalApiLim
 router.post("/civic/funding/members", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const userId = req.authenticatedUserId!;
   const sponsor = await approvedSponsorForUser(userId);
-  if (!sponsor) return res.status(403).json({ error: "An approved government sponsor account is required." });
+  if (!sponsor) return res.status(403).json({ error: "An approved sponsor account is required." });
   if (sponsor.sponsor_role !== "owner") {
     return res.status(403).json({ error: "Only the sponsor owner can invite members." });
   }
@@ -1214,7 +1214,7 @@ router.post("/civic/funding/members/accept", requireAuth, requireApproved, gener
 router.delete("/civic/funding/members/:userId", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const userId = req.authenticatedUserId!;
   const sponsor = await approvedSponsorForUser(userId);
-  if (!sponsor) return res.status(403).json({ error: "An approved government sponsor account is required." });
+  if (!sponsor) return res.status(403).json({ error: "An approved sponsor account is required." });
   if (sponsor.sponsor_role !== "owner") {
     return res.status(403).json({ error: "Only the sponsor owner can remove members." });
   }

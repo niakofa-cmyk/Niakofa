@@ -4782,7 +4782,7 @@ function OrgsTab({ authed }: { authed: boolean }) {
       });
       if (!res.ok) throw new Error("Failed");
       setGovSponsors(prev => prev.map(g => g.id === id ? { ...g, approval_status: status } : g));
-      toast({ title: `Gov sponsor ${status}` });
+      toast({ title: `Sponsor ${status}` });
     } catch { toast({ title: "Error", variant: "destructive" }); }
     finally { setProcessing(null); }
   };
@@ -4859,7 +4859,7 @@ function OrgsTab({ authed }: { authed: boolean }) {
         <div className="flex items-center justify-between mb-2">
           <div className="text-xs font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
             <Landmark className="w-3.5 h-3.5" />
-            Gov Sponsor Applications
+            Sponsor Applications
             {pendingGov.length > 0 && (
               <span className="bg-yellow-500 text-black text-[10px] font-black px-1.5 py-0.5 rounded-full">{pendingGov.length}</span>
             )}
@@ -5039,7 +5039,7 @@ function AdminCivicRequestsTab() {
       </div>
 
       <p className="text-xs text-muted-foreground leading-relaxed">
-        Community help requests posted by approved government sponsors across all counties. Each request flows through the normal claim/complete pipeline.
+        Community help requests posted by approved sponsors across all counties. Each request flows through the normal claim/complete pipeline.
       </p>
 
       {/* Status filter pills */}
@@ -5074,7 +5074,7 @@ function AdminCivicRequestsTab() {
         <div className="rounded-xl border border-border bg-card/50 p-6 text-center">
           <Globe className="w-8 h-8 mx-auto mb-2 text-muted-foreground/40" />
           <div className="text-sm font-bold text-muted-foreground">No civic requests{statusFilter !== "all" ? ` with status "${statusFilter}"` : ""}</div>
-          <div className="text-xs text-muted-foreground/60 mt-1">Approved government sponsors post needs here</div>
+          <div className="text-xs text-muted-foreground/60 mt-1">Approved sponsors post needs here</div>
         </div>
       ) : (
         <div className="space-y-2">

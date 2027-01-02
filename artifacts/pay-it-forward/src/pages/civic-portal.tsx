@@ -684,7 +684,7 @@ export default function CivicPortalPage() {
         <div>
           <h2 className="text-xl font-bold mb-2">Couldn&rsquo;t load your sponsor account</h2>
           <p className="text-sm text-muted-foreground leading-relaxed max-w-xs">
-            We couldn&rsquo;t check your government sponsor status. If you&rsquo;re already
+            We couldn&rsquo;t check your sponsor status. If you&rsquo;re already
             approved, this doesn&rsquo;t mean that changed — please try again before
             submitting a new application.
           </p>
@@ -708,12 +708,12 @@ export default function CivicPortalPage() {
         <div>
           <h2 className="text-xl font-bold mb-2">Civic Partner Portal</h2>
           <p className="text-sm text-muted-foreground leading-relaxed">
-            County agencies, housing authorities, and government-affiliated nonprofits can
-            post community needs that get dispatched directly to nearby Niakofa helpers.
+            Counties, businesses, faith communities, and neighbors can post community
+            needs for nearby Niakofa helpers and underwrite the documented costs of helping.
           </p>
         </div>
         <Button onClick={() => setLocation("/gov-sponsor/apply")}>
-          Apply as a Government Sponsor
+          Apply as a Sponsor
         </Button>
         <button
           className="min-h-11 px-3 text-xs text-muted-foreground underline underline-offset-2"
@@ -917,9 +917,9 @@ export default function CivicPortalPage() {
                       { label: "Stripe fees", value: report.summary.stripe_fee_amount, tone: "text-slate-700" },
                       { label: "Committed amount", value: report.summary.committed_amount, tone: "text-amber-800" },
                       { label: "Available to commit", value: report.summary.available_amount, tone: "text-emerald-800" },
-                      { label: "Helper transfers", value: report.summary.transfer_amount, tone: "text-cyan-900" },
-                      { label: "Bank payouts confirmed", value: report.summary.bank_paid_amount, tone: "text-violet-900" },
-                      { label: "Completed service value", value: report.summary.completed_service_value, tone: "text-cyan-900" },
+                      { label: "Legacy helper transfers", value: report.summary.transfer_amount, tone: "text-cyan-900" },
+                      { label: "Legacy bank payouts confirmed", value: report.summary.bank_paid_amount, tone: "text-violet-900" },
+                      { label: "Completed helps — costs committed", value: report.summary.completed_service_value, tone: "text-cyan-900" },
                       { label: report.summary.is_anchor ? "Anchor sponsor — settled & verified" : `Settled toward anchor (${formatMoney(report.summary.anchor_threshold_amount ?? "250.00")})`, value: report.summary.settled_verified_amount ?? "0.00", tone: "text-emerald-900" },
                     ].map(metric => (
                       <div key={metric.label} className="rounded-xl border border-border bg-background p-3.5">

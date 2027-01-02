@@ -677,7 +677,7 @@ router.post("/civic/portal/requests", requireAuth, requireApproved, generalApiLi
 
   if (!sponsor) {
     return res.status(403).json({
-      error: "You must have an approved government sponsor account to post civic requests.",
+      error: "You must have an approved sponsor account to post civic requests.",
     });
   }
 
@@ -735,7 +735,7 @@ router.get("/civic/portal/requests", requireAuth, requireApproved, async (req, r
 
   if (!sponsor) {
     return res.status(403).json({
-      error: "You must have an approved government sponsor account to view civic requests.",
+      error: "You must have an approved sponsor account to view civic requests.",
     });
   }
 
@@ -881,7 +881,7 @@ router.get("/civic/portal/open-requests", requireAuth, requireApproved, generalA
 
   if (!sponsor) {
     return res.status(403).json({
-      error: "You must have an approved government sponsor account to browse community requests.",
+      error: "You must have an approved sponsor account to browse community requests.",
     });
   }
 
@@ -1014,7 +1014,7 @@ router.post("/civic/needs", requireAuth, requireApproved, generalApiLimiter, asy
   const userId = req.authenticatedUserId!;
   const sponsor = await getApprovedSponsor(userId);
   if (!sponsor) {
-    return res.status(403).json({ error: "You must have an approved government sponsor account to post civic needs." });
+    return res.status(403).json({ error: "You must have an approved sponsor account to post civic needs." });
   }
 
   const { title, description, category, estimated_cost, due_date } = req.body as {
@@ -1546,7 +1546,7 @@ router.get("/civic/needs/mine", requireAuth, requireApproved, generalApiLimiter,
   const userId = req.authenticatedUserId!;
   const sponsor = await getApprovedSponsor(userId);
   if (!sponsor) {
-    return res.status(403).json({ error: "You must have an approved government sponsor account." });
+    return res.status(403).json({ error: "You must have an approved sponsor account." });
   }
 
   const rows = await db
