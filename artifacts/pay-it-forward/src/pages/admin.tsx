@@ -23,6 +23,7 @@ import { BackgroundCheckAdmin } from "@/components/BackgroundCheckAdmin";
 import { detectUnits } from "@/lib/locale-utils";
 import { AdminLiveBanner } from "@/components/AdminLiveBanner";
 import { AdminCancellationSettlements } from "@/components/AdminCancellationSettlements";
+import { AdminFinanceDisposition } from "@/components/AdminFinanceDisposition";
 import { wsSubscribe, type WsEventType } from "@/lib/wsClient";
 import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 
@@ -8172,6 +8173,7 @@ export default function AdminScreen() {
         {activeTab === "pledges"   && (
           <div className="space-y-4">
             <PoolBalanceBanner />
+            <AdminFinanceDisposition />
             <PledgePoolDashboard />
             <div className="text-xs font-black uppercase tracking-wider text-muted-foreground px-1 mt-4">Resolve Outstanding Pledges</div>
             <PledgeWriteOffCard />
