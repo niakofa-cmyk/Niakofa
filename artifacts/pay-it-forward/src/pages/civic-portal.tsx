@@ -542,7 +542,7 @@ export default function CivicPortalPage() {
         throw new Error(err.error ?? "Could not record commitment.");
       }
       setAllocationForm(current => ({ ...current, amount: "", notes: "" }));
-      toast({ title: "Commitment recorded", description: "This reserves confirmed receipts; any helper transfer is shown separately after it occurs." });
+      toast({ title: "Commitment recorded", description: "This reserves confirmed receipts toward the request's documented costs of helping. Helpers are volunteers — sponsor money never pays a helper." });
       await loadFunding();
     } catch (error) {
       toast({ title: "Commitment not recorded", description: error instanceof Error ? error.message : "Please try again.", variant: "destructive" });
@@ -827,9 +827,9 @@ export default function CivicPortalPage() {
                 <div className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-cyan-200">
                   <ShieldCheck className="h-4 w-4" /> Municipal partnership
                 </div>
-                <h2 id="funding-workspace-title" className="text-2xl font-semibold tracking-tight">Budget authorization &amp; commitments</h2>
+                <h2 id="funding-workspace-title" className="text-2xl font-semibold tracking-tight">Cost underwriting — budget authorizations &amp; commitments</h2>
                 <p className="mt-1 max-w-2xl text-sm leading-relaxed text-slate-300">
-                  Record public budget authorizations and reserve amounts against eligible requests in your city or county.
+                  Record budget authorizations and reserve amounts toward the documented costs of eligible requests in your city or county. Sponsors underwrite costs by category or community — never payment to an individual for a job; helpers are volunteers.
                 </p>
               </div>
               <Button
@@ -974,7 +974,7 @@ export default function CivicPortalPage() {
                                   <p data-testid={`text-appropriation-${budget.id}`} className="mt-1 break-words text-[11px] text-muted-foreground">Reference: {budget.appropriation_reference}</p>
                                 )}
                                 {budget.category && (
-                                  <p data-testid={`text-budget-category-${budget.id}`} className="mt-1 break-words text-[11px] text-muted-foreground">Funds only: {HELP_CATEGORY_LABELS[budget.category as HelpCategory] ?? budget.category} requests</p>
+                                  <p data-testid={`text-budget-category-${budget.id}`} className="mt-1 break-words text-[11px] text-muted-foreground">Underwrites only: {HELP_CATEGORY_LABELS[budget.category as HelpCategory] ?? budget.category} costs</p>
                                 )}
                               </div>
                               {budget.status === "active" && (
@@ -1036,7 +1036,7 @@ export default function CivicPortalPage() {
                   <div className="space-y-3">
                     <div>
                       <h3 className="flex items-center gap-2 text-sm font-bold"><CircleDollarSign className="h-4 w-4 text-primary" /> Record a commitment</h3>
-                      <p className="mt-1 text-xs text-muted-foreground">Reservation against an open request. No helper transfer occurs when the commitment is recorded.</p>
+                      <p className="mt-1 text-xs text-muted-foreground">Reservation against an open request, toward its documented costs of helping. No money moves when the commitment is recorded, and sponsor funds never pay a helper — helping is volunteer.</p>
                     </div>
                     <form onSubmit={submitAllocation} className="space-y-3 rounded-xl border border-border bg-muted/20 p-3.5">
                       <label className="block space-y-1.5 text-xs font-semibold">
@@ -1267,7 +1267,7 @@ export default function CivicPortalPage() {
                   </Button>
                 </div>
                 <p className="text-[10px] text-muted-foreground leading-relaxed">
-                  Wage minimums, pool targets, and community IDs are configured by Niakofa admins. Submit a change request and we'll update your settings within 24 hours.
+                  Pool targets and community IDs are configured by Niakofa admins. Submit a change request and we'll update your settings within 24 hours.
                 </p>
               </div>
             </div>

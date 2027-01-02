@@ -68,7 +68,8 @@ describe("sponsor category budgets (11e)", () => {
     expect(src).toContain("category: string | null");
     expect(src).toContain('data-testid="select-budget-category"');
     expect(src).toContain("Any category");
-    expect(src).toContain("Funds only:");
+    // §11 item 5 slice 1 reframed the label to cost-underwriting language.
+    expect(src).toContain("Underwrites only:");
     expect(src).toContain("request.category === allocationBudget.category");
     expect(src).toContain("category_totals");
   });
