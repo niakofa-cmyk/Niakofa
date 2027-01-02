@@ -62,6 +62,7 @@ import { recordContentModerationEvent } from "../lib/content-moderation-audit";
 import { blockedRequestDiscoveryExclusion, isBlockedBetween, requestChatCounterpartId } from "../lib/user-blocks";
 import { validateRequestCreateFields } from "../lib/request-create-validation";
 import { getApprovedSponsorFundingByRequestIds } from "../lib/request-sponsor-funding";
+import { getAccountLabelsForUsers } from "../lib/account-labels";
 import { resolvePifAmounts } from "../lib/request-pif-amounts";
 import { classifyPledgeRepayKeyReuse } from "../lib/pledge-repay-idempotency";
 import Stripe from "stripe";
@@ -603,6 +604,11 @@ router.get("/requests", requireAuth, async (req, res) => {
   // never the sponsor's identity) alongside the requester's amount.
   const sponsorFunding = await getApprovedSponsorFundingByRequestIds(rows.map(r => r.id));
 
+  // Account labels (spec 2027-01-02, slice C): in-context badges — the
+  // requester and the assigned helper carry the same assembled labels
+  // their profiles show, batched over the ids already collected above.
+  const labelsByUser = await getAccountLabelsForUsers(allUserIds);
+
   return res.json(rows.map(r => {
     // Only the requester, assigned helper, and admins see exact coordinates.
     // Every other authenticated caller gets the same ~100m jitter regardless
@@ -626,6 +632,8 @@ router.get("/requests", requireAuth, async (req, res) => {
       requester_avatar: userMap[r.requester_id]?.avatar_url ?? null,
       helper_name: r.helper_id ? (userMap[r.helper_id]?.name ?? null) : null,
       helper_avatar: r.helper_id ? (userMap[r.helper_id]?.avatar_url ?? null) : null,
+      requester_labels: labelsByUser.get(r.requester_id) ?? null,
+      helper_labels: r.helper_id ? (labelsByUser.get(r.helper_id) ?? null) : null,
     };
     if (!hasFullAccess) {
       // Allowlist only: the raw row carries hardship notes, Stripe
@@ -1163,10 +1171,18 @@ router.get("/requests/:id", requireAuth, async (req, res) => {
     helperName = helper?.name ?? null;
   }
 
+  // Account labels (spec 2027-01-02, slice C): same in-context badges as
+  // the list read, for the requester and the assigned helper.
+  const detailLabelIds = request.helper_id
+    ? [request.requester_id, request.helper_id]
+    : [request.requester_id];
+  const detailLabels = await getAccountLabelsForUsers(detailLabelIds);
   const extras = {
     requester_name: requester?.name ?? null,
     requester_avatar: requester?.avatar_url ?? null,
     helper_name: helperName,
+    requester_labels: detailLabels.get(request.requester_id) ?? null,
+    helper_labels: request.helper_id ? (detailLabels.get(request.helper_id) ?? null) : null,
   };
   // Secured-funding stack: advertise approved sponsor funding (amount
   // only) standing behind this request, same as the list read.

@@ -1,4 +1,5 @@
 import { MapPin, MessageCircle, Navigation2, ShieldCheck } from "lucide-react";
+import { AccountLabelBadges } from "@/components/AccountLabels";
 import type { RequestInteractionSummary } from "./RequestInteractionTypes";
 
 export function HelperContextCard({
@@ -26,6 +27,7 @@ export function HelperContextCard({
         <div className="min-w-0 flex-1">
           <p className="text-[10px] font-black uppercase tracking-[0.16em] text-primary">Helping</p>
           <p className="truncate text-sm font-black">{requesterName}</p>
+          <AccountLabelBadges labels={request.requester_labels} className="mt-1 flex flex-wrap gap-1" />
           <p className="mt-0.5 truncate text-xs capitalize text-muted-foreground">{category}</p>
         </div>
         <ShieldCheck className="h-4 w-4 shrink-0 text-primary" aria-label="Protected request context" />

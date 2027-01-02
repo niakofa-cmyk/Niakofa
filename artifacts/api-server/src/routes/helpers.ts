@@ -10,6 +10,7 @@ import { computeMatchScore } from "../lib/matching";
 import { isProfileLookupHidden } from "../lib/profile-visibility";
 import { fuzzHelperCoords, helperNearbyCandidateBounds } from "../lib/helper-tracking";
 import { blockedUserIdsAgainst, isBlockedBetween } from "../lib/user-blocks";
+import { getAccountLabels, getAccountLabelsForUsers } from "../lib/account-labels";
 
 const router = Router();
 
@@ -95,6 +96,12 @@ router.get("/helpers/online", requireAuth, requireApproved, async (req, res) => 
   );
   const visibleHelpers = helpers.filter(h => !blockedHelperIds.has(h.id));
 
+  // Account labels (spec 2027-01-02, slice C): helpers listed here are
+  // acting in their helper role, so each row carries the same assembled
+  // labels the helper's profile shows (Helper badge, plus any steward /
+  // vendor / sponsor roles and Verified / Anchor markers they hold).
+  const labelsByHelper = await getAccountLabelsForUsers(visibleHelpers.map(h => h.id));
+
   const result = visibleHelpers
     .filter(h => h.lat !== null && h.lng !== null)
     // Language/heritage filter: if ?language= is provided, only include helpers who speak
@@ -119,6 +126,7 @@ router.get("/helpers/online", requireAuth, requireApproved, async (req, res) => 
         trust_score: isFeatureEnabled("REWARDS") ? h.trust_score : null,
         help_count: isFeatureEnabled("REWARDS") ? h.help_count : undefined,
         is_online: true,
+        account_labels: labelsByHelper.get(h.id) ?? null,
         active_request_id: null,
         distance_miles: dist === null ? null : Math.round(dist * 10) / 10,
         eta_minutes,
@@ -196,6 +204,10 @@ router.get("/helpers/:id", requireAuth, async (req, res) => {
     id: helper.id,
     name: helper.name,
     avatar_url: helper.avatar_url,
+    // Account labels (spec 2027-01-02, slice C): request pages and the
+    // thank-you flow read this profile in context — carry the same
+    // assembled labels as GET /users/:id/public.
+    account_labels: await getAccountLabels(helper.id),
     helper_bio: helper.helper_bio ?? null,
     helper_skills: helper.helper_skills ?? [],
     trust_score: showRewardMetrics ? helper.trust_score ?? 0 : null,

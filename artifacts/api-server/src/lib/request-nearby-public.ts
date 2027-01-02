@@ -1,3 +1,5 @@
+import type { AccountLabels } from "./account-labels";
+
 /**
  * Allowlist serializer for GET /requests/nearby (unauthenticated discovery,
  * including emergency requests). The raw help_requests row must never be
@@ -81,6 +83,19 @@ export interface NonParticipantRequestExtras {
   helper_name: string | null;
   helper_avatar?: string | null;
   requester_goodwill_score?: number | null;
+  /**
+   * Account labels (spec 2027-01-02, slice C): the requester's and the
+   * assigned helper's assembled labels, so in-context surfaces render the
+   * same role badges / earned markers the profiles show (a steward acting
+   * on a request carries the Steward badge here, a verified vendor the
+   * Vendor badge + Verified marker). Labels are the public profile facts
+   * GET /users/:id/public already serves — kind, roles, markers only,
+   * never standing, money, or contact data — so they are safe on this
+   * allowlist. Optional: lifecycle mutation responses that build extras
+   * without a label lookup simply omit them.
+   */
+  requester_labels?: AccountLabels | null;
+  helper_labels?: AccountLabels | null;
 }
 
 export function toNonParticipantRequest(row: NonParticipantRequestRow, extras: NonParticipantRequestExtras) {
@@ -112,6 +127,12 @@ export function toNonParticipantRequest(row: NonParticipantRequestRow, extras: N
     helper_avatar: extras.helper_avatar ?? null,
     ...(extras.requester_goodwill_score !== undefined
       ? { requester_goodwill_score: extras.requester_goodwill_score }
+      : {}),
+    ...(extras.requester_labels !== undefined
+      ? { requester_labels: extras.requester_labels }
+      : {}),
+    ...(extras.helper_labels !== undefined
+      ? { helper_labels: extras.helper_labels }
       : {}),
     distance_miles: null,
     estimated_duration_min: null,
