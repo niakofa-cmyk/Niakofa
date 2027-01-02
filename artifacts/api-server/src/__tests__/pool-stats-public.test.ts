@@ -36,9 +36,21 @@ const approvedViewer = {
 };
 
 describe("serializePoolStatsPublic", () => {
-  it("keeps totals public but strips every exact solvency figure", () => {
+  it("strips every exact figure and keeps only the health band and counts", () => {
     const out = serializePoolStatsPublic(stats) as Record<string, unknown>;
     for (const key of [
+      // Exact money: balances, totals, flows, amounts owed.
+      "balance",
+      "total_contributed",
+      "total_fronted",
+      "inflow_30d",
+      "outflow_30d",
+      "outstanding_pif_total",
+      "helpers_earned_7d",
+      // Rate figures.
+      "guaranteed_minimum",
+      "minimum_hourly_rate",
+      // Exact solvency figures.
       "required_reserve",
       "spendable",
       "pool_health_pct",
@@ -48,12 +60,15 @@ describe("serializePoolStatsPublic", () => {
     ]) {
       expect(out).not.toHaveProperty(key);
     }
-    expect(out.balance).toBe(123.45);
-    expect(out.total_contributed).toBe(500);
+    // Non-monetary counts and the coarse band stay public.
     expect(out.helpers_paid_7d).toBe(3);
+    expect(out.helpers_fronted).toBe(4);
+    expect(out.sponsor_count).toBe(2);
+    expect(out.enabled).toBe(true);
     expect(out.pool_status).toBe("critical");
     expect(out.pool_health_band).toBe("critical");
-    // The exact reserve must not be recomputable or readable anywhere.
+    // No exact figure may leak anywhere in the serialized payload.
+    expect(JSON.stringify(out)).not.toContain("123.45");
     expect(JSON.stringify(out)).not.toContain("750");
   });
 
@@ -80,5 +95,6 @@ describe("canViewExactPoolStats", () => {
     expect(serializePoolStatsForViewer(stats, true)).toEqual(stats);
     const pub = serializePoolStatsForViewer(stats, false) as Record<string, unknown>;
     expect(pub).not.toHaveProperty("pool_health_pct");
+    expect(pub).not.toHaveProperty("balance");
   });
 });

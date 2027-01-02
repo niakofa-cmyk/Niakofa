@@ -34,6 +34,46 @@ describe("toPublicPoolLedgerEntry", () => {
     expect(entry.display_name).toBeNull();
   });
 
+  it("never exposes exact amounts on the unauthenticated public feed", () => {
+    const entry = toPublicPoolLedgerEntry({
+      ...base,
+      entry_type: "sponsor_contribution",
+      amount: 25,
+      gross_amount_cents: 2500,
+      stripe_fee_cents: 103,
+      climate_contribution_cents: 25,
+      net_amount_cents: 2372,
+    }) as Record<string, unknown>;
+    for (const key of [
+      "amount",
+      "gross_amount_cents",
+      "stripe_fee_cents",
+      "climate_contribution_cents",
+      "net_amount_cents",
+    ]) {
+      expect(entry).not.toHaveProperty(key);
+    }
+    expect(JSON.stringify(entry)).not.toContain("2500");
+    expect(entry.entry_type).toBe("sponsor_contribution");
+    expect(entry.description).toBe("Community contribution received");
+  });
+
+  it("keeps exact amounts for the approved-member feed", () => {
+    const entry = toPublicPoolLedgerEntry(
+      {
+        ...base,
+        entry_type: "sponsor_contribution",
+        amount: 25,
+        gross_amount_cents: 2500,
+        net_amount_cents: 2372,
+      },
+      { includeSponsorName: true, includeExactAmounts: true },
+    );
+    expect(entry.amount).toBe(25);
+    expect(entry.gross_amount_cents).toBe(2500);
+    expect(entry.net_amount_cents).toBe(2372);
+  });
+
   it("names only sponsors, by first name, with a generic description", () => {
     const entry = toPublicPoolLedgerEntry(
       {

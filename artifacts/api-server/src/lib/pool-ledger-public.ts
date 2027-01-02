@@ -9,7 +9,10 @@
  * `stripe_*_transaction_id` are internal financial identifiers. The
  * per-community ledger (routes/communities.ts) already omits notes for
  * exactly this reason; this serializer applies the same rule here.
- * Only aggregate transparency fields are public.
+ * Only aggregate transparency fields are public, and since the
+ * 2027-01-02 hardening the public feed carries no exact amounts at
+ * all — exact per-entry money is an approved-member field
+ * (includeExactAmounts, used by /pool/my-ledger only).
  */
 export interface PoolLedgerPublicRow {
   id: number;
@@ -47,6 +50,15 @@ export interface PublicPoolLedgerOptions {
    * community keep the first-name transparency the feed was built for.
    */
   includeSponsorName?: boolean;
+  /**
+   * Include the exact per-entry money (amount and the gross / fee /
+   * climate / net cent breakdown) for an authenticated, approved-member
+   * audience. The unauthenticated public feed shows activity only —
+   * entry type, description, date, settlement state — never how much
+   * money moved (owner-approved hardening, 2027-01-02: public pool
+   * reads show health bands instead of exact figures).
+   */
+  includeExactAmounts?: boolean;
 }
 
 export function toPublicPoolLedgerEntry(
@@ -56,7 +68,7 @@ export function toPublicPoolLedgerEntry(
   return {
     id: row.id,
     entry_type: row.entry_type,
-    amount: row.amount,
+    ...(options.includeExactAmounts ? { amount: row.amount } : {}),
     // Only sponsors are named (first name), and only to approved members —
     // helper payouts stay anonymous. A sponsor who turned on "Anonymous
     // giving" ("Niakofa contributions appear as anonymous") must not be
@@ -72,10 +84,14 @@ export function toPublicPoolLedgerEntry(
         : null,
     description: ENTRY_LABELS[row.entry_type] ?? "Pool activity",
     created_at: row.created_at,
-    gross_amount_cents: row.gross_amount_cents,
-    stripe_fee_cents: row.stripe_fee_cents,
-    climate_contribution_cents: row.climate_contribution_cents,
-    net_amount_cents: row.net_amount_cents,
+    ...(options.includeExactAmounts
+      ? {
+          gross_amount_cents: row.gross_amount_cents,
+          stripe_fee_cents: row.stripe_fee_cents,
+          climate_contribution_cents: row.climate_contribution_cents,
+          net_amount_cents: row.net_amount_cents,
+        }
+      : {}),
     stripe_verification_status: row.stripe_verification_status,
     settlement_status: row.settlement_status,
     available_on: row.available_on,

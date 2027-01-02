@@ -137,12 +137,14 @@ router.get("/pool/stats", generalApiLimiter, async (req, res) => {
     const pool_status: "healthy" | "low" | "critical" =
       pool_health_pct >= 100 ? "healthy" : pool_health_pct >= 40 ? "low" : "critical";
 
-    // Exact solvency figures (required_reserve, spendable, pool_health_pct,
-    // coverage_helper_hours, runway_days, reserve_policy) go only to a
-    // signed-in approved viewer; everyone else gets the totals plus the
-    // coarse pool_status / pool_health_band — see lib/pool-stats-public.ts
-    // (adopted 2026-12-30). A lookup failure falls back to the public
-    // shape, never an error: the totals view stays public.
+    // Exact figures (balance, totals, rates, and the solvency figures
+    // required_reserve, spendable, pool_health_pct, coverage_helper_hours,
+    // runway_days, reserve_policy) go only to a signed-in approved
+    // viewer; everyone else gets the coarse pool_status /
+    // pool_health_band plus non-monetary counts — see
+    // lib/pool-stats-public.ts (adopted 2026-12-30, tightened
+    // 2027-01-02). A lookup failure falls back to the public shape,
+    // never an error: the banded view stays public.
     let canViewExact = false;
     if (req.authenticatedUserId) {
       try {
@@ -245,8 +247,9 @@ router.get("/pool/ledger", generalApiLimiter, async (req, res) => {
       .orderBy(desc(communityPoolLedgerTable.created_at))
       .limit(limit);
 
-    // Unauthenticated audience: never name a sponsor (see
-    // lib/pool-ledger-public.ts) — aggregate transparency only.
+    // Unauthenticated audience: never name a sponsor and never show an
+    // exact amount (see lib/pool-ledger-public.ts) — activity
+    // transparency only; exact amounts live on the member feed.
     res.json({ entries: rows.map((row) => toPublicPoolLedgerEntry(row)) });
   } catch (err) {
     logger.error({ err }, "Failed to load pool ledger");
@@ -408,9 +411,10 @@ router.get("/pool/my-ledger", requireAuth, requireApproved, async (req, res) => 
       .orderBy(desc(communityPoolLedgerTable.created_at))
       .limit(limit);
     // Approved-member audience: sponsor first names stay, honoring the
-    // anonymous-giving toggle inside the serializer.
+    // anonymous-giving toggle inside the serializer, and members keep
+    // the exact per-entry amounts the public feed no longer carries.
     return res.json({
-      entries: rows.map((row) => toPublicPoolLedgerEntry(row, { includeSponsorName: true })),
+      entries: rows.map((row) => toPublicPoolLedgerEntry(row, { includeSponsorName: true, includeExactAmounts: true })),
     });
   } catch (err) {
     logger.error({ err }, "Failed to load member Community Pool ledger");
