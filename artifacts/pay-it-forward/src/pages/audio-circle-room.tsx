@@ -44,7 +44,6 @@ import {
   Clock,
   HardDrive,
   BarChart3,
-  Monitor,
 } from "lucide-react";
 import { useAppContext } from "@/lib/AppContext";
 import { authHeaders, getToken } from "@/lib/auth";
@@ -914,8 +913,6 @@ export default function AudioCircleRoomScreen() {
     }[]
   >([]);
   const [qaInput, setQaInput] = useState("");
-  const [screenSharing, setScreenSharing] = useState(false);
-  const [screenStream, setScreenStream] = useState<MediaStream | null>(null);
   const [sharedNotes, setSharedNotes] = useState<string>("");
   const [_notesSaving, setNotesSaving] = useState(false);
   const [autoRemoveEnabled, setAutoRemoveEnabled] = useState(false);
@@ -3041,37 +3038,6 @@ export default function AudioCircleRoomScreen() {
     toast({ title: "Answer posted" });
   };
 
-  const toggleScreenShare = async () => {
-    if (screenSharing) {
-      screenStream?.getTracks().forEach((t) => t.stop());
-      setScreenStream(null);
-      setScreenSharing(false);
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getDisplayMedia({
-        video: true,
-        audio: false,
-      });
-      setScreenStream(stream);
-      setScreenSharing(true);
-      stream.getVideoTracks()[0].onended = () => {
-        setScreenSharing(false);
-        setScreenStream(null);
-      };
-      toast({
-        title: "Screen sharing started",
-        description: "Others can see your screen.",
-      });
-    } catch (_error) {
-      toast({
-        title: "Screen share failed",
-        description: "Couldn't access screen.",
-        variant: "destructive",
-      });
-    }
-  };
-
   const _saveSharedNotes = async () => {
     setNotesSaving(true);
     try {
@@ -4418,7 +4384,6 @@ export default function AudioCircleRoomScreen() {
                   }
                   onOpenPoll={() => setShowPollModal(true)}
                   onOpenQA={() => setShowQAModal(true)}
-                  onToggleScreenShare={toggleScreenShare}
                   onToggleAutoRemove={toggleAutoRemove}
                   autoRemoveEnabled={autoRemoveEnabled}
                   activePoll={activePoll}
@@ -4530,7 +4495,6 @@ export default function AudioCircleRoomScreen() {
                   setShowManagePanel(false);
                   setShowQAModal(true);
                 }}
-                onToggleScreenShare={toggleScreenShare}
                 onToggleAutoRemove={toggleAutoRemove}
                 autoRemoveEnabled={autoRemoveEnabled}
                 activePoll={activePoll}
@@ -5104,20 +5068,6 @@ export default function AudioCircleRoomScreen() {
           </motion.div>
         )}
       </AnimatePresence>
-
-      {/* ── Screen share indicator ─────────────────────────────────────────────── */}
-      {screenSharing && (
-        <div className="fixed top-16 right-4 z-40 bg-primary/10 border border-primary/30 rounded-xl px-3 py-2 flex items-center gap-2">
-          <Monitor className="w-3.5 h-3.5 text-primary animate-pulse" />
-          <span className="text-xs font-bold text-primary">Screen sharing</span>
-          <button
-            onClick={toggleScreenShare}
-            className="text-xs text-muted-foreground hover:text-foreground ml-1"
-          >
-            Stop
-          </button>
-        </div>
-      )}
 
       {/* ── Bottom controls ───────────────────────────────────────────────────── */}
       <div
@@ -6353,7 +6303,6 @@ interface ManagementPanelBodyProps {
   // Creator Tools
   onOpenPoll?: () => void;
   onOpenQA?: () => void;
-  onToggleScreenShare?: () => void;
   onToggleAutoRemove?: () => void;
   autoRemoveEnabled?: boolean;
   activePoll?: {
@@ -6424,7 +6373,6 @@ function ManagementPanelBody({
   onOpenTransfer,
   onOpenPoll,
   onOpenQA,
-  onToggleScreenShare,
   onToggleAutoRemove,
   autoRemoveEnabled,
   activePoll,
@@ -6573,10 +6521,7 @@ function ManagementPanelBody({
 
       {/* Creator Tools */}
       {isHost &&
-        (onOpenPoll ||
-          onOpenQA ||
-          onToggleScreenShare ||
-          onToggleAutoRemove) && (
+        (onOpenPoll || onOpenQA || onToggleAutoRemove) && (
           <div>
             <div className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-2">
               Creator Tools
@@ -6594,13 +6539,6 @@ function ManagementPanelBody({
                   icon={MessageSquare}
                   label={`Q&A${qaCount ? ` (${qaCount})` : ""}`}
                   onClick={onOpenQA}
-                />
-              )}
-              {onToggleScreenShare && (
-                <RoomControlButton
-                  icon={Monitor}
-                  label="Screen Share"
-                  onClick={onToggleScreenShare}
                 />
               )}
               {onToggleAutoRemove && (
