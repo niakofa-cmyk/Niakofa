@@ -32,6 +32,7 @@ import {
 import type { Transaction, User } from "@workspace/api-client-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { TrustTierBadge } from "@/components/TrustTierBadge";
+import { AccountKindLine, AccountLabelBadges, type AccountLabelsData } from "@/components/AccountLabels";
 import { useCivicResources } from "@/hooks/useCivicResources";
 import { usePoolHistoryRefresh } from "@/lib/usePoolHistoryRefresh";
 import { CommunityPoolFinancialBreakdown } from "@/components/CommunityPoolFinancialBreakdown";
@@ -1384,6 +1385,12 @@ export default function ProfileScreen() {
                 <div className="nia-profile__eyebrow mb-1">{translate(k("A member of Niakofa"))}</div>
                 <h2 className="nia-profile__identity text-2xl font-black tracking-tight" data-testid="text-profile-name">{currentUser.name}</h2>
                 <p className="text-sm font-bold text-primary" data-testid="text-profile-username">{currentUser.username ? `@${currentUser.username}` : translate(k("Set your @username"))}</p>
+                {/* Account labels (spec 2027-01-02): the kind line is the
+                    identity line — plain text, never a badge — followed
+                    by role badges and earned markers from the server's
+                    one source of truth (session payload). */}
+                <AccountKindLine labels={(currentUser as User & { account_labels?: AccountLabelsData }).account_labels} className="text-sm font-bold" />
+                <AccountLabelBadges labels={(currentUser as User & { account_labels?: AccountLabelsData }).account_labels} className="flex flex-wrap gap-1.5 mt-1" />
                 <p className="text-muted-foreground flex items-center gap-1 text-sm">
                   {(currentUser.neighborhood || currentUser.city) && <MapPin className="w-3.5 h-3.5" />}
                   {currentUser.neighborhood || currentUser.city || translate(k("Community member"))}

@@ -41,6 +41,10 @@ const mockDb: Record<string, jest.Mock> = {
   returning: jest.fn().mockResolvedValue([]),
   orderBy: jest.fn().mockReturnThis(),
   leftJoin: jest.fn().mockReturnThis(),
+  innerJoin: jest.fn().mockReturnThis(),
+  then: jest.fn().mockImplementation((resolve: unknown, reject: unknown) =>
+    Promise.resolve([]).then(resolve as never, reject as never)
+  ),
   groupBy: jest.fn().mockReturnValue([]),
   transaction: jest.fn().mockImplementation(async (callback: (tx: unknown) => Promise<unknown>) => callback(mockDb)),
 };
@@ -56,11 +60,20 @@ jest.unstable_mockModule("../lib/exchange-account-lifecycle.js", () => ({
 jest.unstable_mockModule("@workspace/db", () => ({
   hubCommunityLeadersTable: {},
   db: mockDb,
+  ACCOUNT_KINDS: ["member", "business", "charity", "church"],
+  ACCOUNT_ROLES: ["helper", "steward", "sponsor", "vendor"],
+  GRANTABLE_ACCOUNT_ROLES: ["steward", "vendor"],
+  VERIFICATION_STATES: ["unverified", "pending", "verified"],
+  userRolesTable: { id: "id", user_id: "user_id", role: "role", scope_community_id: "scope_community_id", revoked_at: "revoked_at" },
+  userVerificationsTable: { id: "id", user_id: "user_id", subject: "subject", state: "state" },
+  governmentSponsorsTable: { id: "id", approval_status: "approval_status", submitted_by_user_id: "submitted_by_user_id" },
+  governmentSponsorMembersTable: { id: "id", government_sponsor_id: "government_sponsor_id", user_id: "user_id", status: "status" },
+  governmentBudgetReceiptsTable: { government_sponsor_id: "government_sponsor_id", status: "status", settlement_status: "settlement_status", net_amount_cents: "net_amount_cents", amount_refunded_cents: "amount_refunded_cents", net_refunded_cents: "net_refunded_cents", refund_net_verified: "refund_net_verified", net_disputed_cents: "net_disputed_cents", dispute_net_verified: "dispute_net_verified" },
   exchangeSparksTable: { id: "id", author_user_id: "author_user_id", status: "status", draft_expires_at: "draft_expires_at" },
   usersTable: {
     id: "id", name: "name", email: "email", password_hash: "password_hash",
     is_helper: "is_helper", trust_score: "trust_score", help_count: "help_count",
-    benevolence_wallet: "benevolence_wallet", is_admin: "is_admin",
+    benevolence_wallet: "benevolence_wallet", is_admin: "is_admin", account_kind: "account_kind",
     is_suspended: "is_suspended", tos_accepted: "tos_accepted",
     tos_waiver_version: "tos_waiver_version", account_type: "account_type",
     approval_status: "approval_status", helper_status: "helper_status",

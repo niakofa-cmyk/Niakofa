@@ -60,6 +60,17 @@ export const usersTable = pgTable("users", {
   account_type: text("account_type").notNull().default("individual"),
   organization_name: text("organization_name"),
   organization_description: text("organization_description"),
+  // Account labels Layer 1 — KIND (migration 0225; spec 2027-01-02):
+  // exactly one of member | business | charity | church. This is the
+  // label source of truth (account_type above is the legacy signup
+  // intake value; sponsor there is a ROLE, not a kind). Chosen at
+  // signup, changeable only through admin review — never user-editable
+  // through profile updates.
+  account_kind: text("account_kind").notNull().default("member"),
+  // Layer 1 operator rule: an organization account is established and
+  // operated by a person who holds their own individual member account;
+  // this is that named responsible person. NULL for individual accounts.
+  org_responsible_user_id: integer("org_responsible_user_id"),
   // Password reset / legacy-account password setup (migration 0021)
   password_reset_code: text("password_reset_code"),
   password_reset_expires_at: timestamp("password_reset_expires_at", { withTimezone: true }),
