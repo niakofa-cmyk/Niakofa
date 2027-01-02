@@ -300,9 +300,18 @@ suite("synthetic helper tracking runtime privacy", () => {
 
   it("keeps emergency discovery, targeted sends, and replay approximate", async () => {
     const warnSpy = jest.spyOn(logger, "warn").mockImplementation(() => undefined as never);
-    const publicNearby = await request(app)
+    // Signed-out callers get nothing from the nearby feed (hardening
+    // 2027-01-02): the discovery assertions below run as an approved member.
+    const signedOutNearby = await request(app)
       .get("/api/requests/nearby")
       .query({ lat: EMERGENCY_REQUEST_LAT, lng: EMERGENCY_REQUEST_LNG, radius_miles: 1 });
+    expect(signedOutNearby.status).toBe(401);
+    expectNoSerializedExactLocation(signedOutNearby.text, EMERGENCY_REQUEST_LAT, EMERGENCY_REQUEST_LNG);
+
+    const publicNearby = await request(app)
+      .get("/api/requests/nearby")
+      .query({ lat: EMERGENCY_REQUEST_LAT, lng: EMERGENCY_REQUEST_LNG, radius_miles: 1 })
+      .set("Authorization", `Bearer ${tokens.unrelated}`);
     expect(publicNearby.status).toBe(200);
     const publicEmergency = publicNearby.body.find((row: { id: number }) => row.id === emergencyRequestId);
     expect(publicEmergency.urgency).toBe("emergency");
@@ -334,7 +343,8 @@ suite("synthetic helper tracking runtime privacy", () => {
         lat: approximatePoint.lat,
         lng: approximatePoint.lng,
         radius_miles: 0.001,
-      });
+      })
+      .set("Authorization", `Bearer ${tokens.unrelated}`);
     expect(fuzzedCenterNearby.body.some((row: { id: number }) => row.id === emergencyRequestId)).toBe(true);
 
     const justOutsideFuzzedBoundary = await request(app)
@@ -343,10 +353,29 @@ suite("synthetic helper tracking runtime privacy", () => {
         lat: approximatePoint.lat + 0.01 / 69,
         lng: approximatePoint.lng,
         radius_miles: 0.001,
-      });
+      })
+      .set("Authorization", `Bearer ${tokens.unrelated}`);
     expect(justOutsideFuzzedBoundary.body.some((row: { id: number }) => row.id === emergencyRequestId)).toBe(false);
 
-    for (const token of [tokens.unapproved, tokens.suspended, tokens.unrelated]) {
+    // Unapproved and suspended accounts are refused by the gate entirely.
+    for (const token of [tokens.unapproved, tokens.suspended]) {
+      const refused = await request(app)
+        .get("/api/requests/nearby")
+        .query({
+          lat: approximatePoint.lat,
+          lng: approximatePoint.lng,
+          radius_miles: 0.001,
+        })
+        .set("Authorization", `Bearer ${token}`);
+      expect(refused.status).toBe(403);
+      expectNoSerializedExactLocation(
+        refused.text,
+        EMERGENCY_REQUEST_LAT,
+        EMERGENCY_REQUEST_LNG,
+      );
+    }
+
+    for (const token of [tokens.unrelated]) {
       const approximateForActor = await request(app)
         .get("/api/requests/nearby")
         .query({

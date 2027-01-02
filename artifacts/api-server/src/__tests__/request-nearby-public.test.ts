@@ -50,6 +50,7 @@ describe("toPublicNearbyRequest", () => {
     expect(out.estimated_duration_min).toBe(5);
     expect(out.helper_name).toBeNull();
     for (const key of [
+      "pay_it_forward_amount",
       "geog",
       "hardship_note",
       "hardship_requested_at",

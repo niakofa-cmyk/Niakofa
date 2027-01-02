@@ -304,7 +304,7 @@ router.get("/requests/stats", async (_req, res) => {
   });
 });
 
-router.get("/requests/nearby", async (req, res) => {
+router.get("/requests/nearby", requireAuth, requireApproved, async (req, res) => {
   const parsed = GetNearbyRequestsQueryParams.safeParse({
     lat: parseFloat(req.query.lat as string),
     lng: parseFloat(req.query.lng as string),
