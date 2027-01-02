@@ -28,6 +28,7 @@ import {
 } from "../lib/stripe-settlement";
 import { reversePoolContributionOnRefund } from "../lib/pool-contribution-refund";
 import { computeSponsorAnchorStatus } from "../lib/sponsor-anchor";
+import { getAnchorThresholdCents } from "../lib/anchor-threshold";
 import { HELP_CATEGORIES, HELP_CATEGORY_LABELS, type HelpCategory } from "@workspace/trust-tiers";
 
 const router = Router();
@@ -791,7 +792,7 @@ router.get("/civic/funding/report", requireAuth, requireApproved, generalApiLimi
   // recognizes money that actually settled through the sponsor account.
   // The resolver above only returns approved sponsors, so approval is met
   // by construction; refunds/disputes lower the total and can revoke it.
-  const anchor = computeSponsorAnchorStatus("approved", receiptRows);
+  const anchor = computeSponsorAnchorStatus("approved", receiptRows, await getAnchorThresholdCents());
 
   // Sponsor-a-category totals (item 11e): committed amounts grouped by the
   // funded request's category, so a category budget's ring-fence is visible

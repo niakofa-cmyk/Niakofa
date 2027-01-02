@@ -24,6 +24,7 @@ import { detectUnits } from "@/lib/locale-utils";
 import { AdminLiveBanner } from "@/components/AdminLiveBanner";
 import { AdminCancellationSettlements } from "@/components/AdminCancellationSettlements";
 import { AdminFinanceDisposition } from "@/components/AdminFinanceDisposition";
+import { AdminAccountLabels, AdminAnchorThreshold } from "@/components/AdminAccountLabels";
 import { wsSubscribe, type WsEventType } from "@/lib/wsClient";
 import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 
@@ -5737,6 +5738,10 @@ function SettingsTab({ onNavigate }: { onNavigate?: (tab: string) => void }) {
   return (
     <div className="space-y-6 pb-8">
 
+      {/* ── Account Labels — Anchor Sponsor threshold (Configure) ──── */}
+      <div className="text-xs font-black uppercase tracking-wider text-muted-foreground px-1">Account Labels</div>
+      <AdminAnchorThreshold />
+
       {/* ── Nia AI Quick Controls ──────────────────────────────────── */}
       <div className="text-xs font-black uppercase tracking-wider text-muted-foreground px-1">AI & Automation</div>
       <div className="bg-card border border-border rounded-2xl p-5">
@@ -8190,7 +8195,12 @@ export default function AdminScreen() {
             </div>
           </div>
         )}
-        {activeTab === "users"     && <UsersTab refreshTick={refreshTick} />}
+        {activeTab === "users"     && (
+          <div className="space-y-4">
+            <AdminAccountLabels />
+            <UsersTab refreshTick={refreshTick} />
+          </div>
+        )}
         {activeTab === "reports"   && <ReportsTab authed={authed} refreshTick={refreshTick} />}
         {activeTab === "griot"     && <GriotReportsSection />}
         {activeTab === "disputes"    && <DisputesTab />}

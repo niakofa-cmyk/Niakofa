@@ -16,6 +16,7 @@ import {
   computeSponsorAnchorStatuses,
   type SponsorReceiptForAnchor,
 } from "./sponsor-anchor";
+import { getAnchorThresholdCents } from "./anchor-threshold";
 
 /**
  * Account labels (owner-approved spec 2027-01-02), slice A: one source of
@@ -221,6 +222,7 @@ export async function getAccountLabelsForUsers(
     const statuses = computeSponsorAnchorStatuses(
       allSponsorIds.map((id) => ({ id, approval_status: sponsorStatus.get(id) ?? "" })),
       bySponsor,
+      await getAnchorThresholdCents(),
     );
     for (const [id, status] of statuses) anchorBySponsor.set(id, status.is_anchor);
   }
