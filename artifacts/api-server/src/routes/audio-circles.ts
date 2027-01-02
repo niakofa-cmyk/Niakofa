@@ -25,6 +25,8 @@ import {
   audioCircleSessionsTable,
   audioCircleParticipantsTable,
   audioCircleFollowsTable,
+  audioCircleScheduledSessionsTable,
+  audioCircleScheduledRsvpsTable,
   audioCircleMessagesTable,
   circleBlocksTable,
   circleReportsTable,
@@ -67,6 +69,7 @@ router.use((req, _res, next) => {
   next();
 });
 
+const VALID_SPEAKER_LIMITS = [4, 8, 12, 13, 18, 24] as const;
 const MAX_TITLE_LEN = 140;
 const MAX_DESC_LEN = 500;
 const MAX_TOPIC_LEN = 100;
@@ -588,6 +591,259 @@ router.get("/audio-circles/followed", requireAuth, generalApiLimiter, async (req
   });
 });
 
+// ── Scheduled sessions (§11 item 2.10, slice i: data + API) ────────────────
+// A scheduled session belongs to a Spiral space and is created by any
+// approved user — the same gate as hosting live. Start times arrive as ISO
+// strings and are stored UTC (timestamptz); clients render local time.
+// RSVP is a notification signup only ("notify me") — never a standing,
+// ranking, or rewards signal. Host UI, discovery sections, notifications,
+// and the start/expire lifecycle are later slices of item (2.10).
+
+const MAX_SCHEDULE_HORIZON_MS = 366 * 24 * 60 * 60 * 1000;
+
+const ScheduledStartAt = z.string().refine((v) => !isNaN(Date.parse(v)), {
+  message: "scheduled_start_at must be an ISO date-time string",
+});
+
+const ScheduleSessionBody = z.object({
+  title: z.string().trim().min(1).max(MAX_TITLE_LEN),
+  description: z.string().trim().max(MAX_DESC_LEN).optional(),
+  topic: z.string().trim().max(MAX_TOPIC_LEN).optional(),
+  video_enabled: z.boolean().optional(),
+  max_speakers: z.number().int().refine(v => (VALID_SPEAKER_LIMITS as readonly number[]).includes(v), {
+    message: `max_speakers must be one of ${VALID_SPEAKER_LIMITS.join(", ")}`,
+  }).optional(),
+  recording_allowed: z.boolean().optional(),
+  scheduled_start_at: ScheduledStartAt,
+});
+
+const UpdateScheduledSessionBody = ScheduleSessionBody.partial().extend({
+  scheduled_start_at: ScheduledStartAt.optional(),
+});
+
+type ScheduledSessionRow = typeof audioCircleScheduledSessionsTable.$inferSelect;
+
+async function serializeScheduledSessions(rows: ScheduledSessionRow[], viewerId: number) {
+  if (!rows.length) return [];
+  const ids = rows.map((r) => r.id);
+  const rsvps = await db
+    .select({ scheduled_session_id: audioCircleScheduledRsvpsTable.scheduled_session_id, user_id: audioCircleScheduledRsvpsTable.user_id })
+    .from(audioCircleScheduledRsvpsTable)
+    .where(inArray(audioCircleScheduledRsvpsTable.scheduled_session_id, ids));
+  const counts = new Map<number, number>();
+  const viewerRsvps = new Set<number>();
+  for (const r of rsvps) {
+    counts.set(r.scheduled_session_id, (counts.get(r.scheduled_session_id) ?? 0) + 1);
+    if (r.user_id === viewerId) viewerRsvps.add(r.scheduled_session_id);
+  }
+  const hostIds = [...new Set(rows.map((r) => r.host_id).filter((id): id is number => id != null))];
+  const hosts = hostIds.length
+    ? await db.select({ id: usersTable.id, name: usersTable.name }).from(usersTable).where(inArray(usersTable.id, hostIds))
+    : [];
+  const hostNames = new Map(hosts.map((h) => [h.id, h.name]));
+  const circleIds = [...new Set(rows.map((r) => r.circle_id))];
+  const circles = await db
+    .select({ id: audioCirclesTable.id, name: audioCirclesTable.name })
+    .from(audioCirclesTable)
+    .where(inArray(audioCirclesTable.id, circleIds));
+  const circleNames = new Map(circles.map((c) => [c.id, c.name]));
+  return rows.map((r) => ({
+    ...r,
+    host_name: (r.host_id == null ? undefined : hostNames.get(r.host_id)) ?? "Someone",
+    circle_name: circleNames.get(r.circle_id) ?? null,
+    rsvp_count: counts.get(r.id) ?? 0,
+    viewer_rsvp: viewerRsvps.has(r.id),
+    is_host: r.host_id === viewerId,
+  }));
+}
+
+async function getScheduledSession(id: number) {
+  const [row] = await db
+    .select()
+    .from(audioCircleScheduledSessionsTable)
+    .where(eq(audioCircleScheduledSessionsTable.id, id))
+    .limit(1);
+  return row ?? null;
+}
+
+function isUpcomingScheduled(row: ScheduledSessionRow) {
+  return row.status === "scheduled" && row.scheduled_start_at.getTime() > Date.now();
+}
+
+// GET /audio-circles/scheduled-sessions — every upcoming scheduled session,
+// chronological. Registered before /audio-circles/:id so the literal path
+// is not captured as an id. Sessions whose host has a block either way with
+// the viewer are hidden, matching live discovery.
+router.get("/audio-circles/scheduled-sessions", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
+  const viewerId = req.authenticatedUserId!;
+  const rows = await db
+    .select()
+    .from(audioCircleScheduledSessionsTable)
+    .where(and(
+      eq(audioCircleScheduledSessionsTable.status, "scheduled"),
+      sql`${audioCircleScheduledSessionsTable.scheduled_start_at} > now()`,
+    ))
+    .orderBy(asc(audioCircleScheduledSessionsTable.scheduled_start_at))
+    .limit(100);
+  const hostIds = [...new Set(rows.map((r) => r.host_id).filter((id): id is number => id != null))];
+  const blockedHostIds = await blockedUserIdsAgainst(hostIds, [viewerId]);
+  const visible = rows.filter((r) => r.host_id == null || r.host_id === viewerId || !blockedHostIds.has(r.host_id));
+  return res.json({ scheduled_sessions: await serializeScheduledSessions(visible, viewerId) });
+});
+
+// GET /audio-circles/:id/scheduled-sessions — upcoming sessions in one space.
+router.get("/audio-circles/:id/scheduled-sessions", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
+  const circleId = parseInt(String(req.params.id ?? ""), 10);
+  if (isNaN(circleId)) return res.status(400).json({ error: "Invalid id" });
+  const [circle] = await db.select({ id: audioCirclesTable.id }).from(audioCirclesTable).where(eq(audioCirclesTable.id, circleId)).limit(1);
+  if (!circle) return res.status(404).json({ error: "Spiral not found" });
+  const viewerId = req.authenticatedUserId!;
+  const rows = await db
+    .select()
+    .from(audioCircleScheduledSessionsTable)
+    .where(and(
+      eq(audioCircleScheduledSessionsTable.circle_id, circleId),
+      eq(audioCircleScheduledSessionsTable.status, "scheduled"),
+      sql`${audioCircleScheduledSessionsTable.scheduled_start_at} > now()`,
+    ))
+    .orderBy(asc(audioCircleScheduledSessionsTable.scheduled_start_at))
+    .limit(100);
+  const hostIds = [...new Set(rows.map((r) => r.host_id).filter((id): id is number => id != null))];
+  const blockedHostIds = await blockedUserIdsAgainst(hostIds, [viewerId]);
+  const visible = rows.filter((r) => r.host_id == null || r.host_id === viewerId || !blockedHostIds.has(r.host_id));
+  return res.json({ scheduled_sessions: await serializeScheduledSessions(visible, viewerId) });
+});
+
+// POST /audio-circles/:id/schedule — schedule a future session in a space.
+router.post("/audio-circles/:id/schedule", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
+  const circleId = parseInt(String(req.params.id ?? ""), 10);
+  if (isNaN(circleId)) return res.status(400).json({ error: "Invalid id" });
+  const parsed = ScheduleSessionBody.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid body" });
+
+  const [circle] = await db.select({ id: audioCirclesTable.id }).from(audioCirclesTable).where(eq(audioCirclesTable.id, circleId)).limit(1);
+  if (!circle) return res.status(404).json({ error: "Spiral not found" });
+
+  const startAt = new Date(parsed.data.scheduled_start_at);
+  if (startAt.getTime() <= Date.now()) {
+    return res.status(400).json({ error: "scheduled_start_at must be in the future — start the Spiral now instead" });
+  }
+  if (startAt.getTime() > Date.now() + MAX_SCHEDULE_HORIZON_MS) {
+    return res.status(400).json({ error: "scheduled_start_at is too far in the future" });
+  }
+
+  const [row] = await db
+    .insert(audioCircleScheduledSessionsTable)
+    .values({
+      circle_id: circleId,
+      host_id: req.authenticatedUserId!,
+      title: parsed.data.title,
+      description: parsed.data.description ?? null,
+      topic: parsed.data.topic ?? null,
+      video_enabled: parsed.data.video_enabled ?? false,
+      max_speakers: parsed.data.max_speakers ?? 13,
+      recording_allowed: parsed.data.recording_allowed ?? false,
+      scheduled_start_at: startAt,
+    })
+    .returning();
+  if (!row) return res.status(500).json({ error: "Failed to schedule session" });
+  const [serialized] = await serializeScheduledSessions([row], req.authenticatedUserId!);
+  return res.status(201).json({ scheduled_session: serialized });
+});
+
+// PATCH /audio-circle-scheduled-sessions/:id — host edits while upcoming.
+router.patch("/audio-circle-scheduled-sessions/:id", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
+  const id = parseInt(String(req.params.id ?? ""), 10);
+  if (isNaN(id)) return res.status(400).json({ error: "Invalid id" });
+  const parsed = UpdateScheduledSessionBody.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid body" });
+
+  const row = await getScheduledSession(id);
+  if (!row) return res.status(404).json({ error: "Scheduled session not found" });
+  if (row.host_id !== req.authenticatedUserId) return res.status(403).json({ error: "Only the host can edit this scheduled Spiral" });
+  if (!isUpcomingScheduled(row)) return res.status(409).json({ error: "Only an upcoming scheduled Spiral can be edited" });
+
+  const updates: Partial<ScheduledSessionRow> = { updated_at: new Date() };
+  if (parsed.data.title !== undefined) updates.title = parsed.data.title;
+  if (parsed.data.description !== undefined) updates.description = parsed.data.description;
+  if (parsed.data.topic !== undefined) updates.topic = parsed.data.topic;
+  if (parsed.data.video_enabled !== undefined) updates.video_enabled = parsed.data.video_enabled;
+  if (parsed.data.max_speakers !== undefined) updates.max_speakers = parsed.data.max_speakers;
+  if (parsed.data.recording_allowed !== undefined) updates.recording_allowed = parsed.data.recording_allowed;
+  if (parsed.data.scheduled_start_at !== undefined) {
+    const startAt = new Date(parsed.data.scheduled_start_at);
+    if (startAt.getTime() <= Date.now()) {
+      return res.status(400).json({ error: "scheduled_start_at must be in the future — start the Spiral now instead" });
+    }
+    if (startAt.getTime() > Date.now() + MAX_SCHEDULE_HORIZON_MS) {
+      return res.status(400).json({ error: "scheduled_start_at is too far in the future" });
+    }
+    updates.scheduled_start_at = startAt;
+  }
+
+  const [updated] = await db
+    .update(audioCircleScheduledSessionsTable)
+    .set(updates)
+    .where(eq(audioCircleScheduledSessionsTable.id, id))
+    .returning();
+  if (!updated) return res.status(500).json({ error: "Failed to update scheduled session" });
+  const [serialized] = await serializeScheduledSessions([updated], req.authenticatedUserId!);
+  return res.json({ scheduled_session: serialized });
+});
+
+// POST /audio-circle-scheduled-sessions/:id/cancel — host cancels while upcoming.
+router.post("/audio-circle-scheduled-sessions/:id/cancel", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
+  const id = parseInt(String(req.params.id ?? ""), 10);
+  if (isNaN(id)) return res.status(400).json({ error: "Invalid id" });
+  const row = await getScheduledSession(id);
+  if (!row) return res.status(404).json({ error: "Scheduled session not found" });
+  if (row.host_id !== req.authenticatedUserId) return res.status(403).json({ error: "Only the host can cancel this scheduled Spiral" });
+  if (!isUpcomingScheduled(row)) return res.status(409).json({ error: "Only an upcoming scheduled Spiral can be cancelled" });
+
+  const [updated] = await db
+    .update(audioCircleScheduledSessionsTable)
+    .set({ status: "cancelled", cancelled_at: new Date(), updated_at: new Date() })
+    .where(eq(audioCircleScheduledSessionsTable.id, id))
+    .returning();
+  if (!updated) return res.status(500).json({ error: "Failed to cancel scheduled session" });
+  const [serialized] = await serializeScheduledSessions([updated], req.authenticatedUserId!);
+  return res.json({ scheduled_session: serialized });
+});
+
+// POST /audio-circle-scheduled-sessions/:id/rsvp — "notify me". Idempotent.
+router.post("/audio-circle-scheduled-sessions/:id/rsvp", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
+  const id = parseInt(String(req.params.id ?? ""), 10);
+  if (isNaN(id)) return res.status(400).json({ error: "Invalid id" });
+  const row = await getScheduledSession(id);
+  if (!row) return res.status(404).json({ error: "Scheduled session not found" });
+  if (row.host_id === req.authenticatedUserId) return res.status(400).json({ error: "The host does not need to RSVP to their own scheduled Spiral" });
+  if (!isUpcomingScheduled(row)) return res.status(409).json({ error: "This scheduled Spiral is no longer upcoming" });
+  if (row.host_id != null && await isBlockedBetween(req.authenticatedUserId!, row.host_id)) {
+    return res.status(404).json({ error: "Scheduled session not found" });
+  }
+
+  await db
+    .insert(audioCircleScheduledRsvpsTable)
+    .values({ scheduled_session_id: id, user_id: req.authenticatedUserId! })
+    .onConflictDoNothing();
+  const [serialized] = await serializeScheduledSessions([row], req.authenticatedUserId!);
+  return res.json({ scheduled_session: serialized, rsvp: true });
+});
+
+// POST /audio-circle-scheduled-sessions/:id/unrsvp — remove the notify-me
+// signup. requireAuth only, mirroring unfollow/leave exit paths.
+router.post("/audio-circle-scheduled-sessions/:id/unrsvp", requireAuth, generalApiLimiter, async (req, res) => {
+  const id = parseInt(String(req.params.id ?? ""), 10);
+  if (isNaN(id)) return res.status(400).json({ error: "Invalid id" });
+  await db
+    .delete(audioCircleScheduledRsvpsTable)
+    .where(and(
+      eq(audioCircleScheduledRsvpsTable.scheduled_session_id, id),
+      eq(audioCircleScheduledRsvpsTable.user_id, req.authenticatedUserId!),
+    ));
+  return res.json({ rsvp: false });
+});
+
 // GET /audio-circles/:id — one circle + its live session + full participant list.
 router.get("/audio-circles/:id", requireAuth, requireApproved, generalApiLimiter, async (req, res) => {
   const circleId = parseInt(String(req.params.id ?? ""), 10);
@@ -635,8 +891,6 @@ router.get("/audio-circle-sessions/:id", requireAuth, requireApproved, generalAp
 });
 
 // ── Session lifecycle ───────────────────────────────────────────────────────
-
-const VALID_SPEAKER_LIMITS = [4, 8, 12, 13, 18, 24] as const;
 
 const StartSessionBody = z.object({
   title: z.string().trim().min(1).max(MAX_TITLE_LEN),

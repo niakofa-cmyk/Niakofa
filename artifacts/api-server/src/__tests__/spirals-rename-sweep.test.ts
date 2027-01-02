@@ -22,7 +22,9 @@ describe("spirals rename sweep contract (§11 item 2.9i)", () => {
 
   it("the missing-room errors say Spiral not found", () => {
     expect(audioCirclesRoute).not.toContain("Circle not found");
-    expect(audioCirclesRoute.split("Spiral not found").length - 1).toBe(3);
+    // 3 at the (2.9)(i) sweep; +2 in (2.10)(i) — the scheduling routes'
+    // per-space list and schedule-create circle 404s use the same string.
+    expect(audioCirclesRoute.split("Spiral not found").length - 1).toBe(5);
   });
 
   it("the kick-self message points at the End Spiral button that actually exists", () => {

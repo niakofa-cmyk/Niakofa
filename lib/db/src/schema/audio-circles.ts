@@ -196,6 +196,59 @@ export const audioCircleMessagesTable = pgTable("audio_circle_messages", {
   index("audio_circle_messages_sent_at_idx").on(t.sent_at),
 ]);
 
+/**
+ * A session scheduled inside a circle for a future start time (§11 item
+ * 2.10 — Spirals scheduling). The circle stays the permanent space; a
+ * scheduled session is an announced future broadcast in it. Lifecycle:
+ * scheduled -> started (slice v converts it into a live
+ * audio_circle_sessions row and records started_session_id) | cancelled
+ * (host, while upcoming) | expired (slice v, unstarted past its grace
+ * window). Start times are stored in UTC (timestamptz); clients render
+ * local time. RSVP is a notification signup only — never a standing,
+ * ranking, or rewards signal.
+ */
+export const audioCircleScheduledSessionsTable = pgTable("audio_circle_scheduled_sessions", {
+  id:              serial("id").primaryKey(),
+  circle_id:       integer("circle_id").notNull().references(() => audioCirclesTable.id, { onDelete: "cascade" }),
+  // Same set-null reasoning as audio_circle_sessions.host_id: deleting the
+  // host's account must not wipe the announced session record.
+  host_id:         integer("host_id").references(() => usersTable.id, { onDelete: "set null" }),
+  title:           text("title").notNull(),
+  description:     text("description"),
+  topic:           text("topic"),
+  // Audio/video format: false = audio only, true = video enabled — mirrors
+  // audio_circle_sessions.video_enabled so Start can carry it over verbatim.
+  video_enabled:   boolean("video_enabled").notNull().default(false),
+  max_speakers:    integer("max_speakers").notNull().default(13),
+  recording_allowed: boolean("recording_allowed").notNull().default(false),
+  scheduled_start_at: timestamp("scheduled_start_at", { withTimezone: true }).notNull(),
+  status:          text("status").notNull().default("scheduled"), // scheduled | started | cancelled | expired
+  started_session_id: integer("started_session_id").references(() => audioCircleSessionsTable.id, { onDelete: "set null" }),
+  cancelled_at:    timestamp("cancelled_at", { withTimezone: true }),
+  created_at:      timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updated_at:      timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("audio_circle_scheduled_sessions_circle_idx").on(t.circle_id),
+  index("audio_circle_scheduled_sessions_host_idx").on(t.host_id),
+  index("audio_circle_scheduled_sessions_status_start_idx").on(t.status, t.scheduled_start_at),
+]);
+
+/**
+ * One user's RSVP ("notify me") to a scheduled session. One row per
+ * (scheduled session, user); removing the row is un-RSVP. Notification
+ * delivery rides slice (iv); this table is the signup record only.
+ */
+export const audioCircleScheduledRsvpsTable = pgTable("audio_circle_scheduled_rsvps", {
+  id:                   serial("id").primaryKey(),
+  scheduled_session_id: integer("scheduled_session_id").notNull().references(() => audioCircleScheduledSessionsTable.id, { onDelete: "cascade" }),
+  user_id:              integer("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+  created_at:           timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("audio_circle_scheduled_rsvps_session_user_uidx").on(t.scheduled_session_id, t.user_id),
+  index("audio_circle_scheduled_rsvps_user_idx").on(t.user_id),
+  index("audio_circle_scheduled_rsvps_session_idx").on(t.scheduled_session_id),
+]);
+
 export type AudioCircleMessage = typeof audioCircleMessagesTable.$inferSelect;
 export type InsertAudioCircleMessage = typeof audioCircleMessagesTable.$inferInsert;
 
@@ -211,3 +264,7 @@ export type CircleBlock = typeof circleBlocksTable.$inferSelect;
 export type InsertCircleBlock = typeof circleBlocksTable.$inferInsert;
 export type CircleReport = typeof circleReportsTable.$inferSelect;
 export type InsertCircleReport = typeof circleReportsTable.$inferInsert;
+export type AudioCircleScheduledSession = typeof audioCircleScheduledSessionsTable.$inferSelect;
+export type InsertAudioCircleScheduledSession = typeof audioCircleScheduledSessionsTable.$inferInsert;
+export type AudioCircleScheduledRsvp = typeof audioCircleScheduledRsvpsTable.$inferSelect;
+export type InsertAudioCircleScheduledRsvp = typeof audioCircleScheduledRsvpsTable.$inferInsert;
