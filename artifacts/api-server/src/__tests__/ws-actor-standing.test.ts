@@ -2,6 +2,7 @@ import { promises as fs } from "node:fs";
 import { describe, expect, it } from "@jest/globals";
 import {
   ADMIN_ONLY_BROADCAST_WS_EVENT_TYPES,
+  ALL_AUTHENTICATED_BROADCAST_WS_EVENT_TYPES,
   APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES,
   APPROVED_ONLY_WS_EVENT_TYPES,
   isApprovedWsActor,
@@ -234,6 +235,46 @@ describe("realtime approved-actor standing", () => {
     const src = await fs.readFile(wsHubPath, "utf8");
     expect(src).toMatch(/presenceBroadcastSubjectIds\(event\.type, event\.payload\)/);
     expect(src).toMatch(/blockedUserIdsAgainst\(\[\.\.\.approvedIds\], counterpartIds\)/);
+  });
+
+  it("default-denies broadcasts: only the allowlist reaches every authenticated socket", async () => {
+    // The all-authenticated allowlist is exactly the three justified
+    // types: sanitized pool refresh trigger, the Nia kill-switch flag,
+    // and the global crisis_update variant (hub variants are pulled
+    // back to approved-only by isHubCrisisBroadcast at dispatch).
+    expect([...ALL_AUTHENTICATED_BROADCAST_WS_EVENT_TYPES].sort()).toEqual([
+      "crisis_update",
+      "nia_status",
+      "pool_updated",
+    ]);
+    // No admin-only or approved-only type may also be allowlisted —
+    // the classifications must not contradict each other.
+    for (const type of ALL_AUTHENTICATED_BROADCAST_WS_EVENT_TYPES) {
+      expect(ADMIN_ONLY_BROADCAST_WS_EVENT_TYPES.has(type)).toBe(false);
+      expect(APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES.has(type)).toBe(false);
+    }
+    // Previously unclassified member-activity types are now named
+    // approved-only explicitly (trust score/tier, story creation,
+    // circle session lifecycle, family story/place, gratitude body,
+    // help-chain activity, helper location).
+    for (const type of [
+      "trust_tier_change",
+      "community_story_created",
+      "circle_session_started",
+      "circle_session_ended",
+      "family_story_created",
+      "family_place_created",
+      "new_gratitude",
+      "help_chain_joined",
+      "help_chain_left",
+      "helper_location",
+    ]) {
+      expect(APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES.has(type)).toBe(true);
+    }
+    // Dispatch itself is default-deny: any type outside the allowlist
+    // falls into the approved-only audience branch.
+    const src = await fs.readFile(wsHubPath, "utf8");
+    expect(src).toMatch(/!ALL_AUTHENTICATED_BROADCAST_WS_EVENT_TYPES\.has\(event\.type\)/);
   });
 
   it("keeps hub feed broadcasts away from the post author's blocked pairs", async () => {

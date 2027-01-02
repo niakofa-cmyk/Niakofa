@@ -87,6 +87,31 @@ export const REQUEST_BROADCAST_WS_EVENT_TYPES = new Set([
   "REQUEST_COMPLETED",
 ]);
 
+/**
+ * The ONLY broadcast event types that reach every authenticated socket,
+ * pending/denied accounts included. This is the default-deny allowlist:
+ * dispatchBroadcast treats every broadcast type NOT in this set (and not
+ * admin-only) as approved-only, so a newly added event type fails closed
+ * instead of silently reaching sockets that registered only to hear
+ * their approval decision. Membership here must be justified per type:
+ *   - pool_updated: sanitized refresh trigger only (amounts/identity are
+ *     stripped at dispatch); clients refetch over gated HTTP.
+ *   - nia_status: the admin Nia kill-switch flag ({enabled, source,
+ *     toggled_at}) — a global availability flag with no member data;
+ *     pending clients must learn Nia is off too.
+ *   - crisis_update: ONLY the global variant (admin-authored safety
+ *     information, 911/211/988). The hub variant is reclassified
+ *     approved-only by isHubCrisisBroadcast at dispatch, which takes
+ *     precedence over this allowlist.
+ * Server control frames (connected/pong) are sent per-socket, never via
+ * broadcast(), so they need no entry here.
+ */
+export const ALL_AUTHENTICATED_BROADCAST_WS_EVENT_TYPES = new Set([
+  "pool_updated",
+  "nia_status",
+  "crisis_update",
+]);
+
 export const APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES = new Set([
   "presence_update",
   "helper_online",
@@ -132,6 +157,27 @@ export const APPROVED_ONLY_BROADCAST_WS_EVENT_TYPES = new Set([
   // denied sockets (registered to hear their approval decision), so
   // when rewards return the live ranking must stay approved-only too.
   "leaderboard_update",
+  // Member-activity types that predate the classification sets. They are
+  // named here explicitly so the classification is auditable, even
+  // though the default-deny dispatch would now catch them anyway:
+  // trust-tier changes carry a member's trust score/tier; story-created
+  // mirrors the approved-only GET /community/stories read (expiry is
+  // already above); circle session start/end and help-chain join/leave
+  // enumerate member session/request activity; family story/place
+  // mirror the launch-gated /family/* reads like the family types
+  // above; new_gratitude carries the full private gratitude post;
+  // helper_location is stripped to {} for broadcasts by the sanitizer,
+  // and stays approved-only as defense in depth.
+  "trust_tier_change",
+  "community_story_created",
+  "circle_session_started",
+  "circle_session_ended",
+  "family_story_created",
+  "family_place_created",
+  "new_gratitude",
+  "help_chain_joined",
+  "help_chain_left",
+  "helper_location",
   ...REQUEST_BROADCAST_WS_EVENT_TYPES,
 ]);
 
