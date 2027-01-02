@@ -21,9 +21,12 @@ import { createMessageNotification } from "../lib/message-notifications";
 import { CreateReportBody } from "../lib/report-validation";
 import {
   SOS_ACK_ESCALATION_MINUTES,
+  canSeeSosReporterEmail,
   compareSosQueueRows,
   getSosQueueAccess,
+  isSosInStewardPools,
   isSosOverdue,
+  resolveSosPoolId,
   sosEscalationDueAt,
 } from "../lib/sos-queue";
 import { viewerCanReadStory } from "./community-stories";
@@ -436,6 +439,20 @@ router.get("/reports/sos", requireAuth, adminLimiter, async (req, res) => {
   const statusFilter = status === "all"
     ? undefined
     : inArray(reportsTable.status, ["pending", "under_review"] as const);
+  // Pool scoping (1(b)-i-fix, steward visibility ruling 2027-01-02):
+  // a steward sees ONLY their own pools' SOS. The SOS pool resolves
+  // through the reported request's requester community, or — for a
+  // panic-button SOS with no request — the reporter's community.
+  // Admins are unscoped. Unresolvable pools match no steward.
+  const scopeFilter = access.isAdmin
+    ? undefined
+    : or(
+        inArray(requesterUsersTable.community_id, access.stewardPoolIds),
+        and(
+          isNull(reportsTable.reported_request_id),
+          inArray(usersTable.community_id, access.stewardPoolIds),
+        ),
+      );
 
   const rows = await db.select({
     id: reportsTable.id,
@@ -455,10 +472,12 @@ router.get("/reports/sos", requireAuth, adminLimiter, async (req, res) => {
     updated_at: reportsTable.updated_at,
     reporter_name: usersTable.name,
     reporter_email: usersTable.email,
+    reporter_community_id: usersTable.community_id,
     assignee_name: assigneeUsersTable.name,
     request_title: requestsTable.title,
     request_status: requestsTable.status,
     requester_name: requesterUsersTable.name,
+    requester_community_id: requesterUsersTable.community_id,
   })
     .from(reportsTable)
     // leftJoins, same rule as the other steward queues: an SOS stays
@@ -467,24 +486,41 @@ router.get("/reports/sos", requireAuth, adminLimiter, async (req, res) => {
     .leftJoin(usersTable, eq(reportsTable.reporter_id, usersTable.id))
     .leftJoin(requesterUsersTable, eq(requesterUsersTable.id, requestsTable.requester_id))
     .leftJoin(assigneeUsersTable, eq(assigneeUsersTable.id, reportsTable.assigned_to))
-    .where(and(eq(reportsTable.type, "sos"), statusFilter))
+    .where(and(eq(reportsTable.type, "sos"), statusFilter, scopeFilter))
     .limit(200);
 
   const [unhandled] = await db.select({ count: sql<number>`COUNT(*)::int` })
     .from(reportsTable)
-    .where(and(eq(reportsTable.type, "sos"), eq(reportsTable.status, "pending")));
+    .leftJoin(requestsTable, eq(reportsTable.reported_request_id, requestsTable.id))
+    .leftJoin(usersTable, eq(reportsTable.reporter_id, usersTable.id))
+    .leftJoin(requesterUsersTable, eq(requesterUsersTable.id, requestsTable.requester_id))
+    .where(and(eq(reportsTable.type, "sos"), eq(reportsTable.status, "pending"), scopeFilter));
 
   const now = new Date();
+  const viewerId = req.authenticatedUserId!;
   const sorted = [...rows].sort(compareSosQueueRows);
   return res.json({
     unhandled_count: unhandled?.count ?? 0,
     escalation_threshold_minutes: SOS_ACK_ESCALATION_MINUTES,
-    reports: sorted.map((row) => ({
-      ...row,
-      escalation_due_at: sosEscalationDueAt(row).toISOString(),
-      overdue: isSosOverdue(row, now),
-      escalated: row.escalated_at != null,
-    })),
+    reports: sorted.map((row) => {
+      const { reporter_community_id, requester_community_id, ...rest } = row;
+      return {
+        ...rest,
+        pool_id: resolveSosPoolId({ requester_community_id, reporter_community_id }),
+        // Email withheld until this viewer has claimed the item
+        // (admin exempt); name + notes stay visible for triage.
+        reporter_email: canSeeSosReporterEmail({
+          isAdmin: access.isAdmin,
+          assigned_to: row.assigned_to,
+          viewerId,
+        })
+          ? row.reporter_email
+          : null,
+        escalation_due_at: sosEscalationDueAt(row).toISOString(),
+        overdue: isSosOverdue(row, now),
+        escalated: row.escalated_at != null,
+      };
+    }),
   });
 });
 
@@ -504,6 +540,28 @@ router.post("/reports/sos/:id/claim", requireAuth, adminLimiter, async (req, res
   if (isNaN(id)) return res.status(400).json({ error: "Invalid id" });
   const callerId = req.authenticatedUserId!;
   const now = new Date();
+
+  // Pool check (1(b)-i-fix): a steward may claim only their own
+  // pools' SOS. Out-of-scope reads as not-found so the endpoint does
+  // not confirm that another pool's SOS exists.
+  if (!access.isAdmin) {
+    const [target] = await db
+      .select({
+        type: reportsTable.type,
+        requester_community_id: requesterUsersTable.community_id,
+        reporter_community_id: usersTable.community_id,
+      })
+      .from(reportsTable)
+      .leftJoin(requestsTable, eq(reportsTable.reported_request_id, requestsTable.id))
+      .leftJoin(usersTable, eq(reportsTable.reporter_id, usersTable.id))
+      .leftJoin(requesterUsersTable, eq(requesterUsersTable.id, requestsTable.requester_id))
+      .where(eq(reportsTable.id, id))
+      .limit(1);
+    if (!target || target.type !== "sos") return res.status(404).json({ error: "SOS report not found" });
+    if (!isSosInStewardPools(resolveSosPoolId(target), access.stewardPoolIds)) {
+      return res.status(404).json({ error: "SOS report not found" });
+    }
+  }
 
   const [claimed] = await db
     .update(reportsTable)
