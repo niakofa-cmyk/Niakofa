@@ -22,7 +22,7 @@ describe("spirals shared-notes button hidden (§11 item 2.9v)", () => {
 
   it("the other Creator Tools stay wired in the Manage panel", () => {
     expect(room).toContain('label="Poll"');
-    expect(room).toContain('label="Screen Share"');
+    expect(room).toContain("onOpenQA");
     expect(room).toContain("onToggleAutoRemove");
   });
 
