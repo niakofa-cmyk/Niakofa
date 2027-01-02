@@ -133,9 +133,9 @@ describe("deferred Griot Hubs and Diaspora", () => {
   });
 
   it("refuses game APIs and marks Kids links noindex", async () => {
-    const { deferredKidsGate } = await import("../middlewares/deferred-kids");
+    const { deferredGameGate } = await import("../middlewares/deferred-game");
     const games = express();
-    games.use(deferredKidsGate);
+    games.use(deferredGameGate);
     games.use((_req, res) => { res.send("app shell"); });
     expect((await request(games).post("/api/game/score")).status).toBe(403);
     const page = await request(games).get("/kids/wfm/");

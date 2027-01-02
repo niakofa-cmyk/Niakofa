@@ -13,7 +13,6 @@ import { useServiceWorkerUpdate } from "@/hooks/useServiceWorkerUpdate";
 import { useBuildUpdateNotice } from "@/hooks/useBuildUpdateNotice";
 import { useAnimationPreference } from "@/hooks/useAnimationPreference";
 import { CIRCLE_ROUTE_ALIASES, SPIRAL_ROUTE_ALIASES } from "@/lib/spirals";
-import { KidsHomePage, WarForMarsLandingPage } from "@/pages/kids";
 import { DeferredFeaturePage } from "@/pages/deferred-feature";
 import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { captureReturnToFromLocation } from "@/lib/return-to";
@@ -216,44 +215,13 @@ function RoutedApp() {
   }, [location]);
   const pathname = (typeof window !== "undefined" ? window.location.pathname : location)
     .replace(/\/+$/, "") || "/";
-  const isKidsHome = pathname === "/kids";
-  const isWarForMarsAbout = pathname === "/kids/wfm/about";
-
-  const isDeferredKidsPath = !isLaunchFeatureEnabled("kids") && (isKidsHome || pathname.startsWith("/kids/"));
-
-  useEffect(() => {
-    if (!isLaunchFeatureEnabled("kids")) return;
-    if (!isKidsHome && !isWarForMarsAbout) return;
-
-    const page = isWarForMarsAbout
-      ? {
-          title: "About War for Mars | Niakofa Kids",
-          description: "Project details and family guidance for War for Mars, a featured game in Niakofa Kids.",
-          path: "/kids/wfm/about",
-        }
-      : {
-          title: "Niakofa Kids | Big-hearted little worlds",
-          description: "Discover Niakofa Kids, a family destination shaped by curiosity, kindness, imagination, and community.",
-          path: "/kids/",
-        };
-    document.title = page.title;
-    document.querySelector('meta[name="description"]')?.setAttribute("content", page.description);
-    document.querySelector('meta[property="og:title"]')?.setAttribute("content", page.title);
-    document.querySelector('meta[property="og:description"]')?.setAttribute("content", page.description);
-    document.querySelector('meta[property="og:url"]')?.setAttribute("content", `https://niakofa.com${page.path}`);
-
-    let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
-    if (!canonical) {
-      canonical = document.createElement("link");
-      canonical.rel = "canonical";
-      document.head.append(canonical);
-    }
-    canonical.href = `https://niakofa.com${page.path}`;
-  }, [isKidsHome, isWarForMarsAbout]);
-
-  if (isDeferredKidsPath) return <DeferredKidsPage />;
-  if (isKidsHome) return isLaunchFeatureEnabled("kids") ? <KidsHomePage /> : <DeferredKidsPage />;
-  if (isWarForMarsAbout) return isLaunchFeatureEnabled("kids") ? <WarForMarsLandingPage /> : <DeferredKidsPage />;
+  // Niakofa Kids is a separate product (owner decision 2027-01-02): the
+  // Kids pages, flags, and nav entries were extracted to the Niakofa-Kids
+  // repo. The old /kids paths stay closed here — every /kids and /kids/*
+  // link lands on the same deferred "coming later" page it showed while
+  // Kids was flag-deferred, so no Kids surface can open in this app.
+  const isKidsPath = pathname === "/kids" || pathname.startsWith("/kids/");
+  if (isKidsPath) return <DeferredKidsPage />;
 
   return (
     <AppProvider>

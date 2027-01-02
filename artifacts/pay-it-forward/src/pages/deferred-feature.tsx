@@ -4,8 +4,10 @@ import { Clock3, Home, Repeat } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 /**
- * Safe landing for direct links into a launch-deferred area (Kids,
- * Diaspora/Hubs, Family Legacy — DeAndre approved 2026-12-27).
+ * Safe landing for direct links into a launch-deferred area
+ * (Diaspora/Hubs, Family Legacy — DeAndre approved 2026-12-27) and for
+ * the retired in-app /kids paths (Niakofa Kids is a separate product
+ * since 2027-01-02; its old links land here and never open a Kids surface).
  *
  * Deferral is not deletion: existing records stay preserved, but while the
  * flag is off this page offers no forms, launchers, uploads, or collection

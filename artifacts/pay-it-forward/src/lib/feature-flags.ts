@@ -9,8 +9,6 @@
  * Server-side rejection of deferred writes is a separate follow-up step.
  */
 export const LAUNCH_FEATURES = {
-  /** Niakofa Kids + games (incl. War for Mars entry points). */
-  kids: false,
   /** Griot Hubs + Diaspora. */
   diaspora: false,
   /** Family Legacy / vault / timeline. */

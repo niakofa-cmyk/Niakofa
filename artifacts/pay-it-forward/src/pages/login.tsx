@@ -2,7 +2,7 @@ import { useState, useEffect, type ReactNode } from "react";
 import { useLocation } from "wouter";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
-  Mail, User, Lock, Eye, EyeOff, Loader2, MapPin, Shield, Baby,
+  Mail, User, Lock, Eye, EyeOff, Loader2, MapPin, Shield,
   KeyRound, CheckCircle2, ChevronDown, ChevronUp, Globe, Car, Wrench,
   Clock, AlertCircle, MessageCircle,
 } from "lucide-react";
@@ -25,7 +25,6 @@ type ApiAuthResponse = Partial<AppUser> & {
   user?: AppUser;
 };
 import { setToken } from "@/lib/auth";
-import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { toast } from "@/hooks/use-toast";
 import { useTranslation } from "react-i18next";
 import { NiaOrb, useIsLowEndDevice } from "@/components/NiaDrawer";
@@ -1870,17 +1869,6 @@ export default function LoginScreen() {
           Global mutual aid · Building community one act of kindness at a time
         </p>
         <PublicFooterNav />
-        {/* Kids deferred for launch (feature-flags.ts): link hidden, route preserved. */}
-        {isLaunchFeatureEnabled("kids") && (
-        <a
-          href="/kids/"
-          data-testid="link-niakofa-kids-login"
-          className="mt-3 inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-border px-4 text-xs font-bold text-muted-foreground transition hover:border-primary/50 hover:text-primary"
-        >
-          <Baby className="h-4 w-4" aria-hidden="true" />
-          Explore Niakofa Kids
-        </a>
-        )}
       </div>
 
       {/* ── ToS / Privacy modal ─────────────────────────────────────────── */}

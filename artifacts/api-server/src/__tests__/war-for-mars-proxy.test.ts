@@ -107,7 +107,7 @@ describe("War for Mars HTTP proxy", () => {
 
   it("routes game requests before Niakofa auth and its general API limiter", () => {
     const appSource = readFileSync(new URL("../app.ts", import.meta.url), "utf8");
-    const proxyIndex = appSource.indexOf('app.use(isFeatureEnabled("KIDS_GAMES") ? createWarForMarsProxy() : deferredKidsGate)');
+    const proxyIndex = appSource.indexOf("app.use(deferredGameGate)");
     const authIndex = appSource.indexOf("app.use(parseAuth)");
     expect(proxyIndex).toBeGreaterThan(-1);
     expect(authIndex).toBeGreaterThan(-1);

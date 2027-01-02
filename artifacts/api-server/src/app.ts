@@ -14,9 +14,7 @@ import helmet from "helmet";
 import { getNiaServiceUrl } from "./lib/nia-client";
 import { mediaUploadParser } from "./lib/media-upload-parser";
 import { isDevelopmentCorsOrigin } from "./lib/development-cors";
-import { createWarForMarsProxy } from "./lib/war-for-mars-proxy";
-import { isFeatureEnabled } from "./lib/launch-flags";
-import { deferredKidsGate } from "./middlewares/deferred-kids";
+import { deferredGameGate } from "./middlewares/deferred-game";
 
 const app: Express = express();
 
@@ -156,9 +154,11 @@ app.use(pinoHttp({ logger }));
 // 30s for normal requests, 120s for long-poll / SSE endpoints.
 app.use(requestTimeout(30_000));
 
-// Route the game through its own upstream before Niakofa auth and API limits.
-// Its browser traffic shares this origin but has separate identity and limits.
-app.use(isFeatureEnabled("KIDS_GAMES") ? createWarForMarsProxy() : deferredKidsGate);
+// The deferred-game gate runs before Niakofa auth and API limits: game
+// APIs on this origin are refused and /kids links are marked noindex
+// (Kids extracted 2027-01-02; the War for Mars proxy's fate is decided
+// on its own track — see lib/war-for-mars-proxy.ts).
+app.use(deferredGameGate);
 
 // Parse auth before the global limiter so authenticated traffic gets a
 // user-scoped budget instead of sharing one IP bucket with other residents,

@@ -10,9 +10,8 @@ const source = (relativePath: string) =>
   fs.readFileSync(path.join(__dirname, relativePath), "utf8");
 
 describe("launch deferral flags", () => {
-  test("Kids, Diaspora/Hubs, Family Legacy, and Nia are deferred (off) for launch", () => {
+  test("Diaspora/Hubs, Family Legacy, and Nia are deferred (off) for launch", () => {
     assert.deepStrictEqual({ ...LAUNCH_FEATURES }, {
-      kids: false,
       diaspora: false,
       familyLegacy: false,
       nia: false,
@@ -20,7 +19,6 @@ describe("launch deferral flags", () => {
       nkV5Shell: false,
       mediaTrim: false,
     });
-    assert.strictEqual(isLaunchFeatureEnabled("kids"), false);
     assert.strictEqual(isLaunchFeatureEnabled("diaspora"), false);
     assert.strictEqual(isLaunchFeatureEnabled("familyLegacy"), false);
     assert.strictEqual(isLaunchFeatureEnabled("nia"), false);
@@ -28,12 +26,11 @@ describe("launch deferral flags", () => {
 
   test("every nav surface gates its deferred entries behind the flags", () => {
     const sharedNav = source("../appNavItems.ts");
-    assert.match(sharedNav, /isLaunchFeatureEnabled\("kids"\)/);
     assert.match(sharedNav, /isLaunchFeatureEnabled\("diaspora"\)/);
     assert.match(sharedNav, /isLaunchFeatureEnabled\("nia"\)/);
 
     const bottomNav = source("../../components/BottomNav.tsx");
-    assert.match(bottomNav, /isLaunchFeatureEnabled\("kids"\)/);
+    assert.match(bottomNav, /BASE_TABS/);
 
     // §11 item 2.7: both Community "more" surfaces render the one
     // shared list, so the flag gating lives in communityMoreItems.ts.
@@ -43,10 +40,30 @@ describe("launch deferral flags", () => {
       const text = source(menu);
       assert.match(text, /isLaunchFeatureEnabled\("diaspora"\)/);
       assert.match(text, /isLaunchFeatureEnabled\("familyLegacy"\)/);
-      assert.match(text, /isLaunchFeatureEnabled\("kids"\)/);
     }
+  });
 
-    assert.match(source("../../pages/login.tsx"), /isLaunchFeatureEnabled\("kids"\)/);
+  test("Niakofa Kids is extracted: no flag, no nav entries, /kids stays a deferred stub", () => {
+    // Kids is a separate product (2027-01-02): the flag and every nav /
+    // login entry are gone from this app, and the pages/config moved to
+    // the Niakofa-Kids repo.
+    assert.ok(!("kids" in LAUNCH_FEATURES));
+    for (const surface of [
+      "../appNavItems.ts",
+      "../../components/BottomNav.tsx",
+      "../../components/community/communityMoreItems.ts",
+      "../../pages/login.tsx",
+    ]) {
+      assert.doesNotMatch(source(surface), /\/kids|Niakofa Kids/, surface);
+    }
+    assert.throws(() => source("../../pages/kids.tsx"));
+    assert.throws(() => source("../../config/kids-content.ts"));
+    // The old paths stay closed: App renders the deferred stub for every
+    // /kids path and never a Kids surface.
+    const app = source("../../App.tsx");
+    assert.match(app, /const isKidsPath = pathname === "\/kids" \|\| pathname\.startsWith\("\/kids\/"\);/);
+    assert.match(app, /if \(isKidsPath\) return <DeferredKidsPage \/>;/);
+    assert.doesNotMatch(app, /KidsHomePage|WarForMarsLandingPage/);
   });
 
   test("base bottom navigation stays at five tabs regardless of the Diaspora flag", () => {
@@ -63,10 +80,9 @@ describe("launch deferral flags", () => {
       "/profile",
     ]);
     // The base list has no feature-flag dependency, so Diaspora on/off cannot
-    // add or remove a tab. Other deferred controls (such as Kids) stay gated.
+    // add or remove a tab.
     assert.doesNotMatch(baseTabs[1], /diaspora|isLaunchFeatureEnabled/);
     assert.doesNotMatch(bottomNav, /isLaunchFeatureEnabled\("diaspora"\)/);
-    assert.match(bottomNav, /isLaunchFeatureEnabled\("kids"\)/);
   });
 
   test("Community home/discovery and dashboard gate Diaspora CTAs behind the flag", () => {
@@ -86,9 +102,8 @@ describe("launch deferral flags", () => {
 
   test("direct links to deferred routes land on the deferred page", () => {
     const app = source("../../App.tsx");
-    // Kids public routes (incl. War for Mars about) are flag-gated.
-    assert.match(app, /isLaunchFeatureEnabled\("kids"\) \? <KidsHomePage \/> : <DeferredKidsPage \/>/);
-    assert.match(app, /isLaunchFeatureEnabled\("kids"\) \? <WarForMarsLandingPage \/> : <DeferredKidsPage \/>/);
+    // /kids paths land on the deferred page unconditionally (Kids extracted).
+    assert.match(app, /if \(isKidsPath\) return <DeferredKidsPage \/>;/);
     // Diaspora/Hubs and Family Legacy routes are flag-gated, paths preserved.
     for (const route of ["/hub-leader/:id", "/diaspora", "/diaspora/dna", "/diaspora/heritage", "/diaspora/research", "/diaspora/preserve"]) {
       assert.ok(app.includes(`path="${route}" component={isLaunchFeatureEnabled("diaspora")`), route);

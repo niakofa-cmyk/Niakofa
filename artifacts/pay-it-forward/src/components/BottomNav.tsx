@@ -1,5 +1,5 @@
 import { useLocation, useSearch, Link } from "wouter";
-import { Map, Trees, Users, Radio, Bell, X, SlidersHorizontal, HeartHandshake, Menu, Baby, House, Clapperboard, ShoppingBag, UserRound } from "lucide-react";
+import { Map, Trees, Users, Radio, Bell, X, SlidersHorizontal, HeartHandshake, Menu, House, Clapperboard, ShoppingBag, UserRound } from "lucide-react";
 import { useIsAnimationSuppressed } from "@/hooks/useAnimationPreference";
 import { useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -14,7 +14,6 @@ import { useTranslation } from "react-i18next";
 import { useBasics } from "@/lib/basics";
 import { Z_NAV } from "@/lib/zLayers";
 import { SPIRALS_PATHS } from "@/lib/spirals";
-import { isLaunchFeatureEnabled } from "@/lib/feature-flags";
 import { isPrimaryTabPathActive } from "@/lib/app-nav-active";
 import { RiverPatternBand } from "@/components/community/RiverPatternBand";
 import "@/components/community/river-community-slice.css";
@@ -218,21 +217,6 @@ export function BottomNav() {
                       <span className="nk-river-map-label text-xs font-bold">{tx("Park Preview")}</span>
                     </div>
                   </Link>
-
-                  {/* Public family destination — deferred for launch (feature-flags.ts) */}
-                  {isLaunchFeatureEnabled("kids") && (
-                  <Link href="/kids/" onClick={() => setMapNavOpen(false)} aria-label="Open Niakofa Kids" data-testid="link-niakofa-kids-map-menu">
-                    <div
-                      className="nk-river-map-panel-row w-full flex items-center gap-2.5 px-3 py-2.5 transition-colors cursor-pointer"
-                      style={{ touchAction: "manipulation" }}
-                    >
-                      <span className="nk-river-map-item-icon w-6 h-6 rounded-lg flex items-center justify-center shrink-0">
-                        <Baby className="w-3.5 h-3.5" aria-hidden="true" />
-                      </span>
-                      <span className="nk-river-map-label text-xs font-bold">Niakofa Kids</span>
-                    </div>
-                  </Link>
-                  )}
 
                   {/* Map Settings */}
                   <button
