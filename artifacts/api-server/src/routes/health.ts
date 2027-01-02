@@ -18,6 +18,7 @@ import { isValidLiveKitUrl } from "../lib/circleMediaConfig";
 import { getNiaServiceUrl } from "../lib/nia-client";
 import { isMediaPlatformV21Enabled } from "../lib/media-platform";
 import { getMapboxToken } from "../lib/mapbox-config.js";
+import { isMoneyMovementEnabled } from "../lib/launch-flags";
 import type { WorkerEntry } from "../lib/worker-registry";
 
 // ── Region bucketing ──────────────────────────────────────────────────────────
@@ -150,6 +151,11 @@ router.get("/healthz", async (_req, res) => {
       version: "chat-v2",
       commit: GIT_COMMIT,
       started_at: PROCESS_STARTED_AT,
+      // §11 item 2.65 prod flag attestation: the money gate's live state
+      // is attestable from this public probe (a boolean only — no
+      // configuration or secrets), so a run can verify production has
+      // money movement off without any admin session.
+      money_movement: isMoneyMovementEnabled() ? "on" : "off",
       db: "connected",
       storage: getStorageDescription(),
       storage_readiness: getStorageReadiness(),
@@ -163,6 +169,7 @@ router.get("/healthz", async (_req, res) => {
       version: "chat-v2",
       commit: GIT_COMMIT,
       started_at: PROCESS_STARTED_AT,
+      money_movement: isMoneyMovementEnabled() ? "on" : "off",
       db: "disconnected",
       storage: getStorageDescription(),
       storage_readiness: getStorageReadiness(),

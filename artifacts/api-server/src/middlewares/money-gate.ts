@@ -1,5 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
-import { isMoneyMovementEnabled } from "../lib/launch-flags";
+import { isMoneyMovementEnabled, MONEY_MOVEMENT_OFF_ERROR } from "../lib/launch-flags";
+
+export { MONEY_MOVEMENT_OFF_ERROR };
 
 /**
  * §11 item 2.65 — the server money gate (owner-adopted 2027-01-01, panel
@@ -23,9 +25,6 @@ import { isMoneyMovementEnabled } from "../lib/launch-flags";
  * - Money workers check `isMoneyMovementEnabled()` themselves before
  *   moving money (payout, cashout, pool minimums).
  */
-export const MONEY_MOVEMENT_OFF_ERROR =
-  "Money movement is off. Niakofa runs on free mutual aid for the pilot: neighbors help neighbors, and no payments, donations, payouts, or cashouts move until the owner turns money movement on.";
-
 // Express routing is case-insensitive, so these must be too. Paths are
 // matched against req.path inside the /api router (no /api prefix).
 const MONEY_MOVEMENT_PATHS: RegExp[] = [
