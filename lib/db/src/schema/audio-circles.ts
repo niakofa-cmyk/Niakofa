@@ -235,12 +235,20 @@ export const audioCircleScheduledSessionsTable = pgTable("audio_circle_scheduled
   // to "expired" is itself the durable claim — only the caller that wins
   // it notifies the host and releases the RSVPs.
   expired_at:      timestamp("expired_at", { withTimezone: true }),
+  // Slice (vi) recurring series (migration 0224): rows created as one
+  // weekly series share a series_id (UUID minted at creation) and carry
+  // a 1-based series_index. Each occurrence is still its own scheduled
+  // session for RSVP/notification/lifecycle; the series columns are a
+  // grouping record only. Non-series sessions keep both NULL.
+  series_id:       text("series_id"),
+  series_index:    integer("series_index"),
   created_at:      timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updated_at:      timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   index("audio_circle_scheduled_sessions_circle_idx").on(t.circle_id),
   index("audio_circle_scheduled_sessions_host_idx").on(t.host_id),
   index("audio_circle_scheduled_sessions_status_start_idx").on(t.status, t.scheduled_start_at),
+  index("audio_circle_scheduled_sessions_series_idx").on(t.series_id),
 ]);
 
 /**

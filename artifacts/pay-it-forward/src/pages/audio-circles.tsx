@@ -105,6 +105,8 @@ interface ScheduledSession {
   scheduled_start_at: string;
   status: string;
   started_session_id: number | null;
+  series_id: string | null;
+  series_index: number | null;
   viewer_rsvp: boolean;
   is_host: boolean;
 }
@@ -130,6 +132,7 @@ interface SchedulePayload {
   max_speakers: number;
   recording_allowed: boolean;
   scheduled_start_at: string;
+  repeat_weekly?: { occurrences: number };
 }
 
 function toLocalInputValue(d: Date): string {
@@ -164,6 +167,8 @@ interface HostModalProps {
 
 function HostCircleModal({ circle, onClose, onStart, onSchedule, starting, scheduling }: HostModalProps) {
   const [when, setWhen] = useState<"now" | "later">("now");
+  const [repeatWeekly, setRepeatWeekly] = useState(false);
+  const [repeatCount, setRepeatCount] = useState(4);
   const [startAtLocal, setStartAtLocal] = useState(() => toLocalInputValue(new Date(Date.now() + 24 * 60 * 60 * 1000)));
   const [format, setFormat] = useState<"audio" | "video">("audio");
   const [title, setTitle] = useState(() =>
@@ -376,6 +381,36 @@ function HostCircleModal({ circle, onClose, onStart, onSchedule, starting, sched
                 Pick a start time in the future — or switch to Start now.
               </div>
             )}
+            {/* Weekly series (slice vi): each occurrence is its own
+                scheduled session; one can be skipped without ending
+                the series. */}
+            <label className="flex items-start gap-3 rounded-lg border border-border px-3 py-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={repeatWeekly}
+                onChange={(event) => setRepeatWeekly(event.target.checked)}
+                className="mt-0.5 accent-primary"
+              />
+              <span className="text-xs text-muted-foreground">
+                <span className="block font-semibold text-foreground">Repeat weekly</span>
+                Same day and time each week. You can skip a single week or end the series any time.
+              </span>
+            </label>
+            {repeatWeekly && (
+              <div className="flex items-center gap-2">
+                <div className="text-xs font-black uppercase tracking-wider text-muted-foreground">Weeks</div>
+                <input
+                  type="number"
+                  min={2}
+                  max={52}
+                  value={repeatCount}
+                  onChange={e => setRepeatCount(Math.min(52, Math.max(2, Number(e.target.value) || 2)))}
+                  style={{ fontSize: "16px" }}
+                  className="w-20 px-3 py-2 bg-background border border-border rounded-xl text-sm focus:outline-none focus:border-primary"
+                />
+                <div className="text-[10px] text-muted-foreground">including the first session</div>
+              </div>
+            )}
           </div>
         )}
 
@@ -448,6 +483,7 @@ function HostCircleModal({ circle, onClose, onStart, onSchedule, starting, sched
               max_speakers: maxSpeakers,
               recording_allowed: recordingAllowed,
               scheduled_start_at: new Date(startAtLocal).toISOString(),
+              ...(repeatWeekly ? { repeat_weekly: { occurrences: repeatCount } } : {}),
             })}
           >
             {scheduling ? "Scheduling…" : "Schedule Spiral"}
@@ -649,6 +685,8 @@ export default function AudioCirclesScreen() {
   const [savingEdit, setSavingEdit] = useState(false);
   const [confirmCancelId, setConfirmCancelId] = useState<number | null>(null);
   const [cancellingId, setCancellingId] = useState<number | null>(null);
+  const [confirmEndSeriesId, setConfirmEndSeriesId] = useState<string | null>(null);
+  const [endingSeriesId, setEndingSeriesId] = useState<string | null>(null);
   const [recordingsByCircle, setRecordingsByCircle] = useState<Map<number, Recording[]>>(new Map());
   const [recordingsOpen, setRecordingsOpen] = useState<Set<number>>(new Set());
   const [followingSet, setFollowingSet] = useState<Set<number>>(new Set());
@@ -811,9 +849,12 @@ export default function AudioCirclesScreen() {
         return;
       }
       setHostModal(null);
+      const seriesCount = Array.isArray(data.scheduled_sessions) ? data.scheduled_sessions.length : 1;
       toast({
-        title: "Spiral scheduled",
-        description: `${payload.title} · ${formatScheduledWhen(payload.scheduled_start_at)}`,
+        title: seriesCount > 1 ? "Weekly series scheduled" : "Spiral scheduled",
+        description: seriesCount > 1
+          ? `${payload.title} · ${seriesCount} weekly sessions from ${formatScheduledWhen(payload.scheduled_start_at)}`
+          : `${payload.title} · ${formatScheduledWhen(payload.scheduled_start_at)}`,
       });
       await loadMyScheduled();
     } catch {
@@ -866,6 +907,32 @@ export default function AudioCirclesScreen() {
       toast({ title: "Couldn't cancel the Spiral", description: "Check your connection and try again.", variant: "destructive" });
     } finally {
       setCancellingId(null);
+    }
+  };
+
+  const endSeries = async (session: ScheduledSession) => {
+    if (!session.series_id) return;
+    setEndingSeriesId(session.series_id);
+    try {
+      const res = await fetch(`${base}/api/audio-circle-scheduled-series/${session.series_id}/end`, {
+        method: "POST",
+        headers: { ...authHeaders() },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast({ title: "Couldn't end the series", description: data.error ?? "Try again in a moment.", variant: "destructive" });
+        return;
+      }
+      setConfirmEndSeriesId(null);
+      await loadMyScheduled();
+      toast({
+        title: "Series ended",
+        description: `${data.cancelled_count ?? 0} upcoming session${data.cancelled_count === 1 ? "" : "s"} cancelled — everyone who signed up was notified.`,
+      });
+    } catch {
+      toast({ title: "Couldn't end the series", description: "Check your connection and try again.", variant: "destructive" });
+    } finally {
+      setEndingSeriesId(null);
     }
   };
 
@@ -1202,6 +1269,13 @@ export default function AudioCirclesScreen() {
                       {session.status === "cancelled" && (
                         <div className="mt-1 text-[11px] font-bold text-muted-foreground">Cancelled</div>
                       )}
+                      {session.series_id && (
+                        <div className="mt-1.5">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+                            Weekly series{session.series_index ? ` · session ${session.series_index}` : ""}
+                          </span>
+                        </div>
+                      )}
                       {session.topic && (
                         <div className="mt-1.5">
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border">
@@ -1277,6 +1351,39 @@ export default function AudioCirclesScreen() {
                         onClick={() => setConfirmCancelId(session.id)}
                       >
                         Cancel session
+                      </Button>
+                    )}
+                  </div>
+                  )}
+                  {session.status === "scheduled" && session.series_id && (
+                  <div className="flex items-center gap-2">
+                    {confirmEndSeriesId === session.series_id ? (
+                      <>
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          className="flex-1"
+                          disabled={endingSeriesId === session.series_id}
+                          onClick={() => void endSeries(session)}
+                        >
+                          {endingSeriesId === session.series_id ? "Ending…" : "Confirm end series"}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setConfirmEndSeriesId(null)}
+                        >
+                          Keep series
+                        </Button>
+                      </>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="flex-1"
+                        onClick={() => setConfirmEndSeriesId(session.series_id)}
+                      >
+                        End series
                       </Button>
                     )}
                   </div>

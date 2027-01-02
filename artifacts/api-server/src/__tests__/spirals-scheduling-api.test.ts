@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 
 const audioCirclesRoute = readFileSync(new URL("../routes/audio-circles.ts", import.meta.url), "utf8");
+const cancellationLib = readFileSync(new URL("../lib/spiral-scheduled-cancellation.ts", import.meta.url), "utf8");
 const schema = readFileSync(new URL("../../../../lib/db/src/schema/audio-circles.ts", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../../../../lib/db/migrations/0221_spiral_scheduled_sessions.sql", import.meta.url), "utf8");
 
@@ -47,7 +48,10 @@ describe("spirals scheduling data + API (§11 item 2.10i)", () => {
   it("only the host can edit or cancel, and only while upcoming", () => {
     expect(audioCirclesRoute).toContain("Only the host can edit this scheduled Spiral");
     expect(audioCirclesRoute).toContain("Only the host can cancel this scheduled Spiral");
-    expect(audioCirclesRoute).toContain('status: "cancelled"');
+    // Slice (vi) moved the cancelled transition into the shared
+    // cancellation helper (CAS + RSVP notice); the route delegates.
+    expect(cancellationLib).toContain('status: "cancelled"');
+    expect(audioCirclesRoute).toContain("cancelSpiralScheduledSession(row)");
     expect(audioCirclesRoute).toContain("isUpcomingScheduled");
   });
 
