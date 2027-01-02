@@ -2,10 +2,13 @@ import { promises as fs } from "node:fs";
 import { describe, expect, it } from "@jest/globals";
 import {
   SOS_ACK_ESCALATION_MINUTES,
+  SOS_STEWARD_CLOSE_STATUSES,
+  canCloseSos,
   canSeeSosReporterEmail,
   compareSosQueueRows,
   isSosInStewardPools,
   isSosOverdue,
+  isStewardCloseStatus,
   resolveSosPoolId,
   sosEscalationDueAt,
   sosQueueRank,
@@ -112,6 +115,40 @@ describe("sos pool scoping + email withholding (1(b)-i-fix)", () => {
       routes.indexOf('router.get("/reports/:id"'),
     );
     expect(claim).toContain("isSosInStewardPools(resolveSosPoolId(target), access.stewardPoolIds)");
+  });
+});
+
+describe("sos steward close path (1(b)-ii)", () => {
+  it("stewards close with dismissed/warned only — banned stays admin-only", () => {
+    expect(SOS_STEWARD_CLOSE_STATUSES).toEqual(["resolved_dismissed", "resolved_warned"]);
+    expect(isStewardCloseStatus("resolved_dismissed")).toBe(true);
+    expect(isStewardCloseStatus("resolved_warned")).toBe(true);
+    expect(isStewardCloseStatus("resolved_banned")).toBe(false);
+    expect(isStewardCloseStatus("pending")).toBe(false);
+    expect(isStewardCloseStatus("under_review")).toBe(false);
+  });
+
+  it("only the claiming steward (or an admin) may close an SOS", () => {
+    expect(canCloseSos({ isAdmin: false, assigned_to: null, viewerId: 7 })).toBe(false);
+    expect(canCloseSos({ isAdmin: false, assigned_to: 8, viewerId: 7 })).toBe(false);
+    expect(canCloseSos({ isAdmin: false, assigned_to: 7, viewerId: 7 })).toBe(true);
+    expect(canCloseSos({ isAdmin: true, assigned_to: null, viewerId: 1 })).toBe(true);
+    expect(canCloseSos({ isAdmin: true, assigned_to: 8, viewerId: 1 })).toBe(true);
+  });
+
+  it("close endpoint is pool-scoped, CAS on the assignee, and registered before /reports/:id", async () => {
+    const routes = await fs.readFile(new URL("../routes/reports.ts", import.meta.url), "utf8");
+    const closeStart = routes.indexOf('router.post("/reports/sos/:id/close"');
+    expect(closeStart).toBeGreaterThan(-1);
+    expect(closeStart).toBeLessThan(routes.indexOf('router.get("/reports/:id"'));
+    const close = routes.slice(closeStart, routes.indexOf('router.get("/reports/:id"'));
+    expect(close).toContain("getSosQueueAccess(req.authenticatedUserId!)");
+    expect(close).toContain("isSosInStewardPools(resolveSosPoolId(target), access.stewardPoolIds)");
+    expect(close).toContain("eq(reportsTable.assigned_to, callerId)");
+    expect(routes).toContain("z.enum(SOS_STEWARD_CLOSE_STATUSES)");
+    expect(close).toContain("canCloseSos");
+    expect(close).toContain("already resolved");
+    expect(close).not.toContain("resolved_banned");
   });
 });
 
