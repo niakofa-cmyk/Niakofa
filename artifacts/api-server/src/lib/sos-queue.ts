@@ -1,4 +1,4 @@
-import { and, eq, isNull, isNotNull, lt } from "drizzle-orm";
+import { and, eq, isNull, isNotNull, lt, sql, type SQL } from "drizzle-orm";
 import { db, reportsTable, userRolesTable, usersTable } from "@workspace/db";
 import { broadcast } from "./ws-hub";
 import { logger } from "./logger";
@@ -56,6 +56,26 @@ export function compareSosQueueRows(a: SosQueueOrderInput, b: SosQueueOrderInput
   const aTime = a.created_at.getTime();
   const bTime = b.created_at.getTime();
   return sosQueueRank(a) === 2 ? bTime - aTime : aTime - bTime;
+}
+
+/** Max rows the queue endpoint returns — applied AFTER ordering (see below). */
+export const SOS_QUEUE_LIMIT = 200;
+
+/**
+ * The SQL ORDER BY encoding of compareSosQueueRows (PR #215 residual:
+ * queue limit/order). The endpoint MUST order in SQL before its LIMIT:
+ * limiting an unordered select first and sorting in memory afterwards
+ * can drop the oldest unhandled SOS — the exact row the queue exists
+ * to surface — whenever more than SOS_QUEUE_LIMIT SOS rows match.
+ * Rank asc; open classes oldest-first; resolved newest-first (the
+ * CASE arms yield NULL for the other class, pinned last explicitly).
+ */
+export function sosQueueOrderBy(): SQL[] {
+  return [
+    sql`CASE WHEN ${reportsTable.status} = 'pending' THEN 0 WHEN ${reportsTable.status} = 'under_review' THEN 1 ELSE 2 END`,
+    sql`CASE WHEN ${reportsTable.status} IN ('pending', 'under_review') THEN ${reportsTable.created_at} END ASC NULLS LAST`,
+    sql`CASE WHEN ${reportsTable.status} NOT IN ('pending', 'under_review') THEN ${reportsTable.created_at} END DESC NULLS LAST`,
+  ];
 }
 
 /** When an unclaimed SOS escalates: created_at + the ack threshold. */
