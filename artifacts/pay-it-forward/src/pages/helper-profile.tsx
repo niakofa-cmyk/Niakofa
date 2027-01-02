@@ -8,6 +8,7 @@ import { TrustTierBadge } from "@/components/TrustTierBadge";
 import { useAppContext } from "@/lib/AppContext";
 import { authHeaders } from "@/lib/auth";
 import { ReportModal } from "@/components/ReportModal";
+import { AccountKindLine, AccountLabelBadges, type AccountLabelsData } from "@/components/AccountLabels";
 import type { User } from "@workspace/api-client-react";
 
 const SPECIALTY_ICONS: Record<string, string> = {
@@ -32,6 +33,7 @@ export default function HelperProfileScreen() {
     phone_masked?: string | null;
     identity_verified?: boolean;
     background_check_status?: string;
+    account_labels?: AccountLabelsData;
   };
   const [helper, setHelper] = useState<PublicHelper | null>(null);
   const [loading, setLoading] = useState(true);
@@ -128,6 +130,10 @@ export default function HelperProfileScreen() {
               </div>
             )}
           </div>
+          {/* Account labels (spec 2027-01-02): kind as the plain-text
+              identity line, then role badges, then earned markers. */}
+          <AccountKindLine labels={helper.account_labels} className="text-sm font-bold text-foreground" />
+          <AccountLabelBadges labels={helper.account_labels} className="flex flex-wrap justify-center gap-1.5" />
           {tier && (
             <TrustTierBadge trustScore={tier.trust} helpCount={tier.helps} size="md" />
           )}

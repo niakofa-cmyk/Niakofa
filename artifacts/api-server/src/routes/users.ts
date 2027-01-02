@@ -53,6 +53,7 @@ import {
 import { accountHasPasswordHash, invalidLoginFailure, INVALID_LOGIN_STATUS } from "../lib/login-failure";
 import { deriveCityFromCoords } from "../lib/registration-location";
 import { isProfileLookupHidden } from "../lib/profile-visibility";
+import { getAccountLabels } from "../lib/account-labels";
 import { blockedUserIdsAgainst, isBlockedBetween } from "../lib/user-blocks";
 import { isExactCentAmount, isValidPledgePaymentAmount } from "../lib/money-amounts";
 import { toParticipantRequest } from "../lib/request-participant-public";
@@ -94,7 +95,14 @@ async function sessionUser<T extends { id: number }>(safeUser: T) {
     .from(userSettingsTable)
     .where(eq(userSettingsTable.user_id, safeUser.id))
     .limit(1);
-  return withSpiritAnimal(safeUser, settings?.spirit_animal);
+  // Account labels (spec 2027-01-02, slice A): every session payload
+  // carries the account's kind/roles/markers from the one source of
+  // truth, so the owner's own profile renders the same labels everyone
+  // else sees. Labels are descriptive only — never standing or priority.
+  return {
+    ...withSpiritAnimal(safeUser, settings?.spirit_animal),
+    account_labels: await getAccountLabels(safeUser.id),
+  };
 }
 
 const VALID_LOCATION_MARKER_STYLES = ["puck", "spirit"] as const;
@@ -324,6 +332,10 @@ router.post("/users/register", authLimiter, async (req, res) => {
     is_helper: is_helper ?? false,
     neighborhood: neighborhood ?? null,
     account_type,
+    // Layer 1 kind (spec 2027-01-02): only "business" is a kind the
+    // signup intake can prove; "sponsor" is a role earned through the
+    // sponsor flow, and charity/church kinds are set by admin review.
+    account_kind: account_type === "business" ? "business" : "member",
     organization_name: ["organization", "business", "sponsor"].includes(account_type) ? (organization_name ?? null) : null,
     organization_description: ["organization", "business", "sponsor"].includes(account_type) ? (organization_description ?? null) : null,
     approval_status,
@@ -636,6 +648,11 @@ router.get("/users/:id/public", requireAuth, resolveMeParam, async (req, res) =>
     specialties: user.specialties,
     quick_replies: user.quick_replies,
     created_at: user.created_at,
+    // Account labels (spec 2027-01-02, slice A): kind line + role badges
+    // + earned markers, assembled from the facts that prove them. The
+    // is_admin flag is never exposed — staff carry the niakofa_team
+    // marker instead.
+    account_labels: await getAccountLabels(user.id),
   });
 });
 

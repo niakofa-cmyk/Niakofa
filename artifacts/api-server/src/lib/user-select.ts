@@ -44,6 +44,8 @@ export const userSelect = {
   approval_reviewed_by: usersTable.approval_reviewed_by,
   approval_reviewed_at: usersTable.approval_reviewed_at,
   account_type: usersTable.account_type,
+  account_kind: usersTable.account_kind,
+  org_responsible_user_id: usersTable.org_responsible_user_id,
   organization_name: usersTable.organization_name,
   organization_description: usersTable.organization_description,
   created_at: usersTable.created_at,
