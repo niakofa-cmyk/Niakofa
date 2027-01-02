@@ -1401,8 +1401,43 @@ function PayoutSetup({ userId }: { userId: number }) {
   const [stripeAccountStatus, setStripeAccountStatus] = useState<string | null>(
     null
   );
+  // Money-movement gate (admin settings consolidation, 2027-01-02): the
+  // member Payout Setup is only offered while the server attests money
+  // movement is ON via /api/healthz. Fail-closed — until the check
+  // verifies "on", no Stripe connect/status call is made and no connect
+  // button renders (the server money gate already 403s the onboard POST;
+  // this keeps the UI from inviting an action that cannot succeed).
+  // null = not yet verified.
+  const [moneyMovementOn, setMoneyMovementOn] = useState<boolean | null>(null);
 
   useEffect(() => {
+    let active = true;
+    const checkMoneyMovement = async () => {
+      try {
+        const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
+        const res = await fetch(`${base}/api/healthz`, {
+          cache: "no-store",
+          headers: { Accept: "application/json" },
+        });
+        if (!active) return;
+        if (!res.ok) {
+          setMoneyMovementOn(false);
+          return;
+        }
+        const data = await res.json();
+        setMoneyMovementOn(data?.money_movement === "on");
+      } catch {
+        if (active) setMoneyMovementOn(false);
+      }
+    };
+    void checkMoneyMovement();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (moneyMovementOn !== true) return;
     const fetchStripeStatus = async () => {
       setLoading(true);
       try {
@@ -1432,9 +1467,10 @@ function PayoutSetup({ userId }: { userId: number }) {
       }
     };
     fetchStripeStatus();
-  }, [userId]);
+  }, [userId, moneyMovementOn]);
 
   const handleConnectStripe = async () => {
+    if (moneyMovementOn !== true) return;
     setLoading(true);
     try {
       const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
@@ -1465,7 +1501,23 @@ function PayoutSetup({ userId }: { userId: number }) {
   return (
     <div className="space-y-4">
       <h2 className="text-xl font-bold">{tx("Payout Setup")}</h2>
-      {loading ? (
+      {moneyMovementOn === null ? (
+        <div className="flex items-center justify-center py-8">
+          <Loader2 className="w-6 h-6 animate-spin" />
+        </div>
+      ) : moneyMovementOn === false ? (
+        <div className="space-y-3">
+          <div className="flex items-center gap-2 p-3 bg-muted/40 rounded-xl border border-border">
+            <AlertCircle className="w-5 h-5 text-muted-foreground" />
+            <span className="text-sm font-semibold">
+              {tx("Payouts are not active on Niakofa right now.")}
+            </span>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {tx("Neighbors help as volunteers and are never paid for helping. If a help has documented costs — like groceries or gas — the Pay It Forward Fund can cover them. There is no payout account to set up.")}
+          </p>
+        </div>
+      ) : loading ? (
         <div className="flex items-center justify-center py-8">
           <Loader2 className="w-6 h-6 animate-spin" />
         </div>
