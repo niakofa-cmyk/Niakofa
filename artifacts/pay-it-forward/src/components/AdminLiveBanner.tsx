@@ -55,6 +55,16 @@ export function AdminLiveBanner({ onNavigate }: { onNavigate?: (tab: string) => 
   const fetchSummary = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     setError(false);
+    // The pool figure is a dollar amount an admin may act on, so it may
+    // only ever be shown from the response of THIS refresh. The pool
+    // result is therefore processed independently of (and before) the
+    // pending summary, and any refresh that cannot verify the pool —
+    // a non-OK response, a failed fetch, or an aborted parse — clears
+    // the figure instead of leaving a stale amount on screen. (During
+    // the 2027-01-02 ledger reset the pool was reconciled to $0 while
+    // this banner kept showing the pre-reconciliation $4.55, because a
+    // discarded pool response left the previous value in state.)
+    let poolVerified = false;
     try {
       const token = getToken();
       const [pendingRes, poolRes] = await Promise.all([
@@ -69,9 +79,6 @@ export function AdminLiveBanner({ onNavigate }: { onNavigate?: (tab: string) => 
           signal: AbortSignal.timeout ? AbortSignal.timeout(8_000) : undefined,
         }),
       ]);
-      if (!pendingRes.ok) throw new Error("fetch failed");
-      const data: PendingSummary = await pendingRes.json();
-      setSummary(data);
       if (poolRes.ok) {
         const p = await poolRes.json() as {
           balance?: number;
@@ -85,11 +92,16 @@ export function AdminLiveBanner({ onNavigate }: { onNavigate?: (tab: string) => 
           pool_health_pct: Number(p.pool_health_pct ?? 100),
           required_reserve: Number(p.required_reserve ?? 0),
         });
+        poolVerified = true;
       }
+      if (!pendingRes.ok) throw new Error("fetch failed");
+      const data: PendingSummary = await pendingRes.json();
+      setSummary(data);
       setLastRefreshed(new Date());
     } catch {
       setError(true);
     } finally {
+      if (!poolVerified) setPool(null);
       setLoading(false);
     }
   }, []);
