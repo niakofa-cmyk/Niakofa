@@ -225,6 +225,11 @@ export const audioCircleScheduledSessionsTable = pgTable("audio_circle_scheduled
   status:          text("status").notNull().default("scheduled"), // scheduled | started | cancelled | expired
   started_session_id: integer("started_session_id").references(() => audioCircleSessionsTable.id, { onDelete: "set null" }),
   cancelled_at:    timestamp("cancelled_at", { withTimezone: true }),
+  // Slice (iv) notification delivery markers (migration 0222): set once,
+  // before sending, so a reminder / went-live notice is delivered at most
+  // once across restarts and instances. Never a standing signal.
+  host_reminder_sent_at: timestamp("host_reminder_sent_at", { withTimezone: true }),
+  live_notified_at: timestamp("live_notified_at", { withTimezone: true }),
   created_at:      timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updated_at:      timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
