@@ -45,6 +45,7 @@ jest.unstable_mockModule("@workspace/db", () => {
     where: jest.fn().mockReturnThis(),
     set: jest.fn().mockReturnThis(),
     values: jest.fn().mockReturnThis(),
+    onConflictDoNothing: jest.fn().mockReturnThis(),
     orderBy: jest.fn().mockReturnThis(),
     groupBy: jest.fn().mockReturnThis(),
     limit: jest.fn(),
@@ -76,6 +77,11 @@ jest.unstable_mockModule("@workspace/db", () => {
     neighborhoodBoundaryImportsTable: { id: "id", city_key: "city_key", neighborhood_id: "neighborhood_id" },
     usersTable: { id: "id", name: "name", avatar_url: "avatar_url", is_admin: "is_admin", approval_status: "approval_status", token_version: "token_version" },
     audioCircleFollowsTable: { id: "id", user_id: "user_id", circle_id: "circle_id" },
+    audioCircleScheduledSessionsTable: {
+      id: "id", circle_id: "circle_id", host_id: "host_id", status: "status",
+      scheduled_start_at: "scheduled_start_at",
+    },
+    audioCircleScheduledRsvpsTable: { id: "id", scheduled_session_id: "scheduled_session_id", user_id: "user_id" },
     audioCircleMessagesTable: {
       id: "id", session_id: "session_id", sender_id: "sender_id", body: "body", sent_at: "sent_at",
     },
