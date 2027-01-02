@@ -3,6 +3,7 @@ import { db, paymentTransactionsTable } from "@workspace/db";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { getStripeSecretKey } from "./stripe-config";
 import { logger } from "./logger";
+import { isMoneyMovementEnabled } from "./launch-flags";
 
 /**
  * Refund a requester's confirmed Pay Now (immediate) payment — in full or
@@ -59,6 +60,22 @@ export async function refundImmediatePaymentForRequest(
     (r) => r.stripe_payment_intent_id && (r.amount_refunded ?? 0) < r.amount,
   );
   if (eligible.length === 0) return result;
+
+  // Money-gate coverage closure (owner decision 2027-01-02): refunds are
+  // money movement — while FEATURE_MONEY_MOVEMENT is off, no Stripe
+  // refund is issued, not even for a legacy row. The refund reports as
+  // failed so every caller keeps its existing fail-closed path
+  // (settlement marked failed / administrator reconciliation); a legacy
+  // case that genuinely needs a refund while the switch is off requires
+  // the owner's explicit call, never a silent exception.
+  if (!isMoneyMovementEnabled()) {
+    logger.error(
+      { request_id: requestId, reason, payments: eligible.length },
+      "request-refund: money movement is off — refund NOT issued, manual follow-up required",
+    );
+    result.failed += eligible.length;
+    return result;
+  }
 
   const stripeKey = getStripeSecretKey();
   if (!stripeClient && !stripeKey) {

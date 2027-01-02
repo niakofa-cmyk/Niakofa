@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { calculateCancellationSettlement, checkNoShowEvidence, NO_SHOW_WAIT_MS } from "../lib/cancellation-policy";
 import type * as SettlementMod from "../lib/cancellation-settlement";
 
@@ -83,7 +83,14 @@ beforeAll(async () => {
   ({ settleRequestCancellation, resolveHeldSettlement, resolveCancellationDispute, holdCancellationDispute } =
     await import("../lib/cancellation-settlement"));
 });
+afterEach(() => {
+  delete process.env.FEATURE_MONEY_MOVEMENT;
+});
 beforeEach(() => {
+  // These suites exercise money-movement behavior (refunds, captures,
+  // reversals) — they run with the owner's switch ON; the gate-off
+  // refusals are pinned in money-gate-service-ring / money-gate tests.
+  process.env.FEATURE_MONEY_MOVEMENT = "true";
   storedRow = undefined;
   requestRow = undefined;
   claimable = true;

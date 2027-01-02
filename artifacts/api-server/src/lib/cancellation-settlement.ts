@@ -22,6 +22,7 @@ import { payHelperFromPool, reverseCancellationPoolPayout } from "./community-po
 import { enqueuePayoutRetry } from "./queue";
 import { logger } from "./logger";
 import { getStripeSecretKey } from "./stripe-config";
+import { assertMoneyMovementEnabled, isMoneyMovementEnabled } from "./launch-flags";
 
 /**
  * RETIRED (§11 item 6, free mutual-aid model): cancellation money penalties
@@ -85,6 +86,7 @@ async function releaseUnusedTravelAuthorization(request: SettlementRequest, stri
   const intentId = request.travel_authorization_intent_id;
   if (!intentId || paymentTypeOf(request) !== "immediate") return;
   if (request.travel_authorization_status === "captured" || request.travel_authorization_status === "released") return;
+  if (!isMoneyMovementEnabled()) return;
   const key = getStripeSecretKey();
   if (!stripeClient && !key) return;
   const stripe = stripeClient ?? new Stripe(key!, { apiVersion: "2024-06-20" as Stripe.LatestApiVersion });
@@ -176,6 +178,10 @@ async function moveMoney(input: {
         authorization.status === "requires_capture" &&
         authorization.amount_capturable >= allowanceCents
       ) {
+        // Capturing moves money — gated like every other Stripe write
+        // (owner decision 2027-01-02); the throw lands in this try's
+        // fail-closed path (settlement marked failed, reconciliation).
+        assertMoneyMovementEnabled();
         await stripe.paymentIntents.capture(
           input.travelAuthorizationIntentId,
           {
@@ -654,6 +660,11 @@ export async function holdCancellationDispute(input: {
 
   try {
     if (paymentType === "immediate") {
+      // Transfer reversals are money movement — gated with no exceptions
+      // while the switch is off (owner decision 2027-01-02); the throw
+      // lands in the fail-closed path below (dispute recorded, holding
+      // the amount requires administrator reconciliation).
+      assertMoneyMovementEnabled();
       const key = getStripeSecretKey();
       if (!input.stripeClient && !key) throw new Error("Stripe is unavailable for holding the disputed transfer.");
       const stripe = input.stripeClient ?? new Stripe(key!, { apiVersion: "2024-06-20" as Stripe.LatestApiVersion });
@@ -763,6 +774,8 @@ export async function resolveCancellationDispute(input: {
         const key = getStripeSecretKey();
         if (!input.stripeClient && !key) throw new Error("Stripe is unavailable for the disputed transfer reversal.");
         const stripe = input.stripeClient ?? new Stripe(key!, { apiVersion: "2024-06-20" as Stripe.LatestApiVersion });
+        // Reversals gated (owner decision 2027-01-02) — fail-closed catch below.
+        assertMoneyMovementEnabled();
         if (serviceCents > 0) {
           if (!row.stripe_transfer_id) throw new Error("The helper service transfer is missing.");
           await stripe.transfers.createReversal(row.stripe_transfer_id, { amount: serviceCents }, {
@@ -897,6 +910,8 @@ export async function finalizeCancellationDisputeAward(input: {
         if (!input.stripeClient && !stripeKey) throw new Error("Stripe is unavailable for the separate travel refund.");
         if (!request.travel_authorization_intent_id) throw new Error("The separate travel payment is missing.");
         const stripe = input.stripeClient ?? new Stripe(stripeKey!, { apiVersion: "2024-06-20" as Stripe.LatestApiVersion });
+        // Refunds gated (owner decision 2027-01-02) — fail-closed catch below.
+        assertMoneyMovementEnabled();
         const refund = await stripe.refunds.create({
           payment_intent: request.travel_authorization_intent_id,
           amount: travelCents,

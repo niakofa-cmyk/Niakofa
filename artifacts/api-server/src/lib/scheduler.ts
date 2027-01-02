@@ -1308,6 +1308,10 @@ async function reconcileOneCashoutRow(
   row: typeof walletCashoutsTable.$inferSelect,
   stripe: Stripe
 ): Promise<void> {
+  // Defense in depth (money-gate coverage closure): never probe-create
+  // a transfer while the gate is off, even if a future caller reaches
+  // this helper without the scan-level check above.
+  if (!isMoneyMovementEnabled()) return;
   const { id: cashout_id, user_id, amount, stripe_account_id, state } = row;
   const amountCents = Math.round(amount * 100);
 
@@ -1454,6 +1458,18 @@ async function reconcileOneCashoutRow(
 }
 
 async function processCashoutReconciliation(): Promise<void> {
+  // Money-gate coverage closure (2027-01-02): the probe below re-issues
+  // stripe.transfers.create with the original idempotency key — if the
+  // original transfer never reached Stripe, the "probe" CREATES one.
+  // While FEATURE_MONEY_MOVEMENT is off, reconciliation must never
+  // create: the whole scan defers (rows stay pending/failed for the
+  // owner's explicit switch-on or a directed legacy case). There is no
+  // retrieve-only variant for these rows — the scan only selects rows
+  // whose stripe_transfer_id IS NULL.
+  if (!isMoneyMovementEnabled()) {
+    logger.debug("cashout-reconciliation: money movement is off — deferring scan (probe would create transfers)");
+    return;
+  }
   const STRIPE_SECRET_KEY = getStripeSecretKey();
   if (!STRIPE_SECRET_KEY) {
     logger.debug("cashout-reconciliation: STRIPE_SECRET_KEY not configured — skipping run");

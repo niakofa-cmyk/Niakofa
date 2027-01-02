@@ -213,7 +213,14 @@ async function handleCashoutFailure(
     // - Stripe error that is definitively NOT a duplicate (e.g. invalid_account) → refund
     // - Ambiguous error (timeout, network, etc.) → mark 'reconciliation_required' (fail-closed)
     const stripeKey = getStripeSecretKey();
-    if (stripeKey && !isStripeTransferCapabilityError(err)) {
+    // Money-gate coverage closure (2027-01-02): this reconciliation probe
+    // re-issues transfers.create with the original idempotency key and
+    // would CREATE a transfer that never reached Stripe. While money
+    // movement is off it is skipped entirely — processCashout's gate
+    // guarantees this worker created no transfer while off, and a
+    // recorded transfer id was already handled above, so the fall-through
+    // internal wallet refund (ledger only, no Stripe write) is safe.
+    if (stripeKey && isMoneyMovementEnabled() && !isStripeTransferCapabilityError(err)) {
       try {
         const stripeClient = new Stripe(stripeKey, { apiVersion: "2024-06-20" as Stripe.LatestApiVersion });
         const reconTransfer = await stripeClient.transfers.create(

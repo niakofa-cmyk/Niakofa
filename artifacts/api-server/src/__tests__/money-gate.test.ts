@@ -38,6 +38,8 @@ const MONEY_WRITES = [
   ["post", "/stripe/connect/onboard"],
   ["post", "/stripe/payout"],
   ["post", "/civic/funding/budgets/12/payment-intent"],
+  ["post", "/civic/funding/receipts/12/cancel"],
+  ["post", "/griot/hubs/12/pledges"],
   ["post", "/requests/42/tip"],
   ["post", "/requests/42/pledge-repay"],
   ["post", "/requests/42/repayment-plan"],
