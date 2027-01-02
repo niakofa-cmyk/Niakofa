@@ -13,6 +13,7 @@ import { broadcast } from "./ws-hub";
 import { getStripeSecretKey } from "./stripe-config";
 import { isStripeTransferCapabilityError } from "./stripe-errors";
 import { recordGovernmentFundingTransfer } from "./government-funding-reconciliation";
+import { assertMoneyMovementEnabled, isMoneyMovementEnabled } from "./launch-flags";
 
 export async function executeHelperPayout(
   data: PayoutJobData,
@@ -90,6 +91,22 @@ export async function executeHelperPayout(
     }
     return existing;
   });
+
+  // §11 item 2.65 second ring — service-layer money gate. This service is
+  // the single choke point that creates Stripe transfers, and it is
+  // reachable from callers no route gate covers (the requester-confirm
+  // and auto-release release helpers, held-payout release, cancellation
+  // settlement). While money movement is off it refuses BEFORE any
+  // Stripe list/create or funding read, so no caller can move money.
+  // One exemption, mirroring the webhook rule: an operation that already
+  // completed with a transfer id is reconciliation of money that already
+  // moved — recording it stays open so the ledger can catch up.
+  if (
+    !isMoneyMovementEnabled() &&
+    !(operation.state === "completed" && operation.stripe_transfer_id)
+  ) {
+    assertMoneyMovementEnabled();
+  }
 
   const transferGroup = `niakofa-request-${operation.request_id}`;
   const operationPayoutCents = operation.amount_cents;

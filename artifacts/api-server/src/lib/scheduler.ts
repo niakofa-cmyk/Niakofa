@@ -40,6 +40,7 @@ import { getStripeSecretKey } from "./stripe-config";
 import { isAmbiguousStripeError } from "./stripe-errors";
 import { buildCashoutTransferParams, cashoutIdempotencyKey } from "./stripe-cashout";
 import { workerRan } from "./worker-registry";
+import { isMoneyMovementEnabled } from "./launch-flags";
 import { deleteAssetStrict } from "./storage";
 import { broadcast } from "./ws-hub";
 import { createMessageNotification } from "./message-notifications";
@@ -623,6 +624,10 @@ const PAYOUT_AUTO_RELEASE_INTERVAL_MS = 60 * 60 * 1000;
 const PAYOUT_AUTO_RELEASE_BATCH = 50;
 
 export async function processPayoutAutoReleases(now = new Date()): Promise<number> {
+  // §11 item 2.65 second ring: while money movement is off, the hourly
+  // auto-release scan does not even scan — no release can fire, and the
+  // payout service refuses independently as the backstop.
+  if (!isMoneyMovementEnabled()) return 0;
   const cutoff = new Date(now.getTime() - RELEASE_AUTO_AFTER_MS);
   const rows = await db
     .select({ request: requestsTable })
